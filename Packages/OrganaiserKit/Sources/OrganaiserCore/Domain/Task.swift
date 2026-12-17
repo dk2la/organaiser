@@ -15,6 +15,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var createdAt: Date
     /// Free-form context for the Task; nil when there is none.
     public var description: String?
+    /// How much the Task matters; nil = no priority.
+    public var priority: Priority?
 
     public init(
         id: UUID,
@@ -22,7 +24,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         title: String,
         statusID: Status.ID,
         createdAt: Date,
-        description: String? = nil
+        description: String? = nil,
+        priority: Priority? = nil
     ) {
         self.id = id
         self.key = key
@@ -30,5 +33,6 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.statusID = statusID
         self.createdAt = createdAt
         self.description = description
+        self.priority = priority
     }
 }
