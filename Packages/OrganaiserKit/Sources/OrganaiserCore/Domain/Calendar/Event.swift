@@ -15,6 +15,9 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
     public var notes: String?
     /// True for an occurrence of a recurring Event.
     public var isRecurring: Bool
+    /// How the Event repeats; nil when it does not, or when its rule is one Organaiser cannot show
+    /// (e.g. "the last Friday of every month", set in another app; `isRecurring` is still true then).
+    public var recurrence: Recurrence?
 
     public init(
         ref: EventRef,
@@ -24,7 +27,8 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
         end: Date,
         isAllDay: Bool = false,
         notes: String? = nil,
-        isRecurring: Bool = false
+        isRecurring: Bool = false,
+        recurrence: Recurrence? = nil
     ) {
         self.ref = ref
         self.calendarID = calendarID
@@ -34,6 +38,7 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
         self.isAllDay = isAllDay
         self.notes = notes
         self.isRecurring = isRecurring
+        self.recurrence = recurrence
     }
 
     public var id: EventRef { ref }

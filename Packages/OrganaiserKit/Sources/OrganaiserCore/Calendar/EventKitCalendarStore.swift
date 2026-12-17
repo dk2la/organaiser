@@ -69,6 +69,13 @@ public actor EventKitCalendarStore: CalendarStore {
         event.startDate = details.start
         event.endDate = details.end
         event.notes = details.notes
+        var span = span
+        // Rules Organaiser cannot show (recurrence nil) are left alone unless the user sets a new rule.
+        if details.recurrence != Self.recurrence(of: event) {
+            event.recurrenceRules = details.recurrence.map { [Self.rule(for: $0)] }
+            // A rule change applies to this and all future occurrences (with `.thisEvent` it would detach one).
+            span = .futureOccurrences
+        }
         try store.save(event, span: span.ekSpan, commit: true)
         return Self.event(from: event)
     }
@@ -116,7 +123,51 @@ public actor EventKitCalendarStore: CalendarStore {
             end: event.endDate,
             isAllDay: event.isAllDay,
             notes: event.notes,
-            isRecurring: isRecurring
+            isRecurring: isRecurring,
+            recurrence: recurrence(of: event)
+        )
+    }
+
+    /// The Event's rule as a `Recurrence`, or nil when it has none or one Organaiser cannot show
+    /// (several rules, a count, positions such as "last Friday", days of the month or year, …).
+    private static func recurrence(of event: EKEvent) -> Recurrence? {
+        guard let rules = event.recurrenceRules, rules.count == 1, let rule = rules.first,
+              rule.daysOfTheMonth == nil, rule.monthsOfTheYear == nil, rule.weeksOfTheYear == nil,
+              rule.daysOfTheYear == nil, rule.setPositions == nil,
+              rule.recurrenceEnd?.occurrenceCount ?? 0 == 0 else { return nil }
+        let frequency: Recurrence.Frequency
+        switch rule.frequency {
+        case .daily: frequency = .daily
+        case .weekly: frequency = .weekly
+        case .monthly: frequency = .monthly
+        case .yearly: frequency = .yearly
+        @unknown default: return nil
+        }
+        var weekdays: [Weekday]?
+        if let days = rule.daysOfTheWeek {
+            guard frequency == .weekly, days.allSatisfy({ $0.weekNumber == 0 }) else { return nil }
+            let mapped = days.compactMap { Weekday(calendarWeekday: $0.dayOfTheWeek.rawValue) }
+            weekdays = Weekday.allCases.filter(mapped.contains)
+        }
+        return Recurrence(
+            frequency: frequency, interval: rule.interval, weekdays: weekdays, end: rule.recurrenceEnd?.endDate
+        )
+    }
+
+    private static func rule(for recurrence: Recurrence) -> EKRecurrenceRule {
+        let frequency: EKRecurrenceFrequency = switch recurrence.frequency {
+        case .daily: .daily
+        case .weekly: .weekly
+        case .monthly: .monthly
+        case .yearly: .yearly
+        }
+        let days = recurrence.weekdays?.compactMap { weekday in
+            EKWeekday(rawValue: weekday.calendarWeekday).map { EKRecurrenceDayOfWeek($0) }
+        }
+        return EKRecurrenceRule(
+            recurrenceWith: frequency, interval: recurrence.interval, daysOfTheWeek: days, daysOfTheMonth: nil,
+            monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil,
+            end: recurrence.end.map { EKRecurrenceEnd(end: $0) }
         )
     }
 
