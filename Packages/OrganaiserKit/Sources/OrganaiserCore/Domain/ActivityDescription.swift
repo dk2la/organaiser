@@ -5,7 +5,7 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + changes.compactMap(\.summary) + eventChanges.compactMap(\.summary)
+            ?? movedStatusSummary + changesProjectsFirst.compactMap(\.summary) + eventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
         if parts.count > shown.count { text += " and \(parts.count - shown.count) more" }
@@ -17,6 +17,14 @@ extension ActivityEntry {
 }
 
 extension ActivityEntry {
+    /// The record changes with Projects first, so deleting a Project reads "Moved Project … to Trash, …".
+    private var changesProjectsFirst: [RecordChange] {
+        changes.enumerated().sorted { lhs, rhs in
+            let isProject = { (change: RecordChange) in (change.after ?? change.before)?.id.kind == .project }
+            return (isProject(lhs.element) ? 0 : 1, lhs.offset) < (isProject(rhs.element) ? 0 : 1, rhs.offset)
+        }.map(\.element)
+    }
+
     /// `Moved Status “…”` for a `move_status` entry: the Status it moved, taken from its arguments.
     private var movedStatusSummary: [String] {
         guard commandName == MoveStatus.name,
@@ -73,6 +81,11 @@ extension RecordChange {
     var summary: String? {
         switch (before, after) {
         case (nil, let after?): after.readableName.map { "Created \($0)" }
+        case (let before?, let after?) where before.isInTrash != after.isInTrash
+            && before.withoutTrashFields == after.withoutTrashFields:
+            after.readableName.map { after.isInTrash ? "Moved \($0) to Trash" : "Restored \($0) from Trash" }
+        case (let before?, nil) where before.isInTrash:
+            before.readableName.map { "Deleted \($0) permanently" }
         case (.status(let before)?, .status(let after)?) where before.repositionedOnly(to: after): nil
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
@@ -202,6 +215,37 @@ extension TrackerRecord {
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
         case .taskKeyCounter, .activityEntry: nil
+        }
+    }
+}
+
+private extension TrackerRecord {
+    /// Whether the record is a Task, Note or Project in Trash.
+    var isInTrash: Bool {
+        switch self {
+        case .task(let task): task.isInTrash
+        case .note(let note): note.isInTrash
+        case .project(let project): project.isInTrash
+        case .status, .taskKeyCounter, .activityEntry: false
+        }
+    }
+
+    /// The record with its Trash fields cleared, to tell a move to or from Trash from other changes.
+    var withoutTrashFields: TrackerRecord {
+        switch self {
+        case .task(var task):
+            task.deletedAt = nil
+            task.deletedWithProject = nil
+            return .task(task)
+        case .note(var note):
+            note.deletedAt = nil
+            note.deletedWithProject = nil
+            return .note(note)
+        case .project(var project):
+            project.deletedAt = nil
+            return .project(project)
+        case .status, .taskKeyCounter, .activityEntry:
+            return self
         }
     }
 }

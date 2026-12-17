@@ -20,6 +20,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case cannotUndo(String)
     /// Backlog or Done (named by its current name and role) cannot be deleted: the board always has a start and an end.
     case protectedStatus(name: String, role: Status.Role)
+    /// The Task, Note or Project the command refers to is in Trash; carries its name, e.g. "Task T-1 “Buy milk”".
+    case inTrash(String)
 
     public var errorDescription: String? {
         switch self {
@@ -36,6 +38,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .calendarReadOnly(let title): "The calendar “\(title)” is read-only, so its Events cannot be changed."
         case .calendarFailed(let reason): "The calendar reported an error: \(reason)"
         case .cannotUndo(let message): message
+        case .inTrash(let what): "\(what) is in Trash. Restore it from Trash first (restore_from_trash)."
         case .protectedStatus(let name, let role):
             "The Status “\(name)” cannot be deleted: it is the \(role == .backlog ? "Backlog" : "Done") Status, "
                 + "which the board always keeps. Rename it instead."

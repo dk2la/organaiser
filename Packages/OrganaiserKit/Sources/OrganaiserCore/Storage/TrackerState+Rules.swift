@@ -13,6 +13,14 @@ extension TrackerState {
         if let note = notes.values.first(where: { $0.projectID.map { projects[$0] == nil } ?? false }) {
             return "the Project still has Notes, such as “\(note.title)”."
         }
+        if let task = tasks.values.first(where: { !$0.isInTrash && trashedProject($0.projectID) != nil }),
+           let project = trashedProject(task.projectID) {
+            return "Task \(task.key) would leave Trash while its Project \(project.key) is in Trash."
+        }
+        if let note = notes.values.first(where: { !$0.isInTrash && trashedProject($0.projectID) != nil }),
+           let project = trashedProject(note.projectID) {
+            return "Note “\(note.title)” would leave Trash while its Project \(project.key) is in Trash."
+        }
         let mismatched = tasks.values.filter { task in
             task.key.prefix != (task.projectID.flatMap { projects[$0]?.key } ?? TaskKey.noProjectPrefix)
         }

@@ -25,11 +25,12 @@ public struct RenameProject: Command {
 }
 
 extension TrackerState {
-    /// The Project with this Project key (any case), or `notFound`.
+    /// The Project with this Project key (any case), or `notFound`; `inTrash` for a Project in Trash.
     func requireProject(withKey key: String) throws(CommandError) -> Project {
         guard let found = project(withKey: key) else {
             throw .notFound("Project \(key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())")
         }
+        if found.isInTrash { throw .inTrash("Project \(found.key) “\(found.name)”") }
         return found
     }
 }

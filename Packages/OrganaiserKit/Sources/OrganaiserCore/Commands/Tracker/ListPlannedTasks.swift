@@ -20,7 +20,7 @@ public struct ListPlannedTasks: Query {
         let start = from ?? Day(containing: context.now, in: context.timeZone)
         let doneIDs = Set(context.state.statuses.values.filter { $0.role == .done }.map(\.id))
         let planned = context.state.tasks.values.filter { task in
-            guard let day = task.plannedDate else { return false }
+            guard let day = task.plannedDate, !task.isInTrash else { return false }
             return day >= start && !doneIDs.contains(task.statusID)
         }
         // Every Task in `planned` has a Planned date (filtered above).
