@@ -12,8 +12,9 @@ extension CaptureTools {
 
     /// Turns the LLM's tool calls into pending Proposals. Refused (and recorded): calls to tools that
     /// are not allowed create commands (Capture never changes existing items), `create_project` unless the
-    /// transcript asked for a new project, unreadable arguments and missing titles. A Project key that names no existing Project is removed,
-    /// so Proposals assign only existing Projects. Times without an offset are in `timeZone`.
+    /// transcript asked for a new project, unreadable arguments and missing titles. A Project key that
+    /// names no existing Project is removed, so Proposals assign only existing Projects. Times without an
+    /// offset are in `timeZone`.
     public static func read(
         _ calls: [LLMToolCall],
         projects: [Project],
