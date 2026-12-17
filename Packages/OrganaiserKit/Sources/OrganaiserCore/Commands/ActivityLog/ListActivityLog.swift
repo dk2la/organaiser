@@ -1,6 +1,13 @@
 /// The Activity log, newest first, optionally only the changes of one kind of Actor.
 public struct ListActivityLog: Query {
     public static let name = "list_activity_log"
+    public static let summary = """
+        List the Activity log, newest first: every change with its Actor (the user or an Agent), \
+        time, command and changed records. Use an entry's id with undo_change.
+        """
+    public static let argumentDescriptions = [
+        "actor": "Only the changes of this kind of Actor; omit to list every change."
+    ]
 
     /// Which Actor's changes to list; `nil` lists every change.
     public var actor: ActorFilter?
@@ -17,7 +24,7 @@ public struct ListActivityLog: Query {
 }
 
 /// Selects Activity log entries by who made them.
-public enum ActorFilter: String, Hashable, Codable, Sendable, CaseIterable, Identifiable {
+public enum ActorFilter: String, Hashable, Codable, Sendable, CaseIterable, Identifiable, ArgumentSchemaProviding {
     /// Changes by the user (including confirmed Proposals).
     case user
     /// Changes by any Agent.

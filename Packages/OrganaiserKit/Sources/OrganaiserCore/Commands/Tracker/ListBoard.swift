@@ -1,6 +1,7 @@
 /// The board: one column per Status in order, each with its Tasks.
 public struct ListBoard: Query {
     public static let name = "list_board"
+    public static let summary = "List the board: every Status in order with its Tasks, oldest first."
 
     public init() {}
 

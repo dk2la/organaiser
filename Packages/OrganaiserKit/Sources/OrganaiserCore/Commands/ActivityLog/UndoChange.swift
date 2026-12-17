@@ -9,6 +9,11 @@ import Foundation
 /// Task key counters are never rolled back: Task key numbers are never reused.
 public struct UndoChange: Command {
     public static let name = "undo_change"
+    public static let summary = """
+        Undo the change of one Activity log entry by restoring the records as they were before it. \
+        Fails if a record has changed since. The undo is itself logged; undoing it redoes the change.
+        """
+    public static let argumentDescriptions = ["entryID": "The id of the Activity log entry to undo."]
 
     /// The Activity log entry to undo.
     public var entryID: UUID

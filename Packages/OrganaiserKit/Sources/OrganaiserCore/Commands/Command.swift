@@ -13,6 +13,13 @@ public protocol Command: Codable, Sendable {
     /// Stable snake_case name, used as the MCP tool name and in the Activity log, e.g. `create_task`.
     static var name: String { get }
 
+    /// What the command does, for the Agent: the MCP tool description. Every catalog command needs one.
+    static var summary: String { get }
+
+    /// A description per argument, keyed by JSON argument name; shown in the MCP tool's input schema.
+    /// The schema itself is derived from the command's fields (`ArgumentSchema.arguments(of:)`).
+    static var argumentDescriptions: [String: String] { get }
+
     func execute(in context: inout CommandContext) throws(CommandError) -> Output
 }
 
@@ -32,4 +39,9 @@ public struct CommandContext: Sendable {
 
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
+}
+
+extension Command {
+    public static var summary: String { "" }
+    public static var argumentDescriptions: [String: String] { [:] }
 }
