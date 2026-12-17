@@ -1,6 +1,10 @@
 /// One Project with its Tasks, for the Project screen.
 public struct GetProject: Query {
     public static let name = "get_project"
+    public static let summary = """
+        Get one Project with its Tasks in board order (by Status, then oldest first) and all Statuses.
+        """
+    public static let argumentDescriptions = ["projectKey": "The Project key (any case), e.g. ORG."]
 
     /// The Project key (any case).
     public var projectKey: String

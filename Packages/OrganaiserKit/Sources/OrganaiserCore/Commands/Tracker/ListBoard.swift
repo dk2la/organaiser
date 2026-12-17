@@ -5,7 +5,14 @@ import Foundation
 /// Optionally only the Tasks of one Project, or only untriaged Tasks (without a Project).
 public struct ListBoard: Query {
     public static let name = "list_board"
-    public static let summary = "List the board: every Status in order with its Tasks, oldest first."
+    public static let summary = """
+        List the board: every Status in order with its Tasks, oldest first. Done shows only recently completed \
+        Tasks. Optionally filter by one Project or by untriaged Tasks, not both.
+        """
+    public static let argumentDescriptions = [
+        "projectKey": "Show only the Tasks of the Project with this Project key (any case), e.g. ORG.",
+        "untriaged": "true shows only untriaged Tasks (those without a Project)."
+    ]
 
     /// Show only the Tasks of the Project with this Project key (any case).
     public var projectKey: String?
@@ -35,7 +42,8 @@ public struct ListBoard: Query {
         }
         let tasksByStatus = Dictionary(grouping: shown, by: \.statusID)
         let doneSince = Board.recentlyDoneStart(now: context.now, timeZone: context.timeZone)
-        return Board(columns: context.state.orderedStatuses.map { status in
+        let today = Day(containing: context.now, in: context.timeZone)
+        return Board(today: today, columns: context.state.orderedStatuses.map { status in
             let tasks = tasksByStatus[status.id] ?? []
             guard status.role == .done else {
                 return BoardColumn(status: status, tasks: tasks.sorted {
@@ -59,7 +67,15 @@ public struct Board: Hashable, Codable, Sendable {
     /// How many days back the Done column reaches.
     public static let recentlyDoneDays = 7
 
+    /// The current day in the user's time zone, for Deadline marks.
+    public var today: Day
     public var columns: [BoardColumn]
+
+    /// Whether `task` is overdue or due soon (see `DeadlineMark`); Tasks in the Done Status are never marked.
+    public func deadlineMark(for task: Task) -> DeadlineMark? {
+        let status = columns.first { $0.status.id == task.statusID }?.status
+        return DeadlineMark.mark(deadline: task.deadline, today: today, isDone: status?.role == .done)
+    }
 
     /// The earliest completion time the Done column still shows: the same time of day 7 days ago.
     static func recentlyDoneStart(now: Date, timeZone: TimeZone) -> Date {
