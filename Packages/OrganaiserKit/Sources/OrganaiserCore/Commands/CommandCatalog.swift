@@ -7,6 +7,7 @@ public enum CommandCatalog {
         CreateProject.self,
         RenameProject.self,
         ListProjects.self,
+        GetProject.self,
         ListActivityLog.self,
         UndoChange.self,
         ListCalendars.self,
