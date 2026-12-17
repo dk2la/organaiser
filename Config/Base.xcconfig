@@ -1,0 +1,4 @@
+// Shared build settings for both app targets.
+// Signing team: put DEVELOPMENT_TEAM = <your team ID> into Config/Signing.local.xcconfig
+// (gitignored). CI passes APPLE_TEAM_ID from a repository variable instead.
+#include? "Signing.local.xcconfig"
