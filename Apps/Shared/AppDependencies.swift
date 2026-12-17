@@ -1,6 +1,7 @@
 import Foundation
 import OrganaiserCloudKit
 import OrganaiserCore
+import Synchronization
 
 /// The composition root shared by both apps: picks the adapters behind the command layer.
 enum AppDependencies {
@@ -34,14 +35,37 @@ enum AppDependencies {
     }
 
     /// The Capture pipeline over this app's command layer: the user's OpenRouter key from the Keychain,
-    /// the chosen model from the device's preferences, and Captures kept in a file on this device.
+    /// the chosen model from the device's preferences, the chosen STT provider for queued audio, and
+    /// Captures and queued audio kept in files on this device. One per command layer, so every Capture
+    /// screen hears about Captures the queue processed in the background.
     static func makeCaptureService(commands: CommandLayer) -> CaptureService {
-        CaptureService(
-            commands: commands,
-            llm: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
-            store: captureStore,
-            preferences: UserDefaultsCapturePreferencesStore(),
-            clock: SystemWallClock())
+        captureService.withLock { cached in
+            if let cached, cached.commands === commands { return cached.service }
+            let service = CaptureService(
+                commands: commands,
+                llm: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
+                store: captureStore,
+                preferences: UserDefaultsCapturePreferencesStore(),
+                clock: SystemWallClock(),
+                transcriber: makeSpeechTranscriber(),
+                audio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")))
+            cached = (commands, service)
+            return service
+        }
+    }
+
+    private static let captureService = Mutex<(commands: CommandLayer, service: CaptureService)?>(nil)
+
+    /// Transcribes queued Captures each time the network returns. Call once at launch.
+    static func startCaptureQueue(commands: CommandLayer) {
+        let processor = CaptureQueueProcessor(
+            service: makeCaptureService(commands: commands), network: NWPathNetworkMonitor())
+        _Concurrency.Task { await processor.run() }
+    }
+
+    /// Transcribes queued Captures now, e.g. when the app becomes active.
+    static func processCaptureQueue(commands: CommandLayer) async {
+        await makeCaptureService(commands: commands).processQueue()
     }
 
     /// The Capture screen's model: the Capture pipeline plus voice input from the microphone,
