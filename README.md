@@ -2,7 +2,7 @@
 
 A personal organizer for macOS and iOS: plan your time, track what needs doing and keep valuable ideas — by hand, by voice, or through an AI agent.
 
-> Status: design phase. A throwaway HTML prototype lives in [`prototype/`](prototype/); the apps are not built yet. See the [plan](docs/plan.md).
+> Status: early development. The apps show empty Calendar, Tracker and Notes areas; a throwaway HTML prototype lives in [`prototype/`](prototype/). See the [plan](docs/plan.md).
 
 ## What it does
 
@@ -22,3 +22,31 @@ A personal organizer for macOS and iOS: plan your time, track what needs doing a
 ## Development
 
 Native Swift (SwiftUI), macOS and iOS, data in CloudKit, calendars through EventKit. Builds, tests and releases run in GitHub Actions on GitHub-hosted runners; `run.sh` runs the same build and tests locally. Signing credentials and other configuration are GitHub repository secrets and variables.
+
+### Layout
+
+- `project.yml` — the XcodeGen spec for `Organaiser.xcodeproj` (generated, not committed).
+- `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both.
+- `Packages/OrganaiserKit` — the shared Swift package: domain model and command layer, with its tests.
+- `Config/` — xcconfig files. Put your signing team into the gitignored `Config/Signing.local.xcconfig` (`DEVELOPMENT_TEAM = …`) if you need a signed local build; unsigned Debug builds need nothing.
+
+### `run.sh`
+
+Requirements: Xcode, and `brew install xcodegen swiftlint actionlint gitleaks`.
+
+| Subcommand | What it does |
+|---|---|
+| `./run.sh lint` | SwiftLint in strict mode |
+| `./run.sh actionlint` | Lints the GitHub Actions workflows |
+| `./run.sh secrets` | Scans the repository and its history for secrets (gitleaks) |
+| `./run.sh prechecks` | `lint` + `actionlint` + `secrets`; run before every pull request |
+| `./run.sh generate` | Generates `Organaiser.xcodeproj` from `project.yml` |
+| `./run.sh test` | Runs the shared package tests on macOS |
+| `./run.sh test-ios` | Runs the shared package tests on an iOS Simulator (`IOS_SIMULATOR=<name or UDID>` to pick one) |
+| `./run.sh build-mac` | Builds the macOS app (Debug, unsigned) |
+| `./run.sh build-ios` | Builds the iOS app for the simulator (Debug, unsigned) |
+| `./run.sh build` | `build-mac` + `build-ios` |
+| `./run.sh run-mac` | Builds and launches the macOS app |
+| `./run.sh run-ios` | Builds and launches the iOS app in a simulator |
+
+Several subcommands can run in one call, e.g. `./run.sh prechecks test build`. CI (`.github/workflows/ci.yml`) runs the same subcommands: `lint`, `actionlint` and `secrets` on `ubuntu-latest`; `test`, `build-mac`, `build-ios` and `test-ios` on `macos-latest`.
