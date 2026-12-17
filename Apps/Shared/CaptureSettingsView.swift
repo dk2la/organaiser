@@ -1,0 +1,112 @@
+import OrganaiserCore
+import SwiftUI
+
+/// Capture settings: API keys, the LLM model and the STT provider. Used by the Mac Settings
+/// window and the iPhone Settings tab.
+struct CaptureSettingsView: View {
+    @Bindable var settings: CaptureSettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(CaptureSecret.allCases) { secret in
+                    APIKeyRow(settings: settings, secret: secret)
+                }
+            } header: {
+                Text("API keys")
+            } footer: {
+                Text("Stored in your Keychain and synced to your other devices through iCloud Keychain.")
+            }
+
+            Section("Language model") {
+                Picker("Model", selection: $settings.llmModelID) {
+                    ForEach(settings.availableModels) { model in
+                        Text(model.name).tag(model.id)
+                    }
+                }
+                if let warning = settings.freeModelWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+            }
+
+            Section("Speech to text") {
+                Picker("Provider", selection: $settings.sttProvider) {
+                    ForEach(STTProvider.allCases) { provider in
+                        Text(provider.title).tag(provider)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Settings")
+        .task { await settings.loadModels(from: OpenRouterModelCatalog()) }
+    }
+}
+
+/// One API key: a secure field until a key is saved, then only its masked form.
+private struct APIKeyRow: View {
+    let settings: CaptureSettingsModel
+    let secret: CaptureSecret
+
+    @State private var draft = ""
+    @State private var isEditing = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let masked = settings.maskedKey(for: secret), !isEditing {
+                LabeledContent(secret.title, value: masked)
+                HStack {
+                    Button("Replace") { isEditing = true }
+                    Button("Remove", role: .destructive) { perform { try settings.removeKey(for: secret) } }
+                }
+                .buttonStyle(.borderless)
+            } else {
+                SecureField(secret.title, text: $draft)
+                    .textContentType(.password)
+                    .onSubmit(save)
+                HStack {
+                    Button("Save", action: save)
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if isEditing {
+                        Button("Cancel") {
+                            draft = ""
+                            isEditing = false
+                        }
+                    }
+                }
+                .buttonStyle(.borderless)
+            }
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func save() {
+        perform {
+            try settings.saveKey(draft, for: secret)
+            draft = ""
+            isEditing = false
+        }
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        do {
+            try action()
+            errorMessage = nil
+        } catch {
+            errorMessage = "Could not update the key. \(error)"
+        }
+    }
+}
+
+extension CaptureSettingsModel {
+    /// The settings backed by the Keychain and this device's preferences.
+    static func live() -> CaptureSettingsModel {
+        CaptureSettingsModel(secrets: KeychainSecretStore(), preferences: UserDefaultsCapturePreferencesStore())
+    }
+}
