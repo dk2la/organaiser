@@ -9,16 +9,20 @@ public struct CreateProject: Command {
         """
     public static let argumentDescriptions = [
         "name": "The Project's name.",
-        "key": "The Project key: 2 to 10 letters A–Z, e.g. ORG. Must not be used by another Project."
+        "key": "The Project key: 2 to 10 letters A–Z, e.g. ORG. Must not be used by another Project.",
+        "starterTasks": "Titles of Tasks to create in the new Project right away, in order (ORG-1, ORG-2, …); omit for none."
     ]
 
     public var name: String
     /// The Project key: 2 to 10 letters A–Z, stored uppercase (`org` becomes `ORG`).
     public var key: String
+    /// Titles of Tasks created in the new Project, in order; nil for none.
+    public var starterTasks: [String]?
 
-    public init(name: String, key: String) {
+    public init(name: String, key: String, starterTasks: [String]? = nil) {
         self.name = name
         self.key = key
+        self.starterTasks = starterTasks
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Project {
@@ -26,8 +30,22 @@ public struct CreateProject: Command {
         let key = try Project.validKey(key)
         if let existing = context.state.project(withKey: key) { throw .projectKeyInUse(existing.key) }
 
+        let titles = (starterTasks ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        guard !titles.contains(where: \.isEmpty) else {
+            throw .validation(field: "starterTasks", message: "A Task needs a title.")
+        }
+        let backlog = context.state.backlog
+        if !titles.isEmpty, backlog == nil { throw .notFound("The Backlog Status") }
+
         let project = Project(id: context.newID(), name: name, key: key, createdAt: context.now)
         context.state.projects[project.id] = project
+        for title in titles {
+            guard let backlog else { break }
+            let task = Task(
+                id: context.newID(), key: context.state.nextTaskKey(prefix: key), title: title,
+                statusID: backlog.id, createdAt: context.now, projectID: project.id)
+            context.state.tasks[task.id] = task
+        }
         return project
     }
 }
