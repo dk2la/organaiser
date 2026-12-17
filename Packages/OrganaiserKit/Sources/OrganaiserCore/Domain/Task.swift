@@ -27,6 +27,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var plannedDate: Day?
     /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
     public var aliases: [TaskKey]?
+    /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
+    public var checklist: [ChecklistItem]?
 
     public init(
         id: UUID,
@@ -40,7 +42,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         priority: Priority? = nil,
         deadline: Day? = nil,
         plannedDate: Day? = nil,
-        aliases: [TaskKey]? = nil
+        aliases: [TaskKey]? = nil,
+        checklist: [ChecklistItem]? = nil
     ) {
         self.id = id
         self.key = key
@@ -54,6 +57,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.deadline = deadline
         self.plannedDate = plannedDate
         self.aliases = aliases
+        self.checklist = checklist
     }
 
     /// The current Task key followed by every alias.

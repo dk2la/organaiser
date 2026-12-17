@@ -25,6 +25,13 @@ final class TaskDetailModel {
     var hasPlannedDate = false
     var plannedDate = Date()
     var errorMessage: String?
+    /// The text of the Checklist item being added.
+    var newChecklistItemTitle = ""
+    /// The Task key of the Task a Checklist item was last promoted to, to confirm the promotion.
+    private(set) var lastPromotedTaskKey: String?
+
+    /// The Task's Checklist items as stored. Checklist changes are saved at once, not with Save.
+    var checklist: [ChecklistItem] { details?.task.checklistItems ?? [] }
 
     init(commands: CommandLayer, taskID: UUID) {
         self.commands = commands
@@ -100,7 +107,71 @@ final class TaskDetailModel {
         return aliases.map(\.description).joined(separator: ", ")
     }
 
-    /// After a partial save, picks up what was stored so a retry only sends what is still different.
+    // MARK: Checklist (each change is its own command, applied immediately)
+
+    func addChecklistItem() async {
+        let title = newChecklistItemTitle
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if await runChecklistCommand(AddChecklistItem(task: taskID.uuidString, title: title)) {
+            newChecklistItemTitle = ""
+        }
+    }
+
+    func setDone(_ item: ChecklistItem, _ isDone: Bool) async {
+        await runChecklistCommand(SetChecklistItemDone(task: taskID.uuidString, item: item.id, isDone: isDone))
+    }
+
+    func rename(_ item: ChecklistItem, to title: String) async {
+        guard title != item.title else { return }
+        await runChecklistCommand(EditChecklistItem(task: taskID.uuidString, item: item.id, title: title))
+    }
+
+    func move(_ item: ChecklistItem, to position: Int) async {
+        guard checklist.indices.contains(position), checklist.firstIndex(of: item) != position else { return }
+        await runChecklistCommand(MoveChecklistItem(task: taskID.uuidString, item: item.id, position: position))
+    }
+
+    /// Applies a drag in the list (`onMove` offsets) as one `move_checklist_item` command.
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) async {
+        guard let from = source.first else { return }
+        let position = destination > from ? destination - 1 : destination
+        await move(checklist[from], to: position)
+    }
+
+    func remove(_ item: ChecklistItem) async {
+        await runChecklistCommand(RemoveChecklistItem(task: taskID.uuidString, item: item.id))
+    }
+
+    func promote(_ item: ChecklistItem) async {
+        do {
+            let promoted = try await commands.execute(
+                PromoteChecklistItem(task: taskID.uuidString, item: item.id), as: .user
+            )
+            lastPromotedTaskKey = promoted.key.description
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await reloadKeepingEdits()
+    }
+
+    /// Runs a checklist command and picks up the stored Task. Returns true when it succeeded.
+    @discardableResult
+    private func runChecklistCommand<C: Command>(_ command: C) async -> Bool {
+        var succeeded = false
+        do {
+            _ = try await commands.execute(command, as: .user)
+            errorMessage = nil
+            succeeded = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await reloadKeepingEdits()
+        return succeeded
+    }
+
+    /// Picks up what was stored, keeping the user's unsaved edits to the other fields: after a partial
+    /// save a retry only sends what is still different, and checklist changes show at once.
     private func reloadKeepingEdits() async {
         if let details = try? await commands.execute(GetTask(task: taskID.uuidString), as: .user) {
             self.details = details

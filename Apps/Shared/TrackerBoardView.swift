@@ -194,8 +194,8 @@ private struct TaskSelection: Identifiable {
     let id: UUID
 }
 
-/// A Task on the board: its Task key, priority, title, Deadline (marked when overdue or due soon)
-/// and Planned date.
+/// A Task on the board: its Task key, priority, title, checklist progress, Deadline (marked when
+/// overdue or due soon) and Planned date.
 struct TaskCardView: View {
     let task: OrganaiserCore.Task
     let deadlineMark: DeadlineMark?
@@ -213,6 +213,12 @@ struct TaskCardView: View {
             }
             Text(task.title)
                 .multilineTextAlignment(.leading)
+            if let progress = task.checklistProgress {
+                Label(progress.description, systemImage: "checklist")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(progress.done == progress.total ? Color.green : .secondary)
+                    .accessibilityLabel("Checklist \(progress.done) of \(progress.total) done")
+            }
             if let deadline = task.deadline {
                 DeadlineLabel(deadline: deadline, mark: deadlineMark)
             }
