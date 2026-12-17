@@ -15,6 +15,7 @@ struct OrganaiserIOSApp: App {
 /// The iPhone screen: a tab bar with one tab per Area.
 struct IOSShell: View {
     let commands: CommandLayer
+    @State private var captureSettings = CaptureSettingsModel.live()
 
     var body: some View {
         TabView {
@@ -24,6 +25,10 @@ struct IOSShell: View {
                 }
                 .tabItem { Label(area.title, systemImage: area.systemImage) }
             }
+            NavigationStack {
+                CaptureSettingsView(settings: captureSettings)
+            }
+            .tabItem { Label("Settings", systemImage: "gearshape") }
         }
     }
 }

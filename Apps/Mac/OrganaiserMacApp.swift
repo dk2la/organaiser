@@ -4,10 +4,15 @@ import SwiftUI
 @main
 struct OrganaiserMacApp: App {
     private let commands = AppDependencies.makeCommandLayer()
+    @State private var captureSettings = CaptureSettingsModel.live()
 
     var body: some Scene {
         WindowGroup {
             MacShell(commands: commands)
+        }
+        Settings {
+            CaptureSettingsView(settings: captureSettings)
+                .frame(minWidth: 480, minHeight: 420)
         }
     }
 }
