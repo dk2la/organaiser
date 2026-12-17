@@ -8,7 +8,7 @@ import OrganaiserCore
 /// encoded with its `Codable` conformance and each top-level property becomes one field,
 /// so the data stays readable in CloudKit Console.
 ///
-/// To store a new property (e.g. `Task.deadline`), add one `Field` to its schema below; a test
+/// To store a new property (e.g. `Task.plannedDate`), add one `Field` to its schema below; a test
 /// fails while a property has no field. To store a new kind of record, add a `TrackerRecord.Kind`
 /// case to `schema(for:)` and to `encode`/`decode`. Production schema changes must be
 /// additive: never rename or remove a field, and new properties must be optional.
@@ -57,7 +57,8 @@ enum CloudKitRecordMapper {
         case .task:
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
-                .date("doneAt"), .string("projectID"), .json("aliases")
+                .date("doneAt"), .string("projectID"), .string("description"), .string("priority"),
+                .string("deadline"), .json("aliases")
             ])
         case .project:
             Schema(recordType: "Project", fields: [.string("id"), .string("name"), .string("key"), .date("createdAt")])
@@ -119,14 +120,14 @@ enum CloudKitRecordMapper {
     /// (written by a newer version of the app) are left as they are.
     static func write(_ record: TrackerRecord, into ckRecord: CKRecord) throws {
         let kind = record.id.kind
-        let schema = schema(for: kind)
+        let recordSchema = schema(for: kind)
         let object = try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
-        let declared = Set(schema.fields.map(\.name))
+        let declared = Set(recordSchema.fields.map(\.name))
         if let undeclared = object.keys.sorted().first(where: { !declared.contains($0) }) {
             throw MappingError.undeclaredField(kind: kind, field: undeclared)
         }
-        for field in schema.fields {
-            ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: schema.recordType)
+        for field in recordSchema.fields {
+            ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: recordSchema.recordType)
         }
     }
 
@@ -136,10 +137,10 @@ enum CloudKitRecordMapper {
         guard let kind = kinds.first(where: { schema(for: $0).recordType == ckRecord.recordType }) else {
             throw MappingError.unknownRecordType(ckRecord.recordType)
         }
-        let schema = schema(for: kind)
+        let recordSchema = schema(for: kind)
         var object: [String: Any] = [:]
-        for field in schema.fields {
-            object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: schema.recordType)
+        for field in recordSchema.fields {
+            object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: recordSchema.recordType)
         }
         return try decode(kind, from: JSONSerialization.data(withJSONObject: object))
     }
