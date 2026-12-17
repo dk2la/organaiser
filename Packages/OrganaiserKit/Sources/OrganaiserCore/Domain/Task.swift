@@ -14,10 +14,12 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var doneAt: Date?
     /// The Project the Task belongs to; nil for an untriaged Task (key prefix `T`).
     public var projectID: Project.ID?
+    /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
+    public var aliases: [TaskKey]?
 
     public init(
         id: UUID, key: TaskKey, title: String, statusID: Status.ID, createdAt: Date,
-        doneAt: Date? = nil, projectID: Project.ID? = nil
+        doneAt: Date? = nil, projectID: Project.ID? = nil, aliases: [TaskKey]? = nil
     ) {
         self.id = id
         self.key = key
@@ -26,5 +28,16 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.createdAt = createdAt
         self.doneAt = doneAt
         self.projectID = projectID
+        self.aliases = aliases
+    }
+
+    /// The current Task key followed by every alias.
+    public var allKeys: [TaskKey] { [key] + (aliases ?? []) }
+
+    /// Gives the Task `newKey` and keeps its current key as an alias.
+    mutating func rekey(to newKey: TaskKey) {
+        guard newKey != key else { return }
+        aliases = (aliases ?? []) + [key]
+        key = newKey
     }
 }

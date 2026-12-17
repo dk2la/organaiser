@@ -19,6 +19,8 @@ extension RecordChange {
         case (nil, let after?): after.readableName.map { "Created \($0)" }
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.key != after.key:
+            before.rekeyedSummary(to: after)
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -51,6 +53,16 @@ private extension Task {
         moved.statusID = other.statusID
         moved.doneAt = other.doneAt
         return statusID != other.statusID && moved == other
+    }
+}
+
+private extension Task {
+    /// `Moved Task ORG-3 “…” to Project WORK as WORK-1`, or `Changed the key of Task ORG-3 “…” to OGR-3`.
+    func rekeyedSummary(to other: Task) -> String {
+        let name = "Task \(key) “\(other.title)”"
+        if projectID == other.projectID { return "Changed the key of \(name) to \(other.key)" }
+        if other.projectID == nil { return "Moved \(name) out of its Project as \(other.key)" }
+        return "Moved \(name) to Project \(other.key.prefix) as \(other.key)"
     }
 }
 
