@@ -10,7 +10,9 @@ public struct CreateProject: Command, Hashable {
     public static let argumentDescriptions = [
         "name": "The Project's name.",
         "key": "The Project key: 2 to 10 letters A–Z, e.g. ORG. Must not be used by another Project.",
-        "starterTasks": "Titles of Tasks to create in the new Project right away, in order (ORG-1, ORG-2, …); omit for none."
+        "starterTasks": """
+            Titles of Tasks to create in the new Project right away, in order (ORG-1, ORG-2, …); omit for none.
+            """
     ]
 
     public var name: String

@@ -196,7 +196,8 @@ struct EventEditingTests {
     }
 
     @Test func withoutADefaultCalendarTheFirstWritableCalendarByTitleIsUsed() async throws {
-        let birthdays = CalendarInfo(id: "birthdays", title: "Birthdays", color: CalendarInfo.home.color, isWritable: false)
+        let birthdays = CalendarInfo(
+            id: "birthdays", title: "Birthdays", color: CalendarInfo.home.color, isWritable: false)
         let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.work, birthdays, .home]))
 
         let created = try await commands.execute(
