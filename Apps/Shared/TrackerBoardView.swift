@@ -2,14 +2,13 @@ import Foundation
 import OrganaiserCore
 import SwiftUI
 
-/// The Tracker board: a field to create a Task and one column per Status.
+/// The Tracker board: a field to create a Task and one column per Status,
+/// filtered by Project or by untriaged Tasks, with a way to the Projects.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
     @State private var isEditingStatuses = false
-    private let commands: CommandLayer
 
     init(commands: CommandLayer) {
-        self.commands = commands
         _model = State(initialValue: TrackerBoardModel(commands: commands))
     }
 
@@ -33,13 +32,33 @@ struct TrackerBoardView: View {
         .navigationTitle("Tracker")
         .toolbar {
             ToolbarItem {
+                Picker("Show", selection: $model.filter) {
+                    Text("All Tasks").tag(BoardFilter.allTasks)
+                    Text("Untriaged").tag(BoardFilter.untriaged)
+                    if !model.projects.isEmpty {
+                        Divider()
+                        ForEach(model.projects) { project in
+                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(key: project.key))
+                        }
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            ToolbarItem {
+                NavigationLink {
+                    ProjectListView(commands: model.commands)
+                } label: {
+                    Label("Projects", systemImage: "folder")
+                }
+            }
+            ToolbarItem {
                 Button("Edit Statuses", systemImage: "slider.horizontal.3") { isEditingStatuses = true }
             }
         }
         .sheet(isPresented: $isEditingStatuses) {
             _Concurrency.Task { await model.refresh() }
         } content: {
-            StatusEditorView(commands: commands)
+            StatusEditorView(commands: model.commands)
         }
         .task {
             await model.refresh()
@@ -50,7 +69,7 @@ struct TrackerBoardView: View {
     private var newTaskField: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                TextField("New Task", text: $model.newTaskTitle)
+                TextField(model.newTaskProjectKey.map { "New Task in \($0)" } ?? "New Task", text: $model.newTaskTitle)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { _Concurrency.Task { await model.createTask() } }
                     .onChange(of: model.newTaskTitle) { model.errorMessage = nil }
@@ -124,7 +143,7 @@ private struct StatusColumnView: View {
 }
 
 /// A Task on the board: its Task key and title.
-private struct TaskCardView: View {
+struct TaskCardView: View {
     let task: OrganaiserCore.Task
 
     var body: some View {

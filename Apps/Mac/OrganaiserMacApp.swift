@@ -1,12 +1,24 @@
 import OrganaiserCore
+import OrganaiserMCP
 import SwiftUI
 
 @main
 struct OrganaiserMacApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: MacAppDelegate
     @Environment(\.scenePhase) private var scenePhase
-    private let commands = AppDependencies.makeCommandLayer()
+    private let commands: CommandLayer
     @State private var captureSettings = CaptureSettingsModel.live()
+    @State private var agentAccess: AgentAccessModel
+
+    init() {
+        let commands = AppDependencies.makeCommandLayer()
+        self.commands = commands
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let agentAccess = AgentAccessModel(commands: commands, version: version)
+        _agentAccess = State(initialValue: agentAccess)
+        // The MCP server runs while the app runs, if the user left Agent access on.
+        _Concurrency.Task { await agentAccess.restore() }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -16,8 +28,13 @@ struct OrganaiserMacApp: App {
                 }
         }
         Settings {
-            CaptureSettingsView(settings: captureSettings)
-                .frame(minWidth: 480, minHeight: 420)
+            TabView {
+                CaptureSettingsView(settings: captureSettings)
+                    .tabItem { Label("Capture", systemImage: "mic") }
+                AgentAccessSettingsView(access: agentAccess)
+                    .tabItem { Label("Agent access", systemImage: "point.3.connected.trianglepath.dotted") }
+            }
+            .frame(minWidth: 520, minHeight: 440)
         }
     }
 }
@@ -43,7 +60,11 @@ struct MacShell: View {
             .navigationSplitViewColumnWidth(min: 160, ideal: 200)
         } detail: {
             if let selection {
-                AreaView(area: selection, commands: commands)
+                // A stack per Area, so screens such as Projects can open further screens.
+                NavigationStack {
+                    AreaView(area: selection, commands: commands)
+                }
+                .id(selection)
             }
         }
     }

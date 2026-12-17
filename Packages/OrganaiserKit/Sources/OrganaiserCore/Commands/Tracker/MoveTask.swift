@@ -4,6 +4,14 @@ import Foundation
 /// the completion time (`Task.doneAt`); moving out of it clears it.
 public struct MoveTask: Command {
     public static let name = "move_task"
+    public static let summary = """
+        Move a Task to another Status (a board column). Moving it into Done records when it was completed; \
+        moving it out of Done clears that. Get the Status ids from list_board.
+        """
+    public static let argumentDescriptions = [
+        "task": "The Task key (e.g. T-3) or the Task id.",
+        "statusID": "The id of the Status to move the Task to, as list_board returns it."
+    ]
 
     /// The Task key (e.g. "T-3") or the Task id.
     public var task: String
