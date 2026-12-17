@@ -32,7 +32,7 @@ enum CloudKitRecordMapper {
 
     // MARK: Schema
 
-    enum FieldKind { case string, int, date, json }
+    enum FieldKind { case string, int, bool, date, json }
 
     struct Field {
         let name: String
@@ -40,6 +40,8 @@ enum CloudKitRecordMapper {
 
         static func string(_ name: String) -> Field { Field(name: name, kind: .string) }
         static func int(_ name: String) -> Field { Field(name: name, kind: .int) }
+        /// A Bool, stored as a CloudKit Int64 (0 or 1).
+        static func bool(_ name: String) -> Field { Field(name: name, kind: .bool) }
         static func date(_ name: String) -> Field { Field(name: name, kind: .date) }
         /// A nested value (array or object), stored as a JSON string.
         static func json(_ name: String) -> Field { Field(name: name, kind: .json) }
@@ -58,14 +60,17 @@ enum CloudKitRecordMapper {
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
                 .date("doneAt"), .string("projectID"), .string("description"), .string("priority"),
-                .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist")
+                .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
+                .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject")
             ])
         case .project:
-            Schema(recordType: "Project", fields: [.string("id"), .string("name"), .string("key"), .date("createdAt")])
+            Schema(recordType: "Project", fields: [
+                .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt")
+            ])
         case .note:
             Schema(recordType: "Note", fields: [
                 .string("id"), .string("title"), .string("body"), .string("projectID"), .date("createdAt"),
-                .date("updatedAt")
+                .date("updatedAt"), .date("deletedAt"), .bool("deletedWithProject")
             ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
@@ -161,9 +166,10 @@ enum CloudKitRecordMapper {
         case .string:
             guard let string = value as? String else { throw invalid }
             return string as NSString
-        case .int:
+        case .int, .bool:
             guard let number = value as? NSNumber else { throw invalid }
-            return NSNumber(value: number.int64Value)
+            let int64 = field.kind == .bool ? Int64(number.boolValue ? 1 : 0) : number.int64Value
+            return NSNumber(value: int64)
         case .date:
             // JSONEncoder's default date strategy: seconds since the reference date.
             guard let number = value as? NSNumber else { throw invalid }
@@ -182,9 +188,9 @@ enum CloudKitRecordMapper {
         case .string:
             guard let string = value as? String else { throw invalid }
             return string
-        case .int:
+        case .int, .bool:
             guard let number = value as? NSNumber else { throw invalid }
-            return number
+            return field.kind == .bool ? number.int64Value != 0 : number
         case .date:
             guard let date = value as? Date else { throw invalid }
             return date.timeIntervalSinceReferenceDate

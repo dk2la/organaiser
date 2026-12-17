@@ -56,6 +56,15 @@ public actor EventKitCalendarStore: CalendarStore {
         storedEvent(ref).map(Self.event(from:))
     }
 
+    public func event(externalID: String) async throws -> Event? {
+        // Several items can share an external identifier (duplicates, or the occurrences of a series);
+        // take the earliest Event.
+        store.calendarItems(withExternalIdentifier: externalID)
+            .compactMap { $0 as? EKEvent }
+            .min { $0.startDate < $1.startDate }
+            .map(Self.event(from:))
+    }
+
     public func save(_ details: EventDetails, to ref: EventRef?, span: RecurrenceSpan) async throws -> Event {
         let event: EKEvent
         if let ref {
@@ -73,6 +82,7 @@ public actor EventKitCalendarStore: CalendarStore {
         event.startDate = details.start
         event.endDate = details.end
         event.notes = details.notes
+        event.url = details.url
         var span = span
         // Rules Organaiser cannot show (recurrence nil) are left alone unless the user sets a new rule.
         if details.recurrence != Self.recurrence(of: event) {
@@ -128,7 +138,9 @@ public actor EventKitCalendarStore: CalendarStore {
             isAllDay: event.isAllDay,
             notes: event.notes,
             isRecurring: isRecurring,
-            recurrence: recurrence(of: event)
+            recurrence: recurrence(of: event),
+            url: event.url,
+            externalID: event.calendarItemExternalIdentifier
         )
     }
 

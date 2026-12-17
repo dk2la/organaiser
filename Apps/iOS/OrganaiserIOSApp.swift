@@ -19,6 +19,7 @@ struct OrganaiserIOSApp: App {
     var body: some Scene {
         WindowGroup {
             IOSShell(commands: commands, notificationSettings: notificationSettings)
+                .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
                 }

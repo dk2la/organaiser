@@ -5,6 +5,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
     case notes
     case capture
     case activityLog
+    case trash
 
     public var id: String { rawValue }
 
@@ -16,6 +17,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
         case .notes: "Notes"
         case .capture: "Capture"
         case .activityLog: "Activity log"
+        case .trash: "Trash"
         }
     }
 
@@ -27,6 +29,7 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
         case .notes: "note.text"
         case .capture: "waveform"
         case .activityLog: "clock.arrow.circlepath"
+        case .trash: "trash"
         }
     }
 }
