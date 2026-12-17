@@ -1,5 +1,5 @@
 /// Sets or removes a Task's Planned date: the day the user intends to work on it.
-public struct SetTaskPlannedDate: Command {
+public struct SetTaskPlannedDate: Command, Hashable {
     public static let name = "set_task_planned_date"
     public static let summary = """
         Set the Planned date of a Task: the day the user intends to work on it, as YYYY-MM-DD. \

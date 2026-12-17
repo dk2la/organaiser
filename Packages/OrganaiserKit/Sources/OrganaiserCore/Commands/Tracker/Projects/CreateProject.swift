@@ -1,7 +1,7 @@
 import Foundation
 
 /// Creates a Project with a name and a unique Project key.
-public struct CreateProject: Command {
+public struct CreateProject: Command, Hashable {
     public static let name = "create_project"
     public static let summary = """
         Create a Project. Its Project key (2 to 10 letters A–Z, stored uppercase, unique among Projects) \

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Creates an Event in one of the user's writable calendars.
-public struct CreateEvent: Command {
+public struct CreateEvent: Command, Hashable {
     public static let name = "create_event"
     public static let summary = """
         Creates an Event in one of the user's calendars. Get calendar IDs from list_calendars; read-only \
