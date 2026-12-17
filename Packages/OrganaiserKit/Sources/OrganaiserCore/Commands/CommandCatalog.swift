@@ -5,6 +5,8 @@ public enum CommandCatalog {
         CreateTask.self,
         ListBoard.self,
         ListActivityLog.self,
-        UndoChange.self
+        UndoChange.self,
+        ListCalendars.self,
+        ListEvents.self
     ]
 }
