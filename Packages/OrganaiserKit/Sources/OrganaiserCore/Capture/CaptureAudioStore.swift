@@ -44,15 +44,15 @@ public struct FileCaptureAudioStore: CaptureAudioStore {
     }
 
     public func audio(for captureID: Capture.ID) async throws -> Data? {
-        let file = file(for: captureID)
-        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
-        return try Data(contentsOf: file)
+        let url = file(for: captureID)
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
+        return try Data(contentsOf: url)
     }
 
     public func deleteAudio(for captureID: Capture.ID) async throws {
-        let file = file(for: captureID)
-        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return }
-        try FileManager.default.removeItem(at: file)
+        let url = file(for: captureID)
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return }
+        try FileManager.default.removeItem(at: url)
     }
 
     private func file(for captureID: Capture.ID) -> URL {

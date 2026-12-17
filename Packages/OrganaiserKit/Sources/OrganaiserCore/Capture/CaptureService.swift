@@ -102,11 +102,11 @@ public actor CaptureService {
     /// Runs the failed or waiting step of a Capture again: transcribes its audio when it has no
     /// transcript yet, otherwise makes its Proposals again (pending ones are replaced; decided ones are kept).
     public func retry(_ captureID: Capture.ID) async throws(CaptureError) -> Capture {
-        let capture = try await capture(captureID)
-        if capture.status.needsTranscription {
-            return try await transcribeAndPropose(capture)
+        let found = try await capture(captureID)
+        if found.status.needsTranscription {
+            return try await transcribeAndPropose(found)
         }
-        return try await makeProposals(for: capture)
+        return try await makeProposals(for: found)
     }
 
     /// Runs the Proposal's command as the user and records the created item on the Capture.

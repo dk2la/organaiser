@@ -70,24 +70,24 @@ extension CaptureService {
             return try await failTranscription(queued, reason: "Nothing was heard in the recording.")
         }
 
-        var capture = try await capture(queued.id)
-        capture.transcript = heard.text
-        capture.status = .transcribed
+        var transcribed = try await capture(queued.id)
+        transcribed.transcript = heard.text
+        transcribed.status = .transcribed
         // The transcript is kept before the audio goes, so nothing is lost in between.
-        try await save(capture)
+        try await save(transcribed)
         do {
-            try await audio.deleteAudio(for: capture.id)
+            try await audio.deleteAudio(for: transcribed.id)
         } catch {
             throw .storageFailed(error.localizedDescription)
         }
-        return try await makeProposals(for: capture)
+        return try await makeProposals(for: transcribed)
     }
 
     /// Keeps the audio and records why transcription failed; throws `.transcriptionFailed`.
     private func failTranscription(_ queued: Capture, reason: String) async throws(CaptureError) -> Capture {
-        var capture = try await capture(queued.id)
-        capture.status = .transcriptionFailed(reason: reason)
-        try await save(capture)
+        var failed = try await capture(queued.id)
+        failed.status = .transcriptionFailed(reason: reason)
+        try await save(failed)
         throw .transcriptionFailed(reason)
     }
 
