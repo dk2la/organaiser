@@ -60,7 +60,8 @@ enum CloudKitRecordMapper {
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
                 .date("doneAt"), .string("projectID"), .string("description"), .string("priority"),
-                .string("deadline"), .string("plannedDate"), .json("aliases"), .date("deletedAt"), .bool("deletedWithProject")
+                .string("deadline"), .string("plannedDate"), .json("aliases"), .date("deletedAt"),
+                .bool("deletedWithProject")
             ])
         case .project:
             Schema(recordType: "Project", fields: [
@@ -165,12 +166,10 @@ enum CloudKitRecordMapper {
         case .string:
             guard let string = value as? String else { throw invalid }
             return string as NSString
-        case .int:
+        case .int, .bool:
             guard let number = value as? NSNumber else { throw invalid }
-            return NSNumber(value: number.int64Value)
-        case .bool:
-            guard let number = value as? NSNumber else { throw invalid }
-            return NSNumber(value: number.boolValue ? Int64(1) : Int64(0))
+            let int64 = field.kind == .bool ? Int64(number.boolValue ? 1 : 0) : number.int64Value
+            return NSNumber(value: int64)
         case .date:
             // JSONEncoder's default date strategy: seconds since the reference date.
             guard let number = value as? NSNumber else { throw invalid }
@@ -189,12 +188,9 @@ enum CloudKitRecordMapper {
         case .string:
             guard let string = value as? String else { throw invalid }
             return string
-        case .int:
+        case .int, .bool:
             guard let number = value as? NSNumber else { throw invalid }
-            return number
-        case .bool:
-            guard let number = value as? NSNumber else { throw invalid }
-            return number.int64Value != 0
+            return field.kind == .bool ? number.int64Value != 0 : number
         case .date:
             guard let date = value as? Date else { throw invalid }
             return date.timeIntervalSinceReferenceDate

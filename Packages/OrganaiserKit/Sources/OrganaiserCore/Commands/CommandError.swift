@@ -20,7 +20,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case cannotUndo(String)
     /// Backlog or Done (named by its current name and role) cannot be deleted: the board always has a start and an end.
     case protectedStatus(name: String, role: Status.Role)
-    /// The Task, Note or Project the command refers to is in Trash; carries how it is named, e.g. "Task T-1 “Buy milk”".
+    /// The Task, Note or Project the command refers to is in Trash; carries its name, e.g. "Task T-1 “Buy milk”".
     case inTrash(String)
 
     public var errorDescription: String? {

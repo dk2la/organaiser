@@ -94,6 +94,17 @@ final class TaskDetailModel {
         }
     }
 
+    /// Moves the Task to Trash. Returns whether it succeeded.
+    func delete() async -> Bool {
+        do {
+            _ = try await commands.execute(DeleteTask(task: taskID.uuidString), as: .user)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     /// The Task's earlier keys, e.g. "ORG-3, T-1"; nil when it never had another key.
     var aliasesText: String? {
         guard let aliases = details?.task.aliases, !aliases.isEmpty else { return nil }

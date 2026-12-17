@@ -54,6 +54,16 @@ struct TaskDetailView: View {
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
+                Section {
+                    Button("Delete Task", role: .destructive) {
+                        _Concurrency.Task {
+                            if await model.delete() { dismiss() }
+                        }
+                    }
+                    .disabled(model.details == nil)
+                } footer: {
+                    Text("Deleted Tasks go to Trash, where you can restore them.")
+                }
             }
             .formStyle(.grouped)
             .navigationTitle(model.details?.task.key.description ?? "Task")

@@ -16,6 +16,8 @@ struct AreaView: View {
             ActivityLogView(commands: commands)
         case .notes:
             NoteListView(commands: commands)
+        case .trash:
+            TrashView(commands: commands)
         }
     }
 }

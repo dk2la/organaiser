@@ -70,6 +70,17 @@ final class NoteListModel {
         await refresh()
     }
 
+    /// Moves a Note to Trash.
+    func delete(_ note: Note) async {
+        do {
+            _ = try await commands.execute(DeleteNote(note: note.id), as: .user)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await refresh()
+    }
+
     /// The Project a Note belongs to, for its row.
     func project(of note: Note) -> Project? {
         projects.first { $0.id == note.projectID }

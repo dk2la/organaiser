@@ -34,6 +34,12 @@ struct NoteListView: View {
                     NavigationLink(value: NoteRoute(id: note.id)) {
                         NoteRow(note: note, project: model.project(of: note))
                     }
+                    .contextMenu {
+                        Button("Delete", role: .destructive) { _Concurrency.Task { await model.delete(note) } }
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { _Concurrency.Task { await model.delete(note) } }
+                    }
                 }
             }
         }
