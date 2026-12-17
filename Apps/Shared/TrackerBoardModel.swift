@@ -32,6 +32,17 @@ final class TrackerBoardModel {
         }
     }
 
+    /// Moves a Task to another Status (drag and drop or the card's "Move to" menu).
+    func move(_ taskID: OrganaiserCore.Task.ID, to statusID: Status.ID) async {
+        do {
+            _ = try await commands.execute(MoveTask(task: taskID.uuidString, statusID: statusID), as: .user)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await refresh()
+    }
+
     func createTask() async {
         do {
             _ = try await commands.execute(CreateTask(title: newTaskTitle), as: .user)
