@@ -24,6 +24,11 @@ settings:
 packages:
   OrganaiserKit:
     path: Packages/OrganaiserKit
+  # The global Capture hotkey and its recorder in Settings (Mac only, #31). Carbon hot keys:
+  # no Accessibility permission needed.
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
 
 targets:
   OrganaiserMac:
@@ -48,6 +53,7 @@ targets:
       # The MCP server for Agents (ADR 0001) is Mac-only: keep it out of the iOS target.
       - package: OrganaiserKit
         product: OrganaiserMCP
+      - package: KeyboardShortcuts
     settings:
       base:
         PRODUCT_NAME: Organaiser

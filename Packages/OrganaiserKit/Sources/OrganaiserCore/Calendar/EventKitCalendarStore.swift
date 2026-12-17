@@ -43,6 +43,10 @@ public actor EventKitCalendarStore: CalendarStore {
         }
     }
 
+    public func defaultCalendarID() async throws -> String? {
+        store.defaultCalendarForNewEvents?.calendarIdentifier
+    }
+
     public func events(in interval: DateInterval) async throws -> [Event] {
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
         return store.events(matching: predicate).map(Self.event(from:))

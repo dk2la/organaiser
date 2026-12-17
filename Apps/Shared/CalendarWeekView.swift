@@ -5,6 +5,7 @@ import SwiftUI
 /// The Mac shows a grid of seven days by hour; the iPhone a list of the seven days.
 struct CalendarWeekView: View {
     @State private var model: CalendarWeekModel
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
 
     init(commands: CommandLayer, calendarStore: any CalendarStore = AppDependencies.calendarStore) {
         _model = State(initialValue: CalendarWeekModel(commands: commands, calendarStore: calendarStore))
@@ -33,6 +34,13 @@ struct CalendarWeekView: View {
         .navigationTitle("Calendar")
         .task { await model.refresh() }
         .task { await model.followChanges() }
+        .onAreaRequest(navigator) { navigator in
+            // Taken even while the editor is open, so the request does not linger.
+            guard navigator.take(.newEvent), model.editing == nil else { return }
+            if !model.canCreateEvents { await model.refresh() }
+            model.newEventOnShownDay()
+        }
+        .focusedSceneValue(\.calendarNavigation, model.editing == nil && model.pendingMove == nil ? navigation : nil)
         .eventEditor($model.editing, commands: model.commands, calendars: Array(model.calendarsByID.values)) {
             await model.refresh()
         }
@@ -42,6 +50,19 @@ struct CalendarWeekView: View {
         ) { move, span in
             _Concurrency.Task { await model.move(move.event, to: move.start, span: span) }
         }
+    }
+}
+
+extension CalendarWeekView {
+    /// The Go menu's Calendar items for this view.
+    private var navigation: CalendarNavigation {
+        let model = model
+        return CalendarNavigation(
+            unit: "Week",
+            showToday: { _Concurrency.Task { await model.showThisWeek() } },
+            showPrevious: { _Concurrency.Task { await model.showPreviousWeek() } },
+            showNext: { _Concurrency.Task { await model.showNextWeek() } }
+        )
     }
 }
 
@@ -58,19 +79,16 @@ private struct WeekNavigationBar: View {
             } label: {
                 Label("Previous Week", systemImage: "chevron.left")
             }
-            .keyboardShortcut(.leftArrow, modifiers: .command)
-            Button("Today") { _Concurrency.Task { await model.showThisWeek() } }
-                .keyboardShortcut("t", modifiers: .command)
+            .screenShortcutOutsideTheMac(.showPrevious)
+            Button(AppAction.showToday.title) { _Concurrency.Task { await model.showThisWeek() } }
+                .screenShortcutOutsideTheMac(.showToday)
             Button {
                 _Concurrency.Task { await model.showNextWeek() }
             } label: {
                 Label("Next Week", systemImage: "chevron.right")
             }
-            .keyboardShortcut(.rightArrow, modifiers: .command)
-            NewEventButton(isEnabled: model.canCreateEvents) {
-                let today = Date()
-                model.newEvent(on: model.week.interval.contains(today) ? today : model.week.start)
-            }
+            .screenShortcutOutsideTheMac(.showNext)
+            NewEventButton(isEnabled: model.canCreateEvents) { model.newEventOnShownDay() }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)

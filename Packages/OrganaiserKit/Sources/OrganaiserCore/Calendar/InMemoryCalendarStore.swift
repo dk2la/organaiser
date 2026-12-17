@@ -11,6 +11,7 @@ public actor InMemoryCalendarStore: CalendarStore {
     /// What `requestAccess` answers when access is not determined yet.
     private var answerToRequest: CalendarAuthorization
     private var storedCalendars: [CalendarInfo]
+    private let storedDefaultCalendarID: String?
     private var storedEvents: [Event]
     private var series: [Series] = []
     /// Days, weeks and months of recurring Events are counted in this calendar.
@@ -23,12 +24,14 @@ public actor InMemoryCalendarStore: CalendarStore {
         authorization: CalendarAuthorization = .granted,
         answerToRequest: CalendarAuthorization = .granted,
         calendars: [CalendarInfo] = [],
+        defaultCalendarID: String? = nil,
         events: [Event] = [],
         timeZone: TimeZone = .current
     ) {
         authorizationState = authorization
         self.answerToRequest = answerToRequest
         storedCalendars = calendars
+        storedDefaultCalendarID = defaultCalendarID
         storedEvents = events.filter { $0.recurrence == nil }
         series = events.filter { $0.recurrence != nil }.map(Series.init(event:))
         var calendar = Calendar(identifier: .gregorian)
@@ -151,17 +154,6 @@ public actor InMemoryCalendarStore: CalendarStore {
     public func add(_ event: Event) {
         insert(event)
         notifyObservers()
-    }
-
-    /// Changes the permission as if the user had changed it in the system settings, and signals a change.
-    public func setAuthorization(_ authorization: CalendarAuthorization) {
-        authorizationState = authorization
-        notifyObservers()
-    }
-
-    /// Makes the next call that can throw fail with `error`.
-    public func failNextCall(with error: any Error) {
-        nextError = error
     }
 
     // MARK: Private
@@ -307,6 +299,24 @@ public actor InMemoryCalendarStore: CalendarStore {
 }
 
 /// Errors of `InMemoryCalendarStore`, standing in for EventKit's.
+extension InMemoryCalendarStore {
+    /// Changes the permission as if the user had changed it in the system settings, and signals a change.
+    public func setAuthorization(_ authorization: CalendarAuthorization) {
+        authorizationState = authorization
+        notifyObservers()
+    }
+
+    /// Makes the next call that can throw fail with `error`.
+    public func failNextCall(with error: any Error) {
+        nextError = error
+    }
+
+    public func defaultCalendarID() async throws -> String? {
+        try throwIfFailing()
+        return authorizationState == .granted ? storedDefaultCalendarID : nil
+    }
+}
+
 public enum InMemoryCalendarError: Error, Hashable, Sendable, LocalizedError {
     case notAuthorized
     case calendarNotFound
