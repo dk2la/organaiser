@@ -1,9 +1,9 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Edits one Task: title, description, priority, Status and Deadline, saved with Save; and its
-/// Checklist items, whose changes are saved at once.
-/// Moving a Task to another Project comes with Task key aliases (#12).
+/// Edits one Task: title, description, Project, priority, Status, Deadline and Planned date, saved with
+/// Save; and its Checklist items, whose changes are saved at once.
+/// Moving it to another Project gives it a new Task key; the old one stays valid as an alias.
 struct TaskDetailView: View {
     @State private var model: TaskDetailModel
     @Environment(\.dismiss) private var dismiss
@@ -21,6 +21,17 @@ struct TaskDetailView: View {
                         .lineLimit(3...10)
                 }
                 Section {
+                    Picker("Project", selection: $model.projectID) {
+                        Text("None").tag(Project.ID?.none)
+                        ForEach(model.projects) { project in
+                            Text("\(project.name) (\(project.key))").tag(Optional(project.id))
+                        }
+                    }
+                    if let aliases = model.aliasesText {
+                        LabeledContent("Earlier keys", value: aliases)
+                    }
+                }
+                Section {
                     Picker("Status", selection: $model.statusID) {
                         ForEach(model.statuses) { status in
                             Text(status.name).tag(Optional(status.id))
@@ -35,6 +46,10 @@ struct TaskDetailView: View {
                     Toggle("Deadline", isOn: $model.hasDeadline)
                     if model.hasDeadline {
                         DatePicker("Deadline day", selection: $model.deadlineDate, displayedComponents: .date)
+                    }
+                    Toggle("Planned date", isOn: $model.hasPlannedDate)
+                    if model.hasPlannedDate {
+                        DatePicker("Planned day", selection: $model.plannedDate, displayedComponents: .date)
                     }
                 }
                 ChecklistSection(model: model)

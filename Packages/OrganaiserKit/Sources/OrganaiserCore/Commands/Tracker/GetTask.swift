@@ -1,8 +1,13 @@
 /// One Task with everything its detail view shows.
 public struct GetTask: Query {
     public static let name = "get_task"
-    public static let summary = "Get one Task by its Task key (e.g. T-3) or id, with its Status."
-    public static let argumentDescriptions = ["task": "The Task key (e.g. T-3) or the Task id."]
+    public static let summary = """
+        Get one Task by its Task key (e.g. T-3), any earlier key it had before it moved (an alias), \
+        or its id, with its Status. A key and its aliases return the same Task.
+        """
+    public static let argumentDescriptions = [
+        "task": "The Task key (e.g. T-3), an earlier key of the Task, or the Task id."
+    ]
 
     public var task: String
 

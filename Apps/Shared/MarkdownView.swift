@@ -92,9 +92,9 @@ enum MarkdownBlock: Equatable {
                 code?.append(line)
                 continue
             }
-            if let block = block(line: line, trimmed: trimmed) {
+            if let lineBlock = block(line: line, trimmed: trimmed) {
                 flushParagraph()
-                if let block { blocks.append(block) }
+                if let lineBlock { blocks.append(lineBlock) }
             } else {
                 paragraph.append(trimmed)
             }
