@@ -10,13 +10,18 @@ struct CloudKitRecordMapperTests {
 
     static let task = Task(
         id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
-        statusID: Status.defaults[4].id, createdAt: created, doneAt: created.addingTimeInterval(60))
+        statusID: Status.defaults[4].id, createdAt: created, doneAt: created.addingTimeInterval(60),
+        description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31))
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
         .status(Status(id: UUID(), name: "Review", position: 3, role: .done)),
         .status(Status(id: UUID(), name: "No role", position: 1)),
         .task(task),
+        .task(Task(
+            id: UUID(), key: TaskKey(prefix: "ORG", number: 41), title: "Ship", statusID: Status.defaults[1].id,
+            createdAt: created, projectID: UUID())),
+        .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
@@ -52,6 +57,9 @@ struct CloudKitRecordMapperTests {
         #expect(ckRecord["statusID"] as? String == Status.defaults[4].id.uuidString)
         #expect(ckRecord["createdAt"] as? Date == Self.created)
         #expect(ckRecord["doneAt"] as? Date == Self.created.addingTimeInterval(60))
+        #expect(ckRecord["description"] as? String == "Oat milk")
+        #expect(ckRecord["priority"] as? String == "high")
+        #expect(ckRecord["deadline"] as? String == "2026-12-31")
     }
 
     @Test func recordIDsMapBothWays() {

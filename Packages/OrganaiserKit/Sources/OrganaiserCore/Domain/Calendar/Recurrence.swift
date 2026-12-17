@@ -3,7 +3,7 @@ import Foundation
 /// How a recurring Event repeats, e.g. every day, every week on Monday and Thursday, or every month.
 /// The first occurrence is the Event's start; the others keep its time of day and duration.
 public struct Recurrence: Hashable, Codable, Sendable {
-    public enum Frequency: String, Hashable, Codable, Sendable, CaseIterable {
+    public enum Frequency: String, Hashable, Codable, Sendable, CaseIterable, ArgumentSchemaProviding {
         case daily
         case weekly
         /// On the day of the month of the first occurrence (months without that day are skipped).
@@ -36,7 +36,7 @@ public struct Recurrence: Hashable, Codable, Sendable {
 }
 
 /// A day of the week.
-public enum Weekday: String, Hashable, Codable, Sendable, CaseIterable {
+public enum Weekday: String, Hashable, Codable, Sendable, CaseIterable, ArgumentSchemaProviding {
     case monday, tuesday, wednesday, thursday, friday, saturday, sunday
 
     /// The weekday number Foundation's `Calendar` uses (1 = Sunday … 7 = Saturday).

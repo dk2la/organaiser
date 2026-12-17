@@ -115,4 +115,28 @@ struct RecurringEventTests {
         #expect(command.isAllDay == false)
         #expect(command.recurrence == Recurrence(frequency: .weekly, interval: 1, weekdays: [.monday]))
     }
+
+    @Test func theAgentSeesIsAllDayAndTheRecurrenceAsOptionalArguments() throws {
+        guard case .object(let properties) = try ArgumentSchema.arguments(of: CreateEvent.self) else {
+            Issue.record("create_event arguments must be an object")
+            return
+        }
+        #expect(Weekday.allCases.map(\.rawValue)
+            == ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"])
+        let byName = Dictionary(uniqueKeysWithValues: properties.map { ($0.name, $0) })
+
+        #expect(byName["isAllDay"]?.isRequired == false)
+        #expect(byName["recurrence"]?.isRequired == false)
+        #expect(byName["recurrence"]?.schema == .object([
+            ArgumentProperty(name: "frequency", schema: .oneOf(["daily", "weekly", "monthly", "yearly"]),
+                             isRequired: true, description: nil),
+            ArgumentProperty(name: "interval", schema: .integer, isRequired: false, description: nil),
+            ArgumentProperty(
+                name: "weekdays",
+                schema: .array(items: .oneOf(Weekday.allCases.map(\.rawValue))),
+                isRequired: false, description: nil
+            ),
+            ArgumentProperty(name: "end", schema: .string(format: "date-time"), isRequired: false, description: nil)
+        ]))
+    }
 }

@@ -3,6 +3,7 @@
 public enum TrackerRecord: Hashable, Codable, Sendable {
     case status(Status)
     case task(Task)
+    case project(Project)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
 
@@ -10,10 +11,18 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         switch self {
         case .status(let status): TrackerRecordID(kind: .status, name: status.id.uuidString)
         case .task(let task): TrackerRecordID(kind: .task, name: task.id.uuidString)
+        case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         }
     }
+}
+
+extension TrackerRecord {
+    var status: Status? { if case .status(let value) = self { value } else { nil } }
+    var task: Task? { if case .task(let value) = self { value } else { nil } }
+    var project: Project? { if case .project(let value) = self { value } else { nil } }
+    var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
 }
 
 /// Identifies a stored record: its kind plus a name unique within that kind
@@ -22,6 +31,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
     public enum Kind: String, Hashable, Codable, Sendable, CaseIterable {
         case status
         case task
+        case project
         case taskKeyCounter
         case activityEntry
     }

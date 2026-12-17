@@ -2,12 +2,17 @@ import Foundation
 import OrganaiserCore
 import SwiftUI
 
-/// The Tracker board: a field to create a Task and one column per Status.
+/// The Tracker board: a field to create a Task and one column per Status,
+/// filtered by Project or by untriaged Tasks, with a way to the Projects.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
+    /// The Task whose detail view is open.
+    @State private var openTask: TaskSelection?
+    private let commands: CommandLayer
 
     init(commands: CommandLayer) {
         _model = State(initialValue: TrackerBoardModel(commands: commands))
+        self.commands = commands
     }
 
     var body: some View {
@@ -15,12 +20,17 @@ struct TrackerBoardView: View {
             newTaskField
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(model.board?.columns ?? []) { column in
-                        StatusColumnView(
-                            column: column,
-                            statuses: model.board?.columns.map(\.status) ?? [],
-                            move: { taskID, statusID in _Concurrency.Task { await model.move(taskID, to: statusID) } }
-                        )
+                    if let board = model.board {
+                        ForEach(board.columns) { column in
+                            StatusColumnView(
+                                column: column,
+                                board: board,
+                                move: { taskID, statusID in
+                                    _Concurrency.Task { await model.move(taskID, to: statusID) }
+                                },
+                                open: { task in openTask = TaskSelection(id: task.id) }
+                            )
+                        }
                     }
                 }
                 .padding(.bottom)
@@ -28,6 +38,31 @@ struct TrackerBoardView: View {
         }
         .padding()
         .navigationTitle("Tracker")
+        .toolbar {
+            ToolbarItem {
+                Picker("Show", selection: $model.filter) {
+                    Text("All Tasks").tag(BoardFilter.allTasks)
+                    Text("Untriaged").tag(BoardFilter.untriaged)
+                    if !model.projects.isEmpty {
+                        Divider()
+                        ForEach(model.projects) { project in
+                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(key: project.key))
+                        }
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            ToolbarItem {
+                NavigationLink {
+                    ProjectListView(commands: model.commands)
+                } label: {
+                    Label("Projects", systemImage: "folder")
+                }
+            }
+        }
+        .sheet(item: $openTask) { selection in
+            TaskDetailView(commands: commands, taskID: selection.id)
+        }
         .task {
             await model.refresh()
             await model.followUpdates()
@@ -37,7 +72,7 @@ struct TrackerBoardView: View {
     private var newTaskField: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                TextField("New Task", text: $model.newTaskTitle)
+                TextField(model.newTaskProjectKey.map { "New Task in \($0)" } ?? "New Task", text: $model.newTaskTitle)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { _Concurrency.Task { await model.createTask() } }
                     .onChange(of: model.newTaskTitle) { model.errorMessage = nil }
@@ -56,11 +91,14 @@ struct TrackerBoardView: View {
 /// One board column: a Status and its Tasks. Tasks dropped on it move to its Status.
 private struct StatusColumnView: View {
     let column: BoardColumn
-    /// All Statuses in board order, for the cards' "Move to" menu.
-    let statuses: [Status]
+    let board: Board
     let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
+    let open: (OrganaiserCore.Task) -> Void
 
     @State private var isTargeted = false
+
+    /// All Statuses in board order, for the cards' "Move to" menu.
+    private var statuses: [Status] { board.columns.map(\.status) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -70,9 +108,13 @@ private struct StatusColumnView: View {
                 Text("\(column.tasks.count)").foregroundStyle(.secondary)
             }
             ForEach(column.tasks) { task in
-                TaskCardView(task: task)
+                TaskCardView(task: task, deadlineMark: board.deadlineMark(for: task))
+                    .onTapGesture { open(task) }
                     .draggable(task.id.uuidString)
-                    .contextMenu { moveMenu(for: task) }
+                    .contextMenu {
+                        Button("Open") { open(task) }
+                        moveMenu(for: task)
+                    }
             }
             if column.olderTaskCount > 0 {
                 Text(olderTasksNote)
@@ -110,19 +152,90 @@ private struct StatusColumnView: View {
     }
 }
 
-/// A Task on the board: its Task key and title.
-private struct TaskCardView: View {
+/// Identifies the Task whose detail view is open.
+private struct TaskSelection: Identifiable {
+    let id: UUID
+}
+
+/// A Task on the board: its Task key, priority, title and Deadline, marked when overdue or due soon.
+struct TaskCardView: View {
     let task: OrganaiserCore.Task
+    let deadlineMark: DeadlineMark?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(task.key.description)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
+            HStack {
+                Text(task.key.description)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let priority = task.priority {
+                    PriorityBadge(priority: priority)
+                }
+            }
             Text(task.title)
+                .multilineTextAlignment(.leading)
+            if let deadline = task.deadline {
+                DeadlineLabel(deadline: deadline, mark: deadlineMark)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
         .background(.background, in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if let deadlineMark {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(deadlineMark.color, lineWidth: 1.5)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// The priority of a Task as a small colored label.
+private struct PriorityBadge: View {
+    let priority: Priority
+
+    var body: some View {
+        Text(priority.name)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .foregroundStyle(color)
+            .background(color.opacity(0.15), in: Capsule())
+    }
+
+    private var color: Color {
+        switch priority {
+        case .low: .blue
+        case .medium: .orange
+        case .high: .red
+        }
+    }
+}
+
+/// The Deadline day; says "Overdue" or "Due soon" when it is marked.
+private struct DeadlineLabel: View {
+    let deadline: Day
+    let mark: DeadlineMark?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: mark == .overdue ? "exclamationmark.circle.fill" : "flag")
+            Text(deadline.start(in: .current), format: .dateTime.day().month(.abbreviated))
+            if let mark {
+                Text(mark == .overdue ? "Overdue" : "Due soon").fontWeight(.semibold)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(mark?.color ?? .secondary)
+    }
+}
+
+private extension DeadlineMark {
+    var color: Color {
+        switch self {
+        case .overdue: .red
+        case .dueSoon: .orange
+        }
     }
 }
