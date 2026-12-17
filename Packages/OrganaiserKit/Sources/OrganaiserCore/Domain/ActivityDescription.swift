@@ -2,7 +2,7 @@ extension ActivityEntry {
     /// A readable one-line description of the change, e.g. `Created Task T-1 “Buy milk”`.
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
-        let parts = changes.compactMap(\.summary)
+        let parts = changes.compactMap(\.summary) + eventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
         if parts.count > shown.count { text += " and \(parts.count - shown.count) more" }
@@ -21,6 +21,33 @@ extension RecordChange {
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
         }
+    }
+}
+
+extension EventChange {
+    /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the Event's title.
+    var summary: String? {
+        switch (before, after) {
+        case (nil, let after?): "Created \(after.readableName)"
+        case (let before?, let after?):
+            before.details.withTimes(of: after) == after.details
+                ? "Moved \(after.readableName)" : "Changed \(after.readableName)"
+        case (let before?, nil): "Removed \(before.readableName)"
+        case (nil, nil): nil
+        }
+    }
+}
+
+extension Event {
+    var readableName: String { "Event “\(title)”" }
+}
+
+private extension EventDetails {
+    func withTimes(of event: Event) -> EventDetails {
+        var result = self
+        result.start = event.start
+        result.end = event.end
+        return result
     }
 }
 

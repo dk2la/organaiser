@@ -21,7 +21,18 @@ struct CloudKitRecordMapperTests {
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
-            changes: [RecordChange(before: nil, after: .task(task))]))
+            changes: [RecordChange(before: nil, after: .task(task))])),
+        .activityEntry(ActivityEntry(
+            id: UUID(), time: created, actor: .user, commandName: "move_event",
+            arguments: #"{"start":"2026-12-15T07:00:00Z"}"#, changes: [],
+            eventChanges: [EventChange(
+                before: Event(ref: EventRef(eventID: "run", occurrenceDate: created), calendarID: "home",
+                              title: "Run", start: created, end: created.addingTimeInterval(3600), isRecurring: true),
+                after: Event(ref: EventRef(eventID: "run", occurrenceDate: created), calendarID: "home",
+                             title: "Run", start: created.addingTimeInterval(7200),
+                             end: created.addingTimeInterval(10800), notes: "Park", isRecurring: true),
+                span: .thisOccurrence
+            )]))
     ]
 
     @Test func everyKindOfRecordSurvivesTheRoundTrip() throws {
