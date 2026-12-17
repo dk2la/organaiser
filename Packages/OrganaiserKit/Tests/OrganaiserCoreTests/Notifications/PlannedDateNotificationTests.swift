@@ -15,13 +15,13 @@ struct PlannedDateNotificationTests {
         let notifier: PlannedDateNotifier
     }
 
-    func makeSetup(time: NotificationTime = .defaultMorning) -> Setup {
+    func makeSetup(time: NotificationTime = .defaultMorning, isEnabled: Bool = true) -> Setup {
         let clock = FixedWallClock(now: Self.now)
         let commands = CommandLayer(store: InMemoryTrackerStore(), clock: clock)
         let scheduler = InMemoryNotificationScheduler()
         let notifier = PlannedDateNotifier(
             commands: commands, scheduler: scheduler, clock: clock,
-            timeStore: InMemoryNotificationTimeStore(time))
+            timeStore: InMemoryNotificationTimeStore(time, isEnabled: isEnabled))
         return Setup(commands: commands, scheduler: scheduler, notifier: notifier)
     }
 
@@ -49,6 +49,30 @@ struct PlannedDateNotificationTests {
         #expect(notification.fireDate == moscowDate(day: 18, hour: 9))
         #expect(notification.title == "Planned for today")
         #expect(notification.body == "T-1 Write the report\nT-2 Call Anna")
+    }
+
+    @Test func aDeviceWithTheNotificationOffSchedulesNothingAndAsksForNoPermission() async throws {
+        let setup = makeSetup(isEnabled: false)
+        _ = try await setup.commands.execute(CreateTask(title: "Write the report"), as: .user)
+        try await setup.commands.execute(SetTaskPlannedDate(task: "T-1", plannedDate: today.adding(days: 1)), as: .user)
+
+        await setup.notifier.reschedule()
+
+        #expect(await setup.scheduler.pending.isEmpty)
+        #expect(await setup.scheduler.authorizationRequests == 0)
+    }
+
+    @Test func turningTheNotificationOnAndOffSchedulesAndRemovesIt() async throws {
+        let setup = makeSetup(isEnabled: false)
+        _ = try await setup.commands.execute(CreateTask(title: "Write the report"), as: .user)
+        try await setup.commands.execute(SetTaskPlannedDate(task: "T-1", plannedDate: today.adding(days: 1)), as: .user)
+
+        await setup.notifier.setEnabled(true)
+        #expect(await setup.notifier.isEnabled)
+        #expect(await setup.scheduler.pending.count == 1)
+
+        await setup.notifier.setEnabled(false)
+        #expect(await setup.scheduler.pending.isEmpty)
     }
 
     @Test func eachPlannedDayGetsItsOwnNotificationAndEmptyDaysNone() async throws {

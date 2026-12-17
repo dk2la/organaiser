@@ -76,13 +76,23 @@ enum AppDependencies {
         }
     }
 
+    /// Whether this device shows the morning notification until the user chooses: the iPhone does, the Mac
+    /// does not, so it does not come twice.
+    private static var showsMorningNotificationByDefault: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// Keeps the morning Planned-date notifications in step with the Tracker data. Call `run()` once at launch.
     static func makePlannedDateNotifier(commands: CommandLayer) -> PlannedDateNotifier {
         PlannedDateNotifier(
             commands: commands,
             scheduler: UserNotificationScheduler(),
             clock: SystemWallClock(),
-            timeStore: UserDefaultsNotificationTimeStore())
+            timeStore: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault))
     }
 
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.

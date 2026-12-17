@@ -1,24 +1,29 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Notification settings: when the morning Planned-date notification fires. Used by the Mac Settings
-/// window and the iPhone Settings tab.
+/// Notification settings: whether this device shows the morning Planned-date notification and when it
+/// fires. Used by the Mac Settings window and the iPhone Settings tab.
 struct NotificationSettingsView: View {
     let settings: NotificationSettingsModel
 
     var body: some View {
         Form {
             Section {
+                Toggle(
+                    "Morning notification on this device",
+                    isOn: Binding(get: { settings.isEnabled }, set: { settings.setEnabled($0) }))
                 DatePicker(
-                    "Morning notification",
+                    "Time",
                     selection: Binding(get: { settings.time }, set: { settings.setTime($0) }),
                     displayedComponents: .hourAndMinute)
+                    .disabled(!settings.isEnabled)
             } header: {
                 Text("Planned dates")
             } footer: {
                 Text("""
                     One notification on each day with planned Tasks, listing them. \
-                    No notification on days with nothing planned.
+                    No notification on days with nothing planned. \
+                    Each device has its own setting, so you can get it on only one of them.
                     """)
             }
         }
