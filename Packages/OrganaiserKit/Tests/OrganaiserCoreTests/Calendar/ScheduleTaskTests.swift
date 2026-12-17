@@ -124,3 +124,51 @@ struct ScheduleTaskRulesTests {
         #expect(try await commands.execute(ListActivityLog(), as: .user).count == 1)
     }
 }
+
+struct ScheduleTaskActivityTests {
+    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
+        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
+    }
+
+    private func scheduledTask() async throws -> (CommandLayer, ScheduledTask) {
+        let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home]))
+        _ = try await commands.execute(CreateTask(title: "Write the report"), as: .user)
+        let scheduled = try await commands.execute(
+            ScheduleTask(task: "T-1", calendarID: "home", start: day(1, hour: 10), end: day(1, hour: 11)),
+            as: .agent(name: "Claude")
+        )
+        return (commands, scheduled)
+    }
+
+    @Test func schedulingWritesOneEntryWithItsActor() async throws {
+        let (commands, _) = try await scheduledTask()
+
+        let entry = try await latestEntry(commands)
+        #expect(entry.commandName == "schedule_task")
+        #expect(entry.actor == .agent(name: "Claude"))
+        #expect(entry.summary == "Scheduled Task T-1 “Write the report”")
+    }
+
+    @Test func undoingASchedulingDeletesTheEventAndTheLink() async throws {
+        let (commands, _) = try await scheduledTask()
+
+        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+
+        #expect(try await commands.execute(ListEvents(start: day(0), end: day(7)), as: .user).isEmpty)
+        #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.eventLinks == nil)
+        #expect(try await latestEntry(commands).summary == "Undo: unscheduled Task T-1 “Write the report”")
+    }
+
+    @Test func aSchedulingWhoseEventMovedSinceCannotBeUndone() async throws {
+        let (commands, scheduled) = try await scheduledTask()
+        let scheduling = try await latestEntry(commands)
+        _ = try await commands.execute(MoveEvent(event: scheduled.event.ref, start: day(2, hour: 9)), as: .user)
+
+        let error = await #expect(throws: CommandError.self) {
+            try await commands.execute(UndoChange(entryID: scheduling.id), as: .user)
+        }
+
+        #expect(error == .cannotUndo("This change can no longer be undone: the Event was changed afterwards."))
+        #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task == scheduled.task)
+    }
+}
