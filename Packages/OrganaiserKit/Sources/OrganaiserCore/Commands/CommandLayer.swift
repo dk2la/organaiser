@@ -56,16 +56,19 @@ public actor CommandLayer {
             eventChanges: context.eventChanges
         )
         // Sync may have merged remote changes while the command awaited the calendar:
-        // apply this command's changes on top of them instead of replacing them.
-        var updated = state ?? context.state
-        for change in changes {
-            // A change always has a before or an after value.
-            guard let id = (change.after ?? change.before)?.id else { continue }
-            updated.setRecord(change.after, for: id)
+        // apply this command's changes on top of them instead of replacing them. If the data was
+        // dropped meanwhile (saving a sync repair failed), it stays dropped: the next command
+        // reloads it from the store, which holds both the remote changes and this command's.
+        if var updated = state {
+            for change in changes {
+                // A change always has a before or an after value.
+                guard let id = (change.after ?? change.before)?.id else { continue }
+                updated.setRecord(change.after, for: id)
+            }
+            updated.activityLog.append(entry)
+            // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
+            state = updated
         }
-        updated.activityLog.append(entry)
-        // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
-        state = updated
         do {
             try await store.apply(changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
         } catch {
