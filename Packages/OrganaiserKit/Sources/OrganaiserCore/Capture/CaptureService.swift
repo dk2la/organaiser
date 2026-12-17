@@ -279,13 +279,13 @@ public actor CaptureService {
     private func record(
         _ reading: CaptureTools.Reading, on captureID: Capture.ID
     ) async throws(CaptureError) -> Capture {
-        var capture = try await self.capture(captureID)
-        capture.proposals.removeAll { $0.state == .pending }
-        capture.proposals += reading.proposals
-        capture.rejectedCalls = reading.rejectedCalls
-        capture.status = .processed
-        try await save(capture)
-        return capture
+        var updated = try await capture(captureID)
+        updated.proposals.removeAll { $0.state == .pending }
+        updated.proposals += reading.proposals
+        updated.rejectedCalls = reading.rejectedCalls
+        updated.status = .processed
+        try await save(updated)
+        return updated
     }
 
     /// Keeps the Capture as failed and returns the error to throw.
