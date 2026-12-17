@@ -3,14 +3,22 @@ import Foundation
 /// The single entry point of the organizer (ADR 0002): takes a command and an Actor
 /// and returns the command's output or a `CommandError`.
 public actor CommandLayer {
-    private let store: any TrackerStore
+    let store: any TrackerStore
     private let clock: any WallClock
     /// The loaded Tracker data; `nil` until first use or after a failed save.
-    private var state: TrackerState?
+    var state: TrackerState?
+    /// Merges remote changes from the store into `state` (see CommandLayer+Sync.swift).
+    var remoteListener: _Concurrency.Task<Void, Never>?
+    /// Subscribers of `updates()`.
+    var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     public init(store: any TrackerStore, clock: any WallClock) {
         self.store = store
         self.clock = clock
+    }
+
+    deinit {
+        remoteListener?.cancel()
     }
 
     public func execute<C: Command>(_ command: C, as actor: Actor) async throws(CommandError) -> C.Output {
@@ -41,10 +49,14 @@ public actor CommandLayer {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
+        notifyUpdate()
         return output
     }
 
     private func loadedState() async throws(CommandError) -> TrackerState {
+        if let state { return state }
+        // Subscribe before loading so no remote change falls between the two.
+        await listenToRemoteChanges()
         if let state { return state }
         let records: [TrackerRecord]
         do {
@@ -54,12 +66,17 @@ public actor CommandLayer {
         }
         if let state { return state }  // Another command loaded it while this one waited.
         var loaded = TrackerState(records: records)
+        // Setup, not changes by an Actor, so neither has an Activity log entry:
+        // a new organizer starts with the default Statuses, and Task keys that met from two
+        // devices while this one was closed are repaired (CommandLayer+Sync.swift).
+        var setup = loaded.repairTaskKeys()
         if loaded.statuses.isEmpty {
-            // A new organizer starts with the default Statuses. This is setup, not a change by an Actor,
-            // so it has no Activity log entry.
             for status in Status.defaults { loaded.statuses[status.id] = status }
+            setup += Status.defaults.map { .status($0) }
+        }
+        if !setup.isEmpty {
             do {
-                try await store.apply(Status.defaults.map { .save(.status($0)) })
+                try await store.apply(setup.map { .save($0) })
             } catch {
                 throw .storageFailed(error.localizedDescription)
             }
