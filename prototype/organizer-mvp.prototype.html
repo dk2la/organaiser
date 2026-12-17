@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Organaiser — iteration 3 (MVP model)</title>
+<!--
+  PROTOTYPE: throwaway code, not for production.
+  Iteration 3 (issue #4, spec #3). Question: "Do the MVP flows hang together before app work starts?"
+  Brings iterations 1 and 2 in line with the MVP model:
+    - Calendar shows Events only (week and month, colored by calendar, recurring Events, Schedule link to a Task).
+    - Tracker board with Backlog -> To Do -> In Progress -> On Hold -> Done; Statuses can be added, renamed,
+      reordered and deleted (Backlog and Done cannot be deleted; deleting a Status moves its Tasks to Backlog).
+    - Task keys (ORG-12; T-41 without a Project; old keys stay as aliases), Checklist items, Deadlines, Planned dates.
+    - Notes in one flat list with an optional Project; Generate Tasks from a Note as Proposals.
+    - Capture: scripted transcripts, the "LLM" is a fake returning scripted Proposals (confirm, edit, discard, change type).
+    - Trash and the Activity log (every change with its Actor, undoable).
+  Everything is in memory; reloading resets it. Keys: 1-6 switch areas, Alt+Space starts a Capture, Esc closes.
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;background:radial-gradient(1400px 700px at 20% 0%,#e4e9f3,#c6ccd8);color:#1d1d1f;-webkit-font-smoothing:antialiased}
+#stage{display:flex;justify-content:center;padding:40px 28px 120px;width:max-content;margin:0 auto}
+.dev{position:relative}
+.label{position:absolute;top:-24px;left:4px;font-size:11px;color:#555;text-transform:uppercase;letter-spacing:.08em}
+button{font:inherit;cursor:pointer;color:inherit}
+button:disabled{cursor:not-allowed;opacity:.4}
+input,textarea,select{font:inherit;color:inherit}
+.muted{color:#86868b}
+.btn{border:1px solid #d2d2d7;background:#fff;border-radius:7px;padding:4px 10px;white-space:nowrap}
+.btn.primary{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.btn.danger{color:#d70015}
+.btn.sm{padding:2px 7px;font-size:11px}
+.seg{display:inline-flex;background:#ececf0;border-radius:7px;padding:2px}.seg span{padding:3px 12px;border-radius:5px;color:#555;cursor:pointer}.seg span.on{background:#fff;color:#000;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.pill{font-size:11px;padding:1px 7px;border-radius:10px;background:#f2f2f7;color:#555;white-space:nowrap}
+.pill.red{background:#ffe5e3;color:#d70015}.pill.orange{background:#fff1dc;color:#b25000}.pill.blue{background:#e5f0ff;color:#0060df}.pill.green{background:#e3f7e8;color:#1b7f35}.pill.purple{background:#f4eefe;color:#6b3fa0}
+.key{font:600 11px ui-monospace,Menlo,monospace;color:#6e6e73}
+.link{color:#0a84ff;cursor:pointer}
+.ml{margin-left:auto}
+
+/* Mac shell */
+.mac{width:1240px;height:760px;background:#fff;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.12);overflow:hidden;display:flex;position:relative}
+.nav{width:210px;background:rgba(240,240,245,.96);border-right:1px solid #e0e0e5;padding:14px 10px;display:flex;flex-direction:column;gap:2px;flex:none;overflow:auto}
+.lights{display:flex;gap:8px;margin:0 0 16px 6px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.capbtn{display:flex;align-items:center;gap:8px;background:#ff3b30;color:#fff;border:0;border-radius:9px;padding:8px 10px;margin-bottom:14px;font-weight:600}
+.capbtn span{margin-left:auto;font-weight:400;opacity:.75;font-size:11px}
+.nav .it{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;cursor:pointer}
+.nav .it .ic{width:20px;text-align:center;font-size:14px}
+.nav .it.on{background:#dcdce3;font-weight:600}
+.nav .it .n,.nav .subit .n{margin-left:auto;color:#86868b;font-size:12px;font-weight:400}
+.nav .subit{padding:4px 9px 4px 14px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.nav .subit.on{background:#e6e6ec;font-weight:600}
+.nav h6{margin:16px 9px 4px;font-size:11px;color:#86868b;font-weight:600}
+.nav .foot{margin-top:auto;padding:8px 9px 0;font-size:11px;color:#86868b}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.toolbar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid #e5e5ea;flex:none}
+.toolbar .t{font-size:17px;font-weight:700;margin-right:6px}
+.toolbar input[type=search]{border:1px solid #d2d2d7;border-radius:7px;padding:4px 8px;width:220px}
+.toolbar select{border:1px solid #d2d2d7;border-radius:7px;padding:3px 6px;background:#fff}
+.body{flex:1;display:flex;min-height:0}
+
+/* calendar */
+.calwrap{flex:1;display:flex;flex-direction:column;min-width:0}
+.calhead{display:grid;grid-template-columns:48px repeat(7,1fr);border-bottom:1px solid #e5e5ea}
+.calhead div{padding:6px 8px;font-size:12px;color:#86868b;display:flex;align-items:center;gap:4px}
+.calhead b{font-size:17px;color:#1d1d1f;font-weight:500}
+.calhead b.today{background:#ff3b30;color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:14px}
+.grid{flex:1;overflow:auto;display:grid;grid-template-columns:48px repeat(7,1fr);align-items:start}
+.hours div{height:36px;font-size:10px;color:#aeaeb2;text-align:right;padding-right:6px;transform:translateY(-6px)}
+.col{position:relative;border-left:1px solid #f0f0f2;background:repeating-linear-gradient(#fff 0 35px,#f0f0f2 35px 36px)}
+.col.todaycol{background:repeating-linear-gradient(#fafbff 0 35px,#eef0f5 35px 36px)}
+.col.over{background:#eaf2ff}
+.blk{position:absolute;left:3px;right:3px;border-radius:5px;padding:3px 6px;font-size:11px;overflow:hidden;cursor:pointer;line-height:1.25}
+.nowline{position:absolute;left:0;right:0;height:2px;background:#ff3b30;z-index:5;pointer-events:none}
+.mgrid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:24px repeat(6,1fr);min-height:0}
+.mgrid .h{font-size:11px;color:#86868b;padding:4px 8px;border-bottom:1px solid #e5e5ea}
+.mgrid .c{border-left:1px solid #f0f0f2;border-bottom:1px solid #f0f0f2;padding:4px 6px;overflow:hidden;font-size:11px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.mgrid .c .d{font-size:12px;margin-bottom:2px}.mgrid .c.out .d{color:#c7c7cc}
+.mgrid .c .d.today{background:#ff3b30;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px}
+.mev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:4px;align-items:center}
+.legend{display:flex;gap:10px;font-size:11px;color:#555;align-items:center}
+.denied{margin:80px auto;max-width:420px;text-align:center;line-height:1.5}
+
+/* tracker */
+.board{flex:1;display:flex;gap:12px;padding:14px;background:#f5f5f7;min-height:0;min-width:0;overflow:auto}
+.colb{background:#ebebef;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;width:205px;flex:none}
+.colb.over{background:#dde8fb}
+.colb h4{margin:2px 4px 4px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+.colb h4 small{font-weight:400;color:#86868b}
+.card{background:#fff;border-radius:8px;padding:8px 10px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;display:flex;flex-direction:column;gap:5px}
+.card.sel{outline:2px solid #0a84ff}
+.card .top{display:flex;gap:6px;align-items:center}
+.card .meta{display:flex;gap:4px;flex-wrap:wrap}
+.colb input{border:1px dashed #c7c7cc;border-radius:7px;padding:6px;background:#f8f8fa}
+.prio{font-size:11px;font-weight:700}
+.list{flex:1;overflow:auto;padding:0 16px}
+.list table{width:100%;border-collapse:collapse}
+.list th{position:sticky;top:0;background:#fff;text-align:left;font-weight:500;color:#86868b;font-size:11px;padding:8px 10px;border-bottom:1px solid #e5e5ea}
+.list td{padding:7px 10px;border-bottom:1px solid #f0f0f2;vertical-align:top}
+.list tr.row{cursor:pointer}.list tr.row:hover td{background:#f7f9ff}
+.detail{width:350px;border-left:1px solid #e5e5ea;display:flex;flex-direction:column;flex:none;background:#fff;overflow:auto}
+.detail .hd{padding:10px 14px;border-bottom:1px solid #eee;display:flex;gap:8px;align-items:center}
+.detail .ttl{border:0;outline:0;font-size:17px;font-weight:700;width:100%;padding:12px 14px 4px}
+.fld{display:grid;grid-template-columns:100px 1fr;align-items:center;padding:4px 14px;font-size:12px;gap:6px}
+.fld label{color:#86868b}
+.fld select,.fld input{border:1px solid #e5e5ea;background:#fff;border-radius:6px;padding:3px 4px;min-width:0}
+.fld .hint{grid-column:2;font-size:11px;color:#86868b}
+.detail textarea{margin:6px 14px;border:1px solid #ececf0;border-radius:8px;padding:8px;min-height:70px;resize:vertical;outline:0}
+.sec{padding:10px 14px 4px;font-size:11px;color:#86868b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center}
+.cli{display:flex;gap:6px;align-items:center;padding:2px 14px}
+.cli input[type=text]{flex:1;border:1px solid transparent;border-radius:5px;padding:2px 4px;min-width:0}.cli input[type=text]:hover{border-color:#e5e5ea}
+.cli.done input[type=text]{text-decoration:line-through;color:#aeaeb2}
+.cli button{border:0;background:none;padding:0 3px;color:#86868b}
+.addrow{padding:4px 14px}.addrow input{width:100%;border:1px dashed #d2d2d7;border-radius:6px;padding:4px 6px}
+.linkrow{padding:3px 14px;font-size:12px;display:flex;gap:6px;align-items:center}
+
+/* notes */
+.nlist{width:290px;border-right:1px solid #ececf0;display:flex;flex-direction:column;flex:none}
+.nlist .flt{padding:10px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #f0f0f2}
+.nlist .flt input,.nlist .flt select{border:1px solid #d2d2d7;border-radius:7px;padding:4px 6px;background:#fff}
+.nli{padding:10px 14px;border-bottom:1px solid #f0f0f2;cursor:pointer}.nli.on{background:#fbe9a8}
+.nli .s{color:#86868b;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ned{flex:1;display:flex;flex-direction:column;padding:14px 26px;min-width:0;background:#fffefa;gap:8px;overflow:auto}
+.ned input.nt{border:0;outline:0;font-size:22px;font-weight:700;background:none}
+.ned textarea{flex:1;min-height:240px;border:0;outline:0;resize:none;background:none;line-height:1.6;font:14px/1.6 ui-monospace,Menlo,monospace}
+.md{line-height:1.6;font-size:14px}.md h1{font-size:20px;margin:4px 0}.md h2{font-size:16px;margin:4px 0}.md ul{margin:4px 0;padding-left:20px}
+.src{background:#f4eefe;border-radius:8px;padding:8px 10px;font-size:12px;color:#6b3fa0}
+
+/* modal + capture overlay */
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding-top:60px}
+.sheet{width:520px;max-height:640px;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.1)}
+.sheet .hd{padding:14px 16px;border-bottom:1px solid #eee;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.sheet .ft{padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #eee}
+.sheet .fld{padding:6px 16px}
+.srow{display:flex;gap:6px;align-items:center;padding:5px 16px}
+.srow input{flex:1;border:1px solid #e5e5ea;border-radius:6px;padding:4px 6px}
+.spot{width:680px;max-height:640px;overflow:auto;background:rgba(250,250,252,.98);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.1)}
+.spot .top{display:flex;gap:12px;align-items:center;padding:14px 16px;font-size:15px;border-bottom:1px solid #e5e5ea}
+.transcript{padding:10px 16px;font-size:13px;color:#444;background:#f5f5f7;border-bottom:1px solid #e5e5ea;line-height:1.5}
+.wave{display:inline-flex;gap:2px;align-items:center;height:22px;flex:none}.wave i{width:3px;background:#ff3b30;border-radius:2px;animation:w .8s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.25s}.wave i:nth-child(4){animation-delay:.4s}.wave i:nth-child(5){animation-delay:.15s}
+@keyframes w{0%,100%{height:4px}50%{height:20px}}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid #d2d2d7;border-top-color:#af52de;animation:s .7s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+.pcards{display:flex;flex-direction:column;gap:8px;padding:12px}
+.pcard{background:#fff;border:1px solid #e5e5ea;border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:5px 10px}
+.pcard.confirmed,.pcard.edited{border-color:#34c759;background:#f3fbf5}.pcard.discarded{opacity:.45}
+.ptyp{display:flex;gap:4px;grid-column:1;align-items:center}.ptyp span{font-size:11px;padding:1px 8px;border-radius:10px;background:#f2f2f7;color:#666;cursor:pointer}.ptyp span.on{background:#1d1d1f;color:#fff}
+.ptitle{font-weight:600;font-size:14px;grid-column:1}
+.pmeta{grid-column:1;display:flex;gap:6px;align-items:center;color:#555;font-size:12px;flex-wrap:wrap}
+.pedit{grid-column:1 / span 2;display:grid;grid-template-columns:90px 1fr;gap:5px 8px;align-items:center;font-size:12px;padding-top:4px}
+.pedit label{color:#86868b}.pedit input,.pedit select,.pedit textarea{border:1px solid #d2d2d7;border-radius:6px;padding:3px 5px;background:#fff}
+.perr{grid-column:1 / span 2;color:#d70015;font-size:12px}
+.pact{grid-column:2;grid-row:1 / span 3;display:flex;flex-direction:column;gap:5px;justify-content:center;align-items:stretch;font-size:12px}
+.ra{display:flex;justify-content:flex-end;gap:8px;padding:0 12px 12px}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;background:#1d1d1f;color:#fff;border-radius:12px;padding:10px 14px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);width:max-content;max-width:80%;white-space:pre-line}
+
+/* prototype chrome (not part of the design) */
+#switcher{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;display:flex;align-items:center;gap:4px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:1000;font-size:12px;outline:2px dashed #ff2d55;outline-offset:4px}
+#switcher button{background:#2c2c2e;color:#fff;border:0;border-radius:999px;height:30px;padding:0 12px}
+#switcher button.on{background:#ff2d55}
+#switcher .tag{font-size:10px;color:#ff2d55;font-weight:700;letter-spacing:.08em;padding:0 10px}
+#statepanel{position:fixed;right:16px;bottom:74px;width:440px;max-height:62vh;overflow:auto;background:#111;color:#9effa0;font:11px/1.4 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px;z-index:999;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="switcher">
+  <span class="tag">PROTOTYPE · ITERATION 3</span>
+  <button data-act="agent" title="An Agent (Claude) makes a change through MCP; it shows up in the Activity log">Simulate Agent change</button>
+  <button data-act="offline" id="offlineBtn" title="Captures made offline are queued">Offline: no</button>
+  <button data-act="calperm" id="calpermBtn" title="Show the Calendar without calendar permission">Calendar access: granted</button>
+  <button data-act="morning" title="Preview the morning notification for Planned dates">Preview 09:00 notification</button>
+  <button data-act="reset">Reset</button>
+  <button data-act="showstate">{ } state</button>
+</div>
+<div id="statepanel" hidden></div>
+
+<script>
+/* ================= helpers ================= */
+const pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clone=x=>JSON.parse(JSON.stringify(x));
+const TODAY='2026-12-17';           // Thursday
+const NOW_H=11+20/60;               // 11:20
+const H0=6,H1=23,HPX=36;
+function ymd(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function parseD(s){const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
+function addDays(s,n){const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)}
+function diffDays(a,b){return Math.round((parseD(a)-parseD(b))/864e5)}
+const weekday=s=>(parseD(s).getDay()+6)%7;           // Monday = 0
+const mondayOf=s=>addDays(s,-weekday(s));
+const fmtDate=s=>parseD(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+function fmtDay(s){const n=diffDays(s,TODAY);return n===0?'Today':n===1?'Tomorrow':n===-1?'Yesterday':fmtDate(s)}
+const fmtH=h=>`${Math.floor(h)}:${pad(Math.round((h-Math.floor(h))*60))}`;
+const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+let uid=100; const nid=p=>p+(uid++);
+let clockMin=11*60+20;
+const clock=()=>{clockMin++;return `Today ${Math.floor(clockMin/60)}:${pad(clockMin%60)}`};
+
+const CALS={personal:{name:'Personal (iCloud)',color:'#0a84ff'},work:{name:'Work (Google)',color:'#ff9f0a'},family:{name:'Family (iCloud)',color:'#34c759'}};
+const PRIO={none:['','#aeaeb2','None'],low:['↓','#8e8e93','Low'],med:['=','#ff9f0a','Medium'],high:['↑','#ff3b30','High']};
+const ACTOR={user:'You',agent:'Claude (Agent)'};
+
+/* ================= data (stands in for the command layer + storage) ================= */
+function seed(){
+  const T=(o)=>Object.assign({id:nid('t'),aliases:[],desc:'',project:null,status:'s-backlog',prio:'none',deadline:null,planned:null,checklist:[],doneAt:null,noteId:null,captureId:null,eventIds:[],trashedAt:null,trashedWith:null},o);
+  const E=(o)=>Object.assign({id:nid('e'),repeat:'none',until:null,skip:[],notes:'',taskId:null,captureId:null},o);
+  const N=(o)=>Object.assign({id:nid('n'),project:null,captureId:null,trashedAt:null,trashedWith:null},o);
+  const s={
+    projects:[
+      {id:'p1',name:'Organaiser',key:'ORG',counter:14,color:'#af52de',trashedAt:null},
+      {id:'p2',name:'Client work',key:'WORK',counter:7,color:'#ff9f0a',trashedAt:null},
+      {id:'p3',name:'Home',key:'HOME',counter:3,color:'#34c759',trashedAt:null},
+    ],
+    tCounter:41,
+    statuses:[
+      {id:'s-backlog',name:'Backlog',role:'backlog'},
+      {id:'s-todo',name:'To Do',role:null},
+      {id:'s-doing',name:'In Progress',role:null},
+      {id:'s-hold',name:'On Hold',role:null},
+      {id:'s-done',name:'Done',role:'done'},
+    ],
+    tasks:[],events:[],notes:[],captures:[],activity:[],
+  };
+  s.notes.push(N({id:'n1',title:'MVP feature ideas',project:'p1',body:'# MVP feature ideas\n\n- Proposal review sheet with a type switch\n- Morning notification for Planned dates\n- Widget that shows today\'s plan\n\nKeep the board simple: one global set of Statuses.'}));
+  s.notes.push(N({id:'n2',title:'Client call notes',project:'p2',body:'## Call on Dec 15\n\nThey want the Q1 plan before the holidays.\n\n- Send the November invoice\n- Share the Q1 plan outline'}));
+  s.notes.push(N({id:'n3',title:'Gift ideas',body:'- A book about gardening\n- Concert tickets'}));
+  s.captures.push({id:'c1',time:'Yesterday 18:40',status:'processed',transcript:'Call the bank about the mortgage. Plan it for tomorrow.',created:['T-41'],pending:null});
+  s.tasks.push(
+    T({id:'t1',key:'ORG-12',title:'Design the Proposal review sheet',project:'p1',status:'s-todo',prio:'high',deadline:'2026-12-18',planned:TODAY,eventIds:['e6'],
+       checklist:[{id:'k1',text:'Layout of a Proposal',done:true},{id:'k2',text:'Type switch',done:false},{id:'k3',text:'Inline editing',done:false}],desc:'Each Proposal can be confirmed, edited or discarded.'}),
+    T({id:'t2',key:'ORG-13',title:'Write the MCP tool schema for Tasks',project:'p1',status:'s-todo',prio:'med',deadline:'2026-12-23',planned:'2026-12-18'}),
+    T({id:'t3',key:'ORG-14',title:'Pick the default STT provider',project:'p1',status:'s-hold',prio:'low',desc:'Waiting for the Russian quality comparison.'}),
+    T({id:'t12',key:'ORG-11',title:'Morning notification for Planned dates',project:'p1',status:'s-backlog',noteId:'n1'}),
+    T({id:'t13',key:'ORG-9',aliases:['T-38'],title:'Sketch the app icon',project:'p1',status:'s-backlog',desc:'Was T-38 before it moved into Organaiser; T-38 still finds it.'}),
+    T({id:'t4',key:'WORK-5',title:'Send the November invoice',project:'p2',status:'s-todo',prio:'high',deadline:'2026-12-16',planned:TODAY,noteId:'n2'}),
+    T({id:'t5',key:'WORK-6',title:'Prepare the Q1 plan for the client',project:'p2',status:'s-backlog',deadline:'2026-12-22'}),
+    T({id:'t6',key:'WORK-7',title:'Review contract changes',project:'p2',status:'s-done',doneAt:'2026-12-15'}),
+    T({id:'t7',key:'T-40',title:'Buy a birthday gift for Mom',status:'s-backlog',deadline:'2026-12-19',prio:'med'}),
+    T({id:'t11',key:'T-41',title:'Call the bank about the mortgage',status:'s-todo',planned:TODAY,captureId:'c1'}),
+    T({id:'t10',key:'HOME-2',title:'Book a plumber',project:'p3',status:'s-done',doneAt:'2026-12-14'}),
+    T({id:'t9',key:'HOME-3',title:'Fix the kitchen tap',project:'p3',status:'s-done',doneAt:'2026-12-03',desc:'Done more than 7 days ago: not on the board, but search finds it.'}),
+  );
+  s.events.push(
+    E({id:'e1',title:'Run',day:'2026-12-01',start:7,end:7.75,cal:'personal',repeat:'daily'}),
+    E({id:'e2',title:'Team standup',day:'2026-12-07',start:10,end:10.25,cal:'work',repeat:'weekly'}),
+    E({id:'e3',title:'Call with Anna',day:'2026-12-17',start:14,end:15,cal:'work',notes:'Invoice and Q1 plan'}),
+    E({id:'e4',title:'Dentist',day:'2026-12-15',start:16,end:17,cal:'personal'}),
+    E({id:'e5',title:'Family dinner',day:'2026-12-19',start:19,end:21,cal:'family'}),
+    E({id:'e6',title:'Work on ORG-12: Design the Proposal review sheet',day:'2026-12-16',start:13,end:15,cal:'personal',taskId:'t1'}),
+    E({id:'e7',title:'Flight to Berlin',day:'2026-12-23',start:8,end:10.5,cal:'personal'}),
+    E({id:'e8',title:'Client workshop',day:'2026-12-18',start:11,end:13,cal:'work'}),
+  );
+  return s;
+}
+let state=seed();
+const ui={area:'tracker',filter:'all',q:'',taskId:null,calMode:'week',weekStart:mondayOf(TODAY),month:TODAY.slice(0,8)+'01',
+  noteId:'n1',nq:'',nfilter:'all',nmode:'preview',actFilter:'all',modal:null,toast:null,offline:false,calDenied:false,showState:false};
+let capture=null; // {phase, transcript, typed, proposals, captureId, noteId, sample}
+let agentStep=0;
+
+const proj=id=>state.projects.find(p=>p.id===id);
+const task=id=>state.tasks.find(t=>t.id===id);
+const note=id=>state.notes.find(n=>n.id===id);
+const ev=id=>state.events.find(e=>e.id===id);
+const status=id=>state.statuses.find(s=>s.id===id);
+const backlog=()=>state.statuses.find(s=>s.role==='backlog');
+const doneStatus=()=>state.statuses.find(s=>s.role==='done');
+const liveProjects=()=>state.projects.filter(p=>!p.trashedAt);
+const liveTasks=()=>state.tasks.filter(t=>!t.trashedAt);
+const liveNotes=()=>state.notes.filter(n=>!n.trashedAt);
+const isDone=t=>status(t.status)?.role==='done';
+const byKey=k=>{k=k.trim().toUpperCase();return liveTasks().find(t=>t.key===k||t.aliases.includes(k))};
+
+/* ================= Activity log: every mutation records its Actor and undo data ================= */
+const COLLS=['projects','statuses','tasks','events','notes','captures'];
+function snap(){const o={};COLLS.forEach(c=>o[c]=clone(state[c]));return o}
+function mutate(actor,text,fn){
+  const before=snap(); const r=fn(); if(r===false)return false;
+  const changes=[];
+  COLLS.forEach(c=>{
+    const bm=new Map(before[c].map(x=>[x.id,x])), am=new Map(state[c].map(x=>[x.id,x]));
+    new Set([...bm.keys(),...am.keys()]).forEach(id=>{
+      const b=bm.get(id)??null,a=am.get(id)??null;
+      if(JSON.stringify(b)!==JSON.stringify(a))changes.push({coll:c,id,before:b});
+    });
+  });
+  const orderBefore=before.statuses.map(s=>s.id);
+  if(changes.length||orderBefore.join()!==state.statuses.map(s=>s.id).join())
+    state.activity.unshift({id:nid('a'),time:clock(),actor,text,changes,orderBefore,undone:false});
+  return r;
+}
+function undo(id){
+  const e=state.activity.find(a=>a.id===id); if(!e||e.undone)return;
+  mutate('user',`Undid: ${e.text}`,()=>{
+    e.changes.forEach(ch=>{
+      if(ch.coll==='captures')return; // the Capture record itself is not rolled back
+      const arr=state[ch.coll]; const i=arr.findIndex(x=>x.id===ch.id);
+      if(ch.before===null){if(i>=0)arr.splice(i,1)}
+      else{const v=clone(ch.before); if(ch.coll==='projects'&&i>=0)v.counter=Math.max(v.counter,arr[i].counter); // Task key numbers are never reused
+        if(i>=0)arr[i]=v; else arr.push(v)}
+    });
+    const ord=e.orderBefore, ix=x=>{const i=ord.indexOf(x.id);return i<0?999:i};
+    state.statuses.sort((a,b)=>ix(a)-ix(b));
+  });
+  e.undone=true;
+  if(ui.taskId&&!task(ui.taskId))ui.taskId=null;
+}
+
+/* ================= commands ================= */
+function nextKey(projectId){
+  if(projectId){const p=proj(projectId);p.counter++;return `${p.key}-${p.counter}`}
+  state.tCounter++;return `T-${state.tCounter}`;
+}
+function createTask(f){ // new Tasks land in Backlog unless told otherwise
+  const t={id:nid('t'),key:nextKey(f.project||null),aliases:[],title:f.title,desc:f.desc||'',project:f.project||null,status:f.status||backlog().id,
+    prio:f.prio||'none',deadline:f.deadline||null,planned:f.planned||null,checklist:[],doneAt:null,noteId:f.noteId||null,captureId:f.captureId||null,eventIds:[],trashedAt:null,trashedWith:null};
+  state.tasks.push(t);return t;
+}
+function setTaskStatus(t,sid){
+  t.status=sid;
+  t.doneAt=status(sid).role==='done'?(t.doneAt||TODAY):null;
+}
+function moveTaskToProject(t,pid){ // new Task key; every old key stays as an alias
+  pid=pid||null; if(t.project===pid)return;
+  t.aliases.push(t.key); t.project=pid; t.key=nextKey(pid);
+}
+const KEY_RE=/^[A-Z]{2,6}$/;
+function keyProblem(key,exceptId){
+  if(!KEY_RE.test(key))return 'A Project key is 2–6 uppercase letters.';
+  if(key==='T')return 'T is reserved for Tasks without a Project.';
+  if(state.projects.some(p=>p.id!==exceptId&&p.key.toUpperCase()===key.toUpperCase()))return `The Project key ${key} is already used.`;
+  return null;
+}
+function createProject(name,key,color){
+  const p={id:nid('p'),name,key,counter:0,color:color||'#5e5ce6',trashedAt:null};state.projects.push(p);return p;
+}
+function changeProjectKey(p,key){
+  p.key=key;
+  state.tasks.filter(t=>t.project===p.id).forEach(t=>{const num=t.key.split('-').pop();t.aliases.push(t.key);t.key=`${key}-${num}`});
+}
+function trashTask(t){t.trashedAt=TODAY}
+function trashNote(n){n.trashedAt=TODAY}
+function trashProject(p){
+  p.trashedAt=TODAY;
+  state.tasks.filter(t=>t.project===p.id&&!t.trashedAt).forEach(t=>{t.trashedAt=TODAY;t.trashedWith=p.id});
+  state.notes.filter(n=>n.project===p.id&&!n.trashedAt).forEach(n=>{n.trashedAt=TODAY;n.trashedWith=p.id});
+}
+function restore(coll,id){
+  const x=state[coll].find(y=>y.id===id); x.trashedAt=null; x.trashedWith=null;
+  if(coll==='projects')['tasks','notes'].forEach(c=>state[c].filter(y=>y.trashedWith===id).forEach(y=>{y.trashedAt=null;y.trashedWith=null}));
+  if(coll!=='projects'&&x.project&&(!proj(x.project)||proj(x.project).trashedAt))x.project=null;
+}
+function purge(coll,id){
+  state[coll]=state[coll].filter(y=>y.id!==id);
+  if(coll==='projects')['tasks','notes'].forEach(c=>state[c]=state[c].filter(y=>y.trashedWith!==id));
+}
+function freeSlot(day){
+  for(let h=9;h<18;h++)if(!occurrences(day).some(e=>e.start<h+1&&e.end>h))return h;
+  return 18;
+}
+function scheduleTask(t){ // creates an Event linked to the Task; afterwards the two are independent
+  const day=t.planned&&t.planned>=TODAY?t.planned:addDays(TODAY,1); const h=freeSlot(day);
+  const e={id:nid('e'),title:`Work on ${t.key}: ${t.title}`,day,start:h,end:h+1,cal:'personal',repeat:'none',until:null,skip:[],notes:`Organaiser Task ${t.key}`,taskId:t.id,captureId:null};
+  state.events.push(e); t.eventIds.push(e.id); return e;
+}
+
+/* ================= recurring Events ================= */
+function occurrences(day){
+  return state.events.filter(e=>{
+    if(e.repeat==='none')return e.day===day;
+    if(day<e.day||(e.until&&day>e.until)||e.skip.includes(day))return false;
+    return e.repeat==='daily'||weekday(day)===weekday(e.day);
+  }).sort((a,b)=>a.start-b.start);
+}
+function saveEvent(m){ // m: modal state
+  const f=m.f;
+  if(!m.id){const e={id:nid('e'),title:f.title||'New Event',day:f.day,start:+f.start,end:+f.start+(+f.dur),cal:f.cal,repeat:f.repeat,until:null,skip:[],notes:f.notes,taskId:null,captureId:null};state.events.push(e);return}
+  const e=ev(m.id); const upd={title:f.title,day:f.day,start:+f.start,end:+f.start+(+f.dur),cal:f.cal,notes:f.notes};
+  if(e.repeat==='none'){Object.assign(e,upd,{repeat:f.repeat});return}
+  if(m.span==='this'){ // detach this occurrence
+    e.skip.push(m.occ);
+    state.events.push({...clone(e),...upd,id:nid('e'),repeat:'none',until:null,skip:[]});
+  }else{ // this and future Events
+    if(m.occ<=e.day){Object.assign(e,upd,{repeat:f.repeat,day:f.day});return}
+    const rest={...clone(e),...upd,id:nid('e'),repeat:f.repeat,skip:e.skip.filter(d=>d>m.occ)};
+    e.until=addDays(m.occ,-1); state.events.push(rest);
+  }
+}
+function deleteEvent(m){
+  const e=ev(m.id);
+  if(e.repeat!=='none'&&m.span==='this'){e.skip.push(m.occ);return}
+  if(e.repeat!=='none'&&m.occ>e.day){e.until=addDays(m.occ,-1);return}
+  state.events=state.events.filter(x=>x.id!==e.id);
+  state.tasks.forEach(t=>t.eventIds=t.eventIds.filter(id=>id!==e.id));
+}
+
+/* ================= Capture (scripted fake STT + fake LLM tool calls) ================= */
+const SAMPLES=[
+  {text:'Call with Anna tomorrow at ten about the invoice. I need to send the Q4 report to the client by Friday. Oh, and an idea for the app: the widget could show today\'s plan.',
+   proposals:[
+     {type:'event',f:{title:'Call with Anna about the invoice',day:'2026-12-18',start:10,cal:'work'}},
+     {type:'task',f:{title:'Send the Q4 report to the client',project:'p2',deadline:'2026-12-18',planned:null}},
+     {type:'note',f:{title:'Widget idea',project:'p1',body:'The widget could show today\'s plan.'}},
+   ]},
+  {text:'New project Garden: buy seeds and fix the fence. And I want to renew my passport on Monday. Dentist on Tuesday at four pm.',
+   proposals:[
+     {type:'project',f:{title:'Garden',key:'GARDEN',starter:'Buy seeds, Fix the fence'}},
+     {type:'task',f:{title:'Renew my passport',project:null,deadline:null,planned:'2026-12-21'}},
+     {type:'event',f:{title:'Dentist',day:'2026-12-22',start:16,cal:'personal'}},
+   ]},
+  {text:'Write the release notes for the prototype by next Wednesday, plan it for Monday. Lunch with Max on Saturday at one.',
+   proposals:[
+     {type:'task',f:{title:'Write the release notes for the prototype',project:'p1',deadline:'2026-12-23',planned:'2026-12-21'}},
+     {type:'event',f:{title:'Lunch with Max',day:'2026-12-19',start:13,cal:'personal'}},
+   ]},
+];
+let sampleIdx=0,timer=null;
+function mkProposals(list){return list.map(p=>({id:nid('pr'),type:p.type,f:{...p.f},st:'pending',editing:false,err:null}))}
+function startCapture(){
+  if(capture)return;
+  const s=SAMPLES[sampleIdx++%SAMPLES.length];
+  capture={phase:'listening',sample:s,typed:'',proposals:[],captureId:null,noteId:null};
+  const words=s.text.split(' ');let i=0;
+  timer=setInterval(()=>{if(!capture||capture.phase!=='listening'){clearInterval(timer);return}
+    if(i<words.length){capture.typed=words.slice(0,++i).join(' ');render()}else clearInterval(timer)},110);
+  render();
+}
+function stopCapture(){
+  clearInterval(timer);
+  const s=capture.sample;
+  const c={id:nid('c'),time:clock(),status:ui.offline?'queued':'transcribed',transcript:ui.offline?'':s.text,created:[],pending:mkProposals(s.proposals),queuedAudio:ui.offline?s.text:null};
+  state.captures.unshift(c);
+  if(ui.offline){capture=null;toast('No network: the Capture is queued on this device and will be processed when you are back online.');return}
+  capture.phase='processing';capture.captureId=c.id;render();
+  setTimeout(()=>{if(!capture)return;c.status='processed';capture.phase='review';capture.proposals=c.pending;render()},900);
+}
+function openReview(cid){
+  const c=state.captures.find(x=>x.id===cid); c.status='processed';
+  capture={phase:'review',sample:{text:c.transcript},typed:c.transcript,proposals:c.pending,captureId:c.id,noteId:null};
+}
+function generateFromNote(n){
+  const lines=n.body.split('\n').map(l=>l.match(/^\s*[-*]\s+(?:\[ \]\s+)?(.+)$/)).filter(Boolean).map(m=>m[1].trim());
+  if(!lines.length){toast('This Note has no list lines to turn into Tasks.');return}
+  capture={phase:'review',sample:{text:''},typed:'',captureId:null,noteId:n.id,
+    proposals:mkProposals(lines.map(l=>({type:'task',f:{title:l,project:n.project&&!proj(n.project)?.trashedAt?n.project:null,deadline:null,planned:null}})))};
+}
+function retype(p,type){ // re-map the shared fields
+  const f=p.f, day=f.day||f.planned||f.deadline||addDays(TODAY,1);
+  if(type==='event')p.f={title:f.title,day,start:f.start??10,cal:f.cal||'personal'};
+  if(type==='task')p.f={title:f.title,project:f.project&&proj(f.project)?f.project:null,deadline:f.deadline||null,planned:f.planned||(p.type==='event'?f.day:null)};
+  if(type==='note')p.f={title:f.title,project:f.project&&proj(f.project)?f.project:null,body:f.body||f.title};
+  p.type=type;
+}
+function applyProposal(p,edited){
+  const f=p.f; p.err=null; let label='';
+  if(!f.title||!f.title.trim()){p.err='A title is required.';return}
+  if(p.type==='project'){const k=(f.key||'').toUpperCase().trim(); const pr=keyProblem(k);if(pr){p.err=pr;p.editing=true;return}}
+  const from=capture.noteId?`from Note “${note(capture.noteId).title}”`:'from a Capture';
+  mutate('user','',()=>{
+    if(p.type==='event'){const e={id:nid('e'),title:f.title,day:f.day,start:+f.start,end:+f.start+1,cal:f.cal,repeat:'none',until:null,skip:[],notes:'',taskId:null,captureId:capture.captureId};state.events.push(e);label=`Created Event “${f.title}” on ${fmtDate(f.day)}`}
+    if(p.type==='task'){const t=createTask({...f,captureId:capture.captureId,noteId:capture.noteId});label=`Created Task ${t.key} “${t.title}”`}
+    if(p.type==='note'){state.notes.push({id:nid('n'),title:f.title,body:f.body,project:f.project||null,captureId:capture.captureId,trashedAt:null,trashedWith:null});label=`Created Note “${f.title}”`}
+    if(p.type==='project'){const pr=createProject(f.title,f.key.toUpperCase().trim());
+      const keys=f.starter.split(',').map(s=>s.trim()).filter(Boolean).map(s=>createTask({title:s,project:pr.id,captureId:capture.captureId}).key);
+      label=`Created Project ${pr.key} “${pr.name}” with ${keys.join(', ')||'no Tasks'}`}
+    const c=state.captures.find(x=>x.id===capture.captureId); if(c)c.created.push(label.replace(/^Created /,''));
+  });
+  state.activity[0].text=`${label} ${from}`;
+  p.st=edited?'edited':'confirmed'; p.editing=false;
+}
+function closeCapture(){clearInterval(timer);capture=null}
+
+/* ================= Agent (scripted MCP calls, Actor = Agent) ================= */
+const AGENT_STEPS=[
+  ()=>{const t=byKey('ORG-12');if(!t)return null;const s=state.statuses.find(x=>x.name==='In Progress')||state.statuses[1];
+    return mutate('agent',`Moved ${t.key} to ${s.name}`,()=>setTaskStatus(t,s.id))},
+  ()=>mutate('agent','',()=>{const t=createTask({title:'Review the MCP tool schemas',project:'p1',planned:addDays(TODAY,1)});state.activity._l=`Created Task ${t.key} “${t.title}”`}),
+  ()=>{const t=byKey('ORG-13');if(!t)return null;return mutate('agent',`Added Checklist item “List the query commands” to ${t.key}`,()=>t.checklist.push({id:nid('k'),text:'List the query commands',done:false}))},
+  ()=>{const n=liveNotes().find(x=>x.title==='Gift ideas');if(!n)return null;return mutate('agent','Moved Note “Gift ideas” to Trash',()=>trashNote(n))},
+];
+function agentChange(){
+  for(let i=0;i<AGENT_STEPS.length;i++){
+    const step=AGENT_STEPS[agentStep++%AGENT_STEPS.length]; const before=state.activity.length; step();
+    if(state.activity.length>before){if(state.activity._l){state.activity[0].text=state.activity._l;delete state.activity._l}
+      toast(`Claude (Agent): ${state.activity[0].text}`);return}
+  }
+  toast('The Agent has nothing left to do in this script. Press Reset to start again.');
+}
+
+/* ================= view helpers ================= */
+function toast(text){ui.toast=text;const mine=text;setTimeout(()=>{if(ui.toast===mine){ui.toast=null;render()}},4500)}
+const projTag=id=>{const p=proj(id);return p?`<span class="dot" style="background:${p.color}"></span>${esc(p.name)}`:'<span class="muted">No Project</span>'};
+function deadlinePill(t){
+  if(!t.deadline)return '';
+  if(isDone(t))return `<span class="pill">Deadline ${fmtDate(t.deadline)}</span>`;
+  const n=diffDays(t.deadline,TODAY);
+  if(n<0)return `<span class="pill red">Overdue · ${fmtDate(t.deadline)}</span>`;
+  if(n<=2)return `<span class="pill orange">Deadline ${fmtDay(t.deadline)}</span>`;
+  return `<span class="pill">Deadline ${fmtDate(t.deadline)}</span>`;
+}
+const plannedPill=t=>t.planned&&!isDone(t)?`<span class="pill blue">Planned ${fmtDay(t.planned)}</span>`:'';
+const prioTag=t=>t.prio&&t.prio!=='none'?`<span class="prio" style="color:${PRIO[t.prio][1]}" title="${PRIO[t.prio][2]} priority">${PRIO[t.prio][0]}</span>`:'';
+const opt=(v,label,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(label)}</option>`;
+const projOptions=(cur,noneLabel='No Project')=>opt('',noneLabel,cur||'')+liveProjects().map(p=>opt(p.id,`${p.name} (${p.key})`,cur)).join('');
+const hourOptions=cur=>{let s='';for(let h=H0;h<H1;h+=.5)s+=opt(h,fmtH(h),cur);return s};
+function md(s){
+  const out=[];let inList=false;
+  esc(s).split('\n').forEach(l=>{
+    const li=l.match(/^\s*[-*]\s+(.*)$/);
+    if(li){if(!inList){out.push('<ul>');inList=true}out.push(`<li>${li[1].replace(/^\[ \]\s*/,'☐ ').replace(/^\[x\]\s*/i,'☑ ')}</li>`);return}
+    if(inList){out.push('</ul>');inList=false}
+    if(/^##\s/.test(l))out.push(`<h2>${l.slice(3)}</h2>`);else if(/^#\s/.test(l))out.push(`<h1>${l.slice(2)}</h1>`);else if(l.trim())out.push(`<p>${l}</p>`);
+  });
+  if(inList)out.push('</ul>');
+  return out.join('').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+}
+
+/* ================= navigation ================= */
+const AREAS=[['calendar','▦','Calendar'],['tracker','☰','Tracker'],['notes','✎','Notes'],['captures','●','Captures'],['trash','⌫','Trash'],['activity','↺','Activity log']];
+function nav(){
+  const n={tracker:liveTasks().filter(t=>!isDone(t)).length,notes:liveNotes().length,captures:state.captures.filter(c=>c.status!=='processed').length||'',
+    trash:state.tasks.concat(state.notes,state.projects).filter(x=>x.trashedAt&&!x.trashedWith).length||'',activity:state.activity.length||''};
+  return `<div class="nav"><div class="lights"><i></i><i></i><i></i></div>
+    <button class="capbtn" data-act="cap">● Capture<span>⌥Space</span></button>
+    ${AREAS.map(([id,ic,l],i)=>`<div class="it ${ui.area===id?'on':''}" data-act="area" data-a="${id}" title="Key ${i+1}"><span class="ic">${ic}</span>${l}<span class="n">${n[id]??''}</span></div>`).join('')}
+    <h6>Projects</h6>
+    ${liveProjects().map(p=>`<div class="subit ${ui.area==='tracker'&&ui.filter===p.id?'on':''}" data-act="pfilter" data-p="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}<span class="n">${p.key}</span></div>`).join('')}
+    <div class="subit ${ui.area==='tracker'&&ui.filter==='untriaged'?'on':''}" data-act="pfilter" data-p="untriaged"><span class="dot" style="background:#c7c7cc"></span>Untriaged<span class="n">${liveTasks().filter(t=>!t.project&&!isDone(t)).length}</span></div>
+    <div class="subit muted" data-act="newproject">+ New Project</div>
+    <div class="foot">MCP server: on (localhost only)<br>Agents act as Actor “Claude (Agent)”.</div>
+  </div>`;
+}
+
+/* ================= Calendar (Events only) ================= */
+function calendarView(){
+  const title=ui.calMode==='week'
+    ?`${parseD(ui.weekStart).toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${parseD(addDays(ui.weekStart,6)).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`
+    :parseD(ui.month).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  const tb=`<div class="toolbar"><span class="t">Calendar</span><span class="muted">${title}</span>
+    <div class="seg"><span class="${ui.calMode==='week'?'on':''}" data-act="calmode" data-m="week">Week</span><span class="${ui.calMode==='month'?'on':''}" data-act="calmode" data-m="month">Month</span></div>
+    <button class="btn sm" data-act="calnav" data-d="-1">‹</button><button class="btn sm" data-act="calnav" data-d="0">Today</button><button class="btn sm" data-act="calnav" data-d="1">›</button>
+    <div class="legend ml">${Object.values(CALS).map(c=>`<span><span class="dot" style="background:${c.color}"></span> ${c.name}</span>`).join('')}</div>
+    <button class="btn primary" data-act="newevent" ${ui.calDenied?'disabled':''}>+ New Event</button></div>`;
+  if(ui.calDenied)return tb+`<div class="denied"><h3>Organaiser can’t see your calendars</h3>
+    <p class="muted">Calendar access was denied, so no Events can be shown. Your Events stay in your external calendars (iCloud, Google); Organaiser only reads and writes them with your permission.</p>
+    <button class="btn primary" data-act="grantcal">Open System Settings and allow access</button></div>`;
+  return tb+(ui.calMode==='week'?weekView():monthView());
+}
+function weekView(){
+  const days=[...Array(7)].map((_,i)=>addDays(ui.weekStart,i));
+  const head=`<div class="calhead"><div></div>${days.map((d,i)=>`<div>${DOW[i]} <b class="${d===TODAY?'today':''}">${parseD(d).getDate()}</b></div>`).join('')}</div>`;
+  const hours=`<div class="hours">${[...Array(H1-H0)].map((_,i)=>`<div>${i?H0+i+':00':''}</div>`).join('')}</div>`;
+  const cols=days.map(d=>`<div class="col ${d===TODAY?'todaycol':''}" data-drop="day" data-day="${d}" style="height:${(H1-H0)*HPX}px">
+    ${occurrences(d).map(e=>{const c=CALS[e.cal].color, t=e.taskId&&task(e.taskId);
+      return `<div class="blk" draggable="true" data-drag="event" data-id="${e.id}" data-day="${d}" data-act="openevent" style="top:${(e.start-H0)*HPX}px;height:${Math.max(18,(e.end-e.start)*HPX-2)}px;background:${c}22;border-left:3px solid ${c}">
+        <b>${esc(e.title)}</b>${e.repeat!=='none'?' ↻':''}<br><span class="muted">${fmtH(e.start)}–${fmtH(e.end)}${t?` · linked to ${t.key}`:''}</span></div>`}).join('')}
+    ${d===TODAY?`<div class="nowline" style="top:${(NOW_H-H0)*HPX}px"></div>`:''}</div>`).join('');
+  return `<div class="calwrap">${head}<div class="grid" id="calgrid">${hours}${cols}</div></div>`;
+}
+function monthView(){
+  const first=ui.month, start=mondayOf(first), mo=parseD(first).getMonth();
+  const cells=[...Array(42)].map((_,i)=>{const d=addDays(start,i),occ=occurrences(d);
+    return `<div class="c ${parseD(d).getMonth()!==mo?'out':''}" data-act="gotoweek" data-day="${d}"><div class="d ${d===TODAY?'today':''}">${parseD(d).getDate()}</div>
+      ${occ.slice(0,3).map(e=>`<div class="mev"><span class="dot" style="background:${CALS[e.cal].color}"></span>${fmtH(e.start)} ${esc(e.title)}</div>`).join('')}
+      ${occ.length>3?`<div class="muted">+${occ.length-3} more</div>`:''}</div>`});
+  return `<div class="mgrid">${DOW.map(d=>`<div class="h">${d}</div>`).join('')}${cells.join('')}</div>`;
+}
+function eventModal(m){
+  const f=m.f, e=m.id&&ev(m.id), t=e&&e.taskId&&task(e.taskId);
+  const rec=e&&e.repeat!=='none';
+  return `<div class="sheet"><div class="hd">${m.id?'Edit Event':'New Event'}${rec?' <span class="pill purple">Recurring</span>':''}<span class="ml"></span><button class="btn sm" data-act="closemodal">✕</button></div>
+    <div class="fld"><label>Title</label><input data-mf="title" value="${esc(f.title)}" placeholder="Event title"></div>
+    <div class="fld"><label>Day</label><input type="date" data-mf="day" value="${f.day}"></div>
+    <div class="fld"><label>Starts</label><select data-mf="start">${hourOptions(f.start)}</select></div>
+    <div class="fld"><label>Duration</label><select data-mf="dur">${[.25,.5,.75,1,1.5,2,3].map(h=>opt(h,h<1?`${h*60} min`:`${h} h`,f.dur)).join('')}</select></div>
+    <div class="fld"><label>Calendar</label><select data-mf="cal">${Object.entries(CALS).map(([k,c])=>opt(k,c.name,f.cal)).join('')}</select></div>
+    <div class="fld"><label>Repeat</label><select data-mf="repeat">${opt('none','Never',f.repeat)}${opt('daily','Every day',f.repeat)}${opt('weekly','Every week',f.repeat)}</select></div>
+    <div class="fld"><label>Notes</label><input data-mf="notes" value="${esc(f.notes)}"></div>
+    ${t?`<div class="fld"><label>Linked Task</label><span><span class="link" data-act="opentaskfrom" data-id="${t.id}">${t.key} · ${esc(t.title)}</span></span><span class="hint">Moving this Event does not change the Task’s Planned date.</span></div>`:''}
+    ${rec?`<div class="fld"><label>Apply to</label><select data-mf="span">${opt('this','This Event only',m.span)}${opt('future','This and all future Events',m.span)}</select><span class="hint">Occurrence on ${fmtDate(m.occ)}</span></div>`:''}
+    <div class="ft">${m.id?'<button class="btn danger" data-act="delevent">Delete Event</button><span class="ml"></span>':''}<button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="saveevent">Save</button></div></div>`;
+}
+
+/* ================= Tracker ================= */
+function filtered(){
+  return liveTasks().filter(t=>ui.filter==='all'||(ui.filter==='untriaged'?!t.project:t.project===ui.filter));
+}
+function trackerView(){
+  const filterLabel=ui.filter==='all'?'All Projects':ui.filter==='untriaged'?'Untriaged (no Project)':proj(ui.filter)?.name;
+  const tb=`<div class="toolbar"><span class="t">Tracker</span>
+    <select data-act-change="filter">${opt('all','All Projects',ui.filter)}${liveProjects().map(p=>opt(p.id,p.name,ui.filter)).join('')}${opt('untriaged','Untriaged (no Project)',ui.filter)}</select>
+    <input type="search" id="q" placeholder="Search Tasks, keys, aliases" value="${esc(ui.q)}">
+    <span class="ml"></span>
+    ${proj(ui.filter)?`<button class="btn" data-act="editproject" data-id="${ui.filter}">Project settings</button>`:''}
+    <button class="btn" data-act="editstatuses">Edit Statuses</button></div>`;
+  const content=ui.q.trim()?searchView():boardView();
+  return tb+`<div class="body">${content}${ui.taskId&&task(ui.taskId)?taskDetail(task(ui.taskId)):''}</div>`;
+}
+function card(t){
+  const done=t.checklist.filter(c=>c.done).length;
+  return `<div class="card ${ui.taskId===t.id?'sel':''}" draggable="true" data-drag="task" data-id="${t.id}" data-act="opentask">
+    <div class="top"><span class="key">${t.key}</span>${prioTag(t)}<span class="ml" style="font-size:11px;display:flex;gap:4px;align-items:center">${t.project?projTag(t.project):'<span class="muted">Untriaged</span>'}</span></div>
+    <div>${esc(t.title)}</div>
+    <div class="meta">${deadlinePill(t)}${plannedPill(t)}${t.checklist.length?`<span class="pill">☑ ${done}/${t.checklist.length}</span>`:''}${t.eventIds.length?'<span class="pill" title="Scheduled in the Calendar">▦ Scheduled</span>':''}</div></div>`;
+}
+function boardView(){
+  const tasks=filtered();
+  return `<div class="board">${state.statuses.map(s=>{
+    let col=tasks.filter(t=>t.status===s.id);
+    if(s.role==='done')col=col.filter(t=>t.doneAt&&diffDays(TODAY,t.doneAt)<=7);
+    return `<div class="colb" data-drop="status" data-s="${s.id}"><h4><span>${esc(s.name)} <small>${col.length}</small></span>${s.role==='done'?'<small>last 7 days</small>':''}</h4>
+      ${s.role==='backlog'?`<input id="newtask" placeholder="+ New Task (Enter)">`:''}
+      ${col.map(card).join('')}</div>`}).join('')}</div>`;
+}
+function searchView(){
+  const q=ui.q.trim().toLowerCase();
+  const res=state.tasks.filter(t=>!t.trashedAt&&(t.title.toLowerCase().includes(q)||t.key.toLowerCase().includes(q)||t.aliases.some(a=>a.toLowerCase().includes(q))||t.desc.toLowerCase().includes(q)));
+  return `<div class="list"><p class="muted">${res.length} Tasks found, including Tasks completed long ago. Old Task keys (aliases) match too.</p>
+    <table><tr><th>Task key</th><th>Title</th><th>Status</th><th>Project</th><th>Deadline</th></tr>
+    ${res.map(t=>`<tr class="row" data-act="opentask" data-id="${t.id}"><td><span class="key">${t.key}</span>${t.aliases.length?`<br><span class="muted" style="font-size:11px">was ${t.aliases.join(', ')}</span>`:''}</td><td>${esc(t.title)}</td>
+      <td>${esc(status(t.status)?.name)}${t.doneAt?` <span class="muted">(${fmtDate(t.doneAt)})</span>`:''}</td><td>${projTag(t.project)}</td><td>${deadlinePill(t)}</td></tr>`).join('')}</table></div>`;
+}
+function taskDetail(t){
+  const n=t.noteId&&note(t.noteId), c=t.captureId&&state.captures.find(x=>x.id===t.captureId);
+  return `<div class="detail">
+    <div class="hd"><span class="key" style="font-size:13px">${t.key}</span>${t.aliases.length?`<span class="muted" style="font-size:11px">also ${t.aliases.join(', ')}</span>`:''}
+      <span class="ml"></span><button class="btn sm danger" data-act="trashtask" data-id="${t.id}">Move to Trash</button><button class="btn sm" data-act="closetask">✕</button></div>
+    <input class="ttl" data-tf="title" value="${esc(t.title)}">
+    <div class="fld"><label>Status</label><select data-tf="status">${state.statuses.map(s=>opt(s.id,s.name,t.status)).join('')}</select></div>
+    <div class="fld"><label>Project</label><select data-tf="project">${projOptions(t.project)}</select><span class="hint">Changing the Project gives the Task a new Task key; the old one stays as an alias.</span></div>
+    <div class="fld"><label>Priority</label><select data-tf="prio">${Object.entries(PRIO).map(([k,v])=>opt(k,v[2],t.prio)).join('')}</select></div>
+    <div class="fld"><label>Deadline</label><input type="date" data-tf="deadline" value="${t.deadline||''}"></div>
+    <div class="fld"><label>Planned date</label><input type="date" data-tf="planned" value="${t.planned||''}"><span class="hint">You get a reminder at 09:00 on that day.</span></div>
+    <div class="sec">Description</div>
+    <textarea data-tf="desc" placeholder="Add a description">${esc(t.desc)}</textarea>
+    <div class="sec">Checklist <span class="ml" style="text-transform:none;font-weight:400">${t.checklist.filter(c=>c.done).length}/${t.checklist.length}</span></div>
+    ${t.checklist.map((c,i)=>`<div class="cli ${c.done?'done':''}"><input type="checkbox" data-cl="done" data-i="${i}" ${c.done?'checked':''}>
+      <input type="text" data-cl="text" data-i="${i}" value="${esc(c.text)}">
+      <button title="Move up" data-act="clmove" data-i="${i}" data-d="-1" ${i===0?'disabled':''}>↑</button><button title="Move down" data-act="clmove" data-i="${i}" data-d="1" ${i===t.checklist.length-1?'disabled':''}>↓</button>
+      <button title="Promote to a separate Task" data-act="clpromote" data-i="${i}">⇪ Task</button><button title="Remove" data-act="clremove" data-i="${i}">✕</button></div>`).join('')}
+    <div class="addrow"><input id="newcl" placeholder="+ Add Checklist item (Enter)"></div>
+    <div class="sec">Calendar</div>
+    ${t.eventIds.map(id=>ev(id)).filter(Boolean).map(e=>`<div class="linkrow">▦ <span class="link" data-act="openeventfrom" data-id="${e.id}">${fmtDate(e.day)}, ${fmtH(e.start)}–${fmtH(e.end)}</span></div>`).join('')}
+    <div class="linkrow"><button class="btn sm" data-act="schedule" data-id="${t.id}">Schedule…</button><span class="muted" style="font-size:11px">Creates an Event linked to this Task.</span></div>
+    ${n||c?'<div class="sec">Origin</div>':''}
+    ${n?`<div class="linkrow">✎ From Note <span class="link" data-act="opennote" data-id="${n.id}">${esc(n.title)}</span></div>`:''}
+    ${c?`<div class="linkrow">● From a Capture: <span class="muted">“${esc(c.transcript)}”</span></div>`:''}
+    ${t.doneAt?`<div class="linkrow muted">Completed ${fmtDate(t.doneAt)}</div>`:''}
+  </div>`;
+}
+function statusesModal(){
+  const S=state.statuses;
+  return `<div class="sheet"><div class="hd">Edit Statuses<span class="ml"></span><button class="btn sm" data-act="closemodal">✕</button></div>
+    <p class="muted" style="padding:0 16px">One set of Statuses for all Projects. Backlog stays first. Backlog and Done can be renamed but not deleted. Deleting a Status moves its Tasks to Backlog.</p>
+    ${S.map((s,i)=>{const n=liveTasks().filter(t=>t.status===s.id).length;
+      return `<div class="srow"><input data-sf="name" data-id="${s.id}" value="${esc(s.name)}">
+        <span class="muted" style="width:62px;font-size:11px">${n} Task${n===1?'':'s'}</span>
+        <button class="btn sm" data-act="smove" data-id="${s.id}" data-d="-1" ${i<=1?'disabled':''}>↑</button>
+        <button class="btn sm" data-act="smove" data-id="${s.id}" data-d="1" ${i===0||i===S.length-1?'disabled':''}>↓</button>
+        <button class="btn sm danger" data-act="sdelete" data-id="${s.id}" ${s.role?`disabled title="${esc(s.name)} can be renamed but not deleted"`:''}>Delete</button></div>`}).join('')}
+    <div class="srow"><input id="newstatus" placeholder="New Status name"><button class="btn sm" data-act="saddstatus">Add Status</button></div>
+    <div class="ft"><button class="btn primary" data-act="closemodal">Done</button></div></div>`;
+}
+function projectModal(m){
+  const p=m.id&&proj(m.id);
+  return `<div class="sheet"><div class="hd">${p?'Project settings':'New Project'}<span class="ml"></span><button class="btn sm" data-act="closemodal">✕</button></div>
+    <div class="fld"><label>Name</label><input data-mf="name" value="${esc(m.f.name)}" placeholder="Project name"></div>
+    <div class="fld"><label>Project key</label><input data-mf="key" value="${esc(m.f.key)}" placeholder="e.g. ORG" style="text-transform:uppercase">
+      <span class="hint">${p?'Changing the key gives every Task of this Project a new Task key; the old keys stay as aliases.':'Task keys are built from it: KEY-1, KEY-2, …'}</span></div>
+    ${m.err?`<div class="fld"><span></span><span style="color:#d70015">${esc(m.err)}</span></div>`:''}
+    <div class="ft">${p?'<button class="btn danger" data-act="trashproject">Move to Trash</button><span class="ml"></span>':''}<button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="saveproject">Save</button></div></div>`;
+}
+
+/* ================= Notes ================= */
+function notesView(){
+  const q=ui.nq.trim().toLowerCase();
+  const list=liveNotes().filter(n=>(ui.nfilter==='all'||(ui.nfilter==='none'?!n.project:n.project===ui.nfilter))&&(!q||(n.title+' '+n.body).toLowerCase().includes(q)));
+  const n=ui.noteId&&note(ui.noteId)&&!note(ui.noteId).trashedAt?note(ui.noteId):null;
+  const gen=n?liveTasks().filter(t=>t.noteId===n.id):[];
+  return `<div class="toolbar"><span class="t">Notes</span><span class="muted">One flat list; a Project is optional.</span><span class="ml"></span><button class="btn primary" data-act="newnote">+ New Note</button></div>
+  <div class="body"><div class="nlist"><div class="flt"><input type="search" id="nq" placeholder="Search Notes" value="${esc(ui.nq)}">
+      <select data-act-change="nfilter">${opt('all','All Notes',ui.nfilter)}${liveProjects().map(p=>opt(p.id,p.name,ui.nfilter)).join('')}${opt('none','No Project',ui.nfilter)}</select></div>
+    <div style="overflow:auto">${list.map(x=>`<div class="nli ${n&&x.id===n.id?'on':''}" data-act="opennote" data-id="${x.id}"><b>${esc(x.title)}</b><div class="s">${x.project?esc(proj(x.project)?.name)+' · ':''}${esc(x.body.replace(/[#*\-\n]+/g,' ').trim())}</div></div>`).join('')||'<p class="muted" style="padding:14px">No Notes match.</p>'}</div></div>
+  ${n?`<div class="ned">
+    <div style="display:flex;gap:8px;align-items:center"><select data-nf="project" style="border:1px solid #e5e5ea;border-radius:6px;padding:3px">${projOptions(n.project)}</select>
+      <div class="seg"><span class="${ui.nmode==='edit'?'on':''}" data-act="nmode" data-m="edit">Edit</span><span class="${ui.nmode==='preview'?'on':''}" data-act="nmode" data-m="preview">Preview</span></div>
+      <span class="ml"></span><button class="btn" data-act="gentasks">Generate Tasks</button><button class="btn danger" data-act="trashnote">Move to Trash</button></div>
+    <input class="nt" data-nf="title" value="${esc(n.title)}">
+    ${ui.nmode==='edit'?`<textarea data-nf="body" placeholder="Write in Markdown">${esc(n.body)}</textarea>`:`<div class="md">${md(n.body)}</div>`}
+    ${n.captureId?'<div class="src">● Created from a Capture</div>':''}
+    <div class="sec" style="padding:8px 0 0">Tasks from this Note</div>
+    ${gen.length?gen.map(t=>`<div class="linkrow" style="padding:2px 0"><span class="key">${t.key}</span><span class="link" data-act="opentaskfrom" data-id="${t.id}">${esc(t.title)}</span><span class="muted">${esc(status(t.status)?.name)}</span></div>`).join(''):'<div class="muted">None yet. “Generate Tasks” turns list lines into Proposals.</div>'}
+  </div>`:'<div class="ned"><p class="muted">Select a Note.</p></div>'}</div>`;
+}
+
+/* ================= Captures, Trash, Activity log ================= */
+function capturesView(){
+  const pill={queued:'orange',transcribed:'blue',processed:'green'};
+  return `<div class="toolbar"><span class="t">Captures</span><span class="muted">Audio is deleted right after transcription; the transcript stays linked to what was created.</span></div>
+  <div class="list"><table><tr><th>When</th><th>Status</th><th>Transcript</th><th>Created</th><th></th></tr>
+  ${state.captures.map(c=>`<tr><td style="white-space:nowrap">${c.time}</td><td><span class="pill ${pill[c.status]}">${c.status}</span></td>
+    <td>${c.status==='queued'?'<span class="muted">Audio queued on this device; waiting for the network.</span>':esc(c.transcript)}</td>
+    <td>${c.created.map(esc).join('<br>')||'<span class="muted">—</span>'}</td>
+    <td>${c.status!=='queued'&&c.pending&&c.pending.some(p=>p.st==='pending')?`<button class="btn sm primary" data-act="review" data-id="${c.id}">Review Proposals</button>`:''}</td></tr>`).join('')}</table></div>`;
+}
+function trashView(){
+  const rows=[...state.projects.map(x=>['projects','Project',x]),...state.tasks.map(x=>['tasks','Task',x]),...state.notes.map(x=>['notes','Note',x])].filter(([,,x])=>x.trashedAt&&!x.trashedWith);
+  return `<div class="toolbar"><span class="t">Trash</span><span class="muted">Deleted Tasks, Notes and Projects stay here until you delete them permanently.</span></div>
+  <div class="list">${rows.length?`<table><tr><th>Type</th><th>Title</th><th>Deleted</th><th></th></tr>
+    ${rows.map(([c,l,x])=>{const extra=c==='projects'?` <span class="muted">(with ${state.tasks.filter(t=>t.trashedWith===x.id).length} Tasks, ${state.notes.filter(n=>n.trashedWith===x.id).length} Notes)</span>`:'';
+      return `<tr><td>${l}</td><td>${x.key?`<span class="key">${x.key}</span> `:''}${esc(x.title||x.name)}${extra}</td><td>${fmtDay(x.trashedAt)}</td>
+      <td style="text-align:right"><button class="btn sm" data-act="restore" data-c="${c}" data-id="${x.id}">Restore</button> <button class="btn sm danger" data-act="purge" data-c="${c}" data-id="${x.id}">Delete permanently</button></td></tr>`}).join('')}</table>`:'<p class="muted">Trash is empty.</p>'}</div>`;
+}
+function activityView(){
+  const rows=state.activity.filter(a=>ui.actFilter==='all'||a.actor===ui.actFilter);
+  return `<div class="toolbar"><span class="t">Activity log</span>
+    <div class="seg">${[['all','Everyone'],['user','You'],['agent','Claude (Agent)']].map(([k,l])=>`<span class="${ui.actFilter===k?'on':''}" data-act="actfilter" data-f="${k}">${l}</span>`).join('')}</div>
+    <span class="muted">Every change with its Actor. Changes you confirm from a Capture are yours.</span></div>
+  <div class="list">${rows.length?`<table><tr><th>When</th><th>Actor</th><th>Change</th><th></th></tr>
+    ${rows.map(a=>`<tr><td style="white-space:nowrap">${a.time}</td><td><span class="pill ${a.actor==='agent'?'purple':''}">${ACTOR[a.actor]}</span></td><td>${esc(a.text)}</td>
+      <td style="text-align:right">${a.undone?'<span class="muted">Undone</span>':`<button class="btn sm" data-act="undo" data-id="${a.id}">Undo</button>`}</td></tr>`).join('')}</table>`:'<p class="muted">No changes yet.</p>'}</div>`;
+}
+
+/* ================= Capture sheet ================= */
+const TYPE_LABEL={event:'Event',task:'Task',note:'Note',project:'New Project'};
+function proposalMeta(p){
+  const f=p.f;
+  if(p.type==='event')return `<span class="dot" style="background:${CALS[f.cal].color}"></span>${CALS[f.cal].name} · ${fmtDay(f.day)}, ${fmtH(f.start)} <span class="muted">→ Calendar</span>`;
+  if(p.type==='task')return `${projTag(f.project)}${f.deadline?` · Deadline ${fmtDay(f.deadline)}`:''}${f.planned?` · Planned ${fmtDay(f.planned)}`:''} · lands in Backlog <span class="muted">→ Tracker</span>`;
+  if(p.type==='note')return `${projTag(f.project)} · “${esc(f.body.slice(0,60))}” <span class="muted">→ Notes</span>`;
+  return `Project key ${esc(f.key)} · starter Tasks: ${esc(f.starter)} <span class="muted">(you said “new project”)</span>`;
+}
+function proposalEdit(p,i){
+  const f=p.f, a=`data-i="${i}"`;
+  const title=`<label>${p.type==='project'?'Name':'Title'}</label><input data-pf="title" ${a} value="${esc(f.title)}">`;
+  if(p.type==='event')return title+`<label>Day</label><input type="date" data-pf="day" ${a} value="${f.day}"><label>Starts</label><select data-pf="start" ${a}>${hourOptions(f.start)}</select>
+    <label>Calendar</label><select data-pf="cal" ${a}>${Object.entries(CALS).map(([k,c])=>opt(k,c.name,f.cal)).join('')}</select>`;
+  if(p.type==='task')return title+`<label>Project</label><select data-pf="project" ${a}>${projOptions(f.project)}</select>
+    <label>Deadline</label><input type="date" data-pf="deadline" ${a} value="${f.deadline||''}"><label>Planned date</label><input type="date" data-pf="planned" ${a} value="${f.planned||''}">`;
+  if(p.type==='note')return title+`<label>Project</label><select data-pf="project" ${a}>${projOptions(f.project)}</select><label>Text</label><textarea data-pf="body" ${a}>${esc(f.body)}</textarea>`;
+  return title+`<label>Project key</label><input data-pf="key" ${a} value="${esc(f.key)}"><label>Starter Tasks</label><input data-pf="starter" ${a} value="${esc(f.starter)}">`;
+}
+function proposalCard(p,i){
+  const types=p.type==='project'?`<span class="on">New Project</span>`:['event','task','note'].map(t=>`<span class="${p.type===t?'on':''}" ${p.st==='pending'?`data-act="ptype" data-i="${i}" data-t="${t}"`:''}>${TYPE_LABEL[t]}</span>`).join('');
+  const acts=p.st==='pending'
+    ?(p.editing?`<button class="btn sm primary" data-act="psave" data-i="${i}">Save and confirm</button><button class="btn sm" data-act="pedit" data-i="${i}">Cancel</button>`
+      :`<button class="btn sm primary" data-act="pconfirm" data-i="${i}">Confirm</button><button class="btn sm" data-act="pedit" data-i="${i}">Edit</button><button class="btn sm" data-act="pdiscard" data-i="${i}">Discard</button>`)
+    :`<span class="pill ${p.st==='discarded'?'':'green'}">${p.st==='discarded'?'Discarded':p.st==='edited'?'Edited and confirmed':'Confirmed'}</span>`;
+  return `<div class="pcard ${p.st}"><div class="ptyp">${types}</div><div class="ptitle">${esc(p.f.title)}</div><div class="pmeta">${proposalMeta(p)}</div>
+    <div class="pact">${acts}</div>${p.editing&&p.st==='pending'?`<div class="pedit">${proposalEdit(p,i)}</div>`:''}${p.err?`<div class="perr">${esc(p.err)}</div>`:''}</div>`;
+}
+function captureSheet(){
+  const c=capture;
+  if(c.phase==='listening')return `<div class="spot"><div class="top"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span><span style="flex:1">${esc(c.typed)||'<span class="muted">Listening… speak in English or Russian</span>'}</span>
+    <button class="btn primary" data-act="stopcap">Stop</button><button class="btn" data-act="closecap">Cancel</button></div>
+    <div class="transcript muted">Live transcript. Say several things at once; each becomes a Proposal.${ui.offline?' You are offline: the Capture will be queued.':''}</div></div>`;
+  if(c.phase==='processing')return `<div class="spot"><div class="top"><span class="spin"></span>Turning your Capture into Proposals…</div><div class="transcript">${esc(c.sample.text)}</div></div>`;
+  const left=c.proposals.filter(p=>p.st==='pending').length;
+  const src=c.noteId?`Proposals from Note “${esc(note(c.noteId).title)}”`:'Proposals from your Capture';
+  return `<div class="spot"><div class="top"><b>${src}</b><span class="muted" style="font-size:12px">${left} left to review · nothing is applied until you confirm</span><span class="ml"></span><button class="btn sm" data-act="closecap">✕</button></div>
+    ${c.typed?`<div class="transcript">“${esc(c.typed)}”</div>`:''}
+    <div class="pcards">${c.proposals.map(proposalCard).join('')}</div>
+    <div class="ra">${left?'<button class="btn" data-act="pconfirmall">Confirm all remaining</button>':''}<button class="btn ${left?'':'primary'}" data-act="closecap">${left?'Review later':'Done'}</button></div></div>`;
+}
+
+/* ================= render ================= */
+function mac(){
+  const views={calendar:calendarView,tracker:trackerView,notes:notesView,captures:capturesView,trash:trashView,activity:activityView};
+  let overlay='';
+  if(capture)overlay=`<div class="overlay">${captureSheet()}</div>`;
+  else if(ui.modal)overlay=`<div class="overlay">${ui.modal.kind==='event'?eventModal(ui.modal):ui.modal.kind==='statuses'?statusesModal():projectModal(ui.modal)}</div>`;
+  return `<div class="mac">${nav()}<div class="main">${views[ui.area]()}</div>${overlay}${ui.toast?`<div class="toast">${esc(ui.toast)}</div>`:''}</div>`;
+}
+function render(){
+  const ae=document.activeElement, fid=ae&&ae.id, sel=fid&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;
+  const g=document.getElementById('calgrid'), scroll=g?g.scrollTop:null;
+  document.getElementById('stage').innerHTML=`<div class="dev"><div class="label">macOS · Organaiser</div>${mac()}</div>`;
+  const g2=document.getElementById('calgrid'); if(g2)g2.scrollTop=scroll??(8-H0)*HPX;
+  if(fid){const el=document.getElementById(fid);if(el){el.focus();if(sel)try{el.setSelectionRange(...sel)}catch(_){}}}
+  document.getElementById('offlineBtn').textContent=`Offline: ${ui.offline?'yes':'no'}`;document.getElementById('offlineBtn').classList.toggle('on',ui.offline);
+  document.getElementById('calpermBtn').textContent=`Calendar access: ${ui.calDenied?'denied':'granted'}`;document.getElementById('calpermBtn').classList.toggle('on',ui.calDenied);
+  const p=document.getElementById('statepanel');p.hidden=!ui.showState;if(ui.showState)p.textContent=JSON.stringify({ui,capture,...state},null,1);
+  document.getElementById('stage').style.zoom=Math.min(1,(innerWidth-20)/1300).toFixed(3);
+}
+
+/* ================= events ================= */
+function openEventModal(id,occ){
+  const e=ev(id);
+  ui.modal={kind:'event',id,occ:occ||e.day,span:'this',f:{title:e.title,day:occ||e.day,start:e.start,dur:e.end-e.start,cal:e.cal,repeat:e.repeat,notes:e.notes}};
+}
+function openEventFrom(id){const e=ev(id);ui.area='calendar';ui.calMode='week';ui.weekStart=mondayOf(e.day);openEventModal(id,e.day)}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]'); if(!el||el.disabled)return;
+  if(el.closest('#stage')&&e.target.closest('input,select,textarea')&&el.tagName!=='INPUT')return;
+  const d=el.dataset, t=ui.taskId&&task(ui.taskId);
+  switch(d.act){
+    case 'reset':state=seed();capture=null;ui.modal=null;ui.taskId=null;ui.toast=null;agentStep=0;sampleIdx=0;clockMin=11*60+20;break;
+    case 'showstate':ui.showState=!ui.showState;break;
+    case 'agent':agentChange();break;
+    case 'offline':ui.offline=!ui.offline;
+      if(!ui.offline){const q=state.captures.filter(c=>c.status==='queued');
+        q.forEach(c=>{c.status='transcribed';c.transcript=c.queuedAudio;c.queuedAudio=null}); // audio deleted after transcription
+        if(q.length)toast(`Back online: ${q.length} queued Capture${q.length>1?'s':''} transcribed and audio deleted. Open Captures to review the Proposals.`)}
+      break;
+    case 'calperm':ui.calDenied=!ui.calDenied;ui.area='calendar';break;
+    case 'grantcal':ui.calDenied=false;break;
+    case 'morning':{const list=liveTasks().filter(x=>x.planned===TODAY&&!isDone(x));
+      toast(list.length?`09:00 · Today’s plan (${list.length} Tasks)\n`+list.map(x=>`${x.key} ${x.title}`).join('\n'):'No Tasks are planned for today, so there is no notification.');break}
+    case 'area':ui.area=d.a;break;
+    case 'pfilter':ui.area='tracker';ui.filter=d.p;ui.q='';break;
+    case 'cap':startCapture();return;
+    case 'stopcap':stopCapture();break;
+    case 'closecap':closeCapture();break;
+    case 'review':openReview(d.id);break;
+    case 'ptype':retype(capture.proposals[d.i],d.t);break;
+    case 'pconfirm':applyProposal(capture.proposals[d.i],false);break;
+    case 'pdiscard':capture.proposals[d.i].st='discarded';break;
+    case 'pedit':{const p=capture.proposals[d.i];p.editing=!p.editing;p.err=null;break}
+    case 'psave':applyProposal(capture.proposals[d.i],true);break;
+    case 'pconfirmall':capture.proposals.filter(p=>p.st==='pending').forEach(p=>applyProposal(p,p.editing));break;
+    /* calendar */
+    case 'calmode':ui.calMode=d.m;break;
+    case 'calnav':{const n=+d.d;
+      if(ui.calMode==='week')ui.weekStart=n===0?mondayOf(TODAY):addDays(ui.weekStart,7*n);
+      else{const m=parseD(n===0?TODAY:ui.month);m.setDate(1);m.setMonth(m.getMonth()+n);ui.month=ymd(m)}break}
+    case 'gotoweek':ui.calMode='week';ui.weekStart=mondayOf(d.day);break;
+    case 'newevent':ui.modal={kind:'event',id:null,f:{title:'',day:TODAY,start:15,dur:1,cal:'personal',repeat:'none',notes:''}};break;
+    case 'openevent':openEventModal(d.id,d.day);break;
+    case 'openeventfrom':openEventFrom(d.id);break;
+    case 'saveevent':{const m=ui.modal;mutate('user',m.id?`Edited Event “${m.f.title}”${ev(m.id).repeat!=='none'?(m.span==='this'?' (this Event only)':' (this and future Events)'):''}`:`Created Event “${m.f.title||'New Event'}”`,()=>saveEvent(m));ui.modal=null;break}
+    case 'delevent':{const m=ui.modal;mutate('user',`Deleted Event “${m.f.title}”`,()=>deleteEvent(m));ui.modal=null;break}
+    case 'closemodal':ui.modal=null;break;
+    /* tracker */
+    case 'opentask':ui.taskId=d.id;break;
+    case 'opentaskfrom':ui.modal=null;ui.area='tracker';ui.taskId=d.id;ui.filter='all';ui.q='';break;
+    case 'closetask':ui.taskId=null;break;
+    case 'trashtask':{const x=task(d.id);mutate('user',`Moved Task ${x.key} to Trash`,()=>trashTask(x));ui.taskId=null;break}
+    case 'schedule':{let ev_;mutate('user',`Scheduled ${t.key}`,()=>{ev_=scheduleTask(t)});state.activity[0].text=`Scheduled ${t.key}: Event on ${fmtDate(ev_.day)} at ${fmtH(ev_.start)}`;toast(`Event created on ${fmtDate(ev_.day)} at ${fmtH(ev_.start)}, linked to ${t.key}.`);break}
+    case 'clmove':{const i=+d.i,j=i+(+d.d);mutate('user',`Reordered the Checklist of ${t.key}`,()=>{const c=t.checklist;[c[i],c[j]]=[c[j],c[i]]});break}
+    case 'clremove':{const c=t.checklist[d.i];mutate('user',`Removed Checklist item “${c.text}” from ${t.key}`,()=>t.checklist.splice(+d.i,1));break}
+    case 'clpromote':{const c=t.checklist[d.i];let nt;mutate('user','',()=>{t.checklist.splice(+d.i,1);nt=createTask({title:c.text,project:t.project})});
+      state.activity[0].text=`Promoted Checklist item “${c.text}” of ${t.key} to Task ${nt.key}`;toast(`New Task ${nt.key} in Backlog.`);break}
+    case 'editstatuses':ui.modal={kind:'statuses'};break;
+    case 'smove':{const S=state.statuses,i=S.findIndex(s=>s.id===d.id),j=i+(+d.d);if(j<1||j>=S.length)break;
+      mutate('user',`Moved Status “${S[i].name}” ${+d.d<0?'left':'right'}`,()=>{[S[i],S[j]]=[S[j],S[i]]});break}
+    case 'sdelete':{const s=status(d.id);if(s.role)break;const n=state.tasks.filter(x=>x.status===s.id).length;
+      mutate('user',`Deleted Status “${s.name}”${n?`; ${n} Tasks moved to Backlog`:''}`,()=>{state.tasks.filter(x=>x.status===s.id).forEach(x=>x.status=backlog().id);state.statuses=state.statuses.filter(x=>x.id!==s.id)});
+      if(n)toast(`${n} Task${n>1?'s':''} moved to ${backlog().name}.`);break}
+    case 'saddstatus':addStatus();break;
+    case 'newproject':ui.modal={kind:'project',id:null,f:{name:'',key:''},err:null};break;
+    case 'editproject':{const p=proj(d.id);ui.modal={kind:'project',id:p.id,f:{name:p.name,key:p.key},err:null};break}
+    case 'saveproject':saveProject();break;
+    case 'trashproject':{const p=proj(ui.modal.id);mutate('user',`Moved Project ${p.key} “${p.name}” to Trash with its Tasks and Notes`,()=>trashProject(p));ui.modal=null;ui.filter='all';ui.taskId=null;break}
+    /* notes */
+    case 'opennote':ui.area='notes';ui.noteId=d.id;break;
+    case 'newnote':{let n;mutate('user','Created Note “Untitled Note”',()=>{n={id:nid('n'),title:'Untitled Note',body:'',project:ui.nfilter.startsWith('p')?ui.nfilter:null,captureId:null,trashedAt:null,trashedWith:null};state.notes.unshift(n)});ui.noteId=n.id;ui.nmode='edit';break}
+    case 'nmode':ui.nmode=d.m;break;
+    case 'gentasks':generateFromNote(note(ui.noteId));break;
+    case 'trashnote':{const n=note(ui.noteId);mutate('user',`Moved Note “${n.title}” to Trash`,()=>trashNote(n));ui.noteId=null;break}
+    /* trash + activity */
+    case 'restore':{const x=state[d.c].find(y=>y.id===d.id);mutate('user',`Restored ${x.key||''} “${x.title||x.name}” from Trash`.replace('  ',' '),()=>restore(d.c,d.id));break}
+    case 'purge':{const x=state[d.c].find(y=>y.id===d.id);mutate('user',`Permanently deleted “${x.title||x.name}”`,()=>purge(d.c,d.id));break}
+    case 'actfilter':ui.actFilter=d.f;break;
+    case 'undo':undo(d.id);break;
+    default:return;
+  }
+  render();
+});
+function addStatus(){
+  const inp=document.getElementById('newstatus'), name=inp&&inp.value.trim(); if(!name)return;
+  mutate('user',`Added Status “${name}”`,()=>{const i=state.statuses.findIndex(s=>s.role==='done');state.statuses.splice(i<0?state.statuses.length:i,0,{id:nid('s-'),name,role:null})});
+  render();document.getElementById('newstatus')?.focus();
+}
+function saveProject(){
+  const m=ui.modal, name=m.f.name.trim(), key=m.f.key.trim().toUpperCase();
+  if(!name){m.err='A name is required.';return}
+  const pr=keyProblem(key,m.id); if(pr){m.err=pr;return}
+  if(m.id){const p=proj(m.id);mutate('user',`Changed Project ${p.key}${p.key!==key?` → ${key}`:''} “${name}”`,()=>{p.name=name;if(p.key!==key)changeProjectKey(p,key)})}
+  else{let p;mutate('user',`Created Project ${key} “${name}”`,()=>{p=createProject(name,key,['#5e5ce6','#ff2d55','#30b0c7','#a2845e'][state.projects.length%4])});ui.filter=p.id;ui.area='tracker'}
+  ui.modal=null;
+}
+// field edits (logged on change, i.e. when the field is left)
+document.addEventListener('change',e=>{
+  const el=e.target, d=el.dataset;
+  if(d.actChange==='filter'){ui.filter=el.value;ui.taskId=null}
+  else if(d.actChange==='nfilter'){ui.nfilter=el.value}
+  else if(d.tf){const t=task(ui.taskId),v=el.value;
+    const labels={title:'title',status:'Status',project:'Project',prio:'priority',deadline:'Deadline',planned:'Planned date',desc:'description'};
+    if(d.tf==='status')mutate('user',`Moved ${t.key} to ${status(v).name}`,()=>setTaskStatus(t,v));
+    else if(d.tf==='project'){const old=t.key;mutate('user','',()=>moveTaskToProject(t,v));if(state.activity[0]&&!state.activity[0].text)state.activity[0].text=`Moved ${old} to ${v?proj(v).name:'no Project'}: now ${t.key}, ${old} kept as an alias`;}
+    else mutate('user',`Changed ${labels[d.tf]} of ${t.key}${['deadline','planned'].includes(d.tf)?` to ${v?fmtDate(v):'none'}`:''}`,()=>{t[d.tf]=v||(d.tf==='desc'||d.tf==='title'?'':null);if(d.tf==='title'&&!v)t.title='Untitled Task'});
+  }
+  else if(d.cl){const t=task(ui.taskId),c=t.checklist[d.i];
+    if(d.cl==='done')mutate('user',`${el.checked?'Ticked':'Unticked'} “${c.text}” in ${t.key}`,()=>c.done=el.checked);
+    else mutate('user',`Edited Checklist item of ${t.key}`,()=>c.text=el.value);}
+  else if(d.sf){const s=status(d.id),v=el.value.trim();if(v&&v!==s.name)mutate('user',`Renamed Status “${s.name}” to “${v}”`,()=>s.name=v)}
+  else if(d.nf){const n=note(ui.noteId);mutate('user',`Edited Note “${n.title}”`,()=>n[d.nf]=el.value||(d.nf==='project'?null:el.value))}
+  else if(d.mf){ui.modal.f[d.mf]=el.value;if(d.mf==='span')ui.modal.span=el.value;if(d.mf==='key')ui.modal.f.key=el.value.toUpperCase()}
+  else if(d.pf){capture.proposals[d.i].f[d.pf]=el.value||(['project','deadline','planned'].includes(d.pf)?null:'');return}
+  else return;
+  render();
+});
+document.addEventListener('input',e=>{
+  const el=e.target,d=el.dataset;
+  if(el.id==='q'){ui.q=el.value;render()}
+  else if(el.id==='nq'){ui.nq=el.value;render()}
+  else if(d.mf){ui.modal.f[d.mf]=el.value}
+  else if(d.pf){capture.proposals[d.i].f[d.pf]=el.value||(['project','deadline','planned'].includes(d.pf)?null:'')}
+});
+document.addEventListener('keydown',e=>{
+  const el=e.target, typing=/INPUT|TEXTAREA|SELECT/.test(el.tagName);
+  if(e.key==='Enter'&&el.id==='newtask'&&el.value.trim()){
+    const title=el.value.trim(),p=proj(ui.filter)?ui.filter:null;let t;
+    mutate('user','',()=>{t=createTask({title,project:p})});state.activity[0].text=`Created Task ${t.key} “${t.title}”`;render();document.getElementById('newtask').focus();return}
+  if(e.key==='Enter'&&el.id==='newcl'&&el.value.trim()){const t=task(ui.taskId),text=el.value.trim();
+    mutate('user',`Added Checklist item “${text}” to ${t.key}`,()=>t.checklist.push({id:nid('k'),text,done:false}));render();document.getElementById('newcl').focus();return}
+  if(e.key==='Enter'&&el.id==='newstatus'){addStatus();return}
+  if(e.code==='Space'&&e.altKey){e.preventDefault();startCapture();return}
+  if(e.key==='Escape'){if(capture)closeCapture();else if(ui.modal)ui.modal=null;else ui.taskId=null;render();return}
+  if(typing||e.metaKey||e.ctrlKey)return;
+  const n=+e.key; if(n>=1&&n<=AREAS.length){ui.area=AREAS[n-1][0];render()}
+});
+// drag and drop: Tasks between Statuses, Events between days and times
+let drag=null;
+const zoom=()=>+document.getElementById('stage').style.zoom||1;
+document.addEventListener('dragstart',e=>{const el=e.target.closest('[data-drag]');if(!el)return;drag={kind:el.dataset.drag,id:el.dataset.id,day:el.dataset.day,dy:(e.clientY-el.getBoundingClientRect().top)/zoom()};e.dataTransfer.setData('text/plain',el.dataset.id)});
+document.addEventListener('dragover',e=>{const z=e.target.closest('[data-drop]');if(!z||!drag)return;
+  if((drag.kind==='task')!==(z.dataset.drop==='status'))return;e.preventDefault();
+  document.querySelectorAll('.over').forEach(x=>x!==z&&x.classList.remove('over'));z.classList.add('over')});
+document.addEventListener('drop',e=>{const z=e.target.closest('[data-drop]');if(!z||!drag)return;e.preventDefault();
+  if(drag.kind==='task'&&z.dataset.drop==='status'){const t=task(drag.id),s=status(z.dataset.s);if(t.status!==s.id)mutate('user',`Moved ${t.key} to ${s.name}`,()=>setTaskStatus(t,s.id))}
+  if(drag.kind==='event'&&z.dataset.drop==='day'){
+    const e0=ev(drag.id),y=(e.clientY-z.getBoundingClientRect().top)/zoom()-drag.dy;
+    const start=Math.max(H0,Math.min(H1-1,H0+Math.round(y/HPX*4)/4)),dur=e0.end-e0.start,day=z.dataset.day;
+    const m={id:e0.id,occ:drag.day,span:'this',f:{title:e0.title,day,start,dur,cal:e0.cal,repeat:e0.repeat,notes:e0.notes}};
+    mutate('user',`Moved Event “${e0.title}” to ${fmtDate(day)} ${fmtH(start)}${e0.repeat!=='none'?' (this Event only)':''}`,()=>saveEvent(m));
+  }
+  drag=null;render()});
+document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'))});
+addEventListener('resize',render);
+
+// one earlier Agent change, so the Activity log has an Agent entry to undo from the start
+AGENT_STEPS[0]();agentStep=1;
+render();
+</script>
+</body>
+</html>
