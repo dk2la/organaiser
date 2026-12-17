@@ -36,7 +36,8 @@ public struct SearchTasks: Query {
             }
             .compactMap { task in
                 guard let status = state.statuses[task.statusID] else { return nil }
-                return TaskSearchResult(task: task, status: status, project: task.projectID.flatMap { state.projects[$0] })
+                let project = task.projectID.flatMap { state.projects[$0] }
+                return TaskSearchResult(task: task, status: status, project: project)
             }
     }
 }

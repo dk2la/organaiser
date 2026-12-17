@@ -91,7 +91,10 @@ struct SearchTasksTests {
         let error = await #expect(throws: CommandError.self) {
             try await commands.execute(SearchTasks(text: "  "), as: .user)
         }
-        guard case .validation(let field, _) = error else { Issue.record("Unexpected error \(String(describing: error))"); return }
+        guard case .validation(let field, _) = error else {
+            Issue.record("Unexpected error \(String(describing: error))")
+            return
+        }
         #expect(field == "text")
     }
 
