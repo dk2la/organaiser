@@ -9,6 +9,13 @@ public enum Area: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    /// The Areas with their own tab on the iPhone. With the "More" tab (the other Areas and the settings)
+    /// the tab bar has at most five items, so iOS never hides a tab under its own "More".
+    public static let iPhoneTabs: [Area] = [.calendar, .tracker, .notes, .capture]
+
+    /// The Areas the iPhone lists under its "More" tab.
+    public static var iPhoneMore: [Area] { allCases.filter { !iPhoneTabs.contains($0) } }
+
     /// The name shown in the sidebar or tab bar.
     public var title: String {
         switch self {
