@@ -10,6 +10,8 @@ struct AreaView: View {
         switch area {
         case .tracker:
             TrackerBoardView(commands: commands)
+        case .activityLog:
+            ActivityLogView(commands: commands)
         case .calendar, .notes:
             AreaPlaceholder(area: area)
         }
