@@ -19,6 +19,8 @@ final class TaskDetailModel {
     var statusID: Status.ID?
     var hasDeadline = false
     var deadlineDate = Date()
+    var hasPlannedDate = false
+    var plannedDate = Date()
     var errorMessage: String?
 
     init(commands: CommandLayer, taskID: UUID) {
@@ -38,6 +40,8 @@ final class TaskDetailModel {
             statusID = details.task.statusID
             hasDeadline = details.task.deadline != nil
             deadlineDate = details.task.deadline?.start(in: .current) ?? Date()
+            hasPlannedDate = details.task.plannedDate != nil
+            plannedDate = details.task.plannedDate?.start(in: .current) ?? Date()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -64,6 +68,10 @@ final class TaskDetailModel {
             let deadline = hasDeadline ? Day(containing: deadlineDate, in: .current) : nil
             if deadline != task.deadline {
                 _ = try await commands.execute(SetTaskDeadline(task: reference, deadline: deadline), as: .user)
+            }
+            let planned = hasPlannedDate ? Day(containing: plannedDate, in: .current) : nil
+            if planned != task.plannedDate {
+                _ = try await commands.execute(SetTaskPlannedDate(task: reference, plannedDate: planned), as: .user)
             }
             if let statusID, statusID != task.statusID {
                 _ = try await commands.execute(MoveTask(task: reference, statusID: statusID), as: .user)
