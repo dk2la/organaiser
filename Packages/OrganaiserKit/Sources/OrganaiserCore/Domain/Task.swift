@@ -10,12 +10,17 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var title: String
     public var statusID: Status.ID
     public var createdAt: Date
+    /// When the Task entered the Done-role Status; nil while it is in any other Status.
+    public var doneAt: Date?
 
-    public init(id: UUID, key: TaskKey, title: String, statusID: Status.ID, createdAt: Date) {
+    public init(
+        id: UUID, key: TaskKey, title: String, statusID: Status.ID, createdAt: Date, doneAt: Date? = nil
+    ) {
         self.id = id
         self.key = key
         self.title = title
         self.statusID = statusID
         self.createdAt = createdAt
+        self.doneAt = doneAt
     }
 }

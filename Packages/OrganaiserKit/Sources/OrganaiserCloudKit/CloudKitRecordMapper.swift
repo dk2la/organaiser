@@ -56,7 +56,8 @@ enum CloudKitRecordMapper {
             Schema(recordType: "Status", fields: [.string("id"), .string("name"), .int("position"), .string("role")])
         case .task:
             Schema(recordType: "Task", fields: [
-                .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt")
+                .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
+                .date("doneAt")
             ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])

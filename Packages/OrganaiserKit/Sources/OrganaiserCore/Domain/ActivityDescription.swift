@@ -13,10 +13,12 @@ extension ActivityEntry {
 }
 
 extension RecordChange {
-    /// `Created …`, `Changed …` or `Removed …` plus the record; nil for bookkeeping records.
+    /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the record; nil for bookkeeping records.
     var summary: String? {
         switch (before, after) {
         case (nil, let after?): after.readableName.map { "Created \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Moved \($0)" }
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -40,6 +42,16 @@ extension EventChange {
 
 extension Event {
     var readableName: String { "Event “\(title)”" }
+}
+
+private extension Task {
+    /// Whether `other` is this Task in another Status and nothing else changed.
+    func movedOnly(to other: Task) -> Bool {
+        var moved = self
+        moved.statusID = other.statusID
+        moved.doneAt = other.doneAt
+        return statusID != other.statusID && moved == other
+    }
 }
 
 private extension EventDetails {
