@@ -5,6 +5,8 @@ import SwiftUI
 /// shown as cards the user confirms or discards.
 struct CaptureView: View {
     @State private var model: CaptureModel
+    @Environment(\.scenePhase) private var scenePhase
+    private let launcher = CaptureLauncher.shared
 
     init(commands: CommandLayer) {
         _model = State(initialValue: AppDependencies.makeCaptureModel(commands: commands))
@@ -56,6 +58,15 @@ struct CaptureView: View {
         .formStyle(.grouped)
         .navigationTitle(Area.capture.title)
         .task { await model.load() }
+        // A Capture started from outside the screen (iPhone App Intent, widget): record once the
+        // app is in the foreground, the only time iOS lets it use the microphone.
+        .onChange(of: launcher.hasPendingStart, initial: true) { startRecordingIfRequested() }
+        .onChange(of: scenePhase) { startRecordingIfRequested() }
+    }
+
+    private func startRecordingIfRequested() {
+        guard scenePhase == .active, launcher.hasPendingStart else { return }
+        _Concurrency.Task { await model.startRecording(ifRequestedBy: launcher) }
     }
 }
 

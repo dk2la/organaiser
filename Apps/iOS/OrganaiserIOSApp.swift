@@ -20,6 +20,8 @@ struct OrganaiserIOSApp: App {
         WindowGroup {
             IOSShell(commands: commands, notificationSettings: notificationSettings)
                 .opensTaskLinks(commands: commands)
+                // The Capture widget opens organaiser://capture.
+                .onOpenURL { url in CaptureLauncher.shared.open(url) }
                 .onChange(of: scenePhase) {
                     if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
                 }
@@ -43,14 +45,17 @@ struct IOSShell: View {
     let commands: CommandLayer
     let notificationSettings: NotificationSettingsModel
     @State private var captureSettings = CaptureSettingsModel.live()
+    @State private var selectedTab = IOSTab.area(Area.allCases[0])
+    private let captureLauncher = CaptureLauncher.shared
 
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             ForEach(Area.allCases) { area in
                 NavigationStack {
                     AreaView(area: area, commands: commands)
                 }
                 .tabItem { Label(area.title, systemImage: area.systemImage) }
+                .tag(IOSTab.area(area))
             }
             NavigationStack {
                 List {
@@ -64,6 +69,18 @@ struct IOSShell: View {
                 .navigationTitle("Settings")
             }
             .tabItem { Label("Settings", systemImage: "gearshape") }
+            .tag(IOSTab.settings)
+        }
+        // A Capture started from Siri, the Action Button, a widget or Control Center: show the
+        // Capture tab, whose screen starts recording.
+        .onChange(of: captureLauncher.hasPendingStart, initial: true) {
+            if captureLauncher.hasPendingStart { selectedTab = .area(.capture) }
         }
     }
+}
+
+/// A tab of the iPhone tab bar.
+enum IOSTab: Hashable {
+    case area(Area)
+    case settings
 }

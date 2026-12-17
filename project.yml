@@ -71,7 +71,8 @@ targets:
   OrganaiserIOS:
     type: application
     platform: iOS
-    sources: [Apps/iOS, Apps/Shared]
+    # Apps/Intents: App Intents shared with the widget extension.
+    sources: [Apps/iOS, Apps/Shared, Apps/Intents]
     # Merged with the generated Info.plist; holds the keys build settings cannot set.
     info:
       path: Apps/iOS/Info.plist
@@ -89,6 +90,8 @@ targets:
         product: OrganaiserCore
       - package: OrganaiserKit
         product: OrganaiserCloudKit
+      # The Capture widget and Control Center control (#32), embedded in the app.
+      - target: OrganaiserWidgets
     settings:
       base:
         PRODUCT_NAME: Organaiser
@@ -106,6 +109,29 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you Capture by voice and sends the audio to your speech-to-text service to write down what you say."
+
+  # iPhone widget extension: the Capture widget (Home and Lock Screen) and the Capture control
+  # (Control Center, Lock Screen, Action Button). Its intent runs in the app (openAppWhenRun).
+  OrganaiserWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Apps/Widgets, Apps/Intents]
+    info:
+      path: Apps/Widgets/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - package: OrganaiserKit
+        product: OrganaiserCore
+    settings:
+      base:
+        PRODUCT_NAME: OrganaiserWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.dk2la.organaiser.widgets
+        INFOPLIST_KEY_CFBundleDisplayName: Organaiser
+        TARGETED_DEVICE_FAMILY: "1"
 
 schemes:
   OrganaiserMac:
