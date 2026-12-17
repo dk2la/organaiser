@@ -2,9 +2,9 @@ import OrganaiserCore
 import Testing
 
 struct KeyboardShortcutTests {
-    @Test func commandOneToFiveSwitchToTheAreasInSidebarOrder() {
+    @Test func commandAndANumberSwitchToTheAreasInSidebarOrder() {
         let shortcuts = Area.allCases.map { AppAction.showArea($0).shortcut.description }
-        #expect(shortcuts == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5"])
+        #expect(shortcuts == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
     }
 
     @Test func newTaskNoteAndEventShareCommandN() {
