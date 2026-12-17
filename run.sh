@@ -108,7 +108,9 @@ cmd_generate() {
 }
 
 cmd_test() {
-    swift test --package-path "$PACKAGE_DIR"
+    # Package.resolved is shared with xcodebuild, which also pins the app-only packages (e.g.
+    # KeyboardShortcuts). Using the pinned versions keeps swift test from rewriting the file.
+    swift test --package-path "$PACKAGE_DIR" --force-resolved-versions
 }
 
 cmd_test_ios() {
