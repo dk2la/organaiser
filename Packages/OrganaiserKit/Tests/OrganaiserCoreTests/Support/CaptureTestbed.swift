@@ -11,6 +11,7 @@ struct CaptureTestbed {
     let llm: FakeCaptureLLM
     let audio: InMemoryCaptureAudioStore
     let transcriber: SwitchableTranscriber
+    let clock = FixedWallClock(now: CaptureTestbed.now)
     let service: CaptureService
 
     init(
@@ -31,7 +32,7 @@ struct CaptureTestbed {
             llm: llm,
             store: store,
             preferences: InMemoryCapturePreferencesStore(CapturePreferences(llmModelID: modelID)),
-            clock: FixedWallClock(now: CaptureTestbed.now),
+            clock: clock,
             transcriber: self.transcriber,
             audio: audio
         )
