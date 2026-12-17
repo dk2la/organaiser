@@ -1,6 +1,7 @@
 /// The user's calendars, sorted by title.
 public struct ListCalendars: Query {
     public static let name = "list_calendars"
+    public static let summary = "List the user's calendars (iCloud, Google and others on this device), sorted by title."
 
     public init() {}
 

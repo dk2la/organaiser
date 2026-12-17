@@ -33,7 +33,7 @@ extension Event {
 
 /// Which occurrences of a recurring Event a change or deletion applies to. Ignored for an Event
 /// that does not recur.
-public enum RecurrenceSpan: String, Hashable, Codable, Sendable, CaseIterable {
+public enum RecurrenceSpan: String, Hashable, Codable, Sendable, CaseIterable, ArgumentSchemaProviding {
     /// Only this occurrence (EventKit detaches it from the series).
     case thisOccurrence
     /// This occurrence and all future ones (EventKit splits the series).

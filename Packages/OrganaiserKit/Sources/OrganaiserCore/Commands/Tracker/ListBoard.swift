@@ -4,6 +4,7 @@ import Foundation
 /// The Done column shows only Tasks completed in the last `Board.recentlyDoneDays` days.
 public struct ListBoard: Query {
     public static let name = "list_board"
+    public static let summary = "List the board: every Status in order with its Tasks, oldest first."
 
     public init() {}
 
@@ -30,7 +31,7 @@ public struct ListBoard: Query {
     }
 }
 
-public struct Board: Hashable, Sendable {
+public struct Board: Hashable, Codable, Sendable {
     /// How many days back the Done column reaches.
     public static let recentlyDoneDays = 7
 
@@ -45,7 +46,7 @@ public struct Board: Hashable, Sendable {
     }
 }
 
-public struct BoardColumn: Hashable, Sendable, Identifiable {
+public struct BoardColumn: Hashable, Codable, Sendable, Identifiable {
     public var status: Status
     /// The column's Tasks: oldest first, except in Done, where the most recently completed come first.
     public var tasks: [Task]

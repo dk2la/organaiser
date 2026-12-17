@@ -1,0 +1,150 @@
+import Foundation
+import MCP
+import OrganaiserCore
+
+/// One command as an MCP tool: its definition and how a call runs it on the command layer.
+struct CommandTool: Sendable {
+    let definition: Tool
+    private let schema: ArgumentSchema
+    private let run: @Sendable (Data, Actor, CommandLayer) async throws -> CallTool.Result
+
+    init(_ command: any Command.Type) throws {
+        try self.init(opening: command)
+    }
+
+    private init<C: Command>(opening command: C.Type) throws {
+        let schema = try ArgumentSchema.arguments(of: command)
+        self.schema = schema
+        definition = Tool(
+            name: C.name,
+            description: C.summary,
+            inputSchema: schema.jsonSchema,
+            annotations: Tool.Annotations(readOnlyHint: command is any Query.Type))
+        run = { json, actor, commands in
+            let decoded: C
+            do {
+                decoded = try JSONCoding.decoder.decode(C.self, from: json)
+            } catch let error as DecodingError {
+                return .error("Invalid arguments for \(C.name): \(schema.explain(error)).")
+            }
+            // A CommandError is a LocalizedError: the SDK returns its message as a tool error.
+            let output = try await commands.execute(decoded, as: actor)
+            return .text(try JSONCoding.text(of: output))
+        }
+    }
+
+    func call(
+        _ arguments: [String: Value], as actor: Actor, on commands: CommandLayer
+    ) async throws -> CallTool.Result {
+        let json = try JSONEncoder().encode(Value.object(arguments))
+        return try await run(json, actor, commands)
+    }
+}
+
+/// How tool arguments and results are written as JSON.
+enum JSONCoding {
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let text = try container.decode(String.self)
+            guard let date = parseDate(text) else {
+                throw DecodingError.dataCorruptedError(
+                    in: container, debugDescription: "Expected an ISO 8601 date and time.")
+            }
+            return date
+        }
+        return decoder
+    }()
+
+    static func parseDate(_ text: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        if let date = formatter.date(from: text) { return date }
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        return formatter.date(from: text)
+    }
+
+    /// A command's output as JSON text, or "Done." for commands without output.
+    static func text(of output: Any) throws -> String {
+        guard let encodable = output as? any Encodable else { return "Done." }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        return String(bytes: try encoder.encode(encodable), encoding: .utf8) ?? ""
+    }
+}
+
+extension ArgumentSchema {
+    /// The schema as JSON Schema, for a tool's `inputSchema`.
+    var jsonSchema: Value {
+        switch self {
+        case .string(let format):
+            var schema: [String: Value] = ["type": "string"]
+            if let format { schema["format"] = .string(format) }
+            return .object(schema)
+        case .integer: return ["type": "integer"]
+        case .number: return ["type": "number"]
+        case .boolean: return ["type": "boolean"]
+        case .oneOf(let values): return ["type": "string", "enum": .array(values.map(Value.string))]
+        case .array(let element): return ["type": "array", "items": element.jsonSchema]
+        case .object(let properties):
+            var byName: [String: Value] = [:]
+            for property in properties {
+                var schema = property.schema.jsonSchema.objectValue ?? [:]
+                if let description = property.description { schema["description"] = .string(description) }
+                byName[property.name] = .object(schema)
+            }
+            var schema: [String: Value] = ["type": "object", "properties": .object(byName)]
+            let required = properties.filter(\.isRequired).map(\.name)
+            if !required.isEmpty { schema["required"] = .array(required.map(Value.string)) }
+            return .object(schema)
+        }
+    }
+
+    /// A one-line explanation of a decoding error, naming the argument and what it must be.
+    func explain(_ error: DecodingError) -> String {
+        switch error {
+        case .keyNotFound(let key, let context):
+            return "“\(Self.path(context.codingPath + [key]))” is missing"
+        case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
+            let path = Self.path(context.codingPath)
+            guard !path.isEmpty else { return "the arguments must be a JSON object" }
+            let expected = schema(at: context.codingPath).map { " must be \($0.expectation)" } ?? " is invalid"
+            return "“\(path)”" + expected
+        @unknown default:
+            return "the arguments are invalid"
+        }
+    }
+
+    private static func path(_ keys: [any CodingKey]) -> String {
+        keys.map { $0.intValue.map { "[\($0)]" } ?? $0.stringValue }
+            .joined(separator: ".")
+            .replacingOccurrences(of: ".[", with: "[")
+    }
+
+    private func schema(at keys: [any CodingKey]) -> ArgumentSchema? {
+        guard let key = keys.first else { return self }
+        switch self {
+        case .object(let properties):
+            return properties.first { $0.name == key.stringValue }?.schema.schema(at: Array(keys.dropFirst()))
+        case .array(let element) where key.intValue != nil:
+            return element.schema(at: Array(keys.dropFirst()))
+        default:
+            return nil
+        }
+    }
+
+    private var expectation: String {
+        switch self {
+        case .string(format: "uuid"): "an id (UUID)"
+        case .string(format: "date-time"): "a date and time in ISO 8601, e.g. 2026-12-17T09:30:00+03:00"
+        case .string: "a string"
+        case .integer: "an integer"
+        case .number: "a number"
+        case .boolean: "true or false"
+        case .oneOf(let values): "one of: " + values.joined(separator: ", ")
+        case .array: "a list"
+        case .object: "an object"
+        }
+    }
+}
