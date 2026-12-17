@@ -6,12 +6,12 @@ import Foundation
 public enum CaptureTools {
     /// The commands Capture may always propose, in the order they are offered.
     static let everydayCommands: [any Command.Type] = [
-        CreateTask.self, CreateEvent.self, CreateNote.self, SetTaskDeadline.self, SetTaskPlannedDate.self
+        CreateTask.self, CreateEvent.self, CreateNote.self
     ]
 
     /// Why a call to a tool that is not an allowed create command is refused.
     static let notAllowedReason =
-        "Capture only creates Events, Tasks, Notes, Deadlines, Planned dates and new Projects."
+        "Capture only creates Events, Tasks (with their Deadline and Planned date), Notes and new Projects."
     static let unreadableReason = "Its arguments could not be read."
     static let noNewProjectReason = "The transcript does not ask for a new Project."
 
@@ -41,9 +41,12 @@ public enum CaptureTools {
             + #"(?:create|start|make|add|open|begin|set\s+up)\s+)?(?:a\s+)?"#
         let russianVerb = #"(?:(?:давай\s+)?(?:создай|создать|создадим|заведи|завести|заведём|начни|начать|"#
             + #"начнём|открой|открыть|добавь|добавить|сделай|сделать)\s+(?:мне\s+)?)?"#
-        // The Project's name follows: after "called"/"named", a colon or dash, a quote, a capital letter,
-        // or as one word ending in a colon or dash.
-        let name = #"\s*(?:called\b|named\b|под\s+названием|с\s+названием|[:\-—–«"“„]|\p{Lu}|\S+\s*[:\-—–])"#
+        // The Project's name follows: after "called"/"named", a colon, dash or quote, or as words that do
+        // not make the phrase a statement about some project ("the new project is going well").
+        let statement = #"(?:is|was|has|had|will|would|went|goes|looks|seems|needs|proposal|plan|review|"#
+            + #"status|update|meeting|идёт|идет|шёл|шел|был|была|будет|выглядит|нужно|надо)\b"#
+        let name = #"(?:\s*(?:called\b|named\b|под\s+названием|с\s+названием|[:\-—–«"“„])|\s+(?!"#
+            + statement + #")\S)"#
         return sentenceStart + "(?:" + englishVerb + #"new\s+project"# + "|" + russianVerb + #"новый\s+проект"# + ")"
             + name
     }()
@@ -76,8 +79,7 @@ public enum CaptureTools {
             - create_event for an appointment, meeting or trip at a time or on days (isAllDay for whole days; \
             then start and end are days, end being the last day).
             - create_note for an idea or information to keep; structure its body in Markdown.
-            - set_task_deadline or set_task_planned_date only when the user names an existing Task by its key \
-            (e.g. ORG-12).
+            Only create new items: never change existing Tasks or other items, even when the user names one.
             \(projectRule)
             Write each title short, in the language the user spoke, without filler words. \
             If the transcript contains nothing to do, call no tool.
@@ -181,14 +183,6 @@ public enum CaptureTools {
             result.isRequired = false
             result.description = "When the Event ends, written like start (for an all-day Event its last day); "
                 + "omit for one hour (or one day)."
-        case (SetTaskDeadline.name, "deadline"):
-            result.isRequired = true
-            result.description = "The day by which the Task must be done, as YYYY-MM-DD."
-        case (SetTaskPlannedDate.name, "plannedDate"):
-            result.isRequired = true
-            result.description = "The day the user intends to work on the Task, as YYYY-MM-DD."
-        case (SetTaskDeadline.name, "task"), (SetTaskPlannedDate.name, "task"):
-            result.description = "The Task key the user named, e.g. ORG-12."
         default:
             break
         }

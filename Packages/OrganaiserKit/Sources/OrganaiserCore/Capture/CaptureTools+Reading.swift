@@ -10,31 +10,19 @@ extension CaptureTools {
         public var rejectedCalls: [RejectedToolCall]
     }
 
-    /// The Task references (`task` argument, trimmed) of the Deadline and Planned date calls, to look up
-    /// before `read`.
-    public static func taskReferences(in calls: [LLMToolCall]) -> [String] {
-        struct TaskArgument: Decodable { var task: String }
-        return calls
-            .filter { [SetTaskDeadline.name, SetTaskPlannedDate.name].contains($0.name) }
-            .compactMap { try? decode(TaskArgument.self, from: $0.arguments).task }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
-
     /// Turns the LLM's tool calls into pending Proposals. Refused (and recorded): calls to tools that
-    /// are not allowed create commands, `create_project` unless the transcript asked for a new project,
-    /// a Deadline or Planned date for a Task not in `taskKeys` (reference -> current Task key),
-    /// unreadable arguments and missing titles. A Project key that names no existing Project is removed,
+    /// are not allowed create commands (Capture never changes existing items), `create_project` unless the
+    /// transcript asked for a new project, unreadable arguments and missing titles. A Project key that names no existing Project is removed,
     /// so Proposals assign only existing Projects. Times without an offset are in `timeZone`.
     public static func read(
         _ calls: [LLMToolCall],
         projects: [Project],
-        taskKeys: [String: TaskKey] = [:],
         allowsNewProject: Bool,
         timeZone: TimeZone,
         newID: () -> UUID = UUID.init
     ) -> Reading {
         read(
-            calls, projects: projects, taskKeys: taskKeys, allowsNewProject: allowsNewProject, timeZone: timeZone,
+            calls, projects: projects, allowsNewProject: allowsNewProject, timeZone: timeZone,
             offered: nil, newID: newID)
     }
 
@@ -64,7 +52,6 @@ extension CaptureTools {
     private static func read(
         _ calls: [LLMToolCall],
         projects: [Project],
-        taskKeys: [String: TaskKey] = [:],
         allowsNewProject: Bool,
         timeZone: TimeZone,
         offered: (names: Set<String>, reason: String)?,
@@ -78,7 +65,7 @@ extension CaptureTools {
                 continue
             }
             let found = command(
-                from: call, projects: projects, taskKeys: taskKeys, allowsNewProject: allowsNewProject,
+                from: call, projects: projects, allowsNewProject: allowsNewProject,
                 timeZone: timeZone)
             switch found {
             case .success(let command):
@@ -96,7 +83,7 @@ extension CaptureTools {
     }
 
     private static func command(
-        from call: LLMToolCall, projects: [Project], taskKeys: [String: TaskKey], allowsNewProject: Bool,
+        from call: LLMToolCall, projects: [Project], allowsNewProject: Bool,
         timeZone: TimeZone
     ) -> Result<ProposedCommand, Refusal> {
         do {
@@ -107,10 +94,6 @@ extension CaptureTools {
                 return .success(.createEvent(try event(from: call.arguments, timeZone: timeZone)))
             case CreateNote.name:
                 return .success(.createNote(try note(from: call.arguments, projects: projects)))
-            case SetTaskDeadline.name:
-                return .success(.setTaskDeadline(try deadline(from: call.arguments, taskKeys: taskKeys)))
-            case SetTaskPlannedDate.name:
-                return .success(.setTaskPlannedDate(try plannedDate(from: call.arguments, taskKeys: taskKeys)))
             case CreateProject.name:
                 return .success(.createProject(try project(from: call.arguments, allowed: allowsNewProject)))
             default:
@@ -147,22 +130,6 @@ extension CaptureTools {
         return command
     }
 
-    private static func deadline(from arguments: String, taskKeys: [String: TaskKey]) throws -> SetTaskDeadline {
-        var command = try decode(SetTaskDeadline.self, from: arguments)
-        guard command.deadline != nil else { throw Refusal(reason: unreadableReason) }
-        command.task = try currentKey(of: command.task, in: taskKeys)
-        return command
-    }
-
-    private static func plannedDate(
-        from arguments: String, taskKeys: [String: TaskKey]
-    ) throws -> SetTaskPlannedDate {
-        var command = try decode(SetTaskPlannedDate.self, from: arguments)
-        guard command.plannedDate != nil else { throw Refusal(reason: unreadableReason) }
-        command.task = try currentKey(of: command.task, in: taskKeys)
-        return command
-    }
-
     private static func project(from arguments: String, allowed: Bool) throws -> CreateProject {
         guard allowed else { throw Refusal(reason: noNewProjectReason) }
         var command = try decode(CreateProject.self, from: arguments)
@@ -179,14 +146,6 @@ extension CaptureTools {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw Refusal(reason: "It has no title.") }
         return trimmed
-    }
-
-    /// The current key of the existing Task `reference` names; Capture never changes other Tasks.
-    private static func currentKey(of reference: String, in taskKeys: [String: TaskKey]) throws -> String {
-        let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw Refusal(reason: unreadableReason) }
-        guard let key = taskKeys[trimmed] else { throw Refusal(reason: "There is no Task \(trimmed.uppercased()).") }
-        return key.description
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from arguments: String) throws -> T {

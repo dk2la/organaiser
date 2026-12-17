@@ -295,10 +295,6 @@ struct ProposalCard: View {
                 + (command.notes.map { [("Notes", $0)] } ?? [])
         case .createNote(let command):
             [("Project", command.projectKey ?? "None")] + (command.body.map { [("Text", $0)] } ?? [])
-        case .setTaskDeadline(let command):
-            [("Deadline", command.deadline?.shownDay ?? "None")]
-        case .setTaskPlannedDate(let command):
-            [("Planned date", command.plannedDate?.shownDay ?? "None")]
         case .createProject(let command):
             [("Project key", command.key)]
                 + (command.starterTasks.map { [("Starter Tasks", $0.joined(separator: "\n"))] } ?? [])
@@ -333,8 +329,6 @@ private extension ProposedCommand {
         case .createTask: "checklist"
         case .createEvent: "calendar"
         case .createNote: "note.text"
-        case .setTaskDeadline: "flag"
-        case .setTaskPlannedDate: "calendar.badge.clock"
         case .createProject: "folder"
         }
     }

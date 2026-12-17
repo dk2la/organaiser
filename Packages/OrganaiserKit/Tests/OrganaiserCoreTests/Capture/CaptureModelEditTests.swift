@@ -34,9 +34,9 @@ struct CaptureModelEditTests {
         let model = await submitted([[.createTask(title: "Buy milk")]])
         let proposal = try #require(model.capture?.proposals.first)
 
-        await model.changeType(of: proposal, to: .deadline)
+        await model.changeType(of: proposal, to: .project)
 
-        #expect(model.errorMessage == "A Task Proposal cannot become a Deadline.")
+        #expect(model.errorMessage == "A Task Proposal cannot become a Project.")
         #expect(model.capture?.proposals.first?.typeName == "Task")
     }
 

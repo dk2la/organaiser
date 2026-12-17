@@ -149,18 +149,14 @@ public enum ProposalState: String, Hashable, Codable, Sendable {
     }
 }
 
-/// The command a Proposal holds. Capture only proposes what the MVP allows it to create: Tasks
-/// (with a Deadline and a Planned date), Events, Notes, the Deadline or Planned date of an existing
-/// Task, and a Project with starter Tasks when the user explicitly asks for a new project.
+/// The command a Proposal holds. Capture only creates (spec #3, Out of Scope): Tasks (with their
+/// Deadline and Planned date), Events, Notes, and a Project with starter Tasks when the user explicitly
+/// asks for a new project. It never changes existing items.
 public enum ProposedCommand: Hashable, Codable, Sendable {
     case createTask(CreateTask)
     /// An Event; without a calendar it goes into the user's default calendar for new Events.
     case createEvent(CreateEvent)
     case createNote(CreateNote)
-    /// The Deadline of an existing Task (its current Task key).
-    case setTaskDeadline(SetTaskDeadline)
-    /// The Planned date of an existing Task (its current Task key).
-    case setTaskPlannedDate(SetTaskPlannedDate)
     /// A new Project with its starter Tasks; only when the transcript explicitly asks for one.
     case createProject(CreateProject)
 
@@ -173,30 +169,24 @@ public enum ProposedCommand: Hashable, Codable, Sendable {
         case .createTask(let command): command.title
         case .createEvent(let command): command.title
         case .createNote(let command): command.title
-        case .setTaskDeadline(let command): "Task \(command.task)"
-        case .setTaskPlannedDate(let command): "Task \(command.task)"
         case .createProject(let command): command.name
         }
     }
 }
 
-/// An item a confirmed Proposal created or changed.
+/// An item a confirmed Proposal created.
 public enum CreatedItem: Hashable, Codable, Sendable {
     case task(id: Task.ID, key: TaskKey)
     case event(ref: EventRef, title: String)
     case note(id: Note.ID, title: String)
     /// The Project; its starter Tasks are in it.
     case project(id: Project.ID, key: String)
-    /// The Task whose Deadline was set.
-    case taskDeadline(id: Task.ID, key: TaskKey)
-    /// The Task whose Planned date was set.
-    case taskPlannedDate(id: Task.ID, key: TaskKey)
 
     /// The id of the Tracker record the item is (or belongs to), so the item can lead back to its
     /// Capture; nil for an Event, which lives in the system calendar.
     public var itemID: UUID? {
         switch self {
-        case .task(let id, _), .taskDeadline(let id, _), .taskPlannedDate(let id, _): id
+        case .task(let id, _): id
         case .note(let id, _): id
         case .project(let id, _): id
         case .event: nil
@@ -210,17 +200,12 @@ public enum CreatedItem: Hashable, Codable, Sendable {
         case .event(_, let title): "Event “\(title)”"
         case .note(_, let title): "Note “\(title)”"
         case .project(_, let key): "Project \(key)"
-        case .taskDeadline(_, let key): "Deadline of Task \(key)"
-        case .taskPlannedDate(_, let key): "Planned date of Task \(key)"
         }
     }
 
     /// What confirming did, shown on the card, e.g. "Created Task T-3".
     public var confirmation: String {
-        switch self {
-        case .task, .event, .note, .project: "Created \(label)"
-        case .taskDeadline, .taskPlannedDate: "Set the \(label)"
-        }
+        "Created \(label)"
     }
 }
 

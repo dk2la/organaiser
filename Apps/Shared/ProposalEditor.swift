@@ -93,24 +93,6 @@ struct ProposalEditor: View {
             EventFields(command: Binding { command } set: { edited = .createEvent($0) }, calendars: choices.calendars)
         case .createNote(let command):
             NoteFields(command: Binding { command } set: { edited = .createNote($0) }, projects: choices.projects)
-        case .setTaskDeadline(let command):
-            Section {
-                TextField("Task", text: Binding { command.task } set: {
-                    edited = .setTaskDeadline(SetTaskDeadline(task: $0, deadline: command.deadline))
-                })
-                OptionalDayPicker(title: "Deadline", day: Binding { command.deadline } set: {
-                    edited = .setTaskDeadline(SetTaskDeadline(task: command.task, deadline: $0))
-                })
-            }
-        case .setTaskPlannedDate(let command):
-            Section {
-                TextField("Task", text: Binding { command.task } set: {
-                    edited = .setTaskPlannedDate(SetTaskPlannedDate(task: $0, plannedDate: command.plannedDate))
-                })
-                OptionalDayPicker(title: "Planned date", day: Binding { command.plannedDate } set: {
-                    edited = .setTaskPlannedDate(SetTaskPlannedDate(task: command.task, plannedDate: $0))
-                })
-            }
         case .createProject(let command):
             ProjectFields(command: Binding { command } set: { edited = .createProject($0) })
         }

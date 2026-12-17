@@ -2,10 +2,10 @@ import Foundation
 import OrganaiserCore
 import Testing
 
-/// Every Proposal type Capture makes (Task, Event, Note, Deadline, Planned date, Project with starter
-/// Tasks) and its guard rails. The clock is Thursday 17 December 2026, 14:30 in Moscow.
+/// Every Proposal type Capture makes (Task with its Deadline and Planned date, Event, Note, Project with
+/// starter Tasks) and its guard rails. The clock is Thursday 17 December 2026, 14:30 in Moscow.
 struct CaptureProposalTypeTests {
-    private let everyday = ["create_task", "create_event", "create_note", "set_task_deadline", "set_task_planned_date"]
+    private let everyday = ["create_task", "create_event", "create_note"]
 
     private func testbed(_ replies: [[LLMToolCall]], timeZone: TimeZone = testTimeZone) -> CaptureTestbed {
         CaptureTestbed(
@@ -36,13 +36,13 @@ struct CaptureProposalTypeTests {
         #expect(tools.map(\.name) == everyday)
         let event = try #require(tools.first { $0.name == "create_event" })
         guard case .object(let eventArguments) = event.parameters,
-              case .object(let deadlineArguments) = tools[3].parameters else {
+              case .object(let taskArguments) = tools[0].parameters else {
             Issue.record("Expected object schemas")
             return
         }
         #expect(eventArguments.map(\.name) == ["title", "start", "end", "isAllDay", "notes"])
         #expect(eventArguments.filter(\.isRequired).map(\.name) == ["title", "start"])
-        #expect(deadlineArguments.filter(\.isRequired).map(\.name) == ["task", "deadline"])
+        #expect(taskArguments.map(\.name) == ["title", "deadline", "plannedDate"])
     }
 
     @Test func anyOtherToolCallIsRejectedAndRecordedOnTheCapture() async throws {
@@ -58,7 +58,7 @@ struct CaptureProposalTypeTests {
         #expect(made.proposals.map(\.title) == ["Buy milk"])
         #expect(made.rejectedCalls.map(\.name) == ["delete_task", "move_task", "create_event"])
         #expect(made.rejectedCalls[0].reason
-            == "Capture only creates Events, Tasks, Notes, Deadlines, Planned dates and new Projects.")
+            == "Capture only creates Events, Tasks (with their Deadline and Planned date), Notes and new Projects.")
         #expect(made.rejectedCalls[2].reason == "Its arguments could not be read.")
         #expect(try await log(capture).isEmpty)
     }
@@ -186,36 +186,24 @@ struct CaptureProposalTypeTests {
         #expect(try await log(capture).first?.actor == .user)
     }
 
-    // MARK: - Deadline and Planned date of an existing Task
+    // MARK: - Existing Tasks are never changed
 
-    @Test func aDeadlineOrPlannedDateIsProposedOnlyForAnExistingTask() async throws {
-        let capture = testbed([[
-            .call("set_task_deadline", ["task": "org-1", "deadline": "2026-12-24"]),
-            .call("set_task_planned_date", ["task": "ORG-1", "plannedDate": "2026-12-21"]),
-            .call("set_task_deadline", ["task": "T-99", "deadline": "2026-12-24"]),
-            .call("set_task_planned_date", ["task": "ORG-1"])
-        ]])
-        _ = try await capture.commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
-        _ = try await capture.commands.execute(CreateTask(title: "Fix sync", projectKey: "ORG"), as: .user)
+    @Test(arguments: [
+        LLMToolCall.call("set_task_deadline", ["task": "T-1", "deadline": "2026-12-24"]),
+        LLMToolCall.call("set_task_planned_date", ["task": "T-1", "plannedDate": "2026-12-21"])
+    ])
+    func aDeadlineOrPlannedDateOfAnExistingTaskIsRefused(call: LLMToolCall) async throws {
+        let capture = testbed([[call]])
+        _ = try await capture.commands.execute(CreateTask(title: "Fix sync"), as: .user)
 
-        let made = try await capture.service.capture(
-            transcript: "ORG-1 is due on Christmas Eve, I'll work on it on Monday; T-99 too")
+        let made = try await capture.service.capture(transcript: "T-1 is due on Christmas Eve, I'll do it on Monday")
 
-        #expect(made.proposals.map(\.typeName) == ["Deadline", "Planned date"])
-        #expect(made.proposals.map(\.command) == [
-            .setTaskDeadline(SetTaskDeadline(task: "ORG-1", deadline: Day("2026-12-24"))),
-            .setTaskPlannedDate(SetTaskPlannedDate(task: "ORG-1", plannedDate: Day("2026-12-21")))
-        ])
-        #expect(made.rejectedCalls.map(\.reason) == ["There is no Task T-99.", "Its arguments could not be read."])
-
-        _ = try await capture.service.confirm(made.proposals[0].id, in: made.id)
-        let confirmed = try await capture.service.confirm(made.proposals[1].id, in: made.id)
-
-        let task = try await capture.commands.execute(GetTask(task: "ORG-1"), as: .user).task
-        #expect(task.deadline == Day("2026-12-24"))
-        #expect(task.plannedDate == Day("2026-12-21"))
-        #expect(confirmed.createdItems.map(\.label) == ["Deadline of Task ORG-1", "Planned date of Task ORG-1"])
-        #expect(try await log(capture).prefix(2).map(\.actor) == [.user, .user])
+        #expect(made.proposals.isEmpty)
+        #expect(made.rejectedCalls.map(\.reason)
+            == ["Capture only creates Events, Tasks (with their Deadline and Planned date), Notes and new Projects."])
+        let task = try await capture.commands.execute(GetTask(task: "T-1"), as: .user).task
+        #expect(task.deadline == nil)
+        #expect(task.plannedDate == nil)
     }
 
     // MARK: - Project with starter Tasks

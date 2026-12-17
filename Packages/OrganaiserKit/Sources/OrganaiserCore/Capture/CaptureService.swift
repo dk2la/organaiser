@@ -197,12 +197,6 @@ public actor CaptureService {
         case .createNote(let command):
             let note = try await commands.execute(command, as: .user)
             return .note(id: note.id, title: note.title)
-        case .setTaskDeadline(let command):
-            let task = try await commands.execute(command, as: .user)
-            return .taskDeadline(id: task.id, key: task.key)
-        case .setTaskPlannedDate(let command):
-            let task = try await commands.execute(command, as: .user)
-            return .taskPlannedDate(id: task.id, key: task.key)
         case .createProject(let command):
             let project = try await commands.execute(command, as: .user)
             return .project(id: project.id, key: project.key)
@@ -231,8 +225,7 @@ public actor CaptureService {
         do {
             let calls = try await llm.propose(request)
             let reading = CaptureTools.read(
-                calls, projects: projects, taskKeys: await currentTaskKeys(for: calls),
-                allowsNewProject: allowsNewProject, timeZone: clock.timeZone)
+                calls, projects: projects, allowsNewProject: allowsNewProject, timeZone: clock.timeZone)
             capture = try await self.capture(original.id)
             capture.proposals.removeAll { $0.state == .pending && !$0.isEdited }
             capture.proposals += reading.proposals
@@ -301,17 +294,6 @@ public actor CaptureService {
         capture.status = .failed(reason: reason)
         try await save(capture)
         return .proposalsFailed(reason)
-    }
-
-    /// The current Task key of every Task the calls refer to by key, alias or id (unknown ones left out).
-    private func currentTaskKeys(for calls: [LLMToolCall]) async -> [String: TaskKey] {
-        var keys: [String: TaskKey] = [:]
-        for reference in CaptureTools.taskReferences(in: calls) {
-            if let task = try? await commands.execute(GetTask(task: reference), as: .user).task {
-                keys[reference] = task.key
-            }
-        }
-        return keys
     }
 
     func capture(_ id: Capture.ID) async throws(CaptureError) -> Capture {
