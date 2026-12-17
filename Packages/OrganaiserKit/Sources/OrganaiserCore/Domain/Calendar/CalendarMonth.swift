@@ -67,7 +67,7 @@ extension CalendarDay {
     /// The Events of this day as one list for a month view cell: all-day Events first, then timed
     /// Events by start (including those that began the day before).
     public func events(of events: [Event]) -> [Event] {
-        let schedule = schedule(of: events)
-        return schedule.allDay + schedule.timed.map(\.event)
+        let daySchedule = schedule(of: events)
+        return daySchedule.allDay + daySchedule.timed.map(\.event)
     }
 }
