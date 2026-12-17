@@ -111,7 +111,8 @@ struct TrackerBoardView: View {
                             move: { taskID, statusID in
                                 _Concurrency.Task { await model.move(taskID, to: statusID) }
                             },
-                            open: { task in openTask = TaskSelection(id: task.id) }
+                            open: { task in openTask = TaskSelection(id: task.id) },
+                            delete: { task in _Concurrency.Task { await model.delete(task.id) } }
                         )
                     }
                 }
@@ -145,6 +146,7 @@ private struct StatusColumnView: View {
     let board: Board
     let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
     let open: (OrganaiserCore.Task) -> Void
+    let delete: (OrganaiserCore.Task) -> Void
 
     @State private var isTargeted = false
 
@@ -165,6 +167,8 @@ private struct StatusColumnView: View {
                     .contextMenu {
                         Button("Open") { open(task) }
                         moveMenu(for: task)
+                        Divider()
+                        Button("Delete", role: .destructive) { delete(task) }
                     }
             }
             if column.olderTaskCount > 0 {

@@ -108,6 +108,23 @@ struct SearchTasksTests {
         #expect(CommandCatalog.all.contains { $0.name == "search_tasks" })
     }
 
+    @Test func tasksInTrashAreNotFoundUntilRestored() async throws {
+        let commands = makeCommandLayer()
+        _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
+        _ = try await commands.execute(CreateTask(title: "Ship search", projectKey: "ORG"), as: .user)
+        let trashed = try await commands.execute(CreateTask(title: "Ship snacks"), as: .user)
+        _ = try await commands.execute(DeleteTask(task: "T-1"), as: .user)
+
+        #expect(try await titles(commands, "ship") == ["Ship search"])
+        #expect(try await titles(commands, "T-1").isEmpty)
+
+        _ = try await commands.execute(DeleteProject(projectKey: "ORG"), as: .user)
+        #expect(try await titles(commands, "ship").isEmpty)
+
+        _ = try await commands.execute(RestoreFromTrash(item: trashed.id), as: .user)
+        #expect(try await titles(commands, "ship") == ["Ship snacks"])
+    }
+
     private func titles(_ commands: CommandLayer, _ text: String) async throws -> Set<String> {
         Set(try await commands.execute(SearchTasks(text: text), as: .user).map(\.task.title))
     }

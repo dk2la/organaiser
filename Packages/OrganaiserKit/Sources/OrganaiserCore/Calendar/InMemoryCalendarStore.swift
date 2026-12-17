@@ -5,7 +5,7 @@ import Foundation
 /// occurrences when read, with EventKit's semantics: a change to one occurrence detaches it, a change to
 /// it and all future ones splits the series (the later part becomes a new Event), and a change to how
 /// the Event repeats always applies to all future occurrences. New Events get the identifiers
-/// `event-1`, `event-2`, …
+/// `event-1`, `event-2`, … and the external identifiers `external-1`, `external-2`, …
 public actor InMemoryCalendarStore: CalendarStore {
     private var authorizationState: CalendarAuthorization
     /// What `requestAccess` answers when access is not determined yet.
@@ -30,7 +30,7 @@ public actor InMemoryCalendarStore: CalendarStore {
         self.answerToRequest = answerToRequest
         storedCalendars = calendars
         storedEvents = events.filter { $0.recurrence == nil }
-        series = events.filter { $0.recurrence != nil }.map { Series(eventID: $0.ref.eventID, details: $0.details) }
+        series = events.filter { $0.recurrence != nil }.map(Series.init(event:))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         self.calendar = calendar
@@ -69,6 +69,13 @@ public actor InMemoryCalendarStore: CalendarStore {
         return find(ref)
     }
 
+    public func event(externalID: String) async throws -> Event? {
+        try throwIfFailing()
+        guard authorizationState == .granted else { return nil }
+        if let found = storedEvents.first(where: { $0.externalID == externalID }) { return found }
+        return series.first { $0.externalID == externalID }.map { $0.occurrence(at: $0.details.start) }
+    }
+
     public func save(_ details: EventDetails, to ref: EventRef?, span: RecurrenceSpan) async throws -> Event {
         try throwIfFailing()
         try requireAccess()
@@ -87,9 +94,11 @@ public actor InMemoryCalendarStore: CalendarStore {
                 if details.recurrence != nil && !stored.isRecurring {
                     // A one-off Event that starts repeating keeps its identifier.
                     storedEvents.remove(at: index)
-                    saved = startSeries(eventID: ref.eventID, details: details)
+                    saved = startSeries(eventID: ref.eventID, externalID: stored.externalID, details: details)
                 } else {
-                    saved = Event(ref: ref, details: details, isRecurring: stored.isRecurring)
+                    saved = Event(
+                        ref: ref, details: details, isRecurring: stored.isRecurring, externalID: stored.externalID
+                    )
                     storedEvents[index] = saved
                 }
             } else {
@@ -160,6 +169,7 @@ public actor InMemoryCalendarStore: CalendarStore {
     /// A recurring Event: its first occurrence's details plus the occurrences changed or deleted alone.
     private struct Series {
         var eventID: String
+        var externalID: String?
         /// The details of the first occurrence; `recurrence` is never nil.
         var details: EventDetails
         /// Detached occurrences by their original start.
@@ -167,18 +177,31 @@ public actor InMemoryCalendarStore: CalendarStore {
         /// Original starts of deleted occurrences.
         var deleted: Set<Date> = []
 
+        init(eventID: String, externalID: String?, details: EventDetails) {
+            self.eventID = eventID
+            self.externalID = externalID
+            self.details = details
+        }
+
+        init(event: Event) {
+            self.init(eventID: event.ref.eventID, externalID: event.externalID, details: event.details)
+        }
+
         func occurrence(at date: Date) -> Event {
             if let changed = changed[date] { return changed }
             var occurrence = details
             occurrence.start = date
             occurrence.end = date.addingTimeInterval(details.end.timeIntervalSince(details.start))
-            return Event(ref: EventRef(eventID: eventID, occurrenceDate: date), details: occurrence, isRecurring: true)
+            return Event(
+                ref: EventRef(eventID: eventID, occurrenceDate: date), details: occurrence, isRecurring: true,
+                externalID: externalID
+            )
         }
     }
 
     private func insert(_ event: Event) {
         if event.recurrence != nil {
-            series.append(Series(eventID: event.ref.eventID, details: event.details))
+            series.append(Series(event: event))
         } else {
             storedEvents.append(event)
         }
@@ -188,14 +211,15 @@ public actor InMemoryCalendarStore: CalendarStore {
     private func insert(_ details: EventDetails) -> Event {
         createdCount += 1
         let eventID = "event-\(createdCount)"
-        if details.recurrence != nil { return startSeries(eventID: eventID, details: details) }
-        let event = Event(ref: EventRef(eventID: eventID), details: details)
+        let externalID = "external-\(createdCount)"
+        if details.recurrence != nil { return startSeries(eventID: eventID, externalID: externalID, details: details) }
+        let event = Event(ref: EventRef(eventID: eventID), details: details, externalID: externalID)
         storedEvents.append(event)
         return event
     }
 
-    private func startSeries(eventID: String, details: EventDetails) -> Event {
-        let new = Series(eventID: eventID, details: details)
+    private func startSeries(eventID: String, externalID: String?, details: EventDetails) -> Event {
+        let new = Series(eventID: eventID, externalID: externalID, details: details)
         series.append(new)
         return new.occurrence(at: details.start)
     }
@@ -224,7 +248,8 @@ public actor InMemoryCalendarStore: CalendarStore {
         let existing = series[index]
         if span == .thisOccurrence && details.recurrence == existing.details.recurrence {
             let detached = Event(
-                ref: EventRef(eventID: existing.eventID, occurrenceDate: date), details: details, isRecurring: true
+                ref: EventRef(eventID: existing.eventID, occurrenceDate: date), details: details, isRecurring: true,
+                externalID: existing.externalID
             )
             series[index].changed[date] = detached
             return detached
@@ -236,11 +261,13 @@ public actor InMemoryCalendarStore: CalendarStore {
         // This and all future occurrences of the whole series.
         series.remove(at: index)
         guard details.recurrence != nil else {
-            let event = Event(ref: EventRef(eventID: existing.eventID), details: details)
+            let event = Event(
+                ref: EventRef(eventID: existing.eventID), details: details, externalID: existing.externalID
+            )
             storedEvents.append(event)
             return event
         }
-        return startSeries(eventID: existing.eventID, details: details)
+        return startSeries(eventID: existing.eventID, externalID: existing.externalID, details: details)
     }
 
     /// Ends the series before the occurrence at `date`, like EventKit's `.futureEvents` on a later occurrence;
@@ -297,11 +324,11 @@ public enum InMemoryCalendarError: Error, Hashable, Sendable, LocalizedError {
 }
 
 extension Event {
-    init(ref: EventRef, details: EventDetails, isRecurring: Bool = false) {
+    init(ref: EventRef, details: EventDetails, isRecurring: Bool = false, externalID: String? = nil) {
         self.init(
             ref: ref, calendarID: details.calendarID, title: details.title, start: details.start,
             end: details.end, isAllDay: details.isAllDay, notes: details.notes, isRecurring: isRecurring,
-            recurrence: details.recurrence
+            recurrence: details.recurrence, url: details.url, externalID: externalID
         )
     }
 }

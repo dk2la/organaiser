@@ -36,6 +36,7 @@ public struct ListBoard: Query {
             try context.state.requireProject(withKey: key).id
         }
         let shown = context.state.tasks.values.filter { task in
+            if task.isInTrash { return false }
             if showsUntriaged { return task.projectID == nil }
             if let projectID { return task.projectID == projectID }
             return true

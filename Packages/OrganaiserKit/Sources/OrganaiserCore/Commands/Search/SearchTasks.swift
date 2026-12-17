@@ -1,13 +1,13 @@
 import Foundation
 
 /// Finds any Task, including Tasks completed long ago that the board's Done column no longer shows,
-/// by text in its title or description or by any of its Task keys.
+/// by text in its title or description or by any of its Task keys. Tasks in Trash are not found.
 public struct SearchTasks: Query {
     public static let name = "search_tasks"
     public static let summary = """
-        Search all Tasks, including ones completed long ago that the board no longer shows. Every word of the \
-        text must occur in the Task's title or description (ignoring case and accents) or be one of its Task keys, \
-        current or earlier (e.g. T-3, any case). Tasks with a matching key come first, then the newest Tasks. \
+        Search all Tasks (not those in Trash), including ones completed long ago that the board no longer shows. \
+        Every word of the text must occur in the Task's title or description (ignoring case and accents) \
+        or be one of its Task keys, current or earlier (e.g. T-3, any case). Tasks with a matching key come first, then the newest Tasks. \
         Each result has the Task, its Status and its Project (if any).
         """
     public static let argumentDescriptions = [
@@ -28,7 +28,7 @@ public struct SearchTasks: Query {
         }
         let state = context.state
         return state.tasks.values
-            .filter { $0.matches(every: words) }
+            .filter { !$0.isInTrash && $0.matches(every: words) }
             .sorted { lhs, rhs in
                 let lhsKey = lhs.hasKey(in: words), rhsKey = rhs.hasKey(in: words)
                 if lhsKey != rhsKey { return lhsKey }
