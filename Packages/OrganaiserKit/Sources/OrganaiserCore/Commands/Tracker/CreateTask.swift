@@ -2,7 +2,7 @@ import Foundation
 
 /// Creates a Task. It lands in Backlog and gets the next Task key: from its Project's counter
 /// (`ORG-3`) when it is created in a Project, else from the shared `T` counter.
-public struct CreateTask: Command {
+public struct CreateTask: Command, Hashable {
     public static let name = "create_task"
     public static let summary = """
         Create a Task. It lands in Backlog and gets the next Task key: from its Project's counter (e.g. ORG-3) \
