@@ -4,18 +4,31 @@ import Foundation
 ///
 /// Note: inside this package and in files that import it, `Task` means this type.
 /// Write `_Concurrency.Task` for a Swift concurrency task (or use `.task {}` in SwiftUI).
+///
+/// Fields added after the first release are optional, so records written by an older
+/// version (and the CloudKit schema) stay compatible.
 public struct Task: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var key: TaskKey
     public var title: String
     public var statusID: Status.ID
     public var createdAt: Date
+    /// Free-form context for the Task; nil when there is none.
+    public var description: String?
 
-    public init(id: UUID, key: TaskKey, title: String, statusID: Status.ID, createdAt: Date) {
+    public init(
+        id: UUID,
+        key: TaskKey,
+        title: String,
+        statusID: Status.ID,
+        createdAt: Date,
+        description: String? = nil
+    ) {
         self.id = id
         self.key = key
         self.title = title
         self.statusID = statusID
         self.createdAt = createdAt
+        self.description = description
     }
 }
