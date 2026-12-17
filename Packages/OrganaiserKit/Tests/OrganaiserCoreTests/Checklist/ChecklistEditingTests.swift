@@ -55,11 +55,11 @@ struct ChecklistEditingTests {
         (1, 1, ["A", "B", "C"]),
         (0, 1, ["B", "A", "C"])
     ])
-    func aChecklistItemIsMovedToAPosition(from: Int, to: Int, expected: [String]) async throws {
+    func aChecklistItemIsMovedToAPosition(from: Int, position: Int, expected: [String]) async throws {
         let commands = makeCommandLayer()
         let ids = try await taskWithChecklist(["A", "B", "C"], in: commands)
 
-        _ = try await commands.execute(MoveChecklistItem(task: "T-1", item: ids[from], position: to), as: .user)
+        _ = try await commands.execute(MoveChecklistItem(task: "T-1", item: ids[from], position: position), as: .user)
 
         #expect(try await checklist(of: commands).map(\.title) == expected)
     }
