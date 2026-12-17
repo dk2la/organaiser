@@ -16,6 +16,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case calendarFailed(String)
     /// An Activity log entry cannot be undone, e.g. because a record changed since; the message says why.
     case cannotUndo(String)
+    /// Backlog or Done (named by its current name and role) cannot be deleted: the board always has a start and an end.
+    case protectedStatus(name: String, role: Status.Role)
 
     public var errorDescription: String? {
         switch self {
@@ -31,6 +33,9 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .calendarReadOnly(let title): "The calendar “\(title)” is read-only, so its Events cannot be changed."
         case .calendarFailed(let reason): "The calendar reported an error: \(reason)"
         case .cannotUndo(let message): message
+        case .protectedStatus(let name, let role):
+            "The Status “\(name)” cannot be deleted: it is the \(role == .backlog ? "Backlog" : "Done") Status, "
+                + "which the board always keeps. Rename it instead."
         }
     }
 }
