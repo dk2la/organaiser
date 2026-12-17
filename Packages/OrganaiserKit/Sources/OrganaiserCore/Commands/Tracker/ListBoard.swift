@@ -7,10 +7,10 @@ public struct ListBoard: Query {
     public func execute(in context: inout CommandContext) throws(CommandError) -> Board {
         let tasksByStatus = Dictionary(grouping: context.state.tasks.values, by: \.statusID)
         return Board(columns: context.state.orderedStatuses.map { status in
-            BoardColumn(
-                status: status,
-                tasks: (tasksByStatus[status.id] ?? []).sorted { ($0.createdAt, $0.key.number) < ($1.createdAt, $1.key.number) }
-            )
+            let tasks = (tasksByStatus[status.id] ?? []).sorted {
+                ($0.createdAt, $0.key.number) < ($1.createdAt, $1.key.number)
+            }
+            return BoardColumn(status: status, tasks: tasks)
         })
     }
 }

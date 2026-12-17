@@ -30,13 +30,6 @@ public struct CommandContext: Sendable {
     /// Who runs the command.
     public let actor: Actor
 
-    init(state: TrackerState, now: Date, timeZone: TimeZone, actor: Actor) {
-        self.state = state
-        self.now = now
-        self.timeZone = timeZone
-        self.actor = actor
-    }
-
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
 }

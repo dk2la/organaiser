@@ -3,15 +3,18 @@ import SwiftUI
 
 @main
 struct OrganaiserMacApp: App {
+    private let commands = AppDependencies.makeCommandLayer()
+
     var body: some Scene {
         WindowGroup {
-            MacShell()
+            MacShell(commands: commands)
         }
     }
 }
 
 /// The Mac window: a sidebar with one item per Area and the selected Area on the right.
 struct MacShell: View {
+    let commands: CommandLayer
     @State private var selection: Area? = .calendar
 
     var body: some View {
@@ -23,7 +26,7 @@ struct MacShell: View {
             .navigationSplitViewColumnWidth(min: 160, ideal: 200)
         } detail: {
             if let selection {
-                AreaPlaceholder(area: selection)
+                AreaView(area: selection, commands: commands)
             }
         }
     }
