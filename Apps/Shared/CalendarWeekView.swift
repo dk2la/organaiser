@@ -15,7 +15,7 @@ struct CalendarWeekView: View {
             WeekNavigationBar(model: model)
             Divider()
             if let missingAccess = model.missingAccess {
-                CalendarAccessView(authorization: missingAccess, model: model)
+                CalendarAccessView(authorization: missingAccess) { _ = await model.requestAccess() }
             } else {
                 if let message = model.errorMessage {
                     Text(message)
@@ -71,10 +71,11 @@ private struct WeekNavigationBar: View {
     }
 }
 
-/// Why the Calendar is empty and how to grant access.
-private struct CalendarAccessView: View {
+/// Why the Calendar is empty and how to grant access. Shared by the week and month views.
+struct CalendarAccessView: View {
     let authorization: CalendarAuthorization
-    let model: CalendarWeekModel
+    /// Shows the system prompt (only offered while access is not determined).
+    let requestAccess: () async -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -85,7 +86,7 @@ private struct CalendarAccessView: View {
         } actions: {
             switch authorization {
             case .notDetermined:
-                Button("Allow Access") { _Concurrency.Task { _ = await model.requestAccess() } }
+                Button("Allow Access") { _Concurrency.Task { await requestAccess() } }
                     .buttonStyle(.borderedProminent)
             case .denied:
                 Button("Open Settings") {
