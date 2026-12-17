@@ -58,6 +58,8 @@ enum CloudKitRecordMapper {
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt")
             ])
+        case .project:
+            Schema(recordType: "Project", fields: [.string("id"), .string("name"), .string("key"), .date("createdAt")])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
         case .activityEntry:
@@ -73,6 +75,7 @@ enum CloudKitRecordMapper {
         switch record {
         case .status(let value): return try encoder.encode(value)
         case .task(let value): return try encoder.encode(value)
+        case .project(let value): return try encoder.encode(value)
         case .taskKeyCounter(let value): return try encoder.encode(value)
         case .activityEntry(let value): return try encoder.encode(value)
         }
@@ -83,6 +86,7 @@ enum CloudKitRecordMapper {
         switch kind {
         case .status: return .status(try decoder.decode(Status.self, from: data))
         case .task: return .task(try decoder.decode(Task.self, from: data))
+        case .project: return .project(try decoder.decode(Project.self, from: data))
         case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
         case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
         }

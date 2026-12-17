@@ -3,6 +3,7 @@
 public enum TrackerRecord: Hashable, Codable, Sendable {
     case status(Status)
     case task(Task)
+    case project(Project)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
 
@@ -10,6 +11,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         switch self {
         case .status(let status): TrackerRecordID(kind: .status, name: status.id.uuidString)
         case .task(let task): TrackerRecordID(kind: .task, name: task.id.uuidString)
+        case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         }
@@ -22,6 +24,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
     public enum Kind: String, Hashable, Codable, Sendable, CaseIterable {
         case status
         case task
+        case project
         case taskKeyCounter
         case activityEntry
     }

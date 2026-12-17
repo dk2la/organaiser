@@ -17,6 +17,7 @@ struct CloudKitRecordMapperTests {
         .status(Status(id: UUID(), name: "Review", position: 3, role: .done)),
         .status(Status(id: UUID(), name: "No role", position: 1)),
         .task(task),
+        .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",

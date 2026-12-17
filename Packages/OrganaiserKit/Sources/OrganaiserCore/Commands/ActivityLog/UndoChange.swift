@@ -45,6 +45,7 @@ extension TrackerRecordID {
         switch kind {
         case .status: "the Status"
         case .task: "the Task"
+        case .project: "the Project"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         }

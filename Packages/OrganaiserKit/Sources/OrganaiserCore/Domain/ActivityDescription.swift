@@ -30,6 +30,7 @@ extension TrackerRecord {
         switch self {
         case .status(let status): "Status “\(status.name)”"
         case .task(let task): "Task \(task.key) “\(task.title)”"
+        case .project(let project): "Project \(project.key) “\(project.name)”"
         case .taskKeyCounter, .activityEntry: nil
         }
     }

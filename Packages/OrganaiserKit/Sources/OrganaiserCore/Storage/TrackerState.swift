@@ -8,6 +8,7 @@ import Foundation
 public struct TrackerState: Sendable, Equatable {
     public internal(set) var statuses: [Status.ID: Status] = [:]
     public internal(set) var tasks: [Task.ID: Task] = [:]
+    public internal(set) var projects: [Project.ID: Project] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// The Activity log, oldest first. Kept out of the diff: the command layer appends to it.
     public internal(set) var activityLog: [ActivityEntry] = []
@@ -17,6 +18,7 @@ public struct TrackerState: Sendable, Equatable {
             switch record {
             case .status(let status): statuses[status.id] = status
             case .task(let task): tasks[task.id] = task
+            case .project(let project): projects[project.id] = project
             case .taskKeyCounter(let counter): taskKeyCounters[counter.prefix] = counter
             case .activityEntry(let entry): activityLog.append(entry)
             }
@@ -29,6 +31,19 @@ public struct TrackerState: Sendable, Equatable {
         statuses.values.sorted { ($0.position, $0.name) < ($1.position, $1.name) }
     }
 
+    /// Projects sorted by name, then key.
+    public var orderedProjects: [Project] {
+        projects.values.sorted {
+            ($0.name.localizedLowercase, $0.key) < ($1.name.localizedLowercase, $1.key)
+        }
+    }
+
+    /// The Project with this Project key, compared case-insensitively.
+    public func project(withKey key: String) -> Project? {
+        let wanted = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return projects.values.first { $0.key.uppercased() == wanted }
+    }
+
     /// The Status with the Backlog role.
     public var backlog: Status? {
         statuses.values.first { $0.role == .backlog }
@@ -39,6 +54,7 @@ public struct TrackerState: Sendable, Equatable {
         var result: [TrackerRecordID: TrackerRecord] = [:]
         for status in statuses.values { insert(.status(status), into: &result) }
         for task in tasks.values { insert(.task(task), into: &result) }
+        for project in projects.values { insert(.project(project), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         return result
     }
@@ -53,6 +69,9 @@ public struct TrackerState: Sendable, Equatable {
         case .task:
             guard let key = UUID(uuidString: id.name) else { return }
             if case .task(let task) = record { tasks[key] = task } else { tasks[key] = nil }
+        case .project:
+            guard let key = UUID(uuidString: id.name) else { return }
+            if case .project(let project) = record { projects[key] = project } else { projects[key] = nil }
         case .taskKeyCounter:
             if case .taskKeyCounter(let counter) = record {
                 taskKeyCounters[id.name] = counter
