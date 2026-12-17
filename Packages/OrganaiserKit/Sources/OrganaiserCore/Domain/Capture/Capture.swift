@@ -35,14 +35,35 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// Where a Capture is in the pipeline. (#30 adds `queued` for audio recorded offline.)
+/// Where a Capture is in the pipeline: queued (offline) -> transcribed -> processed.
+/// A failed step keeps everything needed to retry it.
 public enum CaptureStatus: Hashable, Codable, Sendable {
+    /// Recorded without a network: the audio waits on the device to be transcribed.
+    case queued
+    /// Transcribing the queued audio failed; the audio is kept and the Capture can be retried.
+    case transcriptionFailed(reason: String)
     /// The transcript is there; Proposals have not been made yet.
     case transcribed
     /// The LLM made the Proposals (possibly none).
     case processed
     /// Making Proposals failed; the reason is user-facing English. The Capture can be retried.
     case failed(reason: String)
+
+    /// The user-facing reason of a failed step; nil when nothing failed.
+    public var failureReason: String? {
+        switch self {
+        case .transcriptionFailed(let reason), .failed(let reason): reason
+        case .queued, .transcribed, .processed: nil
+        }
+    }
+
+    /// True while the audio still has to be transcribed.
+    public var needsTranscription: Bool {
+        switch self {
+        case .queued, .transcriptionFailed: true
+        case .transcribed, .processed, .failed: false
+        }
+    }
 }
 
 /// A single change suggested from a Capture, shown as a card the user confirms or discards.
