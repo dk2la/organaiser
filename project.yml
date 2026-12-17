@@ -33,6 +33,8 @@ targets:
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
+      - package: OrganaiserKit
+        product: OrganaiserCloudKit
     settings:
       base:
         PRODUCT_NAME: Organaiser
@@ -43,18 +45,39 @@ targets:
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
         # Hardened runtime denies calendar access without a prompt unless this entitlement is present.
         CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(ORGANAISER_CLOUDKIT_CONDITION)"
+      configs:
+        # CloudKit sync (#7): the same entitlements plus iCloud and push. The Developer ID release
+        # is signed without the provisioning profile the iCloud entitlement needs, so for now only
+        # Debug builds sync (see docs/plan.md, "CloudKit sync is not in the Mac release yet").
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac-CloudKit.entitlements
+          ORGANAISER_CLOUDKIT: YES
 
   OrganaiserIOS:
     type: application
     platform: iOS
     sources: [Apps/iOS, Apps/Shared]
+    # Merged with the generated Info.plist; holds the keys build settings cannot set.
+    info:
+      path: Apps/iOS/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # CloudKit pushes tell the sync engine to fetch changes from the other device.
+        UIBackgroundModes: [remote-notification]
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
+      - package: OrganaiserKit
+        product: OrganaiserCloudKit
     settings:
       base:
         PRODUCT_NAME: Organaiser
         PRODUCT_BUNDLE_IDENTIFIER: com.dk2la.organaiser
+        CODE_SIGN_ENTITLEMENTS: Config/OrganaiserIOS.entitlements
+        ORGANAISER_CLOUDKIT: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(ORGANAISER_CLOUDKIT_CONDITION)"
         INFOPLIST_KEY_CFBundleDisplayName: Organaiser
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -73,6 +96,7 @@ schemes:
     test:
       targets:
         - package: OrganaiserKit/OrganaiserCoreTests
+        - package: OrganaiserKit/OrganaiserCloudKitTests
   OrganaiserIOS:
     build:
       targets:
@@ -80,3 +104,4 @@ schemes:
     test:
       targets:
         - package: OrganaiserKit/OrganaiserCoreTests
+        - package: OrganaiserKit/OrganaiserCloudKitTests

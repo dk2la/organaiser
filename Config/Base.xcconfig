@@ -2,3 +2,11 @@
 // Signing team: put DEVELOPMENT_TEAM = <your team ID> into Config/Signing.local.xcconfig
 // (gitignored). CI passes APPLE_TEAM_ID from a repository variable instead.
 #include? "Signing.local.xcconfig"
+
+// CloudKit sync (#7). It needs the iCloud entitlement, which only signed builds carry:
+// a target sets ORGANAISER_CLOUDKIT = YES next to CODE_SIGN_ENTITLEMENTS, and Swift code sees
+// CLOUDKIT_SYNC only when that target is also signed. Unsigned builds (run.sh, CI) keep
+// Tracker data in a local file instead.
+ORGANAISER_CLOUDKIT = NO
+ORGANAISER_CLOUDKIT_CONDITION_YES_YES = CLOUDKIT_SYNC
+ORGANAISER_CLOUDKIT_CONDITION = $(ORGANAISER_CLOUDKIT_CONDITION_$(ORGANAISER_CLOUDKIT)_$(CODE_SIGNING_ALLOWED))
