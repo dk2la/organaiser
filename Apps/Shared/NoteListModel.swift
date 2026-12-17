@@ -5,7 +5,8 @@ import OrganaiserCore
 enum NoteFilter: Hashable {
     case allNotes
     case withoutProject
-    case project(key: String)
+    /// The Notes of this Project. Kept by id, so the filter stays when the Project key changes.
+    case project(id: Project.ID)
 }
 
 /// State of the Notes screen: the flat list of Notes, its filter and search, and creating a Note.
@@ -34,13 +35,19 @@ final class NoteListModel {
 
     /// The Project key new Notes go into: the filtered Project, if any.
     var newNoteProjectKey: String? {
-        if case .project(let key) = filter { key } else { nil }
+        filteredProject?.key
+    }
+
+    /// The Project the list is filtered by, with its current Project key.
+    private var filteredProject: Project? {
+        guard case .project(let id) = filter else { return nil }
+        return projects.first { $0.id == id }
     }
 
     func refresh() async {
         do {
             projects = try await commands.execute(ListProjects(), as: .user)
-            if case .project(let key) = filter, !projects.contains(where: { $0.key == key }) {
+            if case .project = filter, filteredProject == nil {
                 filter = .allNotes
                 return
             }
@@ -91,7 +98,7 @@ final class NoteListModel {
         switch filter {
         case .allNotes: return ListNotes(text: text)
         case .withoutProject: return ListNotes(withoutProject: true, text: text)
-        case .project(let key): return ListNotes(projectKey: key, text: text)
+        case .project: return ListNotes(projectKey: filteredProject?.key, text: text)
         }
     }
 }

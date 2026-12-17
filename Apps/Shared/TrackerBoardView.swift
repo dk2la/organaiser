@@ -45,7 +45,7 @@ struct TrackerBoardView: View {
                     if !model.projects.isEmpty {
                         Divider()
                         ForEach(model.projects) { project in
-                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(key: project.key))
+                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(id: project.id))
                         }
                     }
                 }
