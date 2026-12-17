@@ -7,7 +7,7 @@ import OrganaiserCore
 @MainActor
 @Observable
 final class CalendarMonthModel {
-    private let commands: CommandLayer
+    let commands: CommandLayer
     private let calendarStore: any CalendarStore
 
     private(set) var month: CalendarMonth
@@ -16,6 +16,8 @@ final class CalendarMonthModel {
     /// Set when the Calendar is empty because access was not granted.
     private(set) var missingAccess: CalendarAuthorization?
     private(set) var errorMessage: String?
+    /// The Event being created or edited in the Event editor, if it is open.
+    var editing: EventForm?
 
     init(commands: CommandLayer, calendarStore: any CalendarStore, now: Date = Date()) {
         self.commands = commands
@@ -82,4 +84,24 @@ final class CalendarMonthModel {
         month = CalendarMonth(containing: Date(), timeZone: month.timeZone, firstWeekday: month.firstWeekday)
         await refresh()
     }
+
+    /// Opens the Event editor for a new Event on `day` (in the first writable calendar).
+    func newEvent(on day: Date) {
+        guard let calendar = calendarsByID.values.writableByTitle.first else { return }
+        editing = EventForm(newAt: newEventStart(on: day), calendarID: calendar.id)
+    }
+
+    /// Opens the Event editor for a new Event starting exactly at `start`.
+    func newEvent(at start: Date) {
+        guard let calendar = calendarsByID.values.writableByTitle.first else { return }
+        editing = EventForm(newAt: start, calendarID: calendar.id)
+    }
+
+    /// Opens the Event editor for an existing Event.
+    func edit(_ event: Event) {
+        editing = EventForm(editing: event)
+    }
+
+    /// True when there is a calendar new Events can go into.
+    var canCreateEvents: Bool { !calendarsByID.values.writableByTitle.isEmpty }
 }
