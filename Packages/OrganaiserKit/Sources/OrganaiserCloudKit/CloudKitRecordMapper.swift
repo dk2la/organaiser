@@ -120,14 +120,14 @@ enum CloudKitRecordMapper {
     /// (written by a newer version of the app) are left as they are.
     static func write(_ record: TrackerRecord, into ckRecord: CKRecord) throws {
         let kind = record.id.kind
-        let schema = schema(for: kind)
+        let recordSchema = schema(for: kind)
         let object = try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
-        let declared = Set(schema.fields.map(\.name))
+        let declared = Set(recordSchema.fields.map(\.name))
         if let undeclared = object.keys.sorted().first(where: { !declared.contains($0) }) {
             throw MappingError.undeclaredField(kind: kind, field: undeclared)
         }
-        for field in schema.fields {
-            ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: schema.recordType)
+        for field in recordSchema.fields {
+            ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: recordSchema.recordType)
         }
     }
 
@@ -137,10 +137,10 @@ enum CloudKitRecordMapper {
         guard let kind = kinds.first(where: { schema(for: $0).recordType == ckRecord.recordType }) else {
             throw MappingError.unknownRecordType(ckRecord.recordType)
         }
-        let schema = schema(for: kind)
+        let recordSchema = schema(for: kind)
         var object: [String: Any] = [:]
-        for field in schema.fields {
-            object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: schema.recordType)
+        for field in recordSchema.fields {
+            object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: recordSchema.recordType)
         }
         return try decode(kind, from: JSONSerialization.data(withJSONObject: object))
     }
