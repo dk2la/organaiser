@@ -57,6 +57,17 @@ final class ProjectModel {
         await refresh()
     }
 
+    /// Moves the Project with its Tasks and Notes to Trash. Returns whether it succeeded.
+    func delete() async -> Bool {
+        do {
+            _ = try await commands.execute(DeleteProject(projectKey: projectKey), as: .user)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     func createTask() async {
         if await run(CreateTask(title: newTaskTitle, projectKey: projectKey)) { newTaskTitle = "" }
     }

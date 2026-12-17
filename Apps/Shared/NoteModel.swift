@@ -55,6 +55,17 @@ final class NoteModel {
         isEditing = false
     }
 
+    /// Moves the Note to Trash. Returns whether it succeeded.
+    func delete() async -> Bool {
+        do {
+            _ = try await commands.execute(DeleteNote(note: noteID), as: .user)
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     /// Sends one command per changed part (text, Project) and leaves the form when all succeed.
     func save() async {
         guard let details else { return }

@@ -35,6 +35,7 @@ extension TrackerState {
     /// The Note with this id, or `notFound`.
     func requireNote(_ id: Note.ID) throws(CommandError) -> Note {
         guard let note = notes[id] else { throw .notFound("The Note") }
+        if note.isInTrash { throw .inTrash("Note “\(note.title)”") }
         return note
     }
 

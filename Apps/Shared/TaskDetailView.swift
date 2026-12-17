@@ -1,7 +1,8 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Edits one Task: title, description, Project, priority, Status, Deadline and Planned date.
+/// Edits one Task: title, description, Project, priority, Status, Deadline and Planned date, saved with
+/// Save; and its Checklist items, whose changes are saved at once.
 /// Moving it to another Project gives it a new Task key; the old one stays valid as an alias.
 struct TaskDetailView: View {
     @State private var model: TaskDetailModel
@@ -51,8 +52,19 @@ struct TaskDetailView: View {
                         DatePicker("Planned day", selection: $model.plannedDate, displayedComponents: .date)
                     }
                 }
+                ChecklistSection(model: model)
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
+                }
+                Section {
+                    Button("Delete Task", role: .destructive) {
+                        _Concurrency.Task {
+                            if await model.delete() { dismiss() }
+                        }
+                    }
+                    .disabled(model.details == nil)
+                } footer: {
+                    Text("Deleted Tasks go to Trash, where you can restore them.")
                 }
             }
             .formStyle(.grouped)
@@ -72,8 +84,114 @@ struct TaskDetailView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 380)
+        .frame(minWidth: 420, minHeight: 520)
         #endif
         .task { await model.load() }
+    }
+}
+
+/// The Task's Checklist items: tick, edit in place, reorder (drag, or Move Up/Down in the context menu),
+/// remove, or promote one to its own Task.
+private struct ChecklistSection: View {
+    @Bindable var model: TaskDetailModel
+
+    var body: some View {
+        Section {
+            ForEach(model.checklist) { item in
+                ChecklistItemRow(item: item, model: model)
+            }
+            .onMove { source, destination in
+                _Concurrency.Task { await model.move(fromOffsets: source, toOffset: destination) }
+            }
+            HStack {
+                TextField("Add a Checklist item", text: $model.newChecklistItemTitle)
+                    .onSubmit { _Concurrency.Task { await model.addChecklistItem() } }
+                Button("Add", systemImage: "plus.circle.fill") {
+                    _Concurrency.Task { await model.addChecklistItem() }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .disabled(model.newChecklistItemTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        } header: {
+            HStack {
+                Text("Checklist")
+                Spacer()
+                if let progress = model.details?.task.checklistProgress {
+                    Text(progress.description).monospacedDigit()
+                }
+            }
+        } footer: {
+            if let key = model.lastPromotedTaskKey {
+                Text("Promoted to Task \(key) in Backlog.")
+            }
+        }
+    }
+}
+
+private struct ChecklistItemRow: View {
+    let item: ChecklistItem
+    let model: TaskDetailModel
+    @State private var title: String
+
+    init(item: ChecklistItem, model: TaskDetailModel) {
+        self.item = item
+        self.model = model
+        _title = State(initialValue: item.title)
+    }
+
+    var body: some View {
+        HStack {
+            Button(item.isDone ? "Untick" : "Tick", systemImage: item.isDone ? "checkmark.circle.fill" : "circle") {
+                _Concurrency.Task { await model.setDone(item, !item.isDone) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(item.isDone ? Color.accentColor : .secondary)
+            TextField("Checklist item", text: $title)
+                .strikethrough(item.isDone)
+                .foregroundStyle(item.isDone ? .secondary : .primary)
+                .onSubmit { commitTitle() }
+        }
+        .onChange(of: item.title) { _, newValue in title = newValue }
+        .contextMenu { actions }
+        #if os(iOS)
+        .swipeActions(edge: .trailing) {
+            Button("Remove", systemImage: "trash", role: .destructive) {
+                _Concurrency.Task { await model.remove(item) }
+            }
+            Button("Promote to Task", systemImage: "arrow.up.forward.square") {
+                _Concurrency.Task { await model.promote(item) }
+            }
+        }
+        #endif
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Promote to Task", systemImage: "arrow.up.forward.square") {
+            _Concurrency.Task { await model.promote(item) }
+        }
+        let index = model.checklist.firstIndex(of: item) ?? 0
+        Button("Move Up", systemImage: "arrow.up") {
+            _Concurrency.Task { await model.move(item, to: index - 1) }
+        }
+        .disabled(index == 0)
+        Button("Move Down", systemImage: "arrow.down") {
+            _Concurrency.Task { await model.move(item, to: index + 1) }
+        }
+        .disabled(index == model.checklist.count - 1)
+        Divider()
+        Button("Remove", systemImage: "trash", role: .destructive) {
+            _Concurrency.Task { await model.remove(item) }
+        }
+    }
+
+    private func commitTitle() {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            title = item.title
+            return
+        }
+        _Concurrency.Task { await model.rename(item, to: title) }
     }
 }

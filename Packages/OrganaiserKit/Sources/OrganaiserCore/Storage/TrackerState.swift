@@ -33,14 +33,15 @@ public struct TrackerState: Sendable, Equatable {
         statuses.values.sorted { ($0.position, $0.name) < ($1.position, $1.name) }
     }
 
-    /// Projects sorted by name, then key.
+    /// Projects not in Trash, sorted by name, then key.
     public var orderedProjects: [Project] {
-        projects.values.sorted {
+        projects.values.filter { !$0.isInTrash }.sorted {
             ($0.name.localizedLowercase, $0.key) < ($1.name.localizedLowercase, $1.key)
         }
     }
 
-    /// The Project with this Project key, compared case-insensitively.
+    /// The Project with this Project key, compared case-insensitively, also when it is in Trash
+    /// (a Project in Trash keeps its key).
     public func project(withKey key: String) -> Project? {
         let wanted = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         return projects.values.first { $0.key.uppercased() == wanted }

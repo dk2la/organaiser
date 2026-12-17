@@ -74,6 +74,17 @@ final class TrackerBoardModel {
         await refresh()
     }
 
+    /// Moves a Task to Trash (the card's "Delete" menu item).
+    func delete(_ taskID: OrganaiserCore.Task.ID) async {
+        do {
+            _ = try await commands.execute(DeleteTask(task: taskID.uuidString), as: .user)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await refresh()
+    }
+
     func createTask() async {
         do {
             _ = try await commands.execute(CreateTask(title: newTaskTitle, projectKey: newTaskProjectKey), as: .user)

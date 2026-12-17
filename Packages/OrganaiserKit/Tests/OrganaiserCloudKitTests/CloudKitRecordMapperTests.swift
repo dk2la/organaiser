@@ -12,7 +12,8 @@ struct CloudKitRecordMapperTests {
         id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
         statusID: Status.defaults[4].id, createdAt: created, doneAt: created.addingTimeInterval(60),
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
-        plannedDate: Day(year: 2026, month: 12, day: 30))
+        plannedDate: Day(year: 2026, month: 12, day: 30),
+        checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)])
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -22,7 +23,16 @@ struct CloudKitRecordMapperTests {
         .task(Task(
             id: UUID(), key: TaskKey(prefix: "ORG", number: 41), title: "Ship", statusID: Status.defaults[1].id,
             createdAt: created, projectID: UUID())),
+        .task(Task(
+            id: UUID(), key: TaskKey(prefix: "OLD", number: 2), title: "In Trash", statusID: Status.defaults[0].id,
+            createdAt: created, projectID: UUID(), deletedAt: created.addingTimeInterval(120),
+            deletedWithProject: true)),
         .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
+        .project(Project(
+            id: UUID(), name: "Old", key: "OLD", createdAt: created, deletedAt: created.addingTimeInterval(120))),
+        .note(Note(
+            id: UUID(), title: "Old plan", projectID: UUID(), createdAt: created,
+            deletedAt: created.addingTimeInterval(120), deletedWithProject: false)),
         .note(Note(
             id: UUID(), title: "Roadmap", body: "# Q1\n- **Ship**", projectID: UUID(), createdAt: created,
             updatedAt: created.addingTimeInterval(60))),
@@ -66,6 +76,7 @@ struct CloudKitRecordMapperTests {
         #expect(ckRecord["priority"] as? String == "high")
         #expect(ckRecord["deadline"] as? String == "2026-12-31")
         #expect(ckRecord["plannedDate"] as? String == "2026-12-30")
+        #expect((ckRecord["checklist"] as? String)?.contains(#""title":"Find oat milk""#) == true)
     }
 
     @Test func recordIDsMapBothWays() {
@@ -99,5 +110,19 @@ struct CloudKitRecordMapperTests {
 
         #expect(ckRecord["role"] == nil)
         #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .status(plain))
+    }
+}
+
+extension CloudKitRecordMapperTests {
+    @Test func trashFieldsAreReadableCloudKitFields() throws {
+        let deletedAt = Self.created.addingTimeInterval(120)
+        let task = Task(
+            id: UUID(), key: TaskKey(prefix: "T", number: 1), title: "Gone", statusID: Status.defaults[0].id,
+            createdAt: Self.created, deletedAt: deletedAt, deletedWithProject: true)
+
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .task(task))
+
+        #expect(ckRecord["deletedAt"] as? Date == deletedAt)
+        #expect(ckRecord["deletedWithProject"] as? Int64 == 1)
     }
 }

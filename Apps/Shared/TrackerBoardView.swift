@@ -31,7 +31,8 @@ struct TrackerBoardView: View {
                                 move: { taskID, statusID in
                                     _Concurrency.Task { await model.move(taskID, to: statusID) }
                                 },
-                                open: { task in openTask = TaskSelection(id: task.id) }
+                                open: { task in openTask = TaskSelection(id: task.id) },
+                                delete: { task in _Concurrency.Task { await model.delete(task.id) } }
                             )
                         }
                     }
@@ -131,6 +132,7 @@ private struct StatusColumnView: View {
     let board: Board
     let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
     let open: (OrganaiserCore.Task) -> Void
+    let delete: (OrganaiserCore.Task) -> Void
 
     @State private var isTargeted = false
 
@@ -151,6 +153,8 @@ private struct StatusColumnView: View {
                     .contextMenu {
                         Button("Open") { open(task) }
                         moveMenu(for: task)
+                        Divider()
+                        Button("Delete", role: .destructive) { delete(task) }
                     }
             }
             if column.olderTaskCount > 0 {
@@ -194,8 +198,8 @@ private struct TaskSelection: Identifiable {
     let id: UUID
 }
 
-/// A Task on the board: its Task key, priority, title, Deadline (marked when overdue or due soon)
-/// and Planned date.
+/// A Task on the board: its Task key, priority, title, checklist progress, Deadline (marked when
+/// overdue or due soon) and Planned date.
 struct TaskCardView: View {
     let task: OrganaiserCore.Task
     let deadlineMark: DeadlineMark?
@@ -213,6 +217,12 @@ struct TaskCardView: View {
             }
             Text(task.title)
                 .multilineTextAlignment(.leading)
+            if let progress = task.checklistProgress {
+                Label(progress.description, systemImage: "checklist")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(progress.done == progress.total ? Color.green : .secondary)
+                    .accessibilityLabel("Checklist \(progress.done) of \(progress.total) done")
+            }
             if let deadline = task.deadline {
                 DeadlineLabel(deadline: deadline, mark: deadlineMark)
             }
