@@ -2,7 +2,8 @@ import Foundation
 import OrganaiserCore
 import SwiftUI
 
-/// The Tracker board: a field to create a Task and one column per Status.
+/// The Tracker board: a field to create a Task and one column per Status,
+/// filtered by Project or by untriaged Tasks, with a way to the Projects.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
 
@@ -28,6 +29,28 @@ struct TrackerBoardView: View {
         }
         .padding()
         .navigationTitle("Tracker")
+        .toolbar {
+            ToolbarItem {
+                Picker("Show", selection: $model.filter) {
+                    Text("All Tasks").tag(BoardFilter.allTasks)
+                    Text("Untriaged").tag(BoardFilter.untriaged)
+                    if !model.projects.isEmpty {
+                        Divider()
+                        ForEach(model.projects) { project in
+                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(key: project.key))
+                        }
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            ToolbarItem {
+                NavigationLink {
+                    ProjectListView(commands: model.commands)
+                } label: {
+                    Label("Projects", systemImage: "folder")
+                }
+            }
+        }
         .task {
             await model.refresh()
             await model.followUpdates()
@@ -37,7 +60,7 @@ struct TrackerBoardView: View {
     private var newTaskField: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                TextField("New Task", text: $model.newTaskTitle)
+                TextField(model.newTaskProjectKey.map { "New Task in \($0)" } ?? "New Task", text: $model.newTaskTitle)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { _Concurrency.Task { await model.createTask() } }
                     .onChange(of: model.newTaskTitle) { model.errorMessage = nil }
@@ -111,7 +134,7 @@ private struct StatusColumnView: View {
 }
 
 /// A Task on the board: its Task key and title.
-private struct TaskCardView: View {
+struct TaskCardView: View {
     let task: OrganaiserCore.Task
 
     var body: some View {

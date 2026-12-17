@@ -7,6 +7,7 @@ import Foundation
 /// value of each record it changed. It refuses when a record has changed since (or was
 /// already restored), so it never overwrites a later change.
 /// Task key counters are never rolled back: Task key numbers are never reused.
+/// It also refuses when restoring would break a Tracker rule (see `TrackerState.ruleViolation`).
 ///
 /// Events live in the external calendar, which has no undo: their changes are undone by a compensating
 /// change through the calendar boundary (delete a created Event, save the old details, re-create a deleted
@@ -46,9 +47,15 @@ public struct UndoChange: Command {
             try await context.requireCalendarAccess()
             for change in entry.eventChanges { try await Self.checkUndoable(change, in: context) }
         }
+        // Only a problem the undo itself introduces counts; one that sync brought in already does not.
+        let earlierViolation = context.state.ruleViolation
         for change in restorable {
             guard let id = (change.after ?? change.before)?.id else { continue }
             context.state.setRecord(change.before, for: id)
+        }
+        // Checked before touching the calendar, which has no rollback.
+        if let problem = context.state.ruleViolation, problem != earlierViolation {
+            throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
     }
@@ -99,6 +106,7 @@ extension TrackerRecordID {
         switch kind {
         case .status: "the Status"
         case .task: "the Task"
+        case .project: "the Project"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         }

@@ -61,6 +61,8 @@ extension TrackerState {
             statuses[status.id] = status
         case .task(let task):
             tasks[task.id] = task
+        case .project(let project):
+            projects[project.id] = project
         case .taskKeyCounter(let counter):
             // Counters only go up: a stale counter from another device must not hand out a number twice.
             if let local = taskKeyCounters[counter.prefix], local.lastNumber > counter.lastNumber {
@@ -79,6 +81,7 @@ extension TrackerState {
         switch id.kind {
         case .status: statuses = statuses.filter { $0.key.uuidString != id.name }
         case .task: tasks = tasks.filter { $0.key.uuidString != id.name }
+        case .project: projects = projects.filter { $0.key.uuidString != id.name }
         case .taskKeyCounter: taskKeyCounters[id.name] = nil
         case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
         }

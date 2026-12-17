@@ -6,6 +6,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case validation(field: String, message: String)
     /// Something the command refers to does not exist, e.g. an unknown Task key.
     case notFound(String)
+    /// Another Project already uses this Project key (compared case-insensitively).
+    case projectKeyInUse(String)
     /// The store could not load or save; the command had no effect.
     case storageFailed(String)
     /// The user has not granted access to their calendars; carries the current state.
@@ -21,6 +23,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         switch self {
         case .validation(_, let message): message
         case .notFound(let what): "\(what) was not found."
+        case .projectKeyInUse(let key): "The Project key \(key) is already used by another Project."
         case .storageFailed(let reason): "Could not save the change: \(reason)"
         case .calendarAccess(.notDetermined):
             "Organaiser has not been given access to your calendars yet. Allow access to see your Events."

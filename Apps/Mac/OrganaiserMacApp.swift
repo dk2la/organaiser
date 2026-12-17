@@ -60,7 +60,11 @@ struct MacShell: View {
             .navigationSplitViewColumnWidth(min: 160, ideal: 200)
         } detail: {
             if let selection {
-                AreaView(area: selection, commands: commands)
+                // A stack per Area, so screens such as Projects can open further screens.
+                NavigationStack {
+                    AreaView(area: selection, commands: commands)
+                }
+                .id(selection)
             }
         }
     }
