@@ -30,6 +30,7 @@ public enum CommandCatalog {
         CreateEvent.self,
         UpdateEvent.self,
         MoveEvent.self,
-        DeleteEvent.self
+        DeleteEvent.self,
+        ScheduleTask.self
     ]
 }
