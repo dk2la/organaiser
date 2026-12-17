@@ -3,21 +3,23 @@ import OrganaiserCore
 import Testing
 
 struct TaskDeadlineTests {
+    let newYearsEve = Day(year: 2026, month: 12, day: 31)
+
     @Test func theUserSetsADeadlineDay() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "File taxes"), as: .user)
 
-        try await commands.execute(SetTaskDeadline(task: "T-1", deadline: Day(year: 2026, month: 12, day: 31)), as: .user)
+        try await commands.execute(SetTaskDeadline(task: "T-1", deadline: newYearsEve), as: .user)
 
         let task = try await commands.execute(GetTask(task: "T-1"), as: .user).task
-        #expect(task.deadline == Day(year: 2026, month: 12, day: 31))
+        #expect(task.deadline == newYearsEve)
         #expect(task.deadline?.description == "2026-12-31")
     }
 
     @Test func removingTheDeadline() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "File taxes"), as: .user)
-        try await commands.execute(SetTaskDeadline(task: "T-1", deadline: Day(year: 2026, month: 12, day: 31)), as: .user)
+        try await commands.execute(SetTaskDeadline(task: "T-1", deadline: newYearsEve), as: .user)
 
         try await commands.execute(SetTaskDeadline(task: "T-1", deadline: nil), as: .user)
 
@@ -29,7 +31,8 @@ struct TaskDeadlineTests {
         _ = try await commands.execute(CreateTask(title: "File taxes"), as: .user)
 
         await #expect(throws: CommandError.validation(field: "deadline", message: "2026-02-30 is not a valid day.")) {
-            try await commands.execute(SetTaskDeadline(task: "T-1", deadline: Day(year: 2026, month: 2, day: 30)), as: .user)
+            let impossible = Day(year: 2026, month: 2, day: 30)
+            try await commands.execute(SetTaskDeadline(task: "T-1", deadline: impossible), as: .user)
         }
     }
 

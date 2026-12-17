@@ -50,7 +50,8 @@ struct DeadlineMarkTests {
     @Test func aDoneTaskIsNeverMarked() async throws {
         let commands = makeCommandLayer(now: day(0, hour: 10))
         _ = try await commands.execute(CreateTask(title: "File taxes"), as: .user)
-        try await commands.execute(SetTaskDeadline(task: "T-1", deadline: Day(year: 2026, month: 12, day: 1)), as: .user)
+        let lastWeek = Day(year: 2026, month: 12, day: 7)
+        try await commands.execute(SetTaskDeadline(task: "T-1", deadline: lastWeek), as: .user)
         let done = try #require(Status.defaults.first { $0.role == .done })
 
         try await commands.execute(MoveTask(task: "T-1", statusID: done.id), as: .user)
