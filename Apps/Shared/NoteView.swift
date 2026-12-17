@@ -1,13 +1,20 @@
 import OrganaiserCore
 import SwiftUI
 
-/// One Note: its Markdown rendered, or a form to edit its title, Project and text.
+/// One Note: its Markdown rendered with the Tasks generated from it, or a form to edit its title,
+/// Project and text. "Generate Tasks" turns the Note into Task Proposals to confirm or discard.
 struct NoteView: View {
     @State private var model: NoteModel
+    @State private var tasksModel: NoteTasksModel
+    @State private var openedTask: OpenedTask?
     @Environment(\.dismiss) private var dismiss
+    private let commands: CommandLayer
 
     init(commands: CommandLayer, noteID: Note.ID) {
+        self.commands = commands
         _model = State(initialValue: NoteModel(commands: commands, noteID: noteID))
+        _tasksModel = State(initialValue: NoteTasksModel(
+            service: AppDependencies.makeCaptureService(commands: commands), noteID: noteID))
     }
 
     var body: some View {
@@ -30,6 +37,13 @@ struct NoteView: View {
                 }
             } else {
                 ToolbarItem {
+                    Button("Generate Tasks", systemImage: "sparkles") {
+                        _Concurrency.Task { await tasksModel.generate() }
+                    }
+                    .help("Propose Tasks from this Note")
+                    .disabled(model.details == nil || tasksModel.isGenerating)
+                }
+                ToolbarItem {
                     Button("Delete", systemImage: "trash", role: .destructive) {
                         _Concurrency.Task {
                             if await model.delete() { dismiss() }
@@ -44,7 +58,11 @@ struct NoteView: View {
                 }
             }
         }
+        .sheet(item: $openedTask) { opened in
+            TaskDetailView(commands: commands, taskID: opened.id)
+        }
         .task {
+            await tasksModel.load()
             await model.refresh()
             await model.followUpdates()
         }
@@ -66,7 +84,9 @@ struct NoteView: View {
                     } else {
                         MarkdownView(markdown: details.note.body)
                     }
+                    NoteTasksList(tasks: details.tasks) { openedTask = OpenedTask(id: $0.id) }
                 }
+                NoteTaskProposals(model: tasksModel)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
@@ -97,6 +117,77 @@ struct NoteView: View {
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.red)
+        }
+    }
+}
+
+/// The Tasks generated from the Note; each opens its detail.
+private struct NoteTasksList: View {
+    let tasks: [OrganaiserCore.Task]
+    let open: (OrganaiserCore.Task) -> Void
+
+    var body: some View {
+        if !tasks.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Divider()
+                Text("Tasks").font(.headline)
+                ForEach(tasks) { task in
+                    Button { open(task) } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(task.key.description)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                            Text(task.title)
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open Task \(task.key)")
+                }
+            }
+        }
+    }
+}
+
+/// The latest Task Proposals generated from the Note, with Confirm / Discard on each card.
+private struct NoteTaskProposals: View {
+    let model: NoteTasksModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.isGenerating {
+                Divider()
+                ProgressView("Generating Tasks…")
+            }
+            if let message = model.errorMessage {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+            }
+            if model.canRetry {
+                Button("Retry") { _Concurrency.Task { await model.retry() } }
+            }
+            // Shown while something is left to decide; confirmed Tasks appear in the Note's Task list.
+            if let batch = model.batch, batch.status == .processed,
+               batch.proposals.isEmpty || batch.proposals.contains(where: { $0.state == .pending }) {
+                Divider()
+                Text("Proposed Tasks").font(.headline)
+                if batch.proposals.isEmpty {
+                    Text("The Note has nothing to turn into Tasks.").foregroundStyle(.secondary)
+                }
+                ForEach(batch.proposals) { proposal in
+                    ProposalCard(
+                        proposal: proposal,
+                        isBusy: model.busyProposals.contains(proposal.id),
+                        confirm: { _Concurrency.Task { await model.confirm(proposal) } },
+                        discard: { _Concurrency.Task { await model.discard(proposal) } }
+                    )
+                }
+                if !batch.rejectedCalls.isEmpty {
+                    RejectedCallsView(calls: batch.rejectedCalls)
+                }
+            }
         }
     }
 }

@@ -35,6 +35,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var deletedAt: Date?
     /// true when the Task went to Trash because its Project was deleted, so restoring the Project brings it back.
     public var deletedWithProject: Bool?
+    /// The Note the Task was generated from; nil when it comes from no Note.
+    public var noteID: Note.ID?
 
     public init(
         id: UUID,
@@ -52,7 +54,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         checklist: [ChecklistItem]? = nil,
         eventLinks: [EventLink]? = nil,
         deletedAt: Date? = nil,
-        deletedWithProject: Bool? = nil
+        deletedWithProject: Bool? = nil,
+        noteID: Note.ID? = nil
     ) {
         self.id = id
         self.key = key
@@ -70,6 +73,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.eventLinks = eventLinks
         self.deletedAt = deletedAt
         self.deletedWithProject = deletedWithProject
+        self.noteID = noteID
     }
 
     /// Whether the Task is in Trash.

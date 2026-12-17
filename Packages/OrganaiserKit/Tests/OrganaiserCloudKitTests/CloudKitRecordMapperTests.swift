@@ -24,6 +24,9 @@ struct CloudKitRecordMapperTests {
             id: UUID(), key: TaskKey(prefix: "ORG", number: 41), title: "Ship", statusID: Status.defaults[1].id,
             createdAt: created, projectID: UUID())),
         .task(Task(
+            id: UUID(), key: TaskKey(prefix: "T", number: 7), title: "From a Note", statusID: Status.defaults[0].id,
+            createdAt: created, noteID: UUID())),
+        .task(Task(
             id: UUID(), key: TaskKey(prefix: "OLD", number: 2), title: "In Trash", statusID: Status.defaults[0].id,
             createdAt: created, projectID: UUID(), deletedAt: created.addingTimeInterval(120),
             deletedWithProject: true)),

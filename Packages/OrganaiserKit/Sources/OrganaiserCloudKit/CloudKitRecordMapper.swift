@@ -61,7 +61,7 @@ enum CloudKitRecordMapper {
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
                 .date("doneAt"), .string("projectID"), .string("description"), .string("priority"),
                 .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
-                .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject")
+                .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID")
             ])
         case .project:
             Schema(recordType: "Project", fields: [

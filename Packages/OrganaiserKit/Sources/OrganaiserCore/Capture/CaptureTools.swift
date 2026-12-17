@@ -97,6 +97,45 @@ public enum CaptureTools {
         return "\(formatter.string(from: day.start(in: .gmt))) (\(day))"
     }
 
+    // MARK: - Tasks from a Note
+
+    /// Why a call other than `create_task` is refused when generating Tasks from a Note.
+    static let onlyTasksReason = "From a Note, only Tasks are generated."
+
+    /// The tools offered when generating Tasks from a Note: only `create_task`.
+    public static func noteTools(projects: [Project]) -> [LLMTool] {
+        [tool(CreateTask.self, projects: projects)]
+    }
+
+    /// What the LLM reads when generating Tasks from a Note: the Note's title and Markdown text.
+    public static func noteText(_ note: Note) -> String {
+        note.body.isEmpty ? note.title : "\(note.title)\n\n\(note.body)"
+    }
+
+    /// The system instructions for generating Tasks from a Note in `project` (nil: no Project).
+    public static func noteInstructions(
+        project: Project?, projects: [Project], now: Date, timeZone: TimeZone
+    ) -> String {
+        let projectLine = if let project {
+            "The Note belongs to Project \(project.key) (\(project.name)); its Tasks go there. "
+                + "Use projectKey only when a Task clearly belongs to another of these Projects: "
+                + projects.map { "\($0.key): \($0.name)" }.joined(separator: "; ") + "."
+        } else if projects.isEmpty {
+            "The user has no Projects yet: leave projectKey out."
+        } else {
+            "Existing Projects (key: name): " + projects.map { "\($0.key): \($0.name)" }.joined(separator: "; ")
+                + ". Use projectKey only for one of these, when the Note clearly refers to it; otherwise leave it out."
+        }
+        return """
+            You turn the user's Note (Markdown, in Russian, English or both) into Tasks for their personal \
+            organizer: one create_task call for each concrete thing the Note says has to be done.
+            \(calendarLines(now: now, timeZone: timeZone))
+            Add deadline or plannedDate (YYYY-MM-DD) only when the Note says by when or on which day.
+            \(projectLine) Never invent Projects.
+            Write each title short, in the language of the Note. If the Note contains nothing to do, call no tool.
+            """
+    }
+
     // MARK: - Schemas
 
     private static func tool(_ command: any Command.Type, projects: [Project]) -> LLMTool {
@@ -117,7 +156,7 @@ public enum CaptureTools {
         case (_, "projectKey"):
             guard !projects.isEmpty else { return nil }
             result.schema = .oneOf(projects.map(\.key))
-        case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"):
+        case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"), (CreateTask.name, "note"):
             return nil
         case (CreateEvent.name, "start"):
             result.schema = .string()

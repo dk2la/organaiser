@@ -134,6 +134,23 @@ public actor CaptureService {
         return try await update(proposalID, in: captureID) { $0.state = .discarded }
     }
 
+    /// Sends the Note's title and text to the LLM, offering only `create_task`, and keeps the Task
+    /// Proposals with the Note as their source. Confirmed Tasks link back to the Note and, unless the LLM
+    /// chose another existing Project, go into the Note's Project. Like `capture`, a failed LLM call
+    /// keeps the record (status `failed`) for `retry`.
+    public func generateTasks(fromNote noteID: Note.ID) async throws(CaptureError) -> Capture {
+        let details: NoteDetails
+        do {
+            details = try await commands.execute(GetNote(note: noteID), as: .user)
+        } catch {
+            throw .command(error)
+        }
+        let batch = Capture(
+            id: UUID(), transcript: CaptureTools.noteText(details.note), createdAt: clock.now, noteID: noteID)
+        try await save(batch)
+        return try await makeProposals(for: batch)
+    }
+
     /// The Capture an item was created from, e.g. to show where a Task came from; nil when the
     /// item was not created from a Capture on this device.
     public func capture(thatCreated itemID: UUID) async throws(CaptureError) -> Capture? {
@@ -142,8 +159,17 @@ public actor CaptureService {
         }
     }
 
-    /// All Captures, newest first.
+    /// All Captures of the user's words, newest first (Task generations from Notes are left out).
     public func captures() async throws(CaptureError) -> [Capture] {
+        try await allCaptures().filter { $0.noteID == nil }
+    }
+
+    /// The Task generations from this Note, newest first.
+    public func taskProposals(forNote noteID: Note.ID) async throws(CaptureError) -> [Capture] {
+        try await allCaptures().filter { $0.noteID == noteID }
+    }
+
+    private func allCaptures() async throws(CaptureError) -> [Capture] {
         do {
             return try await store.load().sorted { $0.createdAt > $1.createdAt }
         } catch {
@@ -184,6 +210,9 @@ public actor CaptureService {
         } catch {
             throw .command(error)
         }
+        if let noteID = original.noteID {
+            return try await makeNoteTaskProposals(for: original, note: noteID, projects: projects)
+        }
         let allowsNewProject = CaptureTools.asksForNewProject(original.transcript)
         let request = ProposalRequest(
             modelID: preferences.load().llmModelID,
@@ -215,6 +244,59 @@ public actor CaptureService {
         }
     }
 
+    /// Asks for Tasks only; they link back to the Note and get its Project unless the LLM chose another.
+    /// The Note's Project is looked up now, so a Note moved since the first try gives its new Project.
+    private func makeNoteTaskProposals(
+        for original: Capture, note noteID: Note.ID, projects: [Project]
+    ) async throws(CaptureError) -> Capture {
+        let noteProject: Project?
+        do {
+            noteProject = try await commands.execute(GetNote(note: noteID), as: .user).project
+        } catch {
+            throw .command(error)
+        }
+        let request = ProposalRequest(
+            modelID: preferences.load().llmModelID,
+            instructions: CaptureTools.noteInstructions(
+                project: noteProject, projects: projects, now: clock.now, timeZone: clock.timeZone),
+            transcript: original.transcript,
+            tools: CaptureTools.noteTools(projects: projects)
+        )
+        do {
+            let calls = try await llm.propose(request)
+            let reading = CaptureTools.readNoteTasks(
+                calls, note: noteID, noteProjectKey: noteProject?.key, projects: projects,
+                timeZone: clock.timeZone)
+            return try await record(reading, on: original.id)
+        } catch let error as CaptureError {
+            throw error
+        } catch {
+            throw try await recordFailure(error, on: original)
+        }
+    }
+
+    /// Replaces the pending Proposals with the new ones; decided Proposals stay.
+    private func record(
+        _ reading: CaptureTools.Reading, on captureID: Capture.ID
+    ) async throws(CaptureError) -> Capture {
+        var capture = try await self.capture(captureID)
+        capture.proposals.removeAll { $0.state == .pending }
+        capture.proposals += reading.proposals
+        capture.rejectedCalls = reading.rejectedCalls
+        capture.status = .processed
+        try await save(capture)
+        return capture
+    }
+
+    /// Keeps the Capture as failed and returns the error to throw.
+    private func recordFailure(_ error: any Error, on original: Capture) async throws(CaptureError) -> CaptureError {
+        let reason = error.localizedDescription
+        var capture = original
+        capture.status = .failed(reason: reason)
+        try await save(capture)
+        return .proposalsFailed(reason)
+    }
+
     /// The current Task key of every Task the calls refer to by key, alias or id (unknown ones left out).
     private func currentTaskKeys(for calls: [LLMToolCall]) async -> [String: TaskKey] {
         var keys: [String: TaskKey] = [:]
@@ -227,7 +309,7 @@ public actor CaptureService {
     }
 
     func capture(_ id: Capture.ID) async throws(CaptureError) -> Capture {
-        guard let found = try await captures().first(where: { $0.id == id }) else { throw .captureNotFound }
+        guard let found = try await allCaptures().first(where: { $0.id == id }) else { throw .captureNotFound }
         return found
     }
 
