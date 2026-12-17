@@ -16,11 +16,11 @@ public struct ListBoard: Query {
     }
 }
 
-public struct Board: Hashable, Sendable {
+public struct Board: Hashable, Codable, Sendable {
     public var columns: [BoardColumn]
 }
 
-public struct BoardColumn: Hashable, Sendable, Identifiable {
+public struct BoardColumn: Hashable, Codable, Sendable, Identifiable {
     public var status: Status
     /// The column's Tasks, oldest first.
     public var tasks: [Task]
