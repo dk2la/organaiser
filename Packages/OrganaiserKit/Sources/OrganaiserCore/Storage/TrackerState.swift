@@ -1,3 +1,5 @@
+import Foundation
+
 /// All Tracker data in memory, as commands read and change it.
 ///
 /// Commands mutate a copy; the command layer diffs it against the original to find
@@ -39,6 +41,27 @@ public struct TrackerState: Sendable, Equatable {
         for task in tasks.values { insert(.task(task), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         return result
+    }
+
+    /// Puts `record` in place of the record with `id`, or removes that record when `record` is nil.
+    /// Activity log entries are not handled here: only the command layer appends to the log.
+    mutating func setRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
+        switch id.kind {
+        case .status:
+            guard let key = UUID(uuidString: id.name) else { return }
+            if case .status(let status) = record { statuses[key] = status } else { statuses[key] = nil }
+        case .task:
+            guard let key = UUID(uuidString: id.name) else { return }
+            if case .task(let task) = record { tasks[key] = task } else { tasks[key] = nil }
+        case .taskKeyCounter:
+            if case .taskKeyCounter(let counter) = record {
+                taskKeyCounters[id.name] = counter
+            } else {
+                taskKeyCounters[id.name] = nil
+            }
+        case .activityEntry:
+            break
+        }
     }
 
     private func insert(_ record: TrackerRecord, into records: inout [TrackerRecordID: TrackerRecord]) {

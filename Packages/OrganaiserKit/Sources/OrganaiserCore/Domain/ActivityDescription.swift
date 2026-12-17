@@ -1,0 +1,41 @@
+extension ActivityEntry {
+    /// A readable one-line description of the change, e.g. `Created Task T-1 “Buy milk”`.
+    /// Built from the record changes, so every command gets one without extra code.
+    public var summary: String {
+        let parts = changes.compactMap(\.summary)
+        let shown = parts.prefix(3)
+        var text = shown.joined(separator: ", ")
+        if parts.count > shown.count { text += " and \(parts.count - shown.count) more" }
+        if text.isEmpty { text = commandName.replacingOccurrences(of: "_", with: " ").capitalizedFirstLetter }
+        guard commandName == UndoChange.name else { return text }
+        return "Undo: " + text.lowercasedFirstLetter
+    }
+}
+
+extension RecordChange {
+    /// `Created …`, `Changed …` or `Removed …` plus the record; nil for bookkeeping records.
+    var summary: String? {
+        switch (before, after) {
+        case (nil, let after?): after.readableName.map { "Created \($0)" }
+        case (_?, let after?): after.readableName.map { "Changed \($0)" }
+        case (let before?, nil): before.readableName.map { "Removed \($0)" }
+        case (nil, nil): nil
+        }
+    }
+}
+
+extension TrackerRecord {
+    /// How the record is named in the Activity log; nil for records the user never sees.
+    var readableName: String? {
+        switch self {
+        case .status(let status): "Status “\(status.name)”"
+        case .task(let task): "Task \(task.key) “\(task.title)”"
+        case .taskKeyCounter, .activityEntry: nil
+        }
+    }
+}
+
+private extension String {
+    var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
+    var lowercasedFirstLetter: String { prefix(1).lowercased() + dropFirst() }
+}

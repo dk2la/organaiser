@@ -24,9 +24,13 @@ enum AppDependencies {
             file: dataDirectory.appending(path: "Tracker-CloudKit.json"))
         : FileTrackerStore(file: dataDirectory.appending(path: "Tracker.json"))
 
+    /// The user's calendars through EventKit. One per app: the command layer reads Events through it,
+    /// and the Calendar screen uses it to ask for access and to hear about changes.
+    static let calendarStore: any CalendarStore = EventKitCalendarStore()
+
     /// The command layer the app runs on.
     static func makeCommandLayer() -> CommandLayer {
-        CommandLayer(store: trackerStore, clock: SystemWallClock())
+        CommandLayer(store: trackerStore, calendar: calendarStore, clock: SystemWallClock())
     }
 
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.

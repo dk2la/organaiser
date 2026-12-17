@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+<!--
+  Export options for the iOS release build: signs the archive for App Store
+  Connect and uploads it to TestFlight (destination upload). Used only by
+  .github/workflows/release.yml. teamID is a placeholder: the workflow
+  replaces it with the APPLE_TEAM_ID repository variable. The workflow sets
+  the build number itself, so App Store Connect must not change it.
+-->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>upload</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>teamID</key>
+	<string>APPLE_TEAM_ID</string>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>uploadSymbols</key>
+	<true/>
+</dict>
+</plist>
