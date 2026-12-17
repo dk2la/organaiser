@@ -7,7 +7,7 @@ extension KeyboardShortcuts.Name {
     /// The global hotkey that opens the Capture window from any app; changed in Settings > Capture.
     /// Default ⌥⇧Space (⌘Space is Spotlight, ⌥Space is taken by many launchers).
     /// Separate from the in-app menu shortcuts (`AppAction`), which work only inside Organaiser.
-    static let captureWindow = Self("captureWindow", default: .init(.space, modifiers: [.option, .shift]))
+    static let captureWindow = Self("captureWindow", initial: .init(.space, modifiers: [.option, .shift]))
 }
 
 /// Owns the Spotlight-style Capture window: a floating panel over any app, opened by the global
