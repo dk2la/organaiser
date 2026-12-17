@@ -9,6 +9,8 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
     case proposalNotFound
     /// The Proposal was already confirmed or discarded.
     case alreadyDecided(ProposalState)
+    /// The Proposal lacks what the other type needs, e.g. a Note cannot become a Deadline.
+    case cannotChangeType(from: ProposalType, into: ProposalType)
     /// Applying the Proposal failed in the command layer; it stays pending.
     case command(CommandError)
     /// The Capture could not be loaded or saved.
@@ -21,6 +23,7 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
         case .captureNotFound: "The Capture was not found."
         case .proposalNotFound: "The Proposal was not found."
         case .alreadyDecided(let state): "The Proposal was already \(state.readableName)."
+        case .cannotChangeType(let type, let other): "A \(type.name) Proposal cannot become a \(other.name)."
         case .command(let error): error.localizedDescription
         case .storageFailed(let reason): "Could not save the Capture: \(reason)"
         }
@@ -99,6 +102,20 @@ public actor CaptureService {
             if proposal.proposedCommand == nil { proposal.proposedCommand = proposal.command }
             proposal.command = command
         }
+    }
+
+    /// Changes a pending Proposal's type, e.g. a Task instead of an Event: the shared fields
+    /// (title, day, Project, notes) carry over and the rest is dropped. An Event made from a
+    /// Proposal without a day is all-day today.
+    public func changeType(
+        of proposalID: Proposal.ID, in captureID: Capture.ID, to type: ProposalType
+    ) async throws(CaptureError) -> Capture {
+        let proposal = try await pendingProposal(proposalID, in: captureID)
+        let today = Day(containing: clock.now, in: clock.timeZone)
+        guard let changed = proposal.command.changingType(to: type, today: today, timeZone: clock.timeZone) else {
+            throw .cannotChangeType(from: proposal.command.type, into: type)
+        }
+        return try await edit(proposalID, in: captureID, to: changed)
     }
 
     /// Drops the Proposal: nothing is created.

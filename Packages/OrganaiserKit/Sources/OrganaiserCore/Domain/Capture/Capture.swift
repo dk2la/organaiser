@@ -136,16 +136,7 @@ public enum ProposedCommand: Hashable, Codable, Sendable {
     case createProject(CreateProject)
 
     /// The type shown on the card.
-    public var typeName: String {
-        switch self {
-        case .createTask: "Task"
-        case .createEvent: "Event"
-        case .createNote: "Note"
-        case .setTaskDeadline: "Deadline"
-        case .setTaskPlannedDate: "Planned date"
-        case .createProject: "Project"
-        }
-    }
+    public var typeName: String { type.name }
 
     /// The main text shown on the card.
     public var title: String {
