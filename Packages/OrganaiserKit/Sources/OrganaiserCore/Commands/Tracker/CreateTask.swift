@@ -10,16 +10,24 @@ public struct CreateTask: Command, Hashable {
         """
     public static let argumentDescriptions = [
         "title": "The Task's title.",
-        "projectKey": "The Project key of the Project to put the Task in (any case); omit to leave it untriaged."
+        "projectKey": "The Project key of the Project to put the Task in (any case); omit to leave it untriaged.",
+        "deadline": "The day by which the Task must be done, as YYYY-MM-DD; omit for no Deadline.",
+        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD; omit for no Planned date."
     ]
 
     public var title: String
     /// The Project key of the Project to put the Task in (any case); nil leaves it untriaged.
     public var projectKey: String?
+    /// The Task's Deadline; nil for none.
+    public var deadline: Day?
+    /// The Task's Planned date; nil for none.
+    public var plannedDate: Day?
 
-    public init(title: String, projectKey: String? = nil) {
+    public init(title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil) {
         self.title = title
         self.projectKey = projectKey
+        self.deadline = deadline
+        self.plannedDate = plannedDate
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
@@ -28,6 +36,9 @@ public struct CreateTask: Command, Hashable {
             throw .validation(field: "title", message: "A Task needs a title.")
         }
         guard let backlog = context.state.backlog else { throw .notFound("The Backlog Status") }
+        for (field, day) in [("deadline", deadline), ("plannedDate", plannedDate)] {
+            if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
+        }
         let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
 
         let task = Task(
@@ -36,7 +47,9 @@ public struct CreateTask: Command, Hashable {
             title: title,
             statusID: backlog.id,
             createdAt: context.now,
-            projectID: project?.id
+            projectID: project?.id,
+            deadline: deadline,
+            plannedDate: plannedDate
         )
         context.state.tasks[task.id] = task
         return task

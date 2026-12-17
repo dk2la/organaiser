@@ -4,6 +4,8 @@ import SwiftUI
 /// The Notes area: one flat list of Notes, searchable and filterable by Project, and a field to create one.
 struct NoteListView: View {
     @State private var model: NoteListModel
+    @FocusState private var isNewNoteFieldFocused: Bool
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
 
     init(commands: CommandLayer) {
         _model = State(initialValue: NoteListModel(commands: commands))
@@ -15,6 +17,7 @@ struct NoteListView: View {
                 HStack {
                     let prompt = model.newNoteProjectKey.map { "New Note in \($0)" } ?? "New Note"
                     TextField(prompt, text: $model.newNoteTitle)
+                        .focused($isNewNoteFieldFocused)
                         .onSubmit { _Concurrency.Task { await model.createNote() } }
                         .onChange(of: model.newNoteTitle) { model.errorMessage = nil }
                     Button("Add Note") { _Concurrency.Task { await model.createNote() } }
@@ -69,6 +72,12 @@ struct NoteListView: View {
         .task {
             await model.refresh()
             await model.followUpdates()
+        }
+        .onAreaRequest(navigator) { navigator in
+            if navigator.take(.newNote) {
+                model.openedNoteID = nil
+                isNewNoteFieldFocused = true
+            }
         }
     }
 }

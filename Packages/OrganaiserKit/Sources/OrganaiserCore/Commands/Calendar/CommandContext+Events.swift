@@ -15,6 +15,25 @@ extension CommandContext {
         return found
     }
 
+    /// The user's default calendar for new Events, or else the first writable calendar by title.
+    public func calendarForNewEvents() async throws(CommandError) -> CalendarInfo {
+        let calendars: [CalendarInfo]
+        let defaultID: String?
+        do {
+            calendars = try await calendar.calendars()
+            defaultID = try await calendar.defaultCalendarID()
+        } catch {
+            throw .calendarFailed(error.localizedDescription)
+        }
+        let writable = calendars.filter(\.isWritable)
+        if let found = writable.first(where: { $0.id == defaultID }) { return found }
+        let byTitle = writable.sorted {
+            ($0.title.localizedLowercase, $0.id) < ($1.title.localizedLowercase, $1.id)
+        }
+        guard let first = byTitle.first else { throw .notFound("A calendar you can add Events to") }
+        return first
+    }
+
     /// The Event occurrence `ref` points to; throws `.notFound` when it no longer exists.
     public func existingEvent(_ ref: EventRef) async throws(CommandError) -> Event {
         let found: Event?

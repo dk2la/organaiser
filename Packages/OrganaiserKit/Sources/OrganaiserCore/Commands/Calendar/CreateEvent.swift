@@ -1,14 +1,14 @@
 import Foundation
 
 /// Creates an Event in one of the user's writable calendars.
-public struct CreateEvent: Command {
+public struct CreateEvent: Command, Hashable {
     public static let name = "create_event"
     public static let summary = """
         Creates an Event in one of the user's calendars. Get calendar IDs from list_calendars; read-only \
         calendars are refused. For an all-day Event, start and end are midnights (end = the day after the last day).
         """
     public static let argumentDescriptions = [
-        "calendarID": "The calendar's id from list_calendars.",
+        "calendarID": "The calendar's id from list_calendars; omit for the user's default calendar for new Events.",
         "title": "The Event's title (required).",
         "start": "When the Event starts.",
         "end": "When the Event ends; must be after start.",
@@ -21,8 +21,9 @@ public struct CreateEvent: Command {
             """
     ]
 
-    /// The calendar to put the Event in (`CalendarInfo.id` from `list_calendars`).
-    public var calendarID: String
+    /// The calendar to put the Event in (`CalendarInfo.id` from `list_calendars`); nil for the
+    /// user's default calendar for new Events.
+    public var calendarID: String?
     public var title: String
     public var start: Date
     /// The end; for an all-day Event, midnight after its last day.
@@ -33,7 +34,7 @@ public struct CreateEvent: Command {
     public var recurrence: Recurrence?
 
     public init(
-        calendarID: String,
+        calendarID: String?,
         title: String,
         start: Date,
         end: Date,
@@ -53,7 +54,7 @@ public struct CreateEvent: Command {
     /// `isAllDay` may be left out (false).
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        calendarID = try container.decode(String.self, forKey: .calendarID)
+        calendarID = try container.decodeIfPresent(String.self, forKey: .calendarID)
         title = try container.decode(String.self, forKey: .title)
         start = try container.decode(Date.self, forKey: .start)
         end = try container.decode(Date.self, forKey: .end)
@@ -63,12 +64,16 @@ public struct CreateEvent: Command {
     }
 
     public func execute(in context: inout CommandContext) async throws(CommandError) -> Event {
-        let details = try EventDetails(
-            calendarID: calendarID, title: title, start: start, end: end, isAllDay: isAllDay, notes: notes,
+        var details = try EventDetails(
+            calendarID: calendarID ?? "", title: title, start: start, end: end, isAllDay: isAllDay, notes: notes,
             recurrence: recurrence
         ).validated()
         try await context.requireCalendarAccess()
-        _ = try await context.writableCalendar(calendarID)
+        if let calendarID {
+            _ = try await context.writableCalendar(calendarID)
+        } else {
+            details.calendarID = try await context.calendarForNewEvents().id
+        }
         return try await context.saveEvent(details, to: nil)
     }
 }

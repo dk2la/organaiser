@@ -25,8 +25,8 @@ struct NoteView: View {
                     Button("Cancel") { model.cancelEditing() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { _Concurrency.Task { await model.save() } }
-                        .keyboardShortcut("s", modifiers: .command)
+                    Button(AppAction.saveNote.title) { _Concurrency.Task { await model.save() } }
+                        .keyboardShortcut(.saveNote)
                 }
             } else {
                 ToolbarItem {
@@ -38,8 +38,8 @@ struct NoteView: View {
                     .disabled(model.details == nil)
                 }
                 ToolbarItem {
-                    Button("Edit") { model.startEditing() }
-                        .keyboardShortcut("e", modifiers: .command)
+                    Button(AppAction.editNote.title) { model.startEditing() }
+                        .keyboardShortcut(.editNote)
                         .disabled(model.details == nil)
                 }
             }
