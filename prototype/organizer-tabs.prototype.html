@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Organaiser — разделы</title>
+<!--
+  ⚠️ PROTOTYPE — одноразовый код, не для продакшена.
+  Итерация 2. Решено после итерации 1 (organizer-ui.prototype.html):
+    • голосовой захват как в варианте A (Spotlight-окно, подтверждение каждого пункта, смена типа);
+    • вместо «всё на одном экране» — отдельные разделы: Календарь / Доска / Заметки.
+  Вопрос этой итерации: «Понятна ли навигация по разделам, и как должны выглядеть Доска и Заметки по отдельности?»
+  Всё в памяти, перезагрузка = сброс. «LLM» — заглушка на правилах, «микрофон» печатает пример.
+  Notion — тоже заглушка: «Подключить» добавляет пару фейковых задач из Notion.
+  Клавиши: 1/2/3 — разделы на Mac, ⌥Space — быстрый ввод, Esc — закрыть.
+-->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;background:radial-gradient(1400px 700px at 20% 0%,#e4e9f3,#c6ccd8);color:#1d1d1f;-webkit-font-smoothing:antialiased}
+#stage{display:flex;gap:44px;align-items:flex-start;justify-content:center;padding:40px 28px 120px;width:max-content;margin:0 auto}
+.dev{position:relative}
+.label{position:absolute;top:-24px;left:4px;font-size:11px;color:#555;text-transform:uppercase;letter-spacing:.08em}
+button{font:inherit;cursor:pointer;color:inherit}
+input,textarea,select{font:inherit;color:inherit}
+.muted{color:#86868b}
+.done-t{text-decoration:line-through;color:#aeaeb2}
+.btn{border:1px solid #d2d2d7;background:#fff;border-radius:7px;padding:4px 10px;white-space:nowrap}
+.btn.primary{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.btn.rec{background:#ff3b30;border-color:#ff3b30;color:#fff}
+.seg{display:inline-flex;background:#ececf0;border-radius:7px;padding:2px}.seg span{padding:3px 12px;border-radius:5px;color:#555;cursor:pointer}.seg span.on{background:#fff;color:#000;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.chk{width:16px;height:16px;border-radius:50%;border:1.5px solid #c7c7cc;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;background:#fff;font-size:10px;color:#fff}
+.chk.on{background:#34c759;border-color:#34c759}
+.pill{font-size:11px;padding:1px 7px;border-radius:10px;background:#f2f2f7;color:#555;white-space:nowrap}
+.pill.red{background:#ffe5e3;color:#d70015}.pill.orange{background:#fff1dc;color:#b25000}
+.ai{font-size:9px;font-weight:700;color:#fff;background:linear-gradient(90deg,#af52de,#0a84ff);border-radius:4px;padding:1px 4px;letter-spacing:.04em;flex:none}
+.nb{font-size:9px;font-weight:700;color:#fff;background:#000;border-radius:4px;padding:1px 4px;flex:none}
+h5{margin:4px 0 8px;font-size:11px;color:#86868b;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.over{outline:2px solid #0a84ff;outline-offset:-2px;background-color:rgba(10,132,255,.07)!important}
+.sub{display:flex;gap:6px;align-items:center;margin-top:3px;flex-wrap:wrap;font-size:11px;color:#86868b}
+
+/* ---------- Mac shell ---------- */
+.mac{width:1160px;height:740px;background:#fff;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.12);overflow:hidden;display:flex;position:relative}
+.nav{width:210px;background:rgba(240,240,245,.96);border-right:1px solid #e0e0e5;padding:14px 10px;display:flex;flex-direction:column;gap:2px;flex:none}
+.lights{display:flex;gap:8px;margin:0 0 16px 6px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.capbtn{display:flex;align-items:center;gap:8px;background:#ff3b30;color:#fff;border:0;border-radius:9px;padding:8px 10px;margin-bottom:14px;font-weight:600}
+.capbtn span{margin-left:auto;font-weight:400;opacity:.75;font-size:11px}
+.nav .it{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;cursor:pointer}
+.nav .it .ic{width:20px;text-align:center;font-size:15px}
+.nav .it.on{background:#dcdce3;font-weight:600}
+.nav .it .n{margin-left:auto;color:#86868b;font-size:12px;font-weight:400}
+.nav .subit{padding:4px 9px 4px 38px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.nav .subit.on{background:#e6e6ec;font-weight:600}
+.nav h6{margin:16px 9px 4px;font-size:11px;color:#86868b;font-weight:600}
+.integ{display:flex;align-items:center;gap:8px;padding:4px 9px;font-size:12px}
+.integ .st{margin-left:auto;font-size:11px;color:#34c759}
+.integ button{margin-left:auto;font-size:11px;border:1px solid #d2d2d7;background:#fff;border-radius:6px;padding:1px 7px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.toolbar{height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid #e5e5ea;flex:none}
+.toolbar .t{font-size:17px;font-weight:700}
+
+/* calendar */
+.calhead,.allday,.grid{display:grid;grid-template-columns:48px repeat(7,1fr)}
+.calhead{border-bottom:1px solid #e5e5ea}
+.calhead div{padding:6px 8px;font-size:12px;color:#86868b;display:flex;align-items:center;gap:4px}
+.calhead b{font-size:17px;color:#1d1d1f;font-weight:500}
+.calhead b.today{background:#ff3b30;color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:14px}
+.allday{border-bottom:1px solid #e5e5ea;min-height:30px}
+.allday>div{border-left:1px solid #f0f0f2;padding:3px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.allday .lbl{font-size:9px;color:#aeaeb2;border:0;justify-content:center;text-align:right;padding-right:6px}
+.flag{font-size:11px;background:#ffe5e3;color:#d70015;border-radius:4px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab}
+.grid{flex:1;overflow:auto;position:relative}
+.hours div{height:40px;font-size:10px;color:#aeaeb2;text-align:right;padding-right:6px;transform:translateY(-6px)}
+.col{position:relative;border-left:1px solid #f0f0f2;background:repeating-linear-gradient(#fff 0 39px,#f0f0f2 39px 40px)}
+.col.todaycol{background:repeating-linear-gradient(#fafbff 0 39px,#eef0f5 39px 40px)}
+.blk{position:absolute;left:3px;right:3px;border-radius:5px;padding:3px 6px;font-size:11px;overflow:hidden;cursor:grab;line-height:1.25}
+.blk.task{background:#fff;border:1.5px dashed;display:flex;gap:5px;align-items:flex-start}
+.nowline{position:absolute;left:0;right:0;height:2px;background:#ff3b30;z-index:5;pointer-events:none}
+.nowline:before{content:'';position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#ff3b30}
+.drawer{width:260px;border-left:1px solid #e5e5ea;padding:12px;overflow:auto;flex:none;background:#fcfcfd}
+.trow{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border-radius:8px;background:#fff;border:1px solid #ececf0;margin-bottom:6px;cursor:grab}
+.mgrid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:24px repeat(5,1fr)}
+.mgrid .h{font-size:11px;color:#86868b;padding:4px 8px;border-bottom:1px solid #e5e5ea}
+.mgrid .c{border-left:1px solid #f0f0f2;border-bottom:1px solid #f0f0f2;padding:4px 6px;overflow:hidden;font-size:11px;display:flex;flex-direction:column;gap:2px}
+.mgrid .c .d{font-size:12px;margin-bottom:2px}.mgrid .c.out .d{color:#c7c7cc}
+.mgrid .c .d.today{background:#ff3b30;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px}
+.mev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:4px;align-items:center}
+
+/* board */
+.board{flex:1;display:grid;grid-template-columns:repeat(4,minmax(190px,1fr));gap:12px;padding:14px;background:#f5f5f7;min-height:0;overflow:auto}
+.colb{background:#ebebef;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+.colb h4{margin:2px 4px 4px;font-size:12px;display:flex;justify-content:space-between}
+.card{background:#fff;border-radius:8px;padding:9px 10px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;display:flex;flex-direction:column;gap:5px}
+.card.sel{outline:2px solid #0a84ff}
+.card .top{display:flex;gap:6px;align-items:flex-start}
+.addc{color:#86868b;padding:6px;border-radius:6px;cursor:pointer}.addc:hover{background:#e0e0e6}
+.prio{font-size:11px;font-weight:700;width:14px;text-align:center;flex:none}
+.tbl{flex:1;overflow:auto}
+.tbl table{width:100%;border-collapse:collapse}
+.tbl th{position:sticky;top:0;background:#fafafa;text-align:left;font-weight:500;color:#86868b;font-size:11px;padding:7px 10px;border-bottom:1px solid #e5e5ea}
+.tbl td{padding:7px 10px;border-bottom:1px solid #f0f0f2;white-space:nowrap}
+.tbl tr.row{cursor:pointer}.tbl tr.row:hover td{background:#f7f9ff}.tbl tr.sel td{background:#eaf2ff}
+.tbl tr.grp td{background:#f5f5f7;font-weight:600;font-size:12px}
+.detail{width:330px;border-left:1px solid #e5e5ea;display:flex;flex-direction:column;flex:none;background:#fff;overflow:auto}
+.detail .hd{padding:12px 14px;border-bottom:1px solid #eee;display:flex;gap:8px;align-items:center}
+.detail .ttl{border:0;outline:0;font-size:18px;font-weight:700;width:100%;padding:12px 14px 4px}
+.fld{display:grid;grid-template-columns:100px 1fr;align-items:center;padding:5px 14px;font-size:12px}
+.fld label{color:#86868b}
+.fld select{border:1px solid transparent;background:transparent;border-radius:6px;padding:3px 4px}.fld select:hover{border-color:#d2d2d7}
+.detail textarea{margin:8px 14px;border:1px solid #ececf0;border-radius:8px;padding:8px;min-height:90px;resize:vertical;outline:0}
+.subtask{display:flex;gap:8px;align-items:center;padding:3px 14px}
+.banner{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#f7f7f7;border-bottom:1px solid #eee;font-size:12px}
+
+/* notes */
+.nfold{width:190px;border-right:1px solid #ececf0;padding:10px;flex:none;background:#fafafa}
+.nfold .f{padding:5px 8px;border-radius:6px;cursor:pointer;display:flex;gap:8px;align-items:center}.nfold .f.on{background:#fbe9a8}
+.nfold .f .n{margin-left:auto;color:#86868b;font-size:12px}
+.nlist{width:270px;border-right:1px solid #ececf0;overflow:auto;flex:none}
+.nli{padding:10px 14px;border-bottom:1px solid #f0f0f2;cursor:pointer}.nli.on{background:#fbe9a8}
+.nli .s{color:#86868b;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ned{flex:1;display:flex;flex-direction:column;padding:18px 26px;min-width:0;background:#fffefa}
+.ned input{border:0;outline:0;font-size:22px;font-weight:700;background:none}
+.ned textarea{flex:1;border:0;outline:0;resize:none;background:none;line-height:1.6;font-size:14px}
+.src{background:#f4eefe;border-radius:8px;padding:8px 10px;font-size:12px;color:#6b3fa0;margin:8px 0}
+
+/* capture UI (from variant A) */
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding-top:70px}
+.spot{width:660px;max-height:580px;overflow:auto;background:rgba(250,250,252,.97);backdrop-filter:blur(20px);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.1)}
+.spot .top{display:flex;gap:12px;align-items:center;padding:14px 16px;font-size:16px;border-bottom:1px solid #e5e5ea}
+.live{display:flex;gap:12px;align-items:center;width:100%}.live .lt{flex:1}
+.wave{display:inline-flex;gap:2px;align-items:center;height:22px;flex:none}.wave i{width:3px;background:#ff3b30;border-radius:2px;animation:w .8s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.25s}.wave i:nth-child(4){animation-delay:.4s}.wave i:nth-child(5){animation-delay:.15s}
+@keyframes w{0%,100%{height:4px}50%{height:20px}}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid #d2d2d7;border-top-color:#af52de;animation:s .7s linear infinite;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+.icards{display:flex;flex-direction:column;gap:8px;padding:12px}
+.icard{background:#fff;border:1px solid #e5e5ea;border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:4px 10px}
+.icard.added{border-color:#34c759;background:#f3fbf5}.icard.dropped{opacity:.45}
+.ityp{display:flex;gap:4px;grid-column:1}.ityp span{font-size:11px;padding:1px 8px;border-radius:10px;background:#f2f2f7;color:#666;cursor:pointer}.ityp span.on{background:#1d1d1f;color:#fff}
+.ititle{font-weight:600;font-size:14px;grid-column:1}
+.imeta{grid-column:1;display:flex;gap:6px;align-items:center;color:#555;font-size:12px;flex-wrap:wrap}
+.icues{grid-column:1;font-size:11px;color:#8e44ad}
+.iact{grid-column:2;grid-row:1/span 4;display:flex;flex-direction:column;gap:6px;justify-content:center;align-items:center;font-size:11px}
+.iact button{width:30px;height:30px;border-radius:50%;border:1px solid #d2d2d7;background:#fff}
+.iact button.y{background:#34c759;border-color:#34c759;color:#fff}
+.ra{display:flex;justify-content:flex-end;gap:8px;padding:0 12px 12px}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;background:#1d1d1f;color:#fff;border-radius:12px;padding:10px 14px;z-index:60;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);width:max-content;max-width:92%}
+.toast button{background:none;border:0;color:#64d2ff;font-weight:600;white-space:nowrap}
+
+/* ---------- iPhone ---------- */
+.phone{width:390px;height:800px;border-radius:56px;background:#111;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.3),inset 0 0 0 2px #333;flex:none;position:relative}
+.screen{width:100%;height:100%;border-radius:45px;overflow:hidden;background:#f2f2f7;position:relative;display:flex;flex-direction:column}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:20px;z-index:70}
+.statusbar{height:52px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;padding:0 32px 6px;font-weight:600;font-size:15px}
+.pbody{flex:1;overflow:auto;padding:0 16px 16px}
+.ptitle{font-size:30px;font-weight:700;margin:6px 0 4px}
+.card2{background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.tabbar{height:84px;flex:none;display:flex;justify-content:space-around;align-items:flex-start;padding-top:8px;background:rgba(249,249,251,.96);border-top:1px solid #e5e5ea;font-size:10px;color:#8e8e93}
+.tabbar .tab{display:flex;flex-direction:column;align-items:center;gap:2px;width:64px;cursor:pointer}.tabbar .tab b{font-size:19px;font-weight:400;line-height:24px}.tabbar .on{color:#0a84ff}
+.fab{width:60px;height:60px;border-radius:50%;background:#ff3b30;color:#fff;border:0;font-size:24px;margin-top:-24px;box-shadow:0 6px 16px rgba(255,59,48,.45)}
+.sheetbg{position:absolute;inset:0;background:rgba(0,0,0,.3);z-index:40}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:86%;background:#f2f2f7;border-radius:22px 22px 0 0;z-index:41;overflow:auto;padding:8px 6px 30px}
+.sheet .grab{width:36px;height:5px;border-radius:3px;background:#c7c7cc;margin:0 auto 10px}
+.sheet .icards{padding:8px}
+.tl{display:grid;grid-template-columns:44px 4px 1fr;gap:4px 10px;align-items:stretch}
+.tl .tm{font-size:12px;color:#86868b;text-align:right;padding-top:9px}
+.tl .bar{border-radius:2px}
+.tl .body{background:#fff;border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:flex-start}
+.chips{display:flex;gap:6px;overflow:auto;padding:4px 0 8px}.chips span{padding:5px 11px;border-radius:16px;background:#fff;white-space:nowrap;cursor:pointer;display:flex;gap:6px;align-items:center}.chips span.on{background:#1d1d1f;color:#fff}
+.seg2{display:flex;background:#e3e3e8;border-radius:9px;padding:2px;margin-bottom:10px}.seg2 span{flex:1;text-align:center;padding:5px 0;border-radius:7px;font-size:12px;cursor:pointer}.seg2 span.on{background:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.nextbtn{border:0;background:#f2f2f7;border-radius:50%;width:28px;height:28px;flex:none}
+.back{color:#0a84ff;cursor:pointer;padding:4px 0;font-size:16px}
+
+/* ---------- prototype chrome (not part of the design) ---------- */
+#switcher{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;display:flex;align-items:center;gap:4px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:1000;font-size:13px;outline:2px dashed #ff2d55;outline-offset:4px}
+#switcher button{background:#2c2c2e;color:#fff;border:0;border-radius:999px;height:32px;min-width:32px;padding:0 12px}
+#switcher .lbl{padding:0 14px;text-align:center}
+#switcher .tag{font-size:10px;color:#ff2d55;font-weight:700;letter-spacing:.08em;padding-left:10px}
+#statepanel{position:fixed;right:16px;bottom:74px;width:440px;max-height:62vh;overflow:auto;background:#111;color:#9effa0;font:11px/1.4 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px;z-index:999;white-space:pre-wrap;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="switcher">
+  <span class="tag">PROTOTYPE · итерация 2</span>
+  <span class="lbl">Разделы: 1 Календарь · 2 Доска · 3 Заметки · ⌥Space голос</span>
+  <button data-act="reset">Сброс</button>
+  <button data-act="state">{ } state</button>
+</div>
+<div id="statepanel" hidden></div>
+
+<script>
+/* ================= mock data (in memory) ================= */
+const DAYS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const date=d=>14+d;              // неделя 14–20 декабря 2026, Пн = 14
+const TODAY=2, NOW=11.33;        // среда, 11:20
+const H0=8, H1=21, HPX=40;
+const PROJECTS=[
+  {id:'org',name:'Organaiser',color:'#af52de'},
+  {id:'work',name:'Работа',color:'#0a84ff'},
+  {id:'health',name:'Здоровье',color:'#34c759'},
+  {id:'life',name:'Личное',color:'#ff9f0a'},
+];
+const P=id=>PROJECTS.find(p=>p.id===id);
+const STATUSES=[['inbox','Входящие'],['todo','К выполнению'],['doing','В работе'],['done','Готово']];
+const SNAME=Object.fromEntries(STATUSES);
+const PRIO={high:['↑','#ff3b30','Высокий'],med:['=','#ff9f0a','Средний'],low:['↓','#8e8e93','Низкий']};
+let uid=100; const nid=p=>p+(uid++);
+
+const state={
+  events:[
+    {id:'e1',title:'Стендап',project:'work',day:0,start:10,dur:.5,cal:'Google'},
+    {id:'e8',title:'Йога',project:'health',day:1,start:19,dur:1,cal:'iCloud'},
+    {id:'e2',title:'Стендап',project:'work',day:2,start:9.5,dur:.5,cal:'Google'},
+    {id:'e3',title:'Обед с Катей',project:'life',day:2,start:13,dur:1,cal:'iCloud'},
+    {id:'e4',title:'Ревью дизайна органайзера',project:'org',day:2,start:16,dur:1.5,cal:'Google'},
+    {id:'e5',title:'Зал',project:'health',day:3,start:8,dur:1,cal:'iCloud'},
+    {id:'e6',title:'1:1 с менеджером',project:'work',day:4,start:12,dur:1,cal:'Google'},
+    {id:'e7',title:'Бранч',project:'life',day:5,start:11,dur:2,cal:'iCloud'},
+  ],
+  tasks:[
+    {id:'t1',title:'Сверстать экран календаря',project:'org',status:'doing',prio:'high',deadline:4,sched:{day:2,start:10.5,dur:1.5},desc:'Неделя + месяц, drag&drop задач в сетку.',subs:[['Неделя',true],['Месяц',false],['Drag&drop',false]]},
+    {id:'t2',title:'Выбрать STT: Whisper vs Apple Speech',project:'org',status:'todo',prio:'med',deadline:3,sched:null,desc:'Сравнить качество на русском и цену.',subs:[]},
+    {id:'t3',title:'Промпт для разбора голосовых',project:'org',status:'todo',prio:'high',deadline:5,sched:null,desc:'',subs:[['Схема JSON: task/event/note',true],['Примеры на русском',false]]},
+    {id:'t4',title:'Отчёт за ноябрь',project:'work',status:'todo',prio:'high',deadline:2,sched:null,desc:'',subs:[]},
+    {id:'t5',title:'Ответить юристу',project:'work',status:'inbox',prio:'med',deadline:null,sched:null,desc:'',subs:[]},
+    {id:'t6',title:'Записаться к стоматологу',project:'health',status:'inbox',prio:'low',deadline:null,sched:null,desc:'',subs:[]},
+    {id:'t7',title:'Купить билеты на НГ',project:'life',status:'todo',prio:'med',deadline:6,sched:null,desc:'',subs:[]},
+    {id:'t8',title:'Настроить доступ к EventKit',project:'org',status:'done',prio:'med',deadline:1,sched:null,desc:'',subs:[]},
+    {id:'t9',title:'Продлить подписку iCloud',project:'life',status:'todo',prio:'low',deadline:4,sched:null,desc:'',subs:[],ai:true,src:'Напомни в пятницу продлить подписку iCloud.'},
+  ],
+  notes:[
+    {id:'n1',title:'Идеи для органайзера',project:'org',when:'Сегодня 09:12',body:'— Виджет «следующее событие»\n— Action Button → сразу запись голоса\n— Утренний брифинг от LLM\n— Свободные окна в календаре → предлагать задачи'},
+    {id:'n2',title:'Созвон с клиентом 14.12',project:'work',when:'Пн 14 дек',body:'Хотят MVP к февралю.\nБюджет согласуют до 20-го.\nКонтакт: Олег.'},
+    {id:'n3',title:'Книги',project:'life',when:'Сб 12 дек',body:'Shape Up\nFour Thousand Weeks'},
+  ],
+};
+const INITIAL=JSON.stringify(state);
+const ui={
+  mtab:'cal', ptab:'cal',                   // раздел на Mac / на iPhone
+  calView:'week', calDrawer:false, pDay:TODAY,
+  bView:'board', bProject:'all', taskId:null, pStatus:'todo',
+  nFolder:'all', noteId:'n1', pNoteOpen:false,
+  notion:false, showState:false, toast:null,
+};
+let capture={phase:'idle'};
+const task=id=>state.tasks.find(t=>t.id===id);
+
+/* ================= helpers ================= */
+const pad=n=>String(n).padStart(2,'0');
+const fmtT=h=>`${Math.floor(h)}:${pad(Math.round((h%1)*60))}`;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dayLabel=d=>d===TODAY?'Сегодня':d===TODAY+1?'Завтра':`${DAYS[d]??'?'} ${date(d)} дек`;
+const dlPill=t=>{
+  if(t.deadline==null||t.status==='done')return'';
+  const cls=t.deadline<=TODAY?'red':t.deadline<=TODAY+2?'orange':'';
+  return `<span class="pill ${cls}">⚑ ${t.deadline<TODAY?'просрочено':dayLabel(t.deadline)}</span>`;
+};
+const projTag=id=>`<span class="dot" style="background:${P(id).color}"></span>${P(id).name}`;
+const chk=t=>`<span class="chk ${t.status==='done'?'on':''}" data-act="toggle" data-id="${t.id}">${t.status==='done'?'✓':''}</span>`;
+const badges=x=>(x.ai?'<span class="ai" title="создано из голосового">AI</span>':'')+(x.notion?'<span class="nb" title="из Notion">N</span>':'');
+const prioTag=t=>{const p=PRIO[t.prio||'med'];return `<span class="prio" style="color:${p[1]}" title="${p[2]}">${p[0]}</span>`};
+const phone=inner=>`<div class="phone"><div class="screen"><div class="island"></div>
+  <div class="statusbar"><span>11:20</span><span style="font-size:12px">5G ▮▮▮ 🔋</span></div>${inner}</div></div>`;
+function dayItems(day){
+  return [
+    ...state.events.filter(e=>e.day===day).map(e=>({start:e.start,dur:e.dur,title:e.title,project:e.project,kind:'event',ai:e.ai,cal:e.cal})),
+    ...state.tasks.filter(t=>t.sched&&t.sched.day===day).map(t=>({start:t.sched.start,dur:t.sched.dur,title:t.title,project:t.project,kind:'task',t,ai:t.ai})),
+  ].sort((a,b)=>a.start-b.start);
+}
+function freeSlot(day){
+  let cur=day===TODAY?Math.ceil(NOW*2)/2:9;
+  for(const b of dayItems(day)){ if(b.start+b.dur<=cur)continue; if(b.start-cur>=1)return cur; cur=Math.max(cur,b.start+b.dur); }
+  return cur<=18?cur:null;
+}
+
+/* ================= «LLM» stub: transcript → items ================= */
+const SAMPLES=[
+  'Завтра в 15:00 созвон с Андреем по дизайну. Нужно до пятницы отправить инвойс клиенту. Идея: добавить в органайзер виджет на локскрин.',
+  'В субботу в 11 тренировка в зале. Не забыть купить подарок маме до воскресенья. Запомни: Маша советовала книгу «Deep Work».',
+  'Надо сегодня разобрать почту. В четверг в 18:30 ужин с Лизой. Мысль: голосовой ввод должен работать с Apple Watch.',
+];
+const DAY_STEMS=[['понедельн',0],['вторник',1],['сред',2],['четверг',3],['пятниц',4],['суббот',5],['воскресен',6]];
+const PROJ_KW=[['org',/органайзер|приложени|виджет|apple watch|прототип|дизайн/],['work',/клиент|инвойс|отч[её]т|менеджер|почт|юрист|созвон/],['health',/(^|\s)зал|тренировк|врач|стоматолог|йог|бег/],['life',/./]];
+function parse(text){
+  const parts=text.split(/(?<=[.!?])\s+|\s+(?:а ещё|а еще|и ещё|и еще|потом|также)\s+/i).map(s=>s.trim()).filter(s=>s.length>3);
+  return parts.map(s=>{
+    const l=s.toLowerCase(), cues=[];
+    let day=null;
+    if(/послезавтра/.test(l)){day=TODAY+2;cues.push('«послезавтра» → '+DAYS[day])}
+    else if(/завтра/.test(l)){day=TODAY+1;cues.push(`«завтра» → ${DAYS[day]} ${date(day)}`)}
+    else if(/сегодня/.test(l)){day=TODAY;cues.push('«сегодня»')}
+    else for(const [st,i] of DAY_STEMS) if(l.includes(st)){day=i;cues.push(`«${st}…» → ${DAYS[i]} ${date(i)}`);break}
+    let time=null, m=l.match(/(\d{1,2})[:.](\d{2})/);
+    if(m){time=+m[1]+(+m[2])/60;cues.push(`«${m[0]}»`)}
+    else if((m=l.match(/(?:^|\s)в (\d{1,2})(?![\d:.])/))){time=+m[1];if(/вечера/.test(l)&&time<12)time+=12;cues.push(`«в ${m[1]}» → ${fmtT(time)}`)}
+    let type='task';
+    if(/(идея|заметк|запомни|мысль)/.test(l)){type='note';cues.push('маркер заметки')}
+    else if(time!=null||/(встреч|созвон|звонок|обед|ужин|тренировк|бранч|при[её]м)/.test(l)){type='event';cues.push(time!=null?'есть время → событие':'слово-событие')}
+    else cues.push(day!=null?'действие + дата → задача с дедлайном':'действие → задача во Входящие');
+    const project=PROJ_KW.find(([,re])=>re.test(l))[0];
+    cues.push('проект: '+P(project).name);
+    let title=s.replace(/[.!?]+$/,'')
+      .replace(/^(идея|заметка|запомни|мысль)\s*[:,—-]?\s*/i,'')
+      .replace(/(нужно|надо|не забыть|напомни(?: мне)?)\s+/gi,'')
+      .replace(/((до|к|в|во|на)\s+)?(послезавтра|завтра|сегодня)\s*/gi,' ')
+      .replace(/(до|к|в|во|на)\s+(понедельник\S*|вторник\S*|сред\S*|четверг\S*|пятниц\S*|суббот\S*|воскресень\S*)/gi,' ')
+      .replace(/(в\s+)?\d{1,2}[:.]\d{2}/g,' ')
+      .replace(/(^|\s)в \d{1,2}(\s+(утра|вечера|часов))?(?=\s|$)/gi,' ')
+      .replace(/\s+/g,' ').replace(/[\s,;:—-]+$/,'').trim();
+    title=title.charAt(0).toUpperCase()+title.slice(1);
+    const body=title;
+    if(type==='note'&&title.split(' ').length>7)title=title.split(' ').slice(0,7).join(' ')+'…';
+    return {type,title,body,project,day,time,cues,src:text,status:'pending'};
+  });
+}
+function commit(it){
+  if(it.type==='task'){const t={id:nid('t'),title:it.title,project:it.project,status:'inbox',prio:'med',deadline:it.day,sched:null,desc:'',subs:[],ai:true,src:it.src};state.tasks.push(t);return 'task'}
+  if(it.type==='event'){state.events.push({id:nid('e'),title:it.title,project:it.project,day:it.day??TODAY,start:it.time??10,dur:1,cal:'iCloud',ai:true});return 'event'}
+  const n={id:nid('n'),title:it.title,body:it.body,project:it.project,when:'Сейчас',ai:true,src:it.src};state.notes.unshift(n);ui.noteId=n.id;return 'note';
+}
+
+/* ================= capture engine (как в варианте A) ================= */
+let sampleIdx=0, timer=null;
+function startCapture(surface){
+  clearInterval(timer); ui.toast=null;
+  capture={phase:'recording',surface,transcript:'',items:[]};
+  const words=SAMPLES[sampleIdx++%SAMPLES.length].split(' '); let i=0;
+  timer=setInterval(()=>{
+    capture.transcript+=(i?' ':'')+words[i++];
+    if(i>=words.length){clearInterval(timer);setTimeout(finishRecording,400)}
+    render();
+  },110);
+  render();
+}
+function finishRecording(){
+  if(capture.phase!=='recording')return;
+  clearInterval(timer); capture.phase='parsing'; render();
+  setTimeout(()=>{capture.items=parse(capture.transcript);capture.phase='review';render()},700);
+}
+function closeCapture(){
+  const added=(capture.items||[]).filter(i=>i.status==='added');
+  if(added.length){
+    const c={task:0,event:0,note:0}; added.forEach(i=>c[i.type]++);
+    const parts=[c.event&&`${c.event} → Календарь`,c.task&&`${c.task} → Доска · Входящие`,c.note&&`${c.note} → Заметки`].filter(Boolean);
+    ui.toast={surface:capture.surface,text:'Добавлено: '+parts.join(' · '),go:c.event?'cal':c.task?'board':'notes'};
+  }
+  clearInterval(timer); capture={phase:'idle'};
+}
+function live(){
+  if(capture.phase==='recording')return `<div class="live"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span><span class="lt">${esc(capture.transcript)||'<span class="muted">Слушаю…</span>'}</span><button class="btn" data-act="stop">Готово</button></div>`;
+  if(capture.phase==='parsing')return `<div class="live"><span class="spin"></span><span class="lt">${esc(capture.transcript)}</span><span style="color:#af52de">LLM разбирает…</span></div>`;
+  return '';
+}
+const TL={task:'Задача',event:'Событие',note:'Заметка'};
+const DEST={task:'→ Доска',event:'→ Календарь',note:'→ Заметки'};
+function itemMeta(it){
+  if(it.type==='task')return (it.day!=null?`<span class="pill ${it.day<=TODAY?'red':'orange'}">⚑ до ${dayLabel(it.day)}</span>`:'<span class="pill">без дедлайна</span>')+'<span class="pill">Входящие</span>';
+  if(it.type==='event')return `<span class="pill">📅 ${dayLabel(it.day??TODAY)} · ${fmtT(it.time??10)}${it.time==null?' (время?)':''}</span>`;
+  return '<span class="pill">📝 новая заметка</span>';
+}
+function itemCard(it,i){
+  const act=it.status==='pending'
+    ?`<button class="y" data-act="add" data-i="${i}" title="добавить">✓</button><button data-act="drop" data-i="${i}" title="отбросить">✕</button>`
+    :it.status==='added'?'<span style="color:#248a3d">добавлено</span>':'<span class="muted">отброшено</span>';
+  return `<div class="icard ${it.status}">
+    <div class="ityp">${['task','event','note'].map(tp=>`<span class="${it.type===tp?'on':''}" ${it.status==='pending'?`data-act="ctype" data-i="${i}" data-t="${tp}"`:''}>${TL[tp]}</span>`).join('')}<span class="muted" style="background:none">${DEST[it.type]}</span></div>
+    <div class="ititle">${esc(it.title)}</div>
+    <div class="imeta">${itemMeta(it)} ${projTag(it.project)}</div>
+    <div class="icues">✦ ${it.cues.map(esc).join(' · ')}</div>
+    <div class="iact">${act}</div></div>`;
+}
+function reviewList(){
+  const list=capture.items, n=list.filter(i=>i.status==='pending').length;
+  return `<div class="icards">${list.map(itemCard).join('')}</div>
+    <div class="ra">${n?`<button class="btn" data-act="close">Отмена</button><button class="btn primary" data-act="addall">Добавить всё (${n})</button>`:'<button class="btn primary" data-act="close">Готово</button>'}</div>`;
+}
+
+/* =====================================================================
+   MAC
+   ===================================================================== */
+function macNav(){
+  const open=state.tasks.filter(t=>t.status!=='done').length;
+  const tabs=[['cal','📅','Календарь',''],['board','▦','Доска',open],['notes','📝','Заметки',state.notes.length]];
+  return `<nav class="nav">
+    <div class="lights"><i></i><i></i><i></i></div>
+    <button class="capbtn" data-act="cap" data-s="mac">🎙 Быстрый ввод <span>⌥Space</span></button>
+    ${tabs.map(([k,ic,name,n],i)=>`<div class="it ${ui.mtab===k?'on':''}" data-act="mtab" data-t="${k}"><span class="ic">${ic}</span>${name}<span class="n">${n}</span></div>
+      ${k==='board'&&ui.mtab==='board'?['all',...PROJECTS.map(p=>p.id)].map(p=>`<div class="subit ${ui.bProject===p?'on':''}" data-act="bproj" data-p="${p}">${p==='all'?'Все проекты':projTag(p)}</div>`).join('')+'<div class="subit muted">＋ Проект</div>':''}`).join('')}
+    <div style="flex:1"></div>
+    <h6>Интеграции</h6>
+    <div class="integ">Google Calendar<span class="st">● вкл</span></div>
+    <div class="integ">iCloud Calendar<span class="st">● вкл</span></div>
+    <div class="integ">Notion ${ui.notion?'<span class="st">● синхр.</span>':'<button data-act="notion">Подключить</button>'}</div>
+  </nav>`;
+}
+
+/* ---------- Календарь ---------- */
+function weekView(){
+  const hours=[...Array(H1-H0)].map((_,i)=>`<div>${H0+i}:00</div>`).join('');
+  const cols=DAYS.map((_,d)=>{
+    const evs=state.events.filter(e=>e.day===d).map(e=>`<div class="blk" draggable="true" data-drag="event:${e.id}" style="top:${(e.start-H0)*HPX}px;height:${e.dur*HPX-2}px;background:${P(e.project).color}22;border-left:3px solid ${P(e.project).color}">
+      <b>${esc(e.title)}</b> ${badges(e)}<br><span class="muted">${fmtT(e.start)} · ${e.cal}</span></div>`).join('');
+    const tks=state.tasks.filter(t=>t.sched&&t.sched.day===d).map(t=>`<div class="blk task" draggable="true" data-drag="task:${t.id}" style="top:${(t.sched.start-H0)*HPX}px;height:${t.sched.dur*HPX-2}px;border-color:${P(t.project).color}">
+      ${chk(t)}<span class="${t.status==='done'?'done-t':''}"><b>${esc(t.title)}</b><br><span class="muted">задача · ${fmtT(t.sched.start)}</span></span></div>`).join('');
+    const now=d===TODAY?`<div class="nowline" style="top:${(NOW-H0)*HPX}px"></div>`:'';
+    return `<div class="col ${d===TODAY?'todaycol':''}" data-dropz="cal" data-day="${d}" style="height:${(H1-H0)*HPX}px">${evs}${tks}${now}</div>`;
+  }).join('');
+  return `<div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div class="calhead"><div></div>${DAYS.map((n,d)=>`<div>${n} <b class="${d===TODAY?'today':''}">${date(d)}</b></div>`).join('')}</div>
+    <div class="allday"><div class="lbl">дедлайны</div>${DAYS.map((_,d)=>`<div data-dropz="dl" data-day="${d}">${state.tasks.filter(t=>t.deadline===d&&t.status!=='done').map(t=>`<div class="flag" draggable="true" data-drag="task:${t.id}" title="${esc(t.title)}">⚑ ${esc(t.title)}</div>`).join('')}</div>`).join('')}</div>
+    <div class="grid"><div class="hours">${hours}</div>${cols}</div></div>`;
+}
+function monthView(){
+  const cells=[];
+  for(let i=0;i<35;i++){
+    const n=i; // ячейка 0 = Пн 30 ноября
+    const dnum=n===0?30:n<=31?n:n-31, out=n===0||n>31, wd=n-14;
+    const inWk=!out&&wd>=0&&wd<=6;
+    const items=inWk?[
+      ...state.tasks.filter(t=>t.deadline===wd&&t.status!=='done').map(t=>`<div class="mev" style="color:#d70015">⚑ ${esc(t.title)}</div>`),
+      ...dayItems(wd).map(x=>`<div class="mev"><span class="dot" style="width:6px;height:6px;background:${P(x.project).color}"></span><span class="muted">${fmtT(x.start)}</span>${esc(x.title)}</div>`)]:[];
+    cells.push(`<div class="c ${out?'out':''}"><span class="d ${inWk&&wd===TODAY?'today':''}">${dnum}</span>${items.slice(0,4).join('')}${items.length>4?`<span class="muted">ещё ${items.length-4}</span>`:''}</div>`);
+  }
+  return `<div class="mgrid">${DAYS.map(d=>`<div class="h">${d}</div>`).join('')}${cells.join('')}</div>`;
+}
+function macCalendar(){
+  const unsched=state.tasks.filter(t=>t.status!=='done'&&!t.sched);
+  return `<div class="toolbar"><span class="t">Декабрь 2026</span><span class="muted">${ui.calView==='week'?'14–20 дек':''}</span><div style="flex:1"></div>
+      <button class="btn">‹</button><button class="btn">Сегодня</button><button class="btn">›</button>
+      <div class="seg">${[['week','Неделя'],['month','Месяц']].map(([k,n])=>`<span class="${ui.calView===k?'on':''}" data-act="calview" data-v="${k}">${n}</span>`).join('')}</div>
+      <button class="btn ${ui.calDrawer?'primary':''}" data-act="drawer">☐ Задачи без времени · ${unsched.length}</button></div>
+    <div style="flex:1;display:flex;min-height:0">
+      ${ui.calView==='week'?weekView():monthView()}
+      ${ui.calDrawer?`<aside class="drawer" data-dropz="unsched"><h5>Перетащи в календарь</h5>
+        ${unsched.map(t=>`<div class="trow" draggable="true" data-drag="task:${t.id}">${chk(t)}<div style="flex:1">${esc(t.title)}<div class="sub">${projTag(t.project)} ${dlPill(t)} ${badges(t)}</div></div></div>`).join('')||'<div class="muted">Всё распланировано 🎉</div>'}</aside>`:''}
+    </div>`;
+}
+
+/* ---------- Доска ---------- */
+const inProj=x=>ui.bProject==='all'||x.project===ui.bProject;
+function bCard(t){
+  const sd=t.subs.filter(s=>s[1]).length;
+  return `<div class="card ${ui.taskId===t.id?'sel':''}" draggable="true" data-drag="task:${t.id}" data-act="open" data-id="${t.id}">
+    <div class="top">${prioTag(t)}<span style="flex:1" class="${t.status==='done'?'done-t':''}">${esc(t.title)}</span>${badges(t)}</div>
+    <div class="sub" style="margin:0">${ui.bProject==='all'?projTag(t.project):''} ${dlPill(t)} ${t.sched?`<span class="pill">🕘 ${DAYS[t.sched.day]} ${fmtT(t.sched.start)}</span>`:''} ${t.subs.length?`<span class="pill">☑ ${sd}/${t.subs.length}</span>`:''}</div></div>`;
+}
+function boardView(tasks){
+  return `<div class="board">${STATUSES.map(([s,name])=>{const list=tasks.filter(t=>t.status===s);return `<div class="colb" data-dropz="status" data-status="${s}">
+    <h4><span>${name}</span><span class="muted">${list.length}</span></h4>${list.map(bCard).join('')}
+    <div class="addc" data-act="newtask" data-s="${s}">＋ Задача</div></div>`}).join('')}</div>`;
+}
+function listView(tasks){
+  const groups=ui.bProject==='all'?PROJECTS.map(p=>[p.id,tasks.filter(t=>t.project===p.id)]):[[ui.bProject,tasks]];
+  return `<div class="tbl"><table><tr><th style="width:30px"></th><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Дедлайн</th><th>В календаре</th></tr>
+    ${groups.map(([p,list])=>`<tr class="grp"><td colspan="6">${projTag(p)} <span class="muted" style="font-weight:400">${list.length}</span></td></tr>`+
+      list.sort((a,b)=>(a.deadline??99)-(b.deadline??99)).map(t=>`<tr class="row ${ui.taskId===t.id?'sel':''}" data-act="open" data-id="${t.id}"><td>${chk(t)}</td>
+        <td><span class="${t.status==='done'?'done-t':''}">${esc(t.title)}</span> ${badges(t)}</td><td><span class="pill">${SNAME[t.status]}</span></td>
+        <td>${prioTag(t)} ${PRIO[t.prio][2]}</td><td>${dlPill(t)||'<span class="muted">—</span>'}</td><td>${t.sched?`${DAYS[t.sched.day]} ${fmtT(t.sched.start)}`:'<span class="muted">—</span>'}</td></tr>`).join('')).join('')}
+  </table></div>`;
+}
+function taskDetail(){
+  const t=task(ui.taskId); if(!t)return '';
+  const sel=(f,opts)=>`<select data-tf="${f}" data-id="${t.id}">${opts.map(([v,n])=>`<option value="${v}" ${String(t[f])===String(v)?'selected':''}>${n}</option>`).join('')}</select>`;
+  return `<aside class="detail">
+    <div class="hd"><span class="muted" style="font-size:12px">${P(t.project).name.toUpperCase()}-${t.id.slice(1)}</span>${badges(t)}<div style="flex:1"></div><button class="btn" data-act="closetask">✕</button></div>
+    <input class="ttl" id="ttl" data-tf="title" data-id="${t.id}" value="${esc(t.title)}">
+    <div class="fld"><label>Статус</label>${sel('status',STATUSES)}</div>
+    <div class="fld"><label>Проект</label>${sel('project',PROJECTS.map(p=>[p.id,p.name]))}</div>
+    <div class="fld"><label>Приоритет</label>${sel('prio',Object.entries(PRIO).map(([k,v])=>[k,v[0]+' '+v[2]]))}</div>
+    <div class="fld"><label>Дедлайн</label>${sel('deadline',[['null','—'],...DAYS.map((d,i)=>[i,dayLabel(i)])])}</div>
+    <div class="fld"><label>В календаре</label>${t.sched?`<span>${DAYS[t.sched.day]} ${date(t.sched.day)} · ${fmtT(t.sched.start)}–${fmtT(t.sched.start+t.sched.dur)} <a href="#" data-act="unsched" data-id="${t.id}" style="color:#0a84ff">убрать</a></span>`:`<button class="btn" data-act="autosched" data-id="${t.id}">Найти окно ✦</button>`}</div>
+    ${t.src?`<div class="src" style="margin:8px 14px">🎙 Из голосового: «${esc(t.src)}»</div>`:''}
+    <h5 style="margin:12px 14px 0">Описание</h5>
+    <textarea id="tdesc" data-tf="desc" data-id="${t.id}" placeholder="Детали, ссылки…">${esc(t.desc)}</textarea>
+    <h5 style="margin:6px 14px 4px">Подзадачи</h5>
+    ${t.subs.map((s,i)=>`<div class="subtask"><span class="chk ${s[1]?'on':''}" data-act="subtoggle" data-id="${t.id}" data-i="${i}">${s[1]?'✓':''}</span><span class="${s[1]?'done-t':''}">${esc(s[0])}</span></div>`).join('')}
+    <div class="subtask muted" style="cursor:pointer" data-act="addsub" data-id="${t.id}">＋ подзадача</div>
+  </aside>`;
+}
+function macBoard(){
+  const tasks=state.tasks.filter(inProj);
+  return `<div class="toolbar"><span class="t">${ui.bProject==='all'?'Все проекты':P(ui.bProject).name}</span><span class="muted">${tasks.filter(t=>t.status!=='done').length} открыто</span><div style="flex:1"></div>
+      <div class="seg">${[['board','Доска'],['list','Список']].map(([k,n])=>`<span class="${ui.bView===k?'on':''}" data-act="bview" data-v="${k}">${n}</span>`).join('')}</div>
+      <button class="btn">Фильтр</button><button class="btn primary" data-act="newtask" data-s="todo">＋ Задача</button></div>
+    ${ui.notion?`<div class="banner"><span class="nb">N</span> Notion: база «Roadmap» синхронизируется в обе стороны · 2 мин назад <span style="flex:1"></span><span class="muted">поля: Status → статус, Due → дедлайн</span></div>`
+      :`<div class="banner"><span class="nb">N</span> Уже ведёшь задачи в Notion? Подключи базу — задачи появятся здесь и будут синхронизироваться. <span style="flex:1"></span><button class="btn" data-act="notion">Подключить Notion</button></div>`}
+    <div style="flex:1;display:flex;min-height:0">${ui.bView==='board'?boardView(tasks):listView(tasks)}${taskDetail()}</div>`;
+}
+
+/* ---------- Заметки ---------- */
+function notesIn(f){return f==='all'?state.notes:f==='voice'?state.notes.filter(n=>n.ai):state.notes.filter(n=>n.project===f)}
+function macNotes(){
+  const list=notesIn(ui.nFolder), n=list.find(x=>x.id===ui.noteId)||list[0];
+  const folders=[['all','🗂','Все заметки'],['voice','🎙','Из голосовых'],...PROJECTS.map(p=>[p.id,`<span class="dot" style="background:${p.color}"></span>`,p.name])];
+  return `<div class="toolbar"><span class="t">Заметки</span><div style="flex:1"></div><input placeholder="Поиск" style="border:1px solid #e0e0e5;border-radius:7px;padding:4px 10px;width:200px"><button class="btn primary" data-act="newnote">＋ Заметка</button></div>
+    <div style="flex:1;display:flex;min-height:0">
+      <div class="nfold"><h5>Папки</h5>${folders.map(([k,ic,name])=>`<div class="f ${ui.nFolder===k?'on':''}" data-act="nfolder" data-f="${k}">${ic} ${name}<span class="n">${notesIn(k).length}</span></div>`).join('')}</div>
+      <div class="nlist">${list.map(x=>`<div class="nli ${n&&x.id===n.id?'on':''}" data-act="note" data-id="${x.id}"><b>${esc(x.title)}</b> ${badges(x)}<div class="s"><span>${x.when}</span> · ${esc(x.body.split('\n')[0])}</div></div>`).join('')||'<div class="muted" style="padding:14px">Пусто</div>'}</div>
+      ${n?`<div class="ned"><div class="sub" style="margin:0 0 8px">${projTag(n.project)} · ${n.when}</div>
+        <input id="ntitle" data-nid="${n.id}" data-f="title" value="${esc(n.title)}">
+        ${n.src?`<div class="src">🎙 Из голосового: «${esc(n.src)}»</div>`:''}
+        <textarea id="nbody" data-nid="${n.id}" data-f="body">${esc(n.body)}</textarea></div>`:'<div class="ned muted">Выбери заметку</div>'}
+    </div>`;
+}
+
+function mac(){
+  const body={cal:macCalendar,board:macBoard,notes:macNotes}[ui.mtab]();
+  return `<div class="mac">${macNav()}<div class="main">${body}
+    ${capture.surface==='mac'&&capture.phase!=='idle'?`<div class="overlay"><div class="spot">
+      <div class="top">${capture.phase==='review'?`<span>✦</span><span style="flex:1;font-size:14px" class="muted">«${esc(capture.transcript)}»</span><button class="btn" data-act="close">Esc</button>`:live()}</div>
+      ${capture.phase==='review'?reviewList():'<div class="muted" style="padding:12px 16px;font-size:12px">Говори свободно: задачи, встречи, мысли. События уйдут в Календарь, задачи — на Доску во «Входящие», мысли — в Заметки. Перед добавлением можно поправить тип.</div>'}
+    </div></div>`:''}
+    ${ui.toast&&ui.toast.surface==='mac'?`<div class="toast" style="top:62px;bottom:auto"><span class="ai">AI</span>${ui.toast.text}<button data-act="goto" data-t="${ui.toast.go}">Открыть</button><button data-act="toastclose" style="color:#aaa">✕</button></div>`:''}
+  </div></div>`;
+}
+
+/* =====================================================================
+   iPHONE
+   ===================================================================== */
+function phoneCalendar(){
+  const d=ui.pDay, items=dayItems(d);
+  const dls=state.tasks.filter(t=>t.deadline===d&&t.status!=='done');
+  let nowPlaced=d!==TODAY;
+  const rows=items.map(it=>{
+    let pre='';
+    if(!nowPlaced&&it.start>NOW){nowPlaced=true;pre=`<div class="tm" style="color:#ff3b30;padding-top:0">${fmtT(NOW)}</div><div style="background:#ff3b30;height:2px;align-self:center"></div><div style="border-top:2px solid #ff3b30;align-self:center"></div>`}
+    const c=P(it.project).color;
+    return pre+`<div class="tm">${fmtT(it.start)}</div><div class="bar" style="background:${c}"></div>
+      <div class="body" style="${it.kind==='task'?`border:1.5px dashed ${c}`:''}">${it.kind==='task'?chk(it.t):''}<div style="flex:1"><b>${esc(it.title)}</b> ${badges(it)}<div class="sub">${it.kind==='task'?'задача':it.cal} · ${fmtT(it.start)}–${fmtT(it.start+it.dur)}</div></div></div>`;
+  }).join('');
+  return `<div class="pbody">
+    <div class="muted" style="font-weight:600;color:#ff3b30;margin-top:4px">${['ПОНЕДЕЛЬНИК','ВТОРНИК','СРЕДА','ЧЕТВЕРГ','ПЯТНИЦА','СУББОТА','ВОСКРЕСЕНЬЕ'][d]}</div><div class="ptitle" style="margin-top:0">${date(d)} декабря</div>
+    <div style="display:flex;justify-content:space-between;margin:8px 0 12px">${DAYS.map((n,i)=>`<div style="text-align:center;width:40px;cursor:pointer" data-act="pday" data-d="${i}"><div class="muted" style="font-size:11px">${n}</div><div style="margin:3px auto;width:30px;height:30px;line-height:30px;border-radius:50%;${i===d?(i===TODAY?'background:#ff3b30;color:#fff;':'background:#1d1d1f;color:#fff;')+'font-weight:600':i===TODAY?'color:#ff3b30;font-weight:600':''}">${date(i)}</div><div style="display:flex;gap:2px;justify-content:center;height:5px">${dayItems(i).slice(0,3).map(e=>`<span class="dot" style="width:4px;height:4px;background:${P(e.project).color}"></span>`).join('')}${state.tasks.some(t=>t.deadline===i&&t.status!=='done')?'<span class="dot" style="width:4px;height:4px;background:#ff3b30"></span>':''}</div></div>`).join('')}</div>
+    ${dls.map(t=>`<div class="card2" style="background:#ffe5e3;color:#d70015;padding:8px 12px">⚑ Дедлайн: ${esc(t.title)}</div>`).join('')}
+    <div class="tl">${rows||'<div></div><div></div><div class="muted" style="padding:20px 0">Нет событий</div>'}</div>
+  </div>`;
+}
+function phoneBoard(){
+  const list=state.tasks.filter(t=>inProj(t)&&t.status===ui.pStatus);
+  return `<div class="pbody">
+    <div class="ptitle">Доска</div>
+    <div class="chips"><span class="${ui.bProject==='all'?'on':''}" data-act="bproj" data-p="all">Все</span>${PROJECTS.map(p=>`<span class="${ui.bProject===p.id?'on':''}" data-act="bproj" data-p="${p.id}"><span class="dot" style="background:${p.color}"></span>${p.name}</span>`).join('')}</div>
+    <div class="seg2">${STATUSES.map(([s,n])=>`<span class="${ui.pStatus===s?'on':''}" data-act="pstat" data-s="${s}">${n.replace('К выполнению','К вып.')} ${state.tasks.filter(t=>inProj(t)&&t.status===s).length}</span>`).join('')}</div>
+    ${list.map(t=>`<div class="card2" style="display:flex;gap:10px;align-items:center">${chk(t)}<div style="flex:1">${prioTag(t)} ${esc(t.title)}<div class="sub">${projTag(t.project)} ${dlPill(t)} ${badges(t)}</div></div>${t.status!=='done'?`<button class="nextbtn" data-act="nextst" data-id="${t.id}" title="следующий статус">→</button>`:''}</div>`).join('')||'<div class="muted" style="text-align:center;padding:30px">Пусто</div>'}
+  </div>`;
+}
+function phoneNotes(){
+  if(ui.pNoteOpen){
+    const n=state.notes.find(x=>x.id===ui.noteId)||state.notes[0];
+    return `<div class="pbody" style="background:#fffefa"><div class="back" data-act="pnoteback">‹ Заметки</div>
+      <div class="sub" style="margin:8px 0">${projTag(n.project)} · ${n.when}</div>
+      <div style="font-size:24px;font-weight:700;margin-bottom:8px">${esc(n.title)}</div>
+      ${n.src?`<div class="src">🎙 «${esc(n.src)}»</div>`:''}
+      <div style="white-space:pre-line;font-size:15px;line-height:1.6">${esc(n.body)}</div></div>`;
+  }
+  return `<div class="pbody"><div class="ptitle">Заметки</div>
+    <input placeholder="Поиск" style="width:100%;border:0;background:#e3e3e8;border-radius:10px;padding:8px 12px;margin-bottom:12px">
+    <div class="card2" style="padding:0">${state.notes.map((n,i)=>`<div style="padding:10px 14px;${i?'border-top:1px solid #f0f0f2':''};cursor:pointer" data-act="pnote" data-id="${n.id}"><b>${esc(n.title)}</b> ${badges(n)}<div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${n.when} · ${esc(n.body.split('\n')[0])}</div></div>`).join('')}</div></div>`;
+}
+function phoneUI(){
+  const body={cal:phoneCalendar,board:phoneBoard,notes:phoneNotes}[ui.ptab]();
+  const tab=(k,ic,n)=>`<div class="tab ${ui.ptab===k?'on':''}" data-act="ptab" data-t="${k}"><b>${ic}</b>${n}</div>`;
+  const sheet=capture.surface==='phone'&&capture.phase!=='idle'?`<div class="sheetbg"></div><div class="sheet"><div class="grab"></div>
+    ${capture.phase==='review'?`<div style="padding:0 10px;font-size:12px" class="muted">«${esc(capture.transcript)}»</div>${reviewList()}`:`<div style="padding:10px">${live()}</div>`}</div>`:'';
+  const toast=ui.toast&&ui.toast.surface==='phone'?`<div class="toast" style="bottom:96px;font-size:12px">${ui.toast.text}<button data-act="goto" data-t="${ui.toast.go}">Открыть</button></div>`:'';
+  return phone(`${body}<div class="tabbar">${tab('cal','📅','Календарь')}${tab('board','▦','Доска')}<button class="fab" data-act="cap" data-s="phone">🎙</button>${tab('notes','📝','Заметки')}<div class="tab muted"><b>⚙︎</b>Ещё</div></div>${toast}${sheet}`);
+}
+
+/* ================= render ================= */
+function render(){
+  const ae=document.activeElement, fid=ae&&ae.id, sel=fid&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;
+  document.getElementById('stage').innerHTML=`<div class="dev"><div class="label">macOS</div>${mac()}</div><div class="dev"><div class="label">iOS</div>${phoneUI()}</div>`;
+  if(fid){const el=document.getElementById(fid);if(el){el.focus();if(sel)try{el.setSelectionRange(...sel)}catch(_){}}}
+  renderState(); fit();
+}
+function renderState(){
+  const p=document.getElementById('statepanel'); p.hidden=!ui.showState; if(!ui.showState)return;
+  p.textContent=JSON.stringify({ui,capture,tasks:state.tasks,events:state.events,notes:state.notes},null,1);
+}
+function fit(){document.getElementById('stage').style.zoom=Math.min(1,(innerWidth-20)/1680).toFixed(3)}
+
+/* ================= events ================= */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]'); if(!el)return;
+  const d=el.dataset;
+  if(el.tagName==='A')e.preventDefault();
+  switch(d.act){
+    case 'state':ui.showState=!ui.showState;break;
+    case 'reset':Object.assign(state,JSON.parse(INITIAL));capture={phase:'idle'};ui.toast=null;ui.taskId=null;break;
+    case 'cap':return startCapture(d.s);
+    case 'stop':return finishRecording();
+    case 'close':closeCapture();break;
+    case 'add':{const it=capture.items[d.i];commit(it);it.status='added';break}
+    case 'drop':capture.items[d.i].status='dropped';break;
+    case 'ctype':capture.items[d.i].type=d.t;break;
+    case 'addall':capture.items.forEach(it=>{if(it.status==='pending'){commit(it);it.status='added'}});closeCapture();break;
+    case 'goto':ui[ui.toast.surface==='mac'?'mtab':'ptab']=d.t;if(d.t==='board'){ui.bProject='all';ui.pStatus='inbox'}if(d.t==='notes')ui.nFolder='all';ui.toast=null;break;
+    case 'toastclose':ui.toast=null;break;
+    case 'mtab':ui.mtab=d.t;break;
+    case 'ptab':ui.ptab=d.t;ui.pNoteOpen=false;break;
+    case 'calview':ui.calView=d.v;break;
+    case 'drawer':ui.calDrawer=!ui.calDrawer;break;
+    case 'pday':ui.pDay=+d.d;break;
+    case 'toggle':{e.stopPropagation();const t=task(d.id);t.status=t.status==='done'?'todo':'done';break}
+    case 'bproj':ui.bProject=d.p;break;
+    case 'bview':ui.bView=d.v;break;
+    case 'open':ui.taskId=d.id;break;
+    case 'closetask':ui.taskId=null;break;
+    case 'newtask':{const t={id:nid('t'),title:'Новая задача',project:ui.bProject==='all'?'org':ui.bProject,status:d.s,prio:'med',deadline:null,sched:null,desc:'',subs:[]};state.tasks.push(t);ui.taskId=t.id;render();const i=document.getElementById('ttl');if(i){i.focus();i.select()}return}
+    case 'subtoggle':{const s=task(d.id).subs[d.i];s[1]=!s[1];break}
+    case 'addsub':task(d.id).subs.push(['Новая подзадача',false]);break;
+    case 'unsched':task(d.id).sched=null;break;
+    case 'autosched':{const t=task(d.id);for(let day=TODAY;day<7;day++){const s=freeSlot(day);if(s!=null){t.sched={day,start:s,dur:1};break}}if(t.status==='inbox')t.status='todo';break}
+    case 'nextst':{const t=task(d.id),o=STATUSES.map(c=>c[0]);t.status=o[Math.min(3,o.indexOf(t.status)+1)];break}
+    case 'pstat':ui.pStatus=d.s;break;
+    case 'notion':ui.notion=true;state.tasks.push(
+      {id:nid('t'),title:'Лендинг: собрать отзывы бета-тестеров',project:'org',status:'todo',prio:'med',deadline:5,sched:null,desc:'Импортировано из Notion · Roadmap',subs:[],notion:true},
+      {id:nid('t'),title:'Q1 OKR — черновик',project:'work',status:'doing',prio:'high',deadline:null,sched:null,desc:'Импортировано из Notion · Roadmap',subs:[],notion:true});break;
+    case 'nfolder':ui.nFolder=d.f;break;
+    case 'note':ui.noteId=d.id;break;
+    case 'newnote':{const n={id:nid('n'),title:'Новая заметка',body:'',project:['org','work','health','life'].includes(ui.nFolder)?ui.nFolder:'life',when:'Сейчас'};state.notes.unshift(n);ui.noteId=n.id;render();const i=document.getElementById('ntitle');if(i){i.focus();i.select()}return}
+    case 'pnote':ui.noteId=d.id;ui.pNoteOpen=true;break;
+    case 'pnoteback':ui.pNoteOpen=false;break;
+  }
+  render();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.nid){const n=state.notes.find(x=>x.id===t.dataset.nid);n[t.dataset.f]=t.value;renderState();return}
+  if(t.dataset.tf&&t.tagName!=='SELECT'){task(t.dataset.id)[t.dataset.tf]=t.value;renderState()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target; if(t.tagName!=='SELECT'||!t.dataset.tf)return;
+  const v=t.value; task(t.dataset.id)[t.dataset.tf]=t.dataset.tf==='deadline'?(v==='null'?null:+v):v; render();
+});
+document.addEventListener('keydown',e=>{
+  const typing=e.target.matches('input,textarea,select,[contenteditable]');
+  if(e.key==='Escape'&&capture.phase!=='idle'){closeCapture();render();return}
+  if(e.altKey&&e.code==='Space'){e.preventDefault();startCapture('mac');return}
+  if(typing)return;
+  const m={'1':'cal','2':'board','3':'notes'}[e.key]; if(m){ui.mtab=m;render()}
+});
+/* drag & drop */
+document.addEventListener('dragstart',e=>{const el=e.target.closest&&e.target.closest('[data-drag]');if(!el)return;e.dataTransfer.setData('text/plain',el.dataset.drag);e.dataTransfer.effectAllowed='move'});
+document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('[data-dropz]');if(!z)return;e.preventDefault();document.querySelectorAll('.over').forEach(x=>x!==z&&x.classList.remove('over'));z.classList.add('over')});
+document.addEventListener('dragend',()=>document.querySelectorAll('.over').forEach(x=>x.classList.remove('over')));
+document.addEventListener('drop',e=>{
+  const z=e.target.closest&&e.target.closest('[data-dropz]'); if(!z)return; e.preventDefault();
+  const [kind,id]=e.dataTransfer.getData('text/plain').split(':'); if(!id)return;
+  const k=z.dataset.dropz, day=+z.dataset.day;
+  if(k==='cal'){
+    const r=z.getBoundingClientRect(), y=(e.clientY-r.top)*(z.offsetHeight/r.height);
+    const start=Math.max(H0,Math.min(H1-.5,H0+Math.floor(y/HPX*2)/2));
+    if(kind==='task'){const t=task(id);t.sched={day,start,dur:t.sched?t.sched.dur:1};if(t.status==='inbox')t.status='todo'}
+    else{const ev=state.events.find(x=>x.id===id);ev.day=day;ev.start=start}
+  }else if(kind==='task'){
+    const t=task(id);
+    if(k==='dl')t.deadline=day;
+    if(k==='status')t.status=z.dataset.status;
+    if(k==='unsched')t.sched=null;
+  }
+  render();
+});
+addEventListener('resize',fit);
+render();
+</script>
+</body>
+</html>
