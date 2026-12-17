@@ -27,9 +27,9 @@ extension Capture {
 
     /// The pending Proposal with this id.
     func pendingProposal(_ id: Proposal.ID) throws(CommandError) -> Proposal {
-        guard let proposal = proposal(id) else { throw .capture(.proposalNotFound) }
-        guard proposal.state == .pending else { throw .capture(.alreadyDecided(proposal.state)) }
-        return proposal
+        guard let found = proposal(id) else { throw .capture(.proposalNotFound) }
+        guard found.state == .pending else { throw .capture(.alreadyDecided(found.state)) }
+        return found
     }
 
     /// Changes the Proposal with this id in place.
