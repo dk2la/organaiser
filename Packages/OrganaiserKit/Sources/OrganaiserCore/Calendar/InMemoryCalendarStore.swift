@@ -60,8 +60,8 @@ public actor InMemoryCalendarStore: CalendarStore {
     public func events(in interval: DateInterval) async throws -> [Event] {
         try throwIfFailing()
         guard authorizationState == .granted else { return [] }
-        let occurrences = series.flatMap { occurrences(of: $0, before: interval.end) }
-        return (storedEvents + occurrences).filter { event in
+        let seriesOccurrences = series.flatMap { occurrences(of: $0, before: interval.end) }
+        return (storedEvents + seriesOccurrences).filter { event in
             event.start < interval.end && (event.end > interval.start || event.start >= interval.start)
         }
     }
