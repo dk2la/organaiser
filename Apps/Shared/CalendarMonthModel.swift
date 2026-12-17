@@ -91,6 +91,12 @@ final class CalendarMonthModel {
         editing = EventForm(newAt: newEventStart(on: day), calendarID: calendar.id)
     }
 
+    /// Opens the Event editor for a new Event today, or on the first shown day when today is not shown.
+    func newEventOnShownDay() {
+        let today = Date()
+        newEvent(on: today >= month.start && today < month.end ? today : month.start)
+    }
+
     /// Opens the Event editor for a new Event starting exactly at `start`.
     func newEvent(at start: Date) {
         guard let calendar = calendarsByID.values.writableByTitle.first else { return }

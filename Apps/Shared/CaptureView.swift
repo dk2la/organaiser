@@ -23,10 +23,10 @@ struct CaptureView: View {
                 HStack {
                     if model.isMakingProposals { ProgressView().controlSize(.small) }
                     Spacer()
-                    Button("Make Proposals") {
+                    Button(AppAction.makeProposals.title) {
                         _Concurrency.Task { await model.submit() }
                     }
-                    .keyboardShortcut(.return, modifiers: .command)
+                    .keyboardShortcut(.makeProposals)
                     .disabled(model.isMakingProposals
                         || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -94,7 +94,7 @@ private struct RecordSection: View {
                 .buttonStyle(.borderedProminent)
                 .tint(model.isRecording ? .red : .accentColor)
                 .controlSize(.large)
-                .keyboardShortcut("r", modifiers: .command)
+                .keyboardShortcut(.toggleRecording)
                 .disabled(model.isFinishingRecording || model.isMakingProposals)
 
                 if model.isRecording || model.isFinishingRecording {

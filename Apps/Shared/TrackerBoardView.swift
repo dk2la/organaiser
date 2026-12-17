@@ -13,6 +13,8 @@ struct TrackerBoardView: View {
     @State private var openTask: TaskSelection?
     @State private var isGoingToKey = false
     @State private var keyToFind = ""
+    @FocusState private var isNewTaskFieldFocused: Bool
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
     private let commands: CommandLayer
 
     init(commands: CommandLayer) {
@@ -51,12 +53,11 @@ struct TrackerBoardView: View {
             }
             ToolbarItem {
                 Button {
-                    keyToFind = ""
-                    isGoingToKey = true
+                    goToKey()
                 } label: {
                     Label("Go to Key", systemImage: "number")
                 }
-                .keyboardShortcut("k", modifiers: .command)
+                .screenShortcutOutsideTheMac(.goToTaskKey)
                 .help("Open a Task by its Task key or an earlier key")
             }
             ToolbarItem {
@@ -98,6 +99,20 @@ struct TrackerBoardView: View {
             await model.refresh()
             await model.followUpdates()
         }
+        .onAreaRequest(navigator) { navigator in
+            if navigator.take(.newTask) {
+                openTask = nil
+                isNewTaskFieldFocused = true
+            } else if navigator.take(.goToTaskKey) {
+                openTask = nil
+                goToKey()
+            }
+        }
+    }
+
+    private func goToKey() {
+        keyToFind = ""
+        isGoingToKey = true
     }
 
     private var boardColumns: some View {
@@ -126,6 +141,7 @@ struct TrackerBoardView: View {
             HStack {
                 TextField(model.newTaskProjectKey.map { "New Task in \($0)" } ?? "New Task", text: $model.newTaskTitle)
                     .textFieldStyle(.roundedBorder)
+                    .focused($isNewTaskFieldFocused)
                     .onSubmit { _Concurrency.Task { await model.createTask() } }
                     .onChange(of: model.newTaskTitle) { model.errorMessage = nil }
                 Button("Add Task") { _Concurrency.Task { await model.createTask() } }
