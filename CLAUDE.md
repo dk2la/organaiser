@@ -18,6 +18,7 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 - `hotfix/<version>`: branch from `master` for an urgent fix to released code, open a pull request into `master`.
 - Do branch work in a separate git worktree, not by switching branches in the owner's checkout.
 - No force push.
+- GitHub branch protection enforces this on `master` and `develop`, for admins too: changes only through a pull request, no force push, no deletion. When CI exists, its checks become required status checks on both branches.
 
 ## Pull requests
 

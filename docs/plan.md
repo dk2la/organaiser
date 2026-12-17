@@ -40,9 +40,9 @@ Jira / Notion integration, Jev as a splitter stage before the LLM, editing exist
 
 ## Milestones
 
-0. **Repository setup.** Public GitHub repo, `develop` branch, branch protection on `master` and `develop`, CLAUDE.md, README, repository secrets and variables (see below).
+0. **Repository setup.** *(done)* Public GitHub repo, `develop` branch, branch protection on `master` and `develop`, CLAUDE.md, README, repository secrets and variables (see below).
 1. **Prototype iteration 3.** Update the HTML prototype to the model above (Events-only calendar, Backlog and editable Statuses, Task keys, Proposals, English UI) and check it by hand.
-2. **Project skeleton and CI.** XcodeGen `project.yml`; a shared Swift package (domain model + command layer); macOS and iOS app targets; `run.sh` for local build and tests (same steps as CI); CI: lint and security on `ubuntu-latest`, build and tests on `macos-latest`.
+2. **Project skeleton and CI.** XcodeGen `project.yml`; a shared Swift package (domain model + command layer); macOS and iOS app targets; `run.sh` for local build and tests (same steps as CI); CI: lint and security on `ubuntu-latest`, build and tests on `macos-latest`; make its checks required status checks on `master` and `develop`.
 3. **Tracker MVP.** Projects, Tasks, Statuses, Task keys, Checklist items, Deadline, Planned date + notification, Notes; CloudKit storage behind one storage boundary; Trash; Activity log.
 4. **Calendar.** EventKit read/write, week and month views, Schedule action.
 5. **Agent access.** MCP server in the Mac app exposing the whole command layer.
