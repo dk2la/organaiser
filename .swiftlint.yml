@@ -1,0 +1,11 @@
+included:
+  - Apps
+  - Packages/OrganaiserKit/Sources
+  - Packages/OrganaiserKit/Tests
+excluded:
+  - build
+  - Packages/OrganaiserKit/.build
+opt_in_rules:
+  - empty_count
+  - first_where
+  - sorted_imports

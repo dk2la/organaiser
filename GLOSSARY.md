@@ -77,5 +77,8 @@ A chronological list of all changes with their Actor, used to review and undo th
 _Avoid_: history, audit, changelog
 
 **Trash**:
-Where deleted Tasks, Notes and Projects go before permanent deletion; they can be restored from it.
+Where deleted Tasks, Notes and Projects go before permanent deletion; they can be restored from it. Deleting a Project moves its Tasks and Notes to Trash with it, and restoring the Project brings them back. A Project in Trash keeps its Project key, and Task keys of Tasks in Trash (or deleted permanently) are never reused.
 _Avoid_: archive, bin
+
+**Trash entry**:
+One item listed in Trash: a Task, a Note or a Project (the Tasks and Notes that went to Trash with a Project are counted on its entry, not listed on their own).
