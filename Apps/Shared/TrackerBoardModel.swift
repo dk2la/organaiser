@@ -84,4 +84,19 @@ final class TrackerBoardModel {
         }
         await refresh()
     }
+
+    /// The id of the Task with this Task key or alias (any case), for "Go to Key".
+    /// Shows a message and returns nil when no Task has it.
+    func findTask(key: String) async -> OrganaiserCore.Task.ID? {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        do {
+            let details = try await commands.execute(GetTask(task: key), as: .user)
+            errorMessage = nil
+            return details.task.id
+        } catch {
+            errorMessage = "No Task has the key “\(key.uppercased())”."
+            return nil
+        }
+    }
 }

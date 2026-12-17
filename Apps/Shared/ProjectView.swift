@@ -1,11 +1,14 @@
 import OrganaiserCore
 import SwiftUI
 
-/// One Project: its name (editable), a field to create a Task in it, and its Tasks with their Status.
+/// One Project: its name and Project key (both editable), a field to create a Task in it,
+/// its Tasks with their Status, and its Notes. Changing the key re-keys the Tasks; their old keys stay aliases.
 struct ProjectView: View {
     @State private var model: ProjectModel
+    private let commands: CommandLayer
 
     init(commands: CommandLayer, projectKey: String) {
+        self.commands = commands
         _model = State(initialValue: ProjectModel(commands: commands, projectKey: projectKey))
     }
 
@@ -17,7 +20,12 @@ struct ProjectView: View {
                     .foregroundStyle(.red)
             }
             Section("Project") {
-                LabeledContent("Project key", value: model.projectKey)
+                HStack {
+                    TextField("Project key", text: $model.newKey)
+                        .onSubmit { _Concurrency.Task { await model.changeKey() } }
+                    Button("Change Key") { _Concurrency.Task { await model.changeKey() } }
+                        .disabled(model.newKey.uppercased() == model.projectKey)
+                }
                 HStack {
                     TextField("Name", text: $model.newName)
                         .onSubmit { _Concurrency.Task { await model.rename() } }
@@ -49,8 +57,23 @@ struct ProjectView: View {
                     }
                 }
             }
+            Section("Notes") {
+                if let details = model.details {
+                    if details.notes.isEmpty {
+                        Text("No Notes in this Project yet.").foregroundStyle(.secondary)
+                    }
+                    ForEach(details.notes) { note in
+                        NavigationLink(value: NoteRoute(id: note.id)) {
+                            NoteRow(note: note, project: nil)
+                        }
+                    }
+                }
+            }
         }
         .navigationTitle(model.details?.project.name ?? model.projectKey)
+        .navigationDestination(for: NoteRoute.self) { route in
+            NoteView(commands: commands, noteID: route.id)
+        }
         .task {
             await model.refresh()
             await model.followUpdates()

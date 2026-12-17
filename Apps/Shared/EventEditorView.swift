@@ -13,6 +13,14 @@ struct EventForm: Identifiable {
     var end: Date
     var isAllDay: Bool
     var notes: String
+    var repeatChoice: RepeatChoice
+    /// Every `interval` days, weeks, months or years.
+    var interval: Int
+    /// The days of a weekly Event.
+    var weekdays: Set<Weekday>
+    var hasRepeatEnd: Bool
+    /// No occurrence starts after this moment.
+    var repeatEnd: Date
 
     /// A new one-hour Event starting at `start`.
     init(newAt start: Date, calendarID: String) {
@@ -23,6 +31,11 @@ struct EventForm: Identifiable {
         end = start.addingTimeInterval(3600)
         isAllDay = false
         notes = ""
+        repeatChoice = .never
+        interval = 1
+        weekdays = [Weekday(of: start)]
+        hasRepeatEnd = false
+        repeatEnd = Self.endOfDay(Calendar.current.date(byAdding: .month, value: 1, to: start) ?? start)
     }
 
     init(editing event: Event) {
@@ -33,6 +46,47 @@ struct EventForm: Identifiable {
         end = event.isAllDay ? event.end.addingTimeInterval(-1) : event.end
         isAllDay = event.isAllDay
         notes = event.notes ?? ""
+        let recurrence = event.recurrence
+        repeatChoice = recurrence.map { .every($0.frequency) } ?? (event.isRecurring ? .custom : .never)
+        interval = recurrence?.interval ?? 1
+        weekdays = Set(recurrence?.weekdays ?? [Weekday(of: event.start)])
+        hasRepeatEnd = recurrence?.end != nil
+        let monthLater = Calendar.current.date(byAdding: .month, value: 1, to: start) ?? start
+        repeatEnd = recurrence?.end ?? Self.endOfDay(monthLater)
+    }
+
+    /// How the Event repeats as set in the form; nil for "Never" and "Custom".
+    var recurrence: Recurrence? {
+        guard case .every(let frequency) = repeatChoice else { return nil }
+        let days = frequency == .weekly ? Weekday.allCases.filter(weekdays.contains) : nil
+        return Recurrence(
+            frequency: frequency, interval: interval, weekdays: days, end: hasRepeatEnd ? repeatEnd : nil
+        ).normalized(startingAt: start)
+    }
+
+    /// The `recurrence` and `repeats` arguments of `UpdateEvent`: both nil when the user did not change
+    /// how the Event repeats.
+    var recurrenceChange: (recurrence: Recurrence?, repeats: Bool?) {
+        guard let event else { return (recurrence, nil) }
+        switch repeatChoice {
+        case .custom: return (nil, nil)
+        case .never: return event.isRecurring ? (nil, false) : (nil, nil)
+        case .every:
+            let unchanged = recurrence == event.recurrence?.normalized(startingAt: event.start)
+            return unchanged ? (nil, nil) : (recurrence, nil)
+        }
+    }
+
+    /// True when saving changes how the Event repeats (which applies to all future occurrences).
+    var changesRecurrence: Bool {
+        let change = recurrenceChange
+        return change.recurrence != nil || change.repeats != nil
+    }
+
+    private static func endOfDay(_ date: Date) -> Date {
+        let calendar = Calendar.current
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
+        return nextDay.addingTimeInterval(-1)
     }
 
     /// Start and end as the calendar stores them: an all-day Event runs from midnight to midnight.
@@ -66,6 +120,8 @@ struct EventEditorView: View {
     @State var form: EventForm
     @State private var errorMessage: String?
     @State private var isConfirmingDelete = false
+    /// Set while asking which occurrences of a recurring Event a save or delete applies to.
+    @State private var spanQuestion: SpanQuestion?
     @State private var isWorking = false
     @Environment(\.dismiss) private var dismiss
 
@@ -103,6 +159,9 @@ struct EventEditorView: View {
                         form.end = form.end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
                     }
                 DatePicker("Ends", selection: $form.end, in: form.start..., displayedComponents: dateComponents)
+                if isEditable {
+                    RecurrenceSection(form: $form)
+                }
                 Section("Notes") {
                     TextEditor(text: $form.notes)
                         .frame(minHeight: 80)
@@ -114,8 +173,10 @@ struct EventEditorView: View {
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.red)
                 }
-                if form.event != nil && isEditable {
-                    Button("Delete Event", role: .destructive) { isConfirmingDelete = true }
+                if let event = form.event, isEditable {
+                    Button("Delete Event", role: .destructive) {
+                        if event.isRecurring { spanQuestion = .delete } else { isConfirmingDelete = true }
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -126,16 +187,33 @@ struct EventEditorView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(form.event == nil ? "Add" : "Save") { run { try await save() } }
+                    Button(form.event == nil ? "Add" : "Save") {
+                        if form.event?.isRecurring == true {
+                            spanQuestion = .save
+                        } else {
+                            run { try await save(span: .thisOccurrence) }
+                        }
+                    }
                         .disabled(!isEditable || form.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
             .confirmationDialog("Delete “\(form.title)”?", isPresented: $isConfirmingDelete) {
-                Button("Delete Event", role: .destructive) { run { try await delete() } }
+                Button("Delete Event", role: .destructive) { run { try await delete(span: .thisOccurrence) } }
+            }
+            .recurrenceSpanDialog(
+                spanQuestion == .delete ? "Delete “\(form.title)”?" : "Save changes to “\(form.title)”?",
+                presenting: $spanQuestion,
+                role: spanQuestion == .delete ? .destructive : nil,
+                allowsThisOccurrence: spanQuestion == .delete || !form.changesRecurrence
+            ) { question, span in
+                switch question {
+                case .save: run { try await save(span: span) }
+                case .delete: run { try await delete(span: span) }
+                }
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 460)
+        .frame(minWidth: 420, minHeight: 560)
         #endif
     }
 
@@ -161,13 +239,15 @@ struct EventEditorView: View {
         }
     }
 
-    private func save() async throws(CommandError) {
+    private func save(span: RecurrenceSpan) async throws(CommandError) {
         let times = form.times
         if let event = form.event {
+            let change = form.recurrenceChange
             _ = try await commands.execute(
                 UpdateEvent(
                     event: event.ref, calendarID: form.calendarID, title: form.title, start: times.start,
-                    end: times.end, isAllDay: form.isAllDay, notes: form.notes
+                    end: times.end, isAllDay: form.isAllDay, notes: form.notes, span: span,
+                    recurrence: change.recurrence, repeats: change.repeats
                 ),
                 as: .user
             )
@@ -175,16 +255,22 @@ struct EventEditorView: View {
             _ = try await commands.execute(
                 CreateEvent(
                     calendarID: form.calendarID, title: form.title, start: times.start, end: times.end,
-                    isAllDay: form.isAllDay, notes: form.notes
+                    isAllDay: form.isAllDay, notes: form.notes, recurrence: form.recurrence
                 ),
                 as: .user
             )
         }
     }
 
-    private func delete() async throws(CommandError) {
+    private func delete(span: RecurrenceSpan) async throws(CommandError) {
         guard let event = form.event else { return }
-        try await commands.execute(DeleteEvent(event: event.ref), as: .user)
+        try await commands.execute(DeleteEvent(event: event.ref, span: span), as: .user)
+    }
+
+    /// What the "this occurrence or all future" question is about.
+    private enum SpanQuestion {
+        case save
+        case delete
     }
 }
 

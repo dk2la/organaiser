@@ -23,6 +23,10 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var priority: Priority?
     /// The day by which the Task must be done; nil = no Deadline.
     public var deadline: Day?
+    /// The day the user intends to work on the Task; nil = not planned.
+    public var plannedDate: Day?
+    /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
+    public var aliases: [TaskKey]?
 
     public init(
         id: UUID,
@@ -34,7 +38,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         projectID: Project.ID? = nil,
         description: String? = nil,
         priority: Priority? = nil,
-        deadline: Day? = nil
+        deadline: Day? = nil,
+        plannedDate: Day? = nil,
+        aliases: [TaskKey]? = nil
     ) {
         self.id = id
         self.key = key
@@ -46,5 +52,17 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.description = description
         self.priority = priority
         self.deadline = deadline
+        self.plannedDate = plannedDate
+        self.aliases = aliases
+    }
+
+    /// The current Task key followed by every alias.
+    public var allKeys: [TaskKey] { [key] + (aliases ?? []) }
+
+    /// Gives the Task `newKey` and keeps its current key as an alias.
+    mutating func rekey(to newKey: TaskKey) {
+        guard newKey != key else { return }
+        aliases = (aliases ?? []) + [key]
+        key = newKey
     }
 }

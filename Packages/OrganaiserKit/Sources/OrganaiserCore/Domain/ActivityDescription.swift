@@ -40,6 +40,10 @@ extension RecordChange {
         case (.status(let before)?, .status(let after)?) where before.repositionedOnly(to: after): nil
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.key != after.key:
+            before.rekeyedSummary(to: after)
+        case (.project(let before)?, .project(let after)?) where before.key != after.key:
+            "Changed the key of Project \(before.key) “\(after.name)” to \(after.key)"
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -48,8 +52,18 @@ extension RecordChange {
 }
 
 extension EventChange {
-    /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the Event's title.
+    /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the Event's title, and for an occurrence of a
+    /// recurring Event which occurrences changed.
     var summary: String? {
+        guard let text = action else { return nil }
+        guard before?.isRecurring == true else { return text }
+        switch span {
+        case .thisOccurrence: return text + " (this occurrence)"
+        case .futureOccurrences: return text + " (this and future occurrences)"
+        }
+    }
+
+    private var action: String? {
         switch (before, after) {
         case (nil, let after?): "Created \(after.readableName)"
         case (let before?, let after?):
@@ -72,6 +86,16 @@ private extension Task {
         moved.statusID = other.statusID
         moved.doneAt = other.doneAt
         return statusID != other.statusID && moved == other
+    }
+}
+
+private extension Task {
+    /// `Moved Task ORG-3 “…” to Project WORK as WORK-1`, or `Changed the key of Task ORG-3 “…” to OGR-3`.
+    func rekeyedSummary(to other: Task) -> String {
+        let name = "Task \(key) “\(other.title)”"
+        if projectID == other.projectID { return "Changed the key of \(name) to \(other.key)" }
+        if other.projectID == nil { return "Moved \(name) out of its Project as \(other.key)" }
+        return "Moved \(name) to Project \(other.key.prefix) as \(other.key)"
     }
 }
 
@@ -100,6 +124,7 @@ extension TrackerRecord {
         case .status(let status): "Status “\(status.name)”"
         case .task(let task): "Task \(task.key) “\(task.title)”"
         case .project(let project): "Project \(project.key) “\(project.name)”"
+        case .note(let note): "Note “\(note.title)”"
         case .taskKeyCounter, .activityEntry: nil
         }
     }

@@ -18,6 +18,8 @@ final class CalendarWeekModel {
     private(set) var errorMessage: String?
     /// The Event being created or edited in the Event editor, if it is open.
     var editing: EventForm?
+    /// A dropped occurrence of a recurring Event, waiting for the user to choose which occurrences move.
+    var pendingMove: PendingMove?
 
     init(commands: CommandLayer, calendarStore: any CalendarStore, now: Date = Date()) {
         self.commands = commands
@@ -106,15 +108,35 @@ final class CalendarWeekModel {
     /// True when there is a calendar new Events can go into.
     var canCreateEvents: Bool { !calendarsByID.values.writableByTitle.isEmpty }
 
-    /// Moves an Event to a new start, keeping its duration (drag and drop in the week grid).
+    /// Moves an Event to a new start, keeping its duration (drag and drop in the week grid). For an
+    /// occurrence of a recurring Event it first asks whether to move this occurrence or all future ones.
     func move(_ event: Event, to start: Date) async {
+        guard event.start != start else { return }
+        if event.isRecurring {
+            pendingMove = PendingMove(event: event, start: start)
+        } else {
+            await move(event, to: start, span: .thisOccurrence)
+        }
+    }
+
+    /// Moves the occurrences `span` names, after the user chose them for a pending move.
+    func move(_ event: Event, to start: Date, span: RecurrenceSpan) async {
+        pendingMove = nil
         do {
-            _ = try await commands.execute(MoveEvent(event: event.ref, start: start), as: .user)
+            _ = try await commands.execute(MoveEvent(event: event.ref, start: start, span: span), as: .user)
             await refresh()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
+}
+
+/// An occurrence of a recurring Event dropped at a new start, before the user chose the occurrences.
+struct PendingMove: Identifiable {
+    let event: Event
+    let start: Date
+
+    var id: EventRef { event.ref }
 }
 
 extension Collection<CalendarInfo> {

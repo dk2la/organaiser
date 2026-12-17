@@ -36,6 +36,12 @@ struct CalendarWeekView: View {
         .eventEditor($model.editing, commands: model.commands, calendars: Array(model.calendarsByID.values)) {
             await model.refresh()
         }
+        .recurrenceSpanDialog(
+            "Move “\(model.pendingMove?.event.title ?? "")”?",
+            presenting: $model.pendingMove
+        ) { move, span in
+            _Concurrency.Task { await model.move(move.event, to: move.start, span: span) }
+        }
     }
 }
 
