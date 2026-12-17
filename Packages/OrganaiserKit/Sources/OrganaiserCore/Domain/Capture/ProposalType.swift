@@ -2,7 +2,7 @@ import Foundation
 
 /// The type of a Proposal, one per `ProposedCommand` case. The user can change a Proposal's type
 /// to fix a misread (e.g. a Task instead of an Event).
-public enum ProposalType: String, CaseIterable, Hashable, Codable, Sendable {
+public enum ProposalType: String, CaseIterable, Hashable, Codable, Sendable, ArgumentSchemaProviding {
     case task
     case event
     case note
@@ -25,16 +25,6 @@ public enum ProposalType: String, CaseIterable, Hashable, Codable, Sendable {
 }
 
 extension ProposedCommand {
-    /// The Proposal's type.
-    public var type: ProposalType {
-        switch self {
-        case .createTask: .task
-        case .createEvent: .event
-        case .createNote: .note
-        case .createProject: .project
-        }
-    }
-
     /// The types this Proposal can change to, its own first excluded, in `ProposalType` order.
     /// Any Proposal can become a Task, an Event or a Note. A Project needs a Project key, so nothing
     /// else becomes one.

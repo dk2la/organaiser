@@ -79,6 +79,11 @@ enum CloudKitRecordMapper {
                 .string("id"), .date("time"), .json("actor"), .string("commandName"),
                 .string("arguments"), .json("changes"), .json("eventChanges")
             ])
+        case .capture:
+            Schema(recordType: "Capture", fields: [
+                .string("id"), .string("transcript"), .date("createdAt"), .json("status"), .json("proposals"),
+                .json("rejectedCalls"), .string("noteID")
+            ])
         }
     }
 
@@ -91,6 +96,7 @@ enum CloudKitRecordMapper {
         case .note(let value): return try encoder.encode(value)
         case .taskKeyCounter(let value): return try encoder.encode(value)
         case .activityEntry(let value): return try encoder.encode(value)
+        case .capture(let value): return try encoder.encode(value)
         }
     }
 
@@ -103,6 +109,7 @@ enum CloudKitRecordMapper {
         case .note: return .note(try decoder.decode(Note.self, from: data))
         case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
         case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
+        case .capture: return .capture(try decoder.decode(Capture.self, from: data))
         }
     }
 

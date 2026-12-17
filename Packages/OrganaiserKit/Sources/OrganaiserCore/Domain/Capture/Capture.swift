@@ -164,14 +164,64 @@ public enum ProposedCommand: Hashable, Codable, Sendable {
     public var typeName: String { type.name }
 
     /// The main text shown on the card.
-    public var title: String {
+    public var title: String { held.proposalTitle }
+
+    /// The Proposal's type.
+    public var type: ProposalType { Swift.type(of: held).proposalType }
+
+    /// The create command the Proposal holds.
+    var held: any ProposableCommand {
         switch self {
-        case .createTask(let command): command.title
-        case .createEvent(let command): command.title
-        case .createNote(let command): command.title
-        case .createProject(let command): command.name
+        case .createTask(let command): command
+        case .createEvent(let command): command
+        case .createNote(let command): command
+        case .createProject(let command): command
         }
     }
+
+    /// Runs the held command in `context` and returns what it created.
+    func apply(in context: inout CommandContext) async throws(CommandError) -> CreatedItem {
+        try await Self.run(held, in: &context)
+    }
+
+    private static func run<C: ProposableCommand>(
+        _ command: C, in context: inout CommandContext
+    ) async throws(CommandError) -> CreatedItem {
+        command.createdItem(from: try await command.execute(in: &context))
+    }
+}
+
+/// A create command a Proposal can hold: its type, the text shown on its card and the item it creates.
+protocol ProposableCommand: Command {
+    static var proposalType: ProposalType { get }
+    /// The main text shown on the card.
+    var proposalTitle: String { get }
+    /// The item `output` (what the command returned) is.
+    func createdItem(from output: Output) -> CreatedItem
+}
+
+extension CreateTask: ProposableCommand {
+    static var proposalType: ProposalType { .task }
+    var proposalTitle: String { title }
+    func createdItem(from output: Task) -> CreatedItem { .task(id: output.id, key: output.key) }
+}
+
+extension CreateEvent: ProposableCommand {
+    static var proposalType: ProposalType { .event }
+    var proposalTitle: String { title }
+    func createdItem(from output: Event) -> CreatedItem { .event(ref: output.ref, title: output.title) }
+}
+
+extension CreateNote: ProposableCommand {
+    static var proposalType: ProposalType { .note }
+    var proposalTitle: String { title }
+    func createdItem(from output: Note) -> CreatedItem { .note(id: output.id, title: output.title) }
+}
+
+extension CreateProject: ProposableCommand {
+    static var proposalType: ProposalType { .project }
+    var proposalTitle: String { name }
+    func createdItem(from output: Project) -> CreatedItem { .project(id: output.id, key: output.key) }
 }
 
 /// An item a confirmed Proposal created.

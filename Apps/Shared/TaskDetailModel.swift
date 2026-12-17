@@ -66,6 +66,19 @@ final class TaskDetailModel {
         await loadEvents()
     }
 
+    /// The Capture the Task was created from (on any device), if any.
+    private(set) var captureSource: Capture?
+
+    /// Finds the Capture the Task was created from; a storage error is shown, not swallowed.
+    func loadCaptureSource() async {
+        do {
+            let service = AppDependencies.makeCaptureService(commands: commands)
+            captureSource = try await service.capture(thatCreated: taskID)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     /// Loads the calendars and the Task's scheduled Events.
     /// Removes the Task's link to an Event, e.g. a dead link to an Event deleted in the calendar.
     func removeLink(_ link: EventLink) async {

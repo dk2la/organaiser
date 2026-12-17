@@ -21,20 +21,7 @@ extension CaptureService {
     public func edit(
         _ proposalID: Proposal.ID, in captureID: Capture.ID, to command: ProposedCommand
     ) async throws(CaptureError) -> Capture {
-        let proposal = try await pendingProposal(proposalID, in: captureID)
-        guard !applying.contains(proposalID) else { throw .alreadyDecided(.confirmed) }
-        var edited = command
-        if let noteID = try await capture(captureID).noteID {
-            guard case .createTask(var task) = command else {
-                throw .cannotChangeType(from: proposal.command.type, into: command.type)
-            }
-            task.note = noteID
-            edited = .createTask(task)
-        }
-        return try await update(proposalID, in: captureID) { proposal in
-            if proposal.proposedCommand == nil { proposal.proposedCommand = proposal.command }
-            proposal.command = edited
-        }
+        try await run(EditProposal(capture: captureID, proposal: proposalID, command: command))
     }
 
     /// Changes a pending Proposal's type, e.g. a Task instead of an Event: the shared fields
@@ -43,12 +30,7 @@ extension CaptureService {
     public func changeType(
         of proposalID: Proposal.ID, in captureID: Capture.ID, to type: ProposalType
     ) async throws(CaptureError) -> Capture {
-        let proposal = try await pendingProposal(proposalID, in: captureID)
-        let today = Day(containing: clock.now, in: clock.timeZone)
-        guard let changed = proposal.command.changingType(to: type, today: today, timeZone: clock.timeZone) else {
-            throw .cannotChangeType(from: proposal.command.type, into: type)
-        }
-        return try await edit(proposalID, in: captureID, to: changed)
+        try await run(ChangeProposalType(capture: captureID, proposal: proposalID, type: type))
     }
 
     /// What the Proposal editor offers: the existing Projects (Capture never invents one) and the

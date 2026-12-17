@@ -8,9 +8,7 @@ struct CaptureProposalEditTests {
     private func testbed(_ replies: [[LLMToolCall]]) -> CaptureTestbed {
         CaptureTestbed(
             llm: FakeCaptureLLM(replies: replies),
-            commands: makeCommandLayer(
-                calendar: InMemoryCalendarStore(calendars: [.home, .work], defaultCalendarID: "work"),
-                now: CaptureTestbed.now))
+            calendar: InMemoryCalendarStore(calendars: [.home, .work], defaultCalendarID: "work"))
     }
 
     private func events(_ capture: CaptureTestbed) async throws -> [Event] {
@@ -41,8 +39,10 @@ struct CaptureProposalEditTests {
         #expect(confirmed.proposal(proposal.id)?.state == .editedAndConfirmed)
         #expect(confirmed.createdItems.map(\.label) == ["Task HOME-1"])
         let entries = try await capture.commands.execute(ListActivityLog(), as: .user)
-        #expect(entries.map(\.commandName) == ["create_task", "create_project"])
-        #expect(entries.map(\.actor) == [.user, .user])
+        #expect(entries.map(\.commandName)
+            == ["confirm_proposal", "edit_proposal", "capture_transcript", "create_project"])
+        #expect(entries.map(\.actor) == [.user, .user, .user, .user])
+        #expect(entries.first?.summary == "Created Task HOME-1 “Buy milk”")
     }
 
     @Test func anUneditedProposalIsJustConfirmed() async throws {

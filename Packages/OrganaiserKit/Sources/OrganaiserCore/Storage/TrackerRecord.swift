@@ -7,6 +7,9 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case note(Note)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
+    /// A Capture or a Task generation from a Note, with its Proposals (synced like the rest; its queued
+    /// audio stays on the recording device).
+    case capture(Capture)
 
     public var id: TrackerRecordID {
         switch self {
@@ -16,6 +19,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .note(let note): TrackerRecordID(kind: .note, name: note.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
+        case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
         }
     }
 }
@@ -26,6 +30,7 @@ extension TrackerRecord {
     var project: Project? { if case .project(let value) = self { value } else { nil } }
     var note: Note? { if case .note(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
+    var capture: Capture? { if case .capture(let value) = self { value } else { nil } }
 }
 
 /// Identifies a stored record: its kind plus a name unique within that kind
@@ -38,6 +43,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case note
         case taskKeyCounter
         case activityEntry
+        case capture
     }
 
     public var kind: Kind

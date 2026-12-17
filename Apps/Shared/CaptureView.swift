@@ -172,7 +172,7 @@ private struct CaptureSection: View {
         Section {
             CaptureStatusLabel(status: capture.status)
             if capture.transcript.isEmpty {
-                Text("The Capture’s audio waits on this device and is transcribed when the network returns.")
+                Text("The Capture’s audio waits on the device that recorded it and is transcribed when it is online.")
                     .foregroundStyle(.secondary)
             } else {
                 Text(capture.transcript)

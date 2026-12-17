@@ -53,3 +53,30 @@ extension Command {
     public static var summary: String { "" }
     public static var argumentDescriptions: [String: String] { [:] }
 }
+
+/// A command with slow work, such as an LLM call or transcribing audio, that must not hold up other
+/// commands. The command layer first runs `prepared(in:)` outside its one-at-a-time section, on a snapshot
+/// of the data, then runs `execute(in:)` of the returned command as usual. `execute` must check again
+/// what it relies on: other commands may have changed the data meanwhile.
+public protocol PreparedCommand: Command {
+    /// The command with the results of the slow work, ready to run.
+    func prepared(in context: PreparationContext) async throws(CommandError) -> Self
+}
+
+/// What a command sees while it prepares: the data as it was when preparing started, and the services
+/// for slow work.
+public struct PreparationContext: Sendable {
+    /// The Tracker data when preparing started; read only.
+    public let state: TrackerState
+    public let now: Date
+    public let timeZone: TimeZone
+    public let actor: Actor
+    /// The Capture pipeline (LLM, speech recognition, queued audio); nil when the app has none.
+    let capture: CapturePipeline?
+
+    /// The Capture pipeline, or an error saying Capture is not set up.
+    func requireCapture() throws(CommandError) -> CapturePipeline {
+        guard let capture else { throw .capture(.notSetUp) }
+        return capture
+    }
+}

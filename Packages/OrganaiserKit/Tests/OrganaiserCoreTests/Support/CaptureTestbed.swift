@@ -2,42 +2,59 @@ import Foundation
 import OrganaiserCore
 
 /// A Capture service over a fake LLM, in-memory stores and a fixed clock
-/// (Thursday 17 December 2026, 14:30 in Moscow).
+/// (Thursday 17 December 2026, 14:30 in Moscow): one device with its command layer and Capture pipeline.
 struct CaptureTestbed {
     static let now = Date(timeIntervalSince1970: 1_797_507_000)
 
+    let store: InMemoryTrackerStore
+    let calendar: InMemoryCalendarStore
     let commands: CommandLayer
-    let store: InMemoryCaptureStore
     let llm: FakeCaptureLLM
     let audio: InMemoryCaptureAudioStore
     let transcriber: SwitchableTranscriber
     let clock: FixedWallClock
+    let modelID: String
     let service: CaptureService
 
     init(
         llm: FakeCaptureLLM,
         transcriber: FakeSpeechTranscriber = FakeSpeechTranscriber(),
-        commands: CommandLayer = makeCommandLayer(now: CaptureTestbed.now),
-        store: InMemoryCaptureStore = InMemoryCaptureStore(),
+        store: InMemoryTrackerStore = InMemoryTrackerStore(),
+        calendar: InMemoryCalendarStore = InMemoryCalendarStore(),
         audio: InMemoryCaptureAudioStore = InMemoryCaptureAudioStore(),
         modelID: String = "anthropic/claude-haiku-5.5",
         timeZone: TimeZone = testTimeZone
     ) {
-        self.commands = commands
-        self.clock = FixedWallClock(now: CaptureTestbed.now, timeZone: timeZone)
+        self.init(
+            llm: llm, transcriber: SwitchableTranscriber(transcriber), store: store, calendar: calendar,
+            audio: audio, modelID: modelID, clock: FixedWallClock(now: CaptureTestbed.now, timeZone: timeZone))
+    }
+
+    private init(
+        llm: FakeCaptureLLM, transcriber: SwitchableTranscriber, store: InMemoryTrackerStore,
+        calendar: InMemoryCalendarStore, audio: InMemoryCaptureAudioStore, modelID: String, clock: FixedWallClock
+    ) {
         self.store = store
+        self.calendar = calendar
+        self.clock = clock
         self.llm = llm
         self.audio = audio
-        self.transcriber = SwitchableTranscriber(transcriber)
-        service = CaptureService(
-            commands: commands,
+        self.transcriber = transcriber
+        self.modelID = modelID
+        let pipeline = CapturePipeline(
             llm: llm,
-            store: store,
             preferences: InMemoryCapturePreferencesStore(CapturePreferences(llmModelID: modelID)),
-            clock: clock,
-            transcriber: self.transcriber,
-            audio: audio
-        )
+            transcriber: transcriber,
+            audio: audio)
+        commands = CommandLayer(store: store, calendar: calendar, clock: clock, capture: pipeline)
+        service = CaptureService(commands: commands)
+    }
+
+    /// The same device after the app restarted: a new command layer and service over the same stores.
+    func restarted(llm: FakeCaptureLLM? = nil) -> CaptureTestbed {
+        CaptureTestbed(
+            llm: llm ?? self.llm, transcriber: transcriber, store: store, calendar: calendar, audio: audio,
+            modelID: modelID, clock: clock)
     }
 
     /// The titles of all Tasks on the board.

@@ -10,9 +10,7 @@ struct CaptureProposalTypeTests {
     private func testbed(_ replies: [[LLMToolCall]], timeZone: TimeZone = testTimeZone) -> CaptureTestbed {
         CaptureTestbed(
             llm: FakeCaptureLLM(replies: replies),
-            commands: makeCommandLayer(
-                calendar: InMemoryCalendarStore(calendars: [.home, .work], defaultCalendarID: "work"),
-                now: CaptureTestbed.now),
+            calendar: InMemoryCalendarStore(calendars: [.home, .work], defaultCalendarID: "work"),
             timeZone: timeZone)
     }
 
@@ -60,7 +58,8 @@ struct CaptureProposalTypeTests {
         #expect(made.rejectedCalls[0].reason
             == "Capture only creates Events, Tasks (with their Deadline and Planned date), Notes and new Projects.")
         #expect(made.rejectedCalls[2].reason == "Its arguments could not be read.")
-        #expect(try await log(capture).isEmpty)
+        // Only the Capture itself was kept: nothing was created or changed.
+        #expect(try await log(capture).map(\.commandName) == ["capture_transcript"])
     }
 
     // MARK: - Task with Deadline and Planned date
@@ -79,7 +78,7 @@ struct CaptureProposalTypeTests {
         #expect(task.deadline == Day("2026-12-18"))
         #expect(task.plannedDate == Day("2026-12-17"))
         #expect(confirmed.createdItems.map(\.label) == ["Task T-1"])
-        #expect(try await log(capture).map(\.actor) == [.user])
+        #expect(try await log(capture).map(\.actor) == [.user, .user])
     }
 
     // MARK: - Event
@@ -102,8 +101,9 @@ struct CaptureProposalTypeTests {
         #expect(confirmed.createdItems == [.event(ref: event.ref, title: "Dentist")])
         #expect(confirmed.createdItems.map(\.label) == ["Event “Dentist”"])
         let entries = try await log(capture)
-        #expect(entries.map(\.commandName) == ["create_event"])
-        #expect(entries.map(\.actor) == [.user])
+        #expect(entries.map(\.commandName) == ["confirm_proposal", "capture_transcript"])
+        #expect(entries.map(\.actor) == [.user, .user])
+        #expect(entries.first?.summary == "Created Event “Dentist”")
     }
 
     @Test func anEventWithoutAnEndLastsOneHourAndAnOffsetIsHonored() async throws {
@@ -244,8 +244,8 @@ struct CaptureProposalTypeTests {
         #expect(details.tasks.map(\.title) == ["Buy seeds", "Dig the beds"])
         #expect(confirmed.createdItems.map(\.label) == ["Project GARDEN"])
         let entries = try await log(capture)
-        #expect(entries.map(\.commandName) == ["create_project"])
-        #expect(entries.map(\.actor) == [.user])
+        #expect(entries.map(\.commandName) == ["confirm_proposal", "capture_transcript"])
+        #expect(entries.map(\.actor) == [.user, .user])
     }
 
     @Test(arguments: [

@@ -1,106 +1,46 @@
 import Foundation
 
-/// The offline queue (ADR 0003): audio recorded without a network waits on the device, is transcribed
-/// when the speech recognition service can be reached, and is deleted right after the transcript is kept.
+/// The offline queue (ADR 0003): audio recorded without a network waits on the device that recorded it,
+/// is transcribed when the speech recognition service can be reached, and is deleted right after the
+/// transcript is kept. The queued Capture itself syncs, so other devices show it as queued.
 extension CaptureService {
     /// Keeps audio recorded without a network as a queued Capture. The audio is saved before the
-    /// Capture, so a queued Capture always has its audio.
+    /// Capture, so a queued Capture always has its audio on this device.
     public func queue(audio recorded: Data) async throws(CaptureError) -> Capture {
-        let capture = Capture(id: UUID(), transcript: "", createdAt: clock.now, status: .queued)
+        let id = UUID()
         do {
-            try await audio.save(recorded, for: capture.id)
+            try await pipeline.audio.save(recorded, for: id)
+        } catch let error as CaptureError {
+            throw error
         } catch {
             throw .storageFailed(error.localizedDescription)
         }
-        try await save(capture)
-        return capture
+        return try await run(QueueCapture(capture: id))
     }
 
-    /// Transcribes the queued Captures, oldest first, and makes their Proposals. Stops at the first
-    /// one the speech recognition service cannot be reached for (still offline). Failures are kept
-    /// on each Capture's status. Returns the Captures that got their transcript.
+    /// Transcribes the queued Captures whose audio is on this device, oldest first, and makes their
+    /// Proposals. Stops at the first one the speech recognition service cannot be reached for (still
+    /// offline). Failures are kept on each Capture's status. Returns the Captures that got their transcript.
     @discardableResult
     public func processQueue() async -> [Capture] {
-        guard let queued = try? await captures().filter({ $0.status == .queued }).reversed() else { return [] }
+        guard let all = try? await captures(), let pipeline = try? pipeline else { return [] }
+        // Audio whose transcript was kept by a retry elsewhere (e.g. by the Agent) is no longer needed.
+        for capture in all where !capture.status.needsTranscription {
+            try? await pipeline.audio.deleteAudio(for: capture.id)
+        }
         var transcribed: [Capture] = []
-        for capture in queued {
+        for capture in all.reversed() where capture.status == .queued {
+            guard await pipeline.hasAudio(for: capture.id) else { continue }  // Recorded on another device.
             do {
-                transcribed.append(try await transcribeAndPropose(capture))
+                transcribed.append(try await retry(capture.id))
             } catch .offline {
                 break
             } catch .proposalsFailed {
-                if let kept = try? await self.capture(capture.id) { transcribed.append(kept) }
+                if let kept = try? await captures().first(where: { $0.id == capture.id }) { transcribed.append(kept) }
             } catch {
                 continue
             }
         }
         return transcribed
-    }
-
-    /// Transcribes the Capture's audio, keeps the transcript, deletes the audio, then makes Proposals.
-    func transcribeAndPropose(_ queued: Capture) async throws(CaptureError) -> Capture {
-        guard let transcriber else { throw .offline }
-        guard transcribing.insert(queued.id).inserted else { throw .alreadyTranscribing }
-        defer { transcribing.remove(queued.id) }
-
-        let recorded: Data
-        do {
-            guard let found = try await audio.audio(for: queued.id) else {
-                return try await failTranscription(queued, reason: "The Capture's audio is missing.")
-            }
-            recorded = found
-        } catch {
-            throw .storageFailed(error.localizedDescription)
-        }
-
-        var heard = LiveTranscript()
-        do {
-            for try await update in transcriber.transcribe(Self.chunks(of: recorded)) {
-                heard.apply(update)
-            }
-        } catch SpeechTranscriberError.connectionFailed {
-            var stillQueued = try await capture(queued.id)
-            stillQueued.status = .queued
-            try await save(stillQueued)
-            throw .offline
-        } catch {
-            return try await failTranscription(queued, reason: error.localizedDescription)
-        }
-        guard !heard.isEmpty else {
-            return try await failTranscription(queued, reason: "Nothing was heard in the Capture's audio.")
-        }
-
-        var transcribed = try await capture(queued.id)
-        transcribed.transcript = heard.text
-        transcribed.status = .transcribed
-        // The transcript is kept before the audio goes, so nothing is lost in between.
-        try await save(transcribed)
-        do {
-            try await audio.deleteAudio(for: transcribed.id)
-        } catch {
-            throw .storageFailed(error.localizedDescription)
-        }
-        return try await makeProposals(for: transcribed)
-    }
-
-    /// Keeps the audio and records why transcription failed; throws `.transcriptionFailed`.
-    private func failTranscription(_ queued: Capture, reason: String) async throws(CaptureError) -> Capture {
-        var failed = try await capture(queued.id)
-        failed.status = .transcriptionFailed(reason: reason)
-        try await save(failed)
-        throw .transcriptionFailed(reason)
-    }
-
-    /// The recording as the chunked audio stream a `SpeechTranscriber` takes.
-    static func chunks(of recorded: Data) -> AsyncThrowingStream<Data, Error> {
-        AsyncThrowingStream { continuation in
-            var start = recorded.startIndex
-            while start < recorded.endIndex {
-                let end = min(start + AudioFormat.chunkBytes, recorded.endIndex)
-                continuation.yield(recorded[start..<end])
-                start = end
-            }
-            continuation.finish()
-        }
     }
 }

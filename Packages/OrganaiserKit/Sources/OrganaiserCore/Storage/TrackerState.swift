@@ -11,6 +11,8 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var projects: [Project.ID: Project] = [:]
     public internal(set) var notes: [Note.ID: Note] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
+    /// Captures and Task generations from Notes, with their Proposals.
+    public internal(set) var captures: [Capture.ID: Capture] = [:]
     /// The Activity log, oldest first. Kept out of the diff: the command layer appends to it.
     public internal(set) var activityLog: [ActivityEntry] = []
 
@@ -23,6 +25,7 @@ public struct TrackerState: Sendable, Equatable {
             case .note(let note): notes[note.id] = note
             case .taskKeyCounter(let counter): taskKeyCounters[counter.prefix] = counter
             case .activityEntry(let entry): activityLog.append(entry)
+            case .capture(let capture): captures[capture.id] = capture
             }
         }
         activityLog.sort { $0.time < $1.time }
@@ -60,6 +63,7 @@ public struct TrackerState: Sendable, Equatable {
         for project in projects.values { insert(.project(project), into: &result) }
         for note in notes.values { insert(.note(note), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
+        for capture in captures.values { insert(.capture(capture), into: &result) }
         return result
     }
 
@@ -72,6 +76,7 @@ public struct TrackerState: Sendable, Equatable {
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note: Self.set(&notes, name: id.name, to: record?.note)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
+        case .capture: Self.set(&captures, name: id.name, to: record?.capture)
         case .activityEntry: break
         }
     }

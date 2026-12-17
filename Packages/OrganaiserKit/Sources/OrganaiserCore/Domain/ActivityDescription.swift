@@ -11,6 +11,7 @@ extension ActivityEntry {
         var text = shown.joined(separator: ", ")
         if parts.count > shown.count { text += " and \(parts.count - shown.count) more" }
         if text.isEmpty, changes.contains(where: \.isStatusChange) { text = "Reordered Statuses" }
+        if text.isEmpty, let decision = captureDecisionSummary { text = decision }
         if text.isEmpty { text = commandName.replacingOccurrences(of: "_", with: " ").capitalizedFirstLetter }
         guard commandName == UndoChange.name else { return text }
         return "Undo: " + text.lowercasedFirstLetter
@@ -50,6 +51,21 @@ extension ActivityEntry {
               }).first
         else { return [] }
         return ["Moved \(TrackerRecord.status(status).readableName ?? "Status")"]
+    }
+}
+
+extension ActivityEntry {
+    /// What a Capture step changed when it created nothing, e.g. `Discarded a Proposal of Capture “…”`.
+    private var captureDecisionSummary: String? {
+        guard let name = changes.lazy.compactMap({ ($0.after ?? $0.before)?.capture?.readableName }).first
+        else { return nil }
+        switch commandName {
+        case DiscardProposal.name: return "Discarded a Proposal of \(name)"
+        case EditProposal.name, ChangeProposalType.name: return "Edited a Proposal of \(name)"
+        case ConfirmProposal.name: return "Confirmed a Proposal of \(name)"
+        case RetryCapture.name: return "Retried \(name)"
+        default: return "Changed \(name)"
+        }
     }
 }
 
@@ -102,6 +118,8 @@ extension RecordChange {
         case (let before?, nil) where before.isInTrash:
             before.readableName.map { "Deleted \($0) permanently" }
         case (.status(let before)?, .status(let after)?) where before.repositionedOnly(to: after): nil
+        // What a Capture step did is told by the items it created, or by `captureDecisionSummary`.
+        case (.capture?, .capture?): nil
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
@@ -241,6 +259,7 @@ extension TrackerRecord {
         case .task(let task): "Task \(task.key) “\(task.title)”"
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
+        case .capture(let capture): capture.readableName
         case .taskKeyCounter, .activityEntry: nil
         }
     }
@@ -253,7 +272,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry: false
+        case .status, .taskKeyCounter, .activityEntry, .capture: false
         }
     }
 
@@ -271,7 +290,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry:
+        case .status, .taskKeyCounter, .activityEntry, .capture:
             return self
         }
     }
