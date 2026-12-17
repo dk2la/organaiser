@@ -10,7 +10,7 @@ struct CloudKitRecordMapperTests {
 
     static let task = Task(
         id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
-        statusID: Status.defaults[0].id, createdAt: created,
+        statusID: Status.defaults[4].id, createdAt: created, doneAt: created.addingTimeInterval(60),
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31))
 
     /// One fully filled record of every kind. A new kind of record must be added here.
@@ -22,7 +22,18 @@ struct CloudKitRecordMapperTests {
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
-            changes: [RecordChange(before: nil, after: .task(task))]))
+            changes: [RecordChange(before: nil, after: .task(task))])),
+        .activityEntry(ActivityEntry(
+            id: UUID(), time: created, actor: .user, commandName: "move_event",
+            arguments: #"{"start":"2026-12-15T07:00:00Z"}"#, changes: [],
+            eventChanges: [EventChange(
+                before: Event(ref: EventRef(eventID: "run", occurrenceDate: created), calendarID: "home",
+                              title: "Run", start: created, end: created.addingTimeInterval(3600), isRecurring: true),
+                after: Event(ref: EventRef(eventID: "run", occurrenceDate: created), calendarID: "home",
+                             title: "Run", start: created.addingTimeInterval(7200),
+                             end: created.addingTimeInterval(10800), notes: "Park", isRecurring: true),
+                span: .thisOccurrence
+            )]))
     ]
 
     @Test func everyKindOfRecordSurvivesTheRoundTrip() throws {
@@ -39,8 +50,9 @@ struct CloudKitRecordMapperTests {
         #expect(ckRecord.recordType == "Task")
         #expect(ckRecord.recordID.zoneID.zoneName == "Tracker")
         #expect(ckRecord["title"] as? String == "Buy milk")
-        #expect(ckRecord["statusID"] as? String == Status.defaults[0].id.uuidString)
+        #expect(ckRecord["statusID"] as? String == Status.defaults[4].id.uuidString)
         #expect(ckRecord["createdAt"] as? Date == Self.created)
+        #expect(ckRecord["doneAt"] as? Date == Self.created.addingTimeInterval(60))
         #expect(ckRecord["description"] as? String == "Oat milk")
         #expect(ckRecord["priority"] as? String == "high")
         #expect(ckRecord["deadline"] as? String == "2026-12-31")

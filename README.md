@@ -12,6 +12,34 @@ A personal organizer for macOS and iOS: plan your time, track what needs doing a
 - **Voice Capture** — dictate several things at once; each one becomes a Proposal (Event, Task or Note) you confirm before it's added. Russian and English.
 - **Agent access** — everything you can do by hand, an AI agent such as Claude can do through an MCP server built into the Mac app.
 
+## Connect an Agent (Claude) over MCP
+
+The Mac app hosts an MCP server, so an Agent such as Claude can read and change your organizer with the same commands you use by hand. Every command is a tool (`create_task`, `list_board`, `list_activity_log`, `undo_change`, …); new commands appear as tools automatically. Agent changes apply directly and show up in the Activity log as made by the Agent, where you can undo them.
+
+1. In Organaiser on the Mac, open **Settings → Agent access** and turn on **Allow Agents to use Organaiser**. It is off until you turn it on.
+2. Connect your client to `http://127.0.0.1:47821/mcp`:
+   - **Claude Code**: `claude mcp add --transport http organaiser http://127.0.0.1:47821/mcp` (Settings shows this command with a Copy button).
+   - **Claude Desktop**: its config file starts local servers over stdio, so bridge to the HTTP endpoint with [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) (needs Node.js). In `~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+     ```json
+     {
+       "mcpServers": {
+         "organaiser": {
+           "command": "npx",
+           "args": ["-y", "mcp-remote", "http://127.0.0.1:47821/mcp"]
+         }
+       }
+     }
+     ```
+
+     Then restart Claude Desktop.
+
+Good to know:
+
+- **It works only while the Mac app is running** and Agent access is on. When the app is closed or the Mac sleeps, the Agent cannot reach your organizer (by design: ADR 0001).
+- The server listens on `127.0.0.1` only: other devices on your network cannot reach it, and requests from web pages are refused. It has no password, so any app running on your Mac can use it while it is on.
+- If port 47821 is taken by another app, Settings shows an error instead of turning on.
+
 ## Docs
 
 - [Plan and milestones](docs/plan.md)
@@ -27,7 +55,7 @@ Native Swift (SwiftUI), macOS and iOS, data in CloudKit, calendars through Event
 
 - `project.yml` — the XcodeGen spec for `Organaiser.xcodeproj` (generated, not committed).
 - `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both.
-- `Packages/OrganaiserKit` — the shared Swift package: domain model and command layer, with its tests.
+- `Packages/OrganaiserKit` — the shared Swift package: `OrganaiserCore` (domain model and command layer) and `OrganaiserMCP` (the Mac app's MCP server over the command layer), with their tests.
 - `Config/` — xcconfig files. Put your signing team into the gitignored `Config/Signing.local.xcconfig` (`DEVELOPMENT_TEAM = …`) if you need a signed local build; unsigned Debug builds need nothing.
 
 ### `run.sh`

@@ -7,7 +7,7 @@ import OrganaiserCore
 @MainActor
 @Observable
 final class CalendarWeekModel {
-    private let commands: CommandLayer
+    let commands: CommandLayer
     private let calendarStore: any CalendarStore
 
     private(set) var week: CalendarWeek
@@ -16,6 +16,8 @@ final class CalendarWeekModel {
     /// Set when the Calendar is empty because access was not granted.
     private(set) var missingAccess: CalendarAuthorization?
     private(set) var errorMessage: String?
+    /// The Event being created or edited in the Event editor, if it is open.
+    var editing: EventForm?
 
     init(commands: CommandLayer, calendarStore: any CalendarStore, now: Date = Date()) {
         self.commands = commands
@@ -82,5 +84,42 @@ final class CalendarWeekModel {
     func showThisWeek() async {
         week = CalendarWeek(containing: Date(), timeZone: week.timeZone, firstWeekday: week.firstWeekday)
         await refresh()
+    }
+
+    /// Opens the Event editor for a new Event on `day` (in the first writable calendar).
+    func newEvent(on day: Date) {
+        guard let calendar = calendarsByID.values.writableByTitle.first else { return }
+        editing = EventForm(newAt: newEventStart(on: day), calendarID: calendar.id)
+    }
+
+    /// Opens the Event editor for a new Event starting exactly at `start`.
+    func newEvent(at start: Date) {
+        guard let calendar = calendarsByID.values.writableByTitle.first else { return }
+        editing = EventForm(newAt: start, calendarID: calendar.id)
+    }
+
+    /// Opens the Event editor for an existing Event.
+    func edit(_ event: Event) {
+        editing = EventForm(editing: event)
+    }
+
+    /// True when there is a calendar new Events can go into.
+    var canCreateEvents: Bool { !calendarsByID.values.writableByTitle.isEmpty }
+
+    /// Moves an Event to a new start, keeping its duration (drag and drop in the week grid).
+    func move(_ event: Event, to start: Date) async {
+        do {
+            _ = try await commands.execute(MoveEvent(event: event.ref, start: start), as: .user)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+extension Collection<CalendarInfo> {
+    /// The calendars new Events can go into, by title.
+    var writableByTitle: [CalendarInfo] {
+        filter(\.isWritable).sorted { $0.title.localizedLowercase < $1.title.localizedLowercase }
     }
 }

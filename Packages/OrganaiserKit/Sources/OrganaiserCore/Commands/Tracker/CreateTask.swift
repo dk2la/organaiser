@@ -3,6 +3,8 @@ import Foundation
 /// Creates a Task. It lands in Backlog and gets the next Task key.
 public struct CreateTask: Command {
     public static let name = "create_task"
+    public static let summary = "Create a Task. It lands in Backlog and gets the next Task key (e.g. T-12)."
+    public static let argumentDescriptions = ["title": "The Task's title."]
 
     public var title: String
 

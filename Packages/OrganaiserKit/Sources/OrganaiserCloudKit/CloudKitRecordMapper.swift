@@ -57,14 +57,14 @@ enum CloudKitRecordMapper {
         case .task:
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
-                .string("description"), .string("priority"), .string("deadline")
+                .date("doneAt"), .string("description"), .string("priority"), .string("deadline")
             ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
         case .activityEntry:
             Schema(recordType: "ActivityEntry", fields: [
                 .string("id"), .date("time"), .json("actor"), .string("commandName"),
-                .string("arguments"), .json("changes")
+                .string("arguments"), .json("changes"), .json("eventChanges")
             ])
         }
     }

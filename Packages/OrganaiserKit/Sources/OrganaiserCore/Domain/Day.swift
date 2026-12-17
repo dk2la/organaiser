@@ -78,3 +78,9 @@ extension Day: Codable {
         try container.encode(description)
     }
 }
+
+extension Day: ArgumentSchemaProviding {
+    /// Over MCP a day is a JSON Schema `date` string, e.g. `2026-12-31`.
+    public static var argumentSchema: ArgumentSchema { .string(format: "date") }
+    public static var schemaPlaceholder: Day { Day(year: 2026, month: 1, day: 1) }
+}

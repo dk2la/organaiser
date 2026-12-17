@@ -11,3 +11,5 @@ public enum Priority: String, Hashable, Codable, Sendable, CaseIterable, Compara
         allCases.firstIndex(of: lhs) ?? 0 < allCases.firstIndex(of: rhs) ?? 0
     }
 }
+
+extension Priority: ArgumentSchemaProviding {}

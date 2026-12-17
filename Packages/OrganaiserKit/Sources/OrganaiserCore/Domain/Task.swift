@@ -13,6 +13,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var title: String
     public var statusID: Status.ID
     public var createdAt: Date
+    /// When the Task entered the Done-role Status; nil while it is in any other Status.
+    public var doneAt: Date?
     /// Free-form context for the Task; nil when there is none.
     public var description: String?
     /// How much the Task matters; nil = no priority.
@@ -26,6 +28,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         title: String,
         statusID: Status.ID,
         createdAt: Date,
+        doneAt: Date? = nil,
         description: String? = nil,
         priority: Priority? = nil,
         deadline: Day? = nil
@@ -35,6 +38,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.title = title
         self.statusID = statusID
         self.createdAt = createdAt
+        self.doneAt = doneAt
         self.description = description
         self.priority = priority
         self.deadline = deadline
