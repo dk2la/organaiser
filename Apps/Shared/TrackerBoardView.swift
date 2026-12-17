@@ -5,8 +5,11 @@ import SwiftUI
 /// The Tracker board: a field to create a Task and one column per Status.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
+    @State private var isEditingStatuses = false
+    private let commands: CommandLayer
 
     init(commands: CommandLayer) {
+        self.commands = commands
         _model = State(initialValue: TrackerBoardModel(commands: commands))
     }
 
@@ -28,6 +31,16 @@ struct TrackerBoardView: View {
         }
         .padding()
         .navigationTitle("Tracker")
+        .toolbar {
+            ToolbarItem {
+                Button("Edit Statuses", systemImage: "slider.horizontal.3") { isEditingStatuses = true }
+            }
+        }
+        .sheet(isPresented: $isEditingStatuses) {
+            _Concurrency.Task { await model.refresh() }
+        } content: {
+            StatusEditorView(commands: commands)
+        }
         .task {
             await model.refresh()
             await model.followUpdates()
