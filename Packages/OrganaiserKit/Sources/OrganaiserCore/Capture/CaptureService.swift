@@ -155,13 +155,13 @@ public actor CaptureService {
     private func update(
         _ proposalID: Proposal.ID, in captureID: Capture.ID, _ change: (inout Proposal) -> Void
     ) async throws(CaptureError) -> Capture {
-        var capture = try await capture(captureID)
-        guard let index = capture.proposals.firstIndex(where: { $0.id == proposalID }) else {
+        var updated = try await capture(captureID)
+        guard let index = updated.proposals.firstIndex(where: { $0.id == proposalID }) else {
             throw .proposalNotFound
         }
-        change(&capture.proposals[index])
-        try await save(capture)
-        return capture
+        change(&updated.proposals[index])
+        try await save(updated)
+        return updated
     }
 
     private func save(_ capture: Capture) async throws(CaptureError) {
