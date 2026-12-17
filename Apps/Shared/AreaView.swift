@@ -12,6 +12,8 @@ struct AreaView: View {
             TrackerBoardView(commands: commands)
         case .calendar:
             CalendarWeekView(commands: commands)
+        case .activityLog:
+            ActivityLogView(commands: commands)
         case .notes:
             AreaPlaceholder(area: area)
         }

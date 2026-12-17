@@ -31,6 +31,7 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 ## Releases
 
 - Every merge into `master` is a release. On the release branch, bump `MARKETING_VERSION` in `project.yml` (own commit "Set the version to X.Y.Z", patch bump unless told otherwise) and add release notes in `docs/release-notes/vX.Y.Z.md`.
+- If the release adds or changes CloudKit record types or fields, the owner deploys the schema to Production before the release branch is merged: TestFlight builds use Production (`docs/plan.md`, "Release checklist: CloudKit schema").
 - Release notes say what changed for someone using Organaiser, grouped as Added, Changed and Fixed, with the pull request numbers; leave out internal refactors.
 - The Release workflow builds only a version that has no tag yet; it tags `vX.Y.Z`, publishes the GitHub Release with those notes, ships the Mac build (Developer ID, notarized) and uploads the iOS build to TestFlight.
 - After a release or hotfix, merge `master` back into `develop` through a pull request so the two do not drift.

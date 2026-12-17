@@ -12,6 +12,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case calendarAccess(CalendarAuthorization)
     /// The calendar (EventKit) reported an error.
     case calendarFailed(String)
+    /// An Activity log entry cannot be undone, e.g. because a record changed since; the message says why.
+    case cannotUndo(String)
 
     public var errorDescription: String? {
         switch self {
@@ -25,6 +27,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .calendarAccess:
             "Organaiser has no access to your calendars. Allow it in System Settings > Privacy & Security > Calendars."
         case .calendarFailed(let reason): "The calendar reported an error: \(reason)"
+        case .cannotUndo(let message): message
         }
     }
 }
