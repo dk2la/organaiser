@@ -3,7 +3,10 @@ import Foundation
 /// One Note with its Project, for the Note screen.
 public struct GetNote: Query {
     public static let name = "get_note"
-    public static let summary = "Get one Note (title and Markdown body) by its id, with its Project if it has one."
+    public static let summary = """
+        Get one Note (title and Markdown body) by its id, with its Project if it has one and the Tasks \
+        generated from it.
+        """
     public static let argumentDescriptions = ["note": "The Note's id, as list_notes returns it."]
 
     /// The Note's id.
@@ -15,7 +18,10 @@ public struct GetNote: Query {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> NoteDetails {
         let note = try context.state.requireNote(note)
-        return NoteDetails(note: note, project: note.projectID.flatMap { context.state.projects[$0] })
+        let tasks = context.state.tasks.values
+            .filter { $0.noteID == note.id && !$0.isInTrash }
+            .sorted { ($0.createdAt, $0.key.number) < ($1.createdAt, $1.key.number) }
+        return NoteDetails(note: note, project: note.projectID.flatMap { context.state.projects[$0] }, tasks: tasks)
     }
 }
 
@@ -24,10 +30,13 @@ public struct NoteDetails: Hashable, Codable, Sendable {
     public var note: Note
     /// The Note's Project; nil when it has none.
     public var project: Project?
+    /// The Tasks generated from the Note (not in Trash), oldest first.
+    public var tasks: [Task]
 
-    public init(note: Note, project: Project?) {
+    public init(note: Note, project: Project?, tasks: [Task] = []) {
         self.note = note
         self.project = project
+        self.tasks = tasks
     }
 }
 

@@ -2,6 +2,9 @@ import Foundation
 
 /// One Capture: the user's transcript and the Proposals made from it.
 /// It also records which items its confirmed Proposals created.
+///
+/// Generating Tasks from a Note uses the same record and Proposal flow: then `noteID` names the Note
+/// (the source of the Proposals) and `transcript` holds the Note's text as it was sent.
 public struct Capture: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var transcript: String
@@ -12,6 +15,8 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
     /// The tool calls of the LLM that Capture refused (not an allowed create command, unreadable,
     /// or against a guard rail), so the user can see what was left out.
     public var rejectedCalls: [RejectedToolCall]
+    /// The Note the Proposals were generated from; nil for a Capture of the user's words.
+    public var noteID: Note.ID?
 
     public init(
         id: UUID,
@@ -19,7 +24,8 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
         createdAt: Date,
         status: CaptureStatus = .transcribed,
         proposals: [Proposal] = [],
-        rejectedCalls: [RejectedToolCall] = []
+        rejectedCalls: [RejectedToolCall] = [],
+        noteID: Note.ID? = nil
     ) {
         self.id = id
         self.transcript = transcript
@@ -27,9 +33,10 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
         self.status = status
         self.proposals = proposals
         self.rejectedCalls = rejectedCalls
+        self.noteID = noteID
     }
 
-    /// Captures saved before `rejectedCalls` existed have none.
+    /// Captures saved before `rejectedCalls` or `noteID` existed have none.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -38,6 +45,7 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
         status = try container.decode(CaptureStatus.self, forKey: .status)
         proposals = try container.decode([Proposal].self, forKey: .proposals)
         rejectedCalls = try container.decodeIfPresent([RejectedToolCall].self, forKey: .rejectedCalls) ?? []
+        noteID = try container.decodeIfPresent(Note.ID.self, forKey: .noteID)
     }
 
     /// The items created from this Capture, in the order their Proposals were made.

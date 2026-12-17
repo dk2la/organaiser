@@ -12,7 +12,8 @@ public struct CreateTask: Command, Hashable {
         "title": "The Task's title.",
         "projectKey": "The Project key of the Project to put the Task in (any case); omit to leave it untriaged.",
         "deadline": "The day by which the Task must be done, as YYYY-MM-DD; omit for no Deadline.",
-        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD; omit for no Planned date."
+        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD; omit for no Planned date.",
+        "note": "The id of the Note the Task comes from (as list_notes returns it); omit when it comes from no Note."
     ]
 
     public var title: String
@@ -22,12 +23,17 @@ public struct CreateTask: Command, Hashable {
     public var deadline: Day?
     /// The Task's Planned date; nil for none.
     public var plannedDate: Day?
+    /// The Note the Task comes from (it then lists the Task); nil for none.
+    public var note: Note.ID?
 
-    public init(title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil) {
+    public init(
+        title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil, note: Note.ID? = nil
+    ) {
         self.title = title
         self.projectKey = projectKey
         self.deadline = deadline
         self.plannedDate = plannedDate
+        self.note = note
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
@@ -40,6 +46,7 @@ public struct CreateTask: Command, Hashable {
             if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
         }
         let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
+        let source = try note.map { id throws(CommandError) in try context.state.requireNote(id) }
 
         let task = Task(
             id: context.newID(),
@@ -49,7 +56,8 @@ public struct CreateTask: Command, Hashable {
             createdAt: context.now,
             projectID: project?.id,
             deadline: deadline,
-            plannedDate: plannedDate
+            plannedDate: plannedDate,
+            noteID: source?.id
         )
         context.state.tasks[task.id] = task
         return task

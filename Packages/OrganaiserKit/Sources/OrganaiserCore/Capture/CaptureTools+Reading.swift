@@ -33,8 +33,50 @@ extension CaptureTools {
         timeZone: TimeZone,
         newID: () -> UUID = UUID.init
     ) -> Reading {
+        read(
+            calls, projects: projects, taskKeys: taskKeys, allowsNewProject: allowsNewProject, timeZone: timeZone,
+            offered: nil, newID: newID)
+    }
+
+    /// Reads the calls of a Note's Task generation: only `create_task` is accepted. Every Task links back
+    /// to `note` and, when the LLM gave no Project, gets the Note's Project (`noteProjectKey`).
+    public static func readNoteTasks(
+        _ calls: [LLMToolCall],
+        note: Note.ID,
+        noteProjectKey: String?,
+        projects: [Project],
+        timeZone: TimeZone,
+        newID: () -> UUID = UUID.init
+    ) -> Reading {
+        var reading = read(
+            calls, projects: projects, allowsNewProject: false, timeZone: timeZone,
+            offered: (names: [CreateTask.name], reason: onlyTasksReason), newID: newID)
+        for index in reading.proposals.indices {
+            guard case .createTask(var command) = reading.proposals[index].command else { continue }
+            command.note = note
+            command.projectKey = command.projectKey ?? noteProjectKey
+            reading.proposals[index].command = .createTask(command)
+        }
+        return reading
+    }
+
+    /// `read`, refusing (with `offered.reason`) every call whose tool is not in `offered.names`.
+    private static func read(
+        _ calls: [LLMToolCall],
+        projects: [Project],
+        taskKeys: [String: TaskKey] = [:],
+        allowsNewProject: Bool,
+        timeZone: TimeZone,
+        offered: (names: Set<String>, reason: String)?,
+        newID: () -> UUID
+    ) -> Reading {
         var reading = Reading(proposals: [], rejectedCalls: [])
         for call in calls {
+            if let offered, !offered.names.contains(call.name) {
+                reading.rejectedCalls.append(
+                    RejectedToolCall(name: call.name, arguments: call.arguments, reason: offered.reason))
+                continue
+            }
             let found = command(
                 from: call, projects: projects, taskKeys: taskKeys, allowsNewProject: allowsNewProject,
                 timeZone: timeZone)
