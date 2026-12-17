@@ -7,7 +7,7 @@ import OrganaiserCore
 @MainActor
 @Observable
 final class TaskDetailModel {
-    private let commands: CommandLayer
+    let commands: CommandLayer
     /// The Task's id: stays valid when its Task key changes.
     let taskID: UUID
 
@@ -20,6 +20,12 @@ final class TaskDetailModel {
     var hasDeadline = false
     var deadlineDate = Date()
     var errorMessage: String?
+    /// The Events the Task was scheduled in; a deleted one has no `event` (a dead link).
+    private(set) var linkedEvents: [LinkedEvent] = []
+    /// All calendars, for scheduling and for the Event editor.
+    private(set) var calendars: [CalendarInfo] = []
+    /// Why the Events cannot be shown or scheduled right now (no calendar access, a calendar error).
+    private(set) var calendarMessage: String?
 
     init(commands: CommandLayer, taskID: UUID) {
         self.commands = commands
@@ -40,6 +46,36 @@ final class TaskDetailModel {
             deadlineDate = details.task.deadline?.start(in: .current) ?? Date()
         } catch {
             errorMessage = error.localizedDescription
+        }
+        await loadEvents()
+    }
+
+    /// Loads the calendars and the Task's scheduled Events.
+    func loadEvents() async {
+        do {
+            calendars = try await commands.execute(ListCalendars(), as: .user)
+            linkedEvents = try await commands.execute(ListTaskEvents(task: taskID.uuidString), as: .user)
+            calendarMessage = nil
+        } catch {
+            linkedEvents = []
+            calendarMessage = error.localizedDescription
+        }
+    }
+
+    /// Whether there is a calendar the Task can be scheduled in.
+    var canSchedule: Bool { !calendars.writableByTitle.isEmpty }
+
+    /// Creates an Event for the Task. Returns the error message, or nil when it was scheduled.
+    func schedule(calendarID: String, start: Date, end: Date) async -> String? {
+        do {
+            let scheduled = try await commands.execute(
+                ScheduleTask(task: taskID.uuidString, calendarID: calendarID, start: start, end: end), as: .user
+            )
+            details?.task.eventLinks = scheduled.task.eventLinks
+            await loadEvents()
+            return nil
+        } catch {
+            return error.localizedDescription
         }
     }
 

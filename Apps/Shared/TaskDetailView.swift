@@ -1,7 +1,8 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Edits one Task: title, description, priority, Status and Deadline.
+/// Edits one Task: title, description, priority, Status and Deadline; shows its scheduled Events and
+/// schedules it.
 /// Moving a Task to another Project comes with Task key aliases (#12).
 struct TaskDetailView: View {
     @State private var model: TaskDetailModel
@@ -36,6 +37,7 @@ struct TaskDetailView: View {
                         DatePicker("Deadline day", selection: $model.deadlineDate, displayedComponents: .date)
                     }
                 }
+                TaskEventsSection(model: model, commands: model.commands)
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
@@ -57,7 +59,7 @@ struct TaskDetailView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 380)
+        .frame(minWidth: 420, minHeight: 480)
         #endif
         .task { await model.load() }
     }
