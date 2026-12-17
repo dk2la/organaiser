@@ -132,6 +132,9 @@ extension CaptureTools {
         var command = try decode(CreateTask.self, from: arguments)
         command.title = try title(command.title)
         command.projectKey = existingKey(command.projectKey, in: projects)
+        // Not offered to the LLM: a Capture's Task lands in Backlog and links to no Note.
+        command.statusID = nil
+        command.note = nil
         return command
     }
 

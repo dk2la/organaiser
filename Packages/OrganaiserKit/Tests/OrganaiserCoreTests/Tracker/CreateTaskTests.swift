@@ -14,6 +14,38 @@ struct CreateTaskTests {
         #expect(board.columns.first?.tasks.map(\.title) == ["Buy milk"])
     }
 
+    @Test func aTaskCanBeCreatedInAnotherStatus() async throws {
+        let commands = makeCommandLayer()
+        let statuses = try await commands.execute(ListStatuses(), as: .user)
+        let inProgress = try #require(statuses.first { $0.name == "In Progress" })
+
+        _ = try await commands.execute(CreateTask(title: "Already started", statusID: inProgress.id), as: .user)
+
+        let board = try await commands.execute(ListBoard(), as: .user)
+        let column = try #require(board.columns.first { $0.status.id == inProgress.id })
+        #expect(column.tasks.map(\.title) == ["Already started"])
+    }
+
+    @Test func aTaskCreatedInDoneIsCompletedNow() async throws {
+        let commands = makeCommandLayer()
+        let statuses = try await commands.execute(ListStatuses(), as: .user)
+        let done = try #require(statuses.first { $0.role == .done })
+
+        let task = try await commands.execute(CreateTask(title: "Already done", statusID: done.id), as: .user)
+
+        #expect(task.doneAt != nil)
+    }
+
+    @Test func anUnknownStatusIsRefused() async throws {
+        let commands = makeCommandLayer()
+
+        let error = await #expect(throws: CommandError.self) {
+            try await commands.execute(CreateTask(title: "Lost", statusID: UUID()), as: .user)
+        }
+        guard case .validation(let field, _)? = error else { Issue.record("not a validation error"); return }
+        #expect(field == "statusID")
+    }
+
     @Test func taskKeysCountUpWithoutAProject() async throws {
         let commands = makeCommandLayer()
 

@@ -156,7 +156,8 @@ public enum CaptureTools {
         case (_, "projectKey"):
             guard !projects.isEmpty else { return nil }
             result.schema = .oneOf(projects.map(\.key))
-        case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"), (CreateTask.name, "note"):
+        case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"), (CreateTask.name, "note"),
+            (CreateTask.name, "statusID"):
             return nil
         case (CreateEvent.name, "start"):
             result.schema = .string()
