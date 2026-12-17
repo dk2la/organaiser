@@ -20,6 +20,7 @@ public enum CommandCatalog {
         ListNotes.self,
         GetNote.self,
         GetTask.self,
+        SearchTasks.self,
         EditTask.self,
         SetTaskPriority.self,
         SetTaskDeadline.self,
