@@ -7,7 +7,12 @@ struct CaptureView: View {
     @State private var model: CaptureModel
 
     init(commands: CommandLayer) {
-        _model = State(initialValue: AppDependencies.makeCaptureModel(commands: commands))
+        self.init(model: AppDependencies.makeCaptureModel(commands: commands))
+    }
+
+    /// Shows an existing Capture flow, e.g. the Mac Capture window's.
+    init(model: CaptureModel) {
+        _model = State(initialValue: model)
     }
 
     var body: some View {
