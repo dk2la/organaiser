@@ -8,7 +8,7 @@ import OrganaiserCore
 /// encoded with its `Codable` conformance and each top-level property becomes one field,
 /// so the data stays readable in CloudKit Console.
 ///
-/// To store a new property (e.g. `Task.deadline`), add one `Field` to its schema below; a test
+/// To store a new property (e.g. `Task.plannedDate`), add one `Field` to its schema below; a test
 /// fails while a property has no field. To store a new kind of record, add a `TrackerRecord.Kind`
 /// case to `schema(for:)` and to `encode`/`decode`. Production schema changes must be
 /// additive: never rename or remove a field, and new properties must be optional.
@@ -57,7 +57,7 @@ enum CloudKitRecordMapper {
         case .task:
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
-                .string("description"), .string("priority")
+                .string("description"), .string("priority"), .string("deadline")
             ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])

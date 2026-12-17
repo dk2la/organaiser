@@ -7,6 +7,7 @@ public enum CommandCatalog {
         GetTask.self,
         EditTask.self,
         SetTaskPriority.self,
+        SetTaskDeadline.self,
         ListActivityLog.self,
         UndoChange.self,
         ListCalendars.self,

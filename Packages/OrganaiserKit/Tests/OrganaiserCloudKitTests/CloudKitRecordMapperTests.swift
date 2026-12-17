@@ -11,7 +11,7 @@ struct CloudKitRecordMapperTests {
     static let task = Task(
         id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
         statusID: Status.defaults[0].id, createdAt: created,
-        description: "Oat milk", priority: .high)
+        description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31))
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -43,6 +43,7 @@ struct CloudKitRecordMapperTests {
         #expect(ckRecord["createdAt"] as? Date == Self.created)
         #expect(ckRecord["description"] as? String == "Oat milk")
         #expect(ckRecord["priority"] as? String == "high")
+        #expect(ckRecord["deadline"] as? String == "2026-12-31")
     }
 
     @Test func recordIDsMapBothWays() {
