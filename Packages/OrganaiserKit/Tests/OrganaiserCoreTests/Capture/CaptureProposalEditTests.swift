@@ -257,4 +257,40 @@ struct CaptureProposalEditTests {
 
         #expect(confirmed.proposal(proposal.id)?.state == .confirmed)
     }
+
+    // MARK: - Tasks from a Note
+
+    @Test func anEditedTaskFromANoteStillLinksBackToTheNote() async throws {
+        let capture = testbed([[.createTask(title: "By seeds")]])
+        let note = try await capture.commands.execute(CreateNote(title: "Garden", body: "Buy seeds"), as: .user)
+        let batch = try await capture.service.generateTasks(fromNote: note.id)
+        let proposal = batch.proposals[0]
+
+        // The editor does not show the link, so an edit may come without it.
+        _ = try await capture.service.edit(
+            proposal.id, in: batch.id, to: .createTask(CreateTask(title: "Buy seeds", plannedDate: Day("2026-12-19"))))
+        let confirmed = try await capture.service.confirm(proposal.id, in: batch.id)
+
+        let task = try await capture.commands.execute(GetTask(task: "T-1"), as: .user)
+        #expect(task.task.title == "Buy seeds")
+        #expect(task.task.noteID == note.id)
+        #expect(confirmed.proposal(proposal.id)?.state == .editedAndConfirmed)
+    }
+
+    @Test func aTaskFromANoteCannotChangeType() async throws {
+        let capture = testbed([[.createTask(title: "Buy seeds")]])
+        let note = try await capture.commands.execute(CreateNote(title: "Garden", body: "Buy seeds"), as: .user)
+        let batch = try await capture.service.generateTasks(fromNote: note.id)
+
+        let error = await #expect(throws: CaptureError.self) {
+            try await capture.service.changeType(of: batch.proposals[0].id, in: batch.id, to: .event)
+        }
+        #expect(error == .cannotChangeType(from: .task, into: .event))
+        #expect(error?.localizedDescription == "A Task Proposal cannot become an Event.")
+        await #expect(throws: CaptureError.self) {
+            try await capture.service.edit(
+                batch.proposals[0].id, in: batch.id, to: .createNote(CreateNote(title: "Buy seeds")))
+        }
+        #expect(try await capture.service.taskProposals(forNote: note.id).first?.proposals[0].isEdited == false)
+    }
 }

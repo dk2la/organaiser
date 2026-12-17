@@ -29,7 +29,9 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
         case .captureNotFound: "The Capture was not found."
         case .proposalNotFound: "The Proposal was not found."
         case .alreadyDecided(let state): "The Proposal was already \(state.readableName)."
-        case .cannotChangeType(let type, let other): "A \(type.name) Proposal cannot become a \(other.name)."
+        case .cannotChangeType(let type, let other):
+            "\(type.nameWithArticle.prefix(1).uppercased() + type.nameWithArticle.dropFirst()) Proposal "
+                + "cannot become \(other.nameWithArticle)."
         case .command(let error): error.localizedDescription
         case .storageFailed(let reason): "Could not save the Capture: \(reason)"
         case .transcriptionFailed(let reason): "Could not transcribe the Capture: \(reason)"
@@ -39,23 +41,11 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
     }
 }
 
-/// What a Proposal's fields can be set to in the editor.
-public struct ProposalEditingChoices: Hashable, Sendable {
-    public var projects: [Project]
-    /// Writable calendars, sorted by title.
-    public var calendars: [CalendarInfo]
-
-    public init(projects: [Project] = [], calendars: [CalendarInfo] = []) {
-        self.projects = projects
-        self.calendars = calendars
-    }
-}
-
 /// The Capture pipeline (ADR 0003): audio recorded without a network is queued and transcribed
 /// later (then deleted); one LLM call turns a transcript into Proposals; confirming a Proposal runs
 /// its command on the command layer as the user, and the Capture records what it created.
 public actor CaptureService {
-    private let commands: CommandLayer
+    let commands: CommandLayer
     private let llm: any CaptureLLM
     private let store: any CaptureStore
     private let preferences: any CapturePreferencesStore
@@ -63,7 +53,7 @@ public actor CaptureService {
     let transcriber: (any SpeechTranscriber)?
     let audio: any CaptureAudioStore
     /// Proposals being applied, so a double tap cannot create an item twice.
-    private var applying: Set<Proposal.ID> = []
+    private(set) var applying: Set<Proposal.ID> = []
     /// Captures whose audio is being transcribed, so queue processing and a retry cannot overlap.
     var transcribing: Set<Capture.ID> = []
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
@@ -143,48 +133,11 @@ public actor CaptureService {
         }
     }
 
-    /// Replaces what a pending Proposal will run, e.g. after the user fixed a misheard title or
-    /// changed its type. The LLM's original is kept, so confirming marks it edited-and-confirmed.
-    /// The command layer checks the edited command when the Proposal is confirmed.
-    public func edit(
-        _ proposalID: Proposal.ID, in captureID: Capture.ID, to command: ProposedCommand
-    ) async throws(CaptureError) -> Capture {
-        _ = try await pendingProposal(proposalID, in: captureID)
-        guard !applying.contains(proposalID) else { throw .alreadyDecided(.confirmed) }
-        return try await update(proposalID, in: captureID) { proposal in
-            if proposal.proposedCommand == nil { proposal.proposedCommand = proposal.command }
-            proposal.command = command
-        }
-    }
-
-    /// Changes a pending Proposal's type, e.g. a Task instead of an Event: the shared fields
-    /// (title, day, Project, notes) carry over and the rest is dropped. An Event made from a
-    /// Proposal without a day is all-day today.
-    public func changeType(
-        of proposalID: Proposal.ID, in captureID: Capture.ID, to type: ProposalType
-    ) async throws(CaptureError) -> Capture {
-        let proposal = try await pendingProposal(proposalID, in: captureID)
-        let today = Day(containing: clock.now, in: clock.timeZone)
-        guard let changed = proposal.command.changingType(to: type, today: today, timeZone: clock.timeZone) else {
-            throw .cannotChangeType(from: proposal.command.type, into: type)
-        }
-        return try await edit(proposalID, in: captureID, to: changed)
-    }
-
     /// Drops the Proposal: nothing is created.
     public func discard(_ proposalID: Proposal.ID, in captureID: Capture.ID) async throws(CaptureError) -> Capture {
         _ = try await pendingProposal(proposalID, in: captureID)
         guard !applying.contains(proposalID) else { throw .alreadyDecided(.confirmed) }
         return try await update(proposalID, in: captureID) { $0.state = .discarded }
-    }
-
-    /// What the Proposal editor offers: the existing Projects (Capture never invents one) and the
-    /// writable calendars for an Event. Without calendar access there are no calendars, so an
-    /// Event goes into the default calendar for new Events.
-    public func editingChoices() async -> ProposalEditingChoices {
-        let projects = (try? await commands.execute(ListProjects(), as: .user)) ?? []
-        let calendars = (try? await commands.execute(ListCalendars(), as: .user)) ?? []
-        return ProposalEditingChoices(projects: projects, calendars: calendars.filter(\.isWritable))
     }
 
     /// Sends the Note's title and text to the LLM, offering only `create_task`, and keeps the Task
@@ -366,13 +319,13 @@ public actor CaptureService {
         return found
     }
 
-    private func pendingProposal(_ id: Proposal.ID, in captureID: Capture.ID) async throws(CaptureError) -> Proposal {
+    func pendingProposal(_ id: Proposal.ID, in captureID: Capture.ID) async throws(CaptureError) -> Proposal {
         guard let proposal = try await capture(captureID).proposal(id) else { throw .proposalNotFound }
         guard proposal.state == .pending else { throw .alreadyDecided(proposal.state) }
         return proposal
     }
 
-    private func update(
+    func update(
         _ proposalID: Proposal.ID, in captureID: Capture.ID, _ change: (inout Proposal) -> Void
     ) async throws(CaptureError) -> Capture {
         var updated = try await capture(captureID)

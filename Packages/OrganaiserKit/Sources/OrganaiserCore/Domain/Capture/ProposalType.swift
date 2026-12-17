@@ -21,6 +21,11 @@ public enum ProposalType: String, CaseIterable, Hashable, Codable, Sendable {
         case .project: "Project"
         }
     }
+
+    /// The name after "a" or "an", e.g. "an Event".
+    public var nameWithArticle: String {
+        self == .event ? "an Event" : "a \(name)"
+    }
 }
 
 extension ProposedCommand {

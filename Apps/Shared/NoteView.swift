@@ -153,6 +153,7 @@ private struct NoteTasksList: View {
 /// The latest Task Proposals generated from the Note, with Confirm / Discard on each card.
 private struct NoteTaskProposals: View {
     let model: NoteTasksModel
+    @State private var editing: Proposal?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -181,6 +182,7 @@ private struct NoteTaskProposals: View {
                         proposal: proposal,
                         isBusy: model.busyProposals.contains(proposal.id),
                         confirm: { _Concurrency.Task { await model.confirm(proposal) } },
+                        edit: { editing = proposal },
                         discard: { _Concurrency.Task { await model.discard(proposal) } }
                     )
                 }
@@ -188,6 +190,9 @@ private struct NoteTaskProposals: View {
                     RejectedCallsView(calls: batch.rejectedCalls)
                 }
             }
+        }
+        .sheet(item: $editing) { proposal in
+            ProposalEditor(proposal: proposal, model: model, allowsTypeChange: false)
         }
     }
 }
