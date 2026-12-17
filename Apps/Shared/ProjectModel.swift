@@ -1,15 +1,17 @@
 import Observation
 import OrganaiserCore
 
-/// State of one Project's screen: its Tasks, renaming it and creating Tasks in it.
+/// State of one Project's screen: its Tasks, renaming it, changing its Project key and creating Tasks in it.
 @MainActor
 @Observable
 final class ProjectModel {
     private let commands: CommandLayer
-    let projectKey: String
+    /// The Project's current Project key; follows a key change made here.
+    private(set) var projectKey: String
 
     private(set) var details: ProjectDetails?
     var newName = ""
+    var newKey = ""
     var newTaskTitle = ""
     /// The last command error, shown at the top of the screen.
     var errorMessage: String?
@@ -23,6 +25,7 @@ final class ProjectModel {
         do {
             details = try await commands.execute(GetProject(projectKey: projectKey), as: .user)
             if newName.isEmpty { newName = details?.project.name ?? "" }
+            if newKey.isEmpty { newKey = projectKey }
         } catch {
             details = nil
             errorMessage = error.localizedDescription
@@ -38,6 +41,20 @@ final class ProjectModel {
 
     func rename() async {
         await run(RenameProject(projectKey: projectKey, name: newName))
+    }
+
+    /// Gives the Project a new Project key; its Tasks are re-keyed and keep their old keys as aliases.
+    func changeKey() async {
+        do {
+            let change = ChangeProjectKey(projectKey: projectKey, newKey: newKey)
+            let project = try await commands.execute(change, as: .user)
+            projectKey = project.key
+            newKey = project.key
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await refresh()
     }
 
     func createTask() async {

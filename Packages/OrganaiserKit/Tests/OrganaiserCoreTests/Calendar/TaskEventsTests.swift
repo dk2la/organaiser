@@ -88,6 +88,22 @@ struct EventOpensItsTaskTests {
         #expect(scheduled.event.url?.absoluteString == "organaiser://task/\(taskID.uuidString)")
     }
 
+    @Test func theEventStillLeadsToItsTaskAfterTheTaskKeyChanged() async throws {
+        let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home]))
+        _ = try await commands.execute(CreateTask(title: "Write the report"), as: .user)
+        let event = try await commands.execute(
+            ScheduleTask(task: "T-1", calendarID: "home", start: day(1, hour: 10), end: day(1, hour: 11)), as: .user
+        ).event
+        _ = try await commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
+        _ = try await commands.execute(MoveTaskToProject(task: "T-1", projectKey: "WORK"), as: .user)
+
+        let taskID = try #require(event.linkedTaskID)
+
+        let task = try await commands.execute(GetTask(task: taskID.uuidString), as: .user).task
+        #expect(task.key.description == "WORK-1")
+        #expect(try await commands.execute(ListTaskEvents(task: "WORK-1"), as: .user).map(\.event) == [event])
+    }
+
     @Test func aCalendarThatDropsTheURLStillLeadsToTheTaskThroughTheNotes() async throws {
         let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home]))
         let task = try await commands.execute(CreateTask(title: "Write the report"), as: .user)

@@ -5,7 +5,7 @@ public struct CreateProject: Command {
     public static let name = "create_project"
     public static let summary = """
         Create a Project. Its Project key (2 to 10 letters A–Z, stored uppercase, unique among Projects) \
-        becomes the prefix of its Tasks' keys, e.g. ORG-1, and cannot be changed later.
+        becomes the prefix of its Tasks' keys, e.g. ORG-1 (change it later with change_project_key).
         """
     public static let argumentDescriptions = [
         "name": "The Project's name.",

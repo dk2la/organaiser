@@ -23,6 +23,12 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var priority: Priority?
     /// The day by which the Task must be done; nil = no Deadline.
     public var deadline: Day?
+    /// The day the user intends to work on the Task; nil = not planned.
+    public var plannedDate: Day?
+    /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
+    public var aliases: [TaskKey]?
+    /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
+    public var checklist: [ChecklistItem]?
     /// Links to the Events made by scheduling the Task, oldest first; nil = never scheduled.
     public var eventLinks: [EventLink]?
 
@@ -37,6 +43,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         description: String? = nil,
         priority: Priority? = nil,
         deadline: Day? = nil,
+        plannedDate: Day? = nil,
+        aliases: [TaskKey]? = nil,
+        checklist: [ChecklistItem]? = nil,
         eventLinks: [EventLink]? = nil
     ) {
         self.id = id
@@ -49,6 +58,19 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.description = description
         self.priority = priority
         self.deadline = deadline
+        self.plannedDate = plannedDate
+        self.aliases = aliases
+        self.checklist = checklist
         self.eventLinks = eventLinks
+    }
+
+    /// The current Task key followed by every alias.
+    public var allKeys: [TaskKey] { [key] + (aliases ?? []) }
+
+    /// Gives the Task `newKey` and keeps its current key as an alias.
+    mutating func rekey(to newKey: TaskKey) {
+        guard newKey != key else { return }
+        aliases = (aliases ?? []) + [key]
+        key = newKey
     }
 }

@@ -13,12 +13,17 @@ final class TaskDetailModel {
 
     private(set) var details: TaskDetails?
     private(set) var statuses: [Status] = []
+    private(set) var projects: [Project] = []
     var title = ""
     var descriptionText = ""
     var priority: Priority?
     var statusID: Status.ID?
+    /// The Project the Task is in; nil = untriaged. Changing it re-keys the Task (old keys stay aliases).
+    var projectID: Project.ID?
     var hasDeadline = false
     var deadlineDate = Date()
+    var hasPlannedDate = false
+    var plannedDate = Date()
     var errorMessage: String?
     /// The Events the Task was scheduled in; a deleted one has no `event` (a dead link).
     private(set) var linkedEvents: [LinkedEvent] = []
@@ -26,6 +31,13 @@ final class TaskDetailModel {
     private(set) var calendars: [CalendarInfo] = []
     /// Why the Events cannot be shown or scheduled right now (no calendar access, a calendar error).
     private(set) var calendarMessage: String?
+    /// The text of the Checklist item being added.
+    var newChecklistItemTitle = ""
+    /// The Task key of the Task a Checklist item was last promoted to, to confirm the promotion.
+    private(set) var lastPromotedTaskKey: String?
+
+    /// The Task's Checklist items as stored. Checklist changes are saved at once, not with Save.
+    var checklist: [ChecklistItem] { details?.task.checklistItems ?? [] }
 
     init(commands: CommandLayer, taskID: UUID) {
         self.commands = commands
@@ -37,13 +49,17 @@ final class TaskDetailModel {
         do {
             let details = try await commands.execute(GetTask(task: taskID.uuidString), as: .user)
             statuses = try await commands.execute(ListBoard(), as: .user).columns.map(\.status)
+            projects = try await commands.execute(ListProjects(), as: .user)
             self.details = details
             title = details.task.title
             descriptionText = details.task.description ?? ""
             priority = details.task.priority
             statusID = details.task.statusID
+            projectID = details.task.projectID
             hasDeadline = details.task.deadline != nil
             deadlineDate = details.task.deadline?.start(in: .current) ?? Date()
+            hasPlannedDate = details.task.plannedDate != nil
+            plannedDate = details.task.plannedDate?.start(in: .current) ?? Date()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -101,8 +117,16 @@ final class TaskDetailModel {
             if deadline != task.deadline {
                 _ = try await commands.execute(SetTaskDeadline(task: reference, deadline: deadline), as: .user)
             }
+            let planned = hasPlannedDate ? Day(containing: plannedDate, in: .current) : nil
+            if planned != task.plannedDate {
+                _ = try await commands.execute(SetTaskPlannedDate(task: reference, plannedDate: planned), as: .user)
+            }
             if let statusID, statusID != task.statusID {
                 _ = try await commands.execute(MoveTask(task: reference, statusID: statusID), as: .user)
+            }
+            if projectID != task.projectID {
+                let projectKey = projectID.flatMap { id in projects.first { $0.id == id }?.key }
+                _ = try await commands.execute(MoveTaskToProject(task: reference, projectKey: projectKey), as: .user)
             }
             errorMessage = nil
             return true
@@ -113,7 +137,77 @@ final class TaskDetailModel {
         }
     }
 
-    /// After a partial save, picks up what was stored so a retry only sends what is still different.
+    /// The Task's earlier keys, e.g. "ORG-3, T-1"; nil when it never had another key.
+    var aliasesText: String? {
+        guard let aliases = details?.task.aliases, !aliases.isEmpty else { return nil }
+        return aliases.map(\.description).joined(separator: ", ")
+    }
+
+    // MARK: Checklist (each change is its own command, applied immediately)
+
+    func addChecklistItem() async {
+        let title = newChecklistItemTitle
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if await runChecklistCommand(AddChecklistItem(task: taskID.uuidString, title: title)) {
+            newChecklistItemTitle = ""
+        }
+    }
+
+    func setDone(_ item: ChecklistItem, _ isDone: Bool) async {
+        await runChecklistCommand(SetChecklistItemDone(task: taskID.uuidString, item: item.id, isDone: isDone))
+    }
+
+    func rename(_ item: ChecklistItem, to title: String) async {
+        guard title != item.title else { return }
+        await runChecklistCommand(EditChecklistItem(task: taskID.uuidString, item: item.id, title: title))
+    }
+
+    func move(_ item: ChecklistItem, to position: Int) async {
+        guard checklist.indices.contains(position), checklist.firstIndex(of: item) != position else { return }
+        await runChecklistCommand(MoveChecklistItem(task: taskID.uuidString, item: item.id, position: position))
+    }
+
+    /// Applies a drag in the list (`onMove` offsets) as one `move_checklist_item` command.
+    func move(fromOffsets source: IndexSet, toOffset destination: Int) async {
+        guard let from = source.first else { return }
+        let position = destination > from ? destination - 1 : destination
+        await move(checklist[from], to: position)
+    }
+
+    func remove(_ item: ChecklistItem) async {
+        await runChecklistCommand(RemoveChecklistItem(task: taskID.uuidString, item: item.id))
+    }
+
+    func promote(_ item: ChecklistItem) async {
+        do {
+            let promoted = try await commands.execute(
+                PromoteChecklistItem(task: taskID.uuidString, item: item.id), as: .user
+            )
+            lastPromotedTaskKey = promoted.key.description
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await reloadKeepingEdits()
+    }
+
+    /// Runs a checklist command and picks up the stored Task. Returns true when it succeeded.
+    @discardableResult
+    private func runChecklistCommand<C: Command>(_ command: C) async -> Bool {
+        var succeeded = false
+        do {
+            _ = try await commands.execute(command, as: .user)
+            errorMessage = nil
+            succeeded = true
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await reloadKeepingEdits()
+        return succeeded
+    }
+
+    /// Picks up what was stored, keeping the user's unsaved edits to the other fields: after a partial
+    /// save a retry only sends what is still different, and checklist changes show at once.
     private func reloadKeepingEdits() async {
         if let details = try? await commands.execute(GetTask(task: taskID.uuidString), as: .user) {
             self.details = details

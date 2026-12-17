@@ -4,7 +4,8 @@ extension ActivityEntry {
     /// A readable one-line description of the change, e.g. `Created Task T-1 “Buy milk”`.
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
-        let parts = movedStatusSummary + changes.compactMap(\.summary) + shownEventChanges.compactMap(\.summary)
+        let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
+            ?? movedStatusSummary + changes.compactMap(\.summary) + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
         if parts.count > shown.count { text += " and \(parts.count - shown.count) more" }
@@ -43,6 +44,41 @@ extension ActivityEntry {
     }
 }
 
+extension ActivityEntry {
+    /// `Promoted Checklist item “…” of Task T-1 to Task T-2` for a `promote_checklist_item` entry.
+    private var promotedChecklistItemSummary: [String]? {
+        guard commandName == PromoteChecklistItem.name,
+              let command = try? JSONDecoder().decode(PromoteChecklistItem.self, from: Data(arguments.utf8))
+        else { return nil }
+        var parent: Task?
+        var promoted: Task?
+        for change in changes {
+            switch (change.before, change.after) {
+            case (nil, .task(let task)?): promoted = task
+            case (.task(let task)?, .task?): parent = task
+            default: break
+            }
+        }
+        guard let parent, let promoted,
+              let item = parent.checklistItems.first(where: { $0.id == command.item })
+        else { return nil }
+        return ["Promoted Checklist item “\(item.title)” of Task \(parent.key) to Task \(promoted.key)"]
+    }
+}
+
+extension ActivityEntry {
+    /// `Moved Checklist item “…” in Task T-1` for a `move_checklist_item` entry, naming the item the
+    /// command moved (when two neighbours swap places, the changes alone do not say which one moved).
+    private var movedChecklistItemSummary: [String]? {
+        guard commandName == MoveChecklistItem.name,
+              let command = try? JSONDecoder().decode(MoveChecklistItem.self, from: Data(arguments.utf8)),
+              case .task(let task)? = changes.first?.after,
+              let item = task.checklistItems.first(where: { $0.id == command.item })
+        else { return nil }
+        return ["Moved \(item.readableName) in Task \(task.key)"]
+    }
+}
+
 extension RecordChange {
     var isStatusChange: Bool { (after ?? before)?.id.kind == .status }
 
@@ -54,6 +90,12 @@ extension RecordChange {
         case (.status(let before)?, .status(let after)?) where before.repositionedOnly(to: after): nil
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.key != after.key:
+            before.rekeyedSummary(to: after)
+        case (.project(let before)?, .project(let after)?) where before.key != after.key:
+            "Changed the key of Project \(before.key) “\(after.name)” to \(after.key)"
+        case (.task(let before)?, .task(let after)?) where before.checklistChangeSummary(to: after) != nil:
+            before.checklistChangeSummary(to: after)
         case (.task(let before)?, .task(let after)?) where before.relinkedOnly(to: after):
             TrackerRecord.task(after).readableName.map { name in
                 (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
@@ -109,6 +151,54 @@ private extension Task {
         moved.doneAt = other.doneAt
         return statusID != other.statusID && moved == other
     }
+}
+
+private extension Task {
+    /// How the checklist changed when `other` is this Task with only one checklist change, e.g.
+    /// `Ticked Checklist item “A” of Task T-1`; nil when anything else changed.
+    func checklistChangeSummary(to other: Task) -> String? {
+        var unchanged = self
+        unchanged.checklist = other.checklist
+        guard unchanged == other else { return nil }
+        let old = checklistItems
+        let new = other.checklistItems
+        let oldIDs = Set(old.map(\.id))
+        let newIDs = Set(new.map(\.id))
+        let task = "Task \(other.key)"
+        if new.count == old.count + 1, oldIDs.isSubset(of: newIDs),
+           let added = new.first(where: { !oldIDs.contains($0.id) }) {
+            return "Added \(added.readableName) to \(task)"
+        }
+        if old.count == new.count + 1, newIDs.isSubset(of: oldIDs),
+           let removed = old.first(where: { !newIDs.contains($0.id) }) {
+            return "Removed \(removed.readableName) from \(task)"
+        }
+        guard oldIDs == newIDs, old.count == new.count else { return nil }
+        guard old.map(\.id) == new.map(\.id) else {
+            // The moved item: without it, both orders are the same. (For two neighbours that swapped
+            // places either one fits; the upper one is named.)
+            let moved = new.first { item in
+                old.map(\.id).filter { $0 != item.id } == new.map(\.id).filter { $0 != item.id }
+            }
+            return moved.map { "Moved \($0.readableName) in \(task)" }
+        }
+        let changed = zip(old, new).filter { $0 != $1 }
+        guard changed.count == 1, let (before, after) = changed.first else { return nil }
+        if before.title != after.title { return "Changed \(after.readableName) of \(task)" }
+        return "\(after.isDone ? "Ticked" : "Unticked") \(before.readableName) of \(task)"
+    }
+
+    /// `Moved Task ORG-3 “…” to Project WORK as WORK-1`, or `Changed the key of Task ORG-3 “…” to OGR-3`.
+    func rekeyedSummary(to other: Task) -> String {
+        let name = "Task \(key) “\(other.title)”"
+        if projectID == other.projectID { return "Changed the key of \(name) to \(other.key)" }
+        if other.projectID == nil { return "Moved \(name) out of its Project as \(other.key)" }
+        return "Moved \(name) to Project \(other.key.prefix) as \(other.key)"
+    }
+}
+
+private extension ChecklistItem {
+    var readableName: String { "Checklist item “\(title)”" }
 }
 
 private extension Status {
