@@ -6,6 +6,7 @@ import SwiftUI
 /// filtered by Project or by untriaged Tasks, with a way to the Projects.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
+    @State private var isEditingStatuses = false
     /// The Task whose detail view is open.
     @State private var openTask: TaskSelection?
     @State private var isGoingToKey = false
@@ -71,6 +72,14 @@ struct TrackerBoardView: View {
                     Label("Projects", systemImage: "folder")
                 }
             }
+            ToolbarItem {
+                Button("Edit Statuses", systemImage: "slider.horizontal.3") { isEditingStatuses = true }
+            }
+        }
+        .sheet(isPresented: $isEditingStatuses) {
+            _Concurrency.Task { await model.refresh() }
+        } content: {
+            StatusEditorView(commands: commands)
         }
         .alert("Go to Key", isPresented: $isGoingToKey) {
             TextField("Task key, e.g. ORG-12", text: $keyToFind)
