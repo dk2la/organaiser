@@ -46,7 +46,7 @@ extension CaptureService {
         let recorded: Data
         do {
             guard let found = try await audio.audio(for: queued.id) else {
-                return try await failTranscription(queued, reason: "The recording is missing.")
+                return try await failTranscription(queued, reason: "The Capture's audio is missing.")
             }
             recorded = found
         } catch {
@@ -67,7 +67,7 @@ extension CaptureService {
             return try await failTranscription(queued, reason: error.localizedDescription)
         }
         guard !heard.isEmpty else {
-            return try await failTranscription(queued, reason: "Nothing was heard in the recording.")
+            return try await failTranscription(queued, reason: "Nothing was heard in the Capture's audio.")
         }
 
         var transcribed = try await capture(queued.id)

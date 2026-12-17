@@ -27,7 +27,7 @@ private struct CreateTaskAfterPause: Command {
 
     func execute(in context: inout CommandContext) async throws(CommandError) -> Task {
         await Pause.run(pauseID)
-        return try await CreateTask(title: title).execute(in: &context)
+        return try CreateTask(title: title).execute(in: &context)
     }
 }
 

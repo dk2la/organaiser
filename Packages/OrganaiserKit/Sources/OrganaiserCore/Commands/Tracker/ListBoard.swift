@@ -72,7 +72,8 @@ public struct Board: Hashable, Codable, Sendable {
     public var today: Day
     public var columns: [BoardColumn]
 
-    /// Whether `task` is overdue or due soon (see `DeadlineMark`); Tasks in the Done Status are never marked.
+    /// Whether `task` is overdue or its Deadline is soon (see `DeadlineMark`); Tasks in the Done Status
+    /// are never marked.
     public func deadlineMark(for task: Task) -> DeadlineMark? {
         let status = columns.first { $0.status.id == task.statusID }?.status
         return DeadlineMark.mark(deadline: task.deadline, today: today, isDone: status?.role == .done)

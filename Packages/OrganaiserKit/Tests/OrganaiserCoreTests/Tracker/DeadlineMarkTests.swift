@@ -3,7 +3,7 @@ import OrganaiserCore
 import Testing
 
 /// Overdue and soon-due Tasks on the board. "Today" is Monday 14 December 2026 in Moscow;
-/// "due soon" means the Deadline is today or within the next 2 days.
+/// "Deadline soon" means the Deadline is today or within the next 2 days.
 struct DeadlineMarkTests {
     let today = Day(year: 2026, month: 12, day: 14)
 
@@ -31,8 +31,8 @@ struct DeadlineMarkTests {
     @Test(arguments: [
         (Day(year: 2026, month: 12, day: 13), DeadlineMark?.some(.overdue)),
         (Day(year: 2026, month: 11, day: 30), .overdue),
-        (Day(year: 2026, month: 12, day: 14), .dueSoon),
-        (Day(year: 2026, month: 12, day: 16), .dueSoon),
+        (Day(year: 2026, month: 12, day: 14), .deadlineSoon),
+        (Day(year: 2026, month: 12, day: 16), .deadlineSoon),
         (Day(year: 2026, month: 12, day: 17), nil)
     ])
     func aTaskIsMarkedByItsDeadline(deadline: Day, expected: DeadlineMark?) async throws {

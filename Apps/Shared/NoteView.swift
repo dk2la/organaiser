@@ -143,7 +143,7 @@ private struct NoteTasksList: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Open Task \(task.key)")
+                    .help("Open Task \(task.key.description)")
                 }
             }
         }
