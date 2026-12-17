@@ -14,6 +14,9 @@ public protocol CalendarStore: Sendable {
     func events(in interval: DateInterval) async throws -> [Event]
     /// The Event occurrence `ref` points to, or nil when it no longer exists.
     func event(_ ref: EventRef) async throws -> Event?
+    /// The Event with the calendar server's identifier `externalID` (`Event.externalID`), or nil when there
+    /// is none on this device. For a recurring Event, its first occurrence.
+    func event(externalID: String) async throws -> Event?
     /// Creates an Event (`ref` nil) or changes the one `ref` points to, and returns it as saved.
     /// For an occurrence of a recurring Event, `span` says whether the change applies to this
     /// occurrence only or to it and all future ones.

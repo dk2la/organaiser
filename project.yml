@@ -30,6 +30,16 @@ targets:
     type: application
     platform: macOS
     sources: [Apps/Mac, Apps/Shared]
+    # Merged with the generated Info.plist; holds the keys build settings cannot set.
+    info:
+      path: Apps/Mac/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Task links (organaiser://task/<id>) in scheduled Events open the Task (#23).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dk2la.organaiser.task-link
+            CFBundleURLSchemes: [organaiser]
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
@@ -69,6 +79,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # CloudKit pushes tell the sync engine to fetch changes from the other device.
         UIBackgroundModes: [remote-notification]
+        # Task links (organaiser://task/<id>) in scheduled Events open the Task (#23).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dk2la.organaiser.task-link
+            CFBundleURLSchemes: [organaiser]
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore

@@ -13,6 +13,8 @@ public struct EventDetails: Hashable, Codable, Sendable {
     public var notes: String?
     /// How the Event repeats; nil for an Event that does not (or whose rule Organaiser cannot show).
     public var recurrence: Recurrence?
+    /// A link stored with the Event, e.g. back to the Task it was scheduled for; nil for none.
+    public var url: URL?
 
     public init(
         calendarID: String,
@@ -21,7 +23,8 @@ public struct EventDetails: Hashable, Codable, Sendable {
         end: Date,
         isAllDay: Bool = false,
         notes: String? = nil,
-        recurrence: Recurrence? = nil
+        recurrence: Recurrence? = nil,
+        url: URL? = nil
     ) {
         self.calendarID = calendarID
         self.title = title
@@ -30,6 +33,7 @@ public struct EventDetails: Hashable, Codable, Sendable {
         self.isAllDay = isAllDay
         self.notes = notes
         self.recurrence = recurrence
+        self.url = url
     }
 }
 
@@ -38,7 +42,7 @@ extension Event {
     public var details: EventDetails {
         EventDetails(
             calendarID: calendarID, title: title, start: start, end: end, isAllDay: isAllDay, notes: notes,
-            recurrence: recurrence
+            recurrence: recurrence, url: url
         )
     }
 }

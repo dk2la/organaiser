@@ -5,7 +5,8 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + changesProjectsFirst.compactMap(\.summary) + eventChanges.compactMap(\.summary)
+            ?? movedStatusSummary + changesProjectsFirst.compactMap(\.summary)
+            + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
         if parts.count > shown.count { text += " and \(parts.count - shown.count) more" }
@@ -23,6 +24,20 @@ extension ActivityEntry {
             let isProject = { (change: RecordChange) in (change.after ?? change.before)?.id.kind == .project }
             return (isProject(lhs.element) ? 0 : 1, lhs.offset) < (isProject(rhs.element) ? 0 : 1, rhs.offset)
         }.map(\.element)
+    }
+
+    /// The Event changes worth naming: an Event created or removed together with its Task's link (scheduling
+    /// a Task, or undoing that) is already told by `Scheduled Task …`.
+    private var shownEventChanges: [EventChange] {
+        let relinkedTasks = Set(changes.compactMap { change -> Task.ID? in
+            guard case .task(let before)? = change.before, case .task(let after)? = change.after,
+                  before.relinkedOnly(to: after) else { return nil }
+            return after.id
+        })
+        return eventChanges.filter { change in
+            guard let taskID = (change.after ?? change.before)?.linkedTaskID else { return true }
+            return !relinkedTasks.contains(taskID)
+        }
     }
 
     /// `Moved Status “…”` for a `move_status` entry: the Status it moved, taken from its arguments.
@@ -95,6 +110,11 @@ extension RecordChange {
             "Changed the key of Project \(before.key) “\(after.name)” to \(after.key)"
         case (.task(let before)?, .task(let after)?) where before.checklistChangeSummary(to: after) != nil:
             before.checklistChangeSummary(to: after)
+        case (.task(let before)?, .task(let after)?) where before.relinkedOnly(to: after):
+            TrackerRecord.task(after).readableName.map { name in
+                (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
+                    ? "Scheduled \(name)" : "Unscheduled \(name)"
+            }
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -131,6 +151,13 @@ extension Event {
 }
 
 private extension Task {
+    /// Whether `other` is this Task with other Event links (scheduled or unscheduled) and nothing else changed.
+    func relinkedOnly(to other: Task) -> Bool {
+        var relinked = self
+        relinked.eventLinks = other.eventLinks
+        return eventLinks != other.eventLinks && relinked == other
+    }
+
     /// Whether `other` is this Task in another Status and nothing else changed.
     func movedOnly(to other: Task) -> Bool {
         var moved = self

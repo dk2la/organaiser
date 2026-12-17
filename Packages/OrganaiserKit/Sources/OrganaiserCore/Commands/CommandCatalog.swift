@@ -47,6 +47,8 @@ public enum CommandCatalog {
         ListTrash.self,
         RestoreFromTrash.self,
         DeleteFromTrash.self,
-        EmptyTrash.self
+        EmptyTrash.self,
+        ScheduleTask.self,
+        ListTaskEvents.self
     ]
 }

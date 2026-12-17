@@ -2,7 +2,7 @@ import OrganaiserCore
 import SwiftUI
 
 /// Edits one Task: title, description, Project, priority, Status, Deadline and Planned date, saved with
-/// Save; and its Checklist items, whose changes are saved at once.
+/// Save; its Checklist items, whose changes are saved at once; and its scheduled Events (Schedule).
 /// Moving it to another Project gives it a new Task key; the old one stays valid as an alias.
 struct TaskDetailView: View {
     @State private var model: TaskDetailModel
@@ -53,6 +53,7 @@ struct TaskDetailView: View {
                     }
                 }
                 ChecklistSection(model: model)
+                TaskEventsSection(model: model, commands: model.commands)
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
@@ -84,7 +85,7 @@ struct TaskDetailView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 520)
+        .frame(minWidth: 420, minHeight: 580)
         #endif
         .task { await model.load() }
     }
