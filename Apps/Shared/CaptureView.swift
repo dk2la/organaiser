@@ -36,6 +36,13 @@ struct CaptureView: View {
                 Text("Type or paste what you would say. Each thing in it becomes a Proposal.")
             }
 
+            if let message = model.noticeMessage {
+                Section {
+                    Label(message, systemImage: "tray.and.arrow.down")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             if let message = model.errorMessage {
                 Section {
                     Label(message, systemImage: "exclamationmark.triangle")
@@ -43,19 +50,23 @@ struct CaptureView: View {
                     if model.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
                         Link("Open Privacy Settings", destination: url)
                     }
-                    if model.canRetry {
-                        Button("Retry") { _Concurrency.Task { await model.retry() } }
-                    }
                 }
             }
 
             if let capture = model.capture {
                 CaptureSection(capture: capture, model: model)
             }
+
+            if !model.captures.isEmpty {
+                CaptureListSection(model: model)
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(Area.capture.title)
-        .task { await model.load() }
+        .task {
+            await model.load()
+            await model.observeChanges()
+        }
     }
 }
 
@@ -142,9 +153,27 @@ private struct CaptureSection: View {
 
     var body: some View {
         Section {
-            Text(capture.transcript)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            CaptureStatusLabel(status: capture.status)
+            if capture.transcript.isEmpty {
+                Text("The recording waits on this device and is transcribed when the network returns.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(capture.transcript)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            if let reason = capture.status.failureReason {
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            }
+            if model.canRetry {
+                HStack {
+                    Button(capture.status == .queued ? "Transcribe Now" : "Retry") {
+                        _Concurrency.Task { await model.retry() }
+                    }
+                    if model.isMakingProposals { ProgressView().controlSize(.small) }
+                }
+            }
             if capture.status == .processed, capture.proposals.isEmpty {
                 Text("Nothing to propose in this Capture.")
                     .foregroundStyle(.secondary)
@@ -159,7 +188,105 @@ private struct CaptureSection: View {
             }
         } header: {
             Text("Capture of \(capture.createdAt.formatted(date: .abbreviated, time: .shortened))")
+        } footer: {
+            if !capture.createdItems.isEmpty {
+                Text("Created from this Capture: \(capture.createdItems.map(\.label).joined(separator: ", "))")
+            }
         }
+    }
+}
+
+/// Every Capture on this device, newest first: its status and transcript. Choosing one shows it above.
+private struct CaptureListSection: View {
+    let model: CaptureModel
+
+    var body: some View {
+        Section("All Captures") {
+            ForEach(model.captures) { capture in
+                Button {
+                    model.select(capture)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            CaptureStatusLabel(status: capture.status)
+                            Spacer()
+                            Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(capture.transcript.isEmpty ? "Waiting to be transcribed" : capture.transcript)
+                            .lineLimit(2)
+                            .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
+                        if !capture.createdItems.isEmpty {
+                            Text(capture.createdItems.map(\.label).joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(model.capture?.id == capture.id ? Color.accentColor.opacity(0.12) : nil)
+            }
+        }
+    }
+}
+
+/// A Capture's status as a short label: Queued, Transcribed, Processed or Failed.
+struct CaptureStatusLabel: View {
+    let status: CaptureStatus
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(color)
+    }
+
+    private var title: String {
+        switch status {
+        case .queued: "Queued"
+        case .transcriptionFailed: "Transcription failed"
+        case .transcribed: "Transcribed"
+        case .processed: "Processed"
+        case .failed: "Proposals failed"
+        }
+    }
+
+    private var symbol: String {
+        switch status {
+        case .queued: "tray.and.arrow.down"
+        case .transcriptionFailed, .failed: "exclamationmark.triangle"
+        case .transcribed: "text.quote"
+        case .processed: "checkmark.circle"
+        }
+    }
+
+    private var color: Color {
+        switch status {
+        case .queued, .transcribed: .secondary
+        case .transcriptionFailed, .failed: .red
+        case .processed: .green
+        }
+    }
+}
+
+/// On an item's detail: the Capture it was created from, so the user sees where it came from.
+struct CaptureSourceSection: View {
+    let source: Capture
+
+    var body: some View {
+        Section("From Capture") {
+            Text(source.transcript)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            LabeledContent("Captured", value: source.createdAt.formatted(date: .abbreviated, time: .shortened))
+        }
+    }
+
+    /// The Capture the item was created from on this device, if any.
+    static func source(of itemID: UUID, commands: CommandLayer) async -> Capture? {
+        try? await AppDependencies.makeCaptureService(commands: commands).capture(thatCreated: itemID)
     }
 }
 

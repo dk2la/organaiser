@@ -14,6 +14,7 @@ struct OrganaiserIOSApp: App {
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
+        AppDependencies.startCaptureQueue(commands: commands)
     }
 
     var body: some Scene {
@@ -21,7 +22,10 @@ struct OrganaiserIOSApp: App {
             IOSShell(commands: commands, notificationSettings: notificationSettings)
                 .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
-                    if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
+                    if scenePhase == .active {
+                        _Concurrency.Task { await AppDependencies.syncNow() }
+                        _Concurrency.Task { await AppDependencies.processCaptureQueue(commands: commands) }
+                    }
                 }
         }
     }

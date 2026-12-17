@@ -10,7 +10,8 @@ struct CaptureHistoryModelTests {
     @Test func recordingWithoutANetworkQueuesTheWholeRecording() async throws {
         let testbed = CaptureTestbed(llm: FakeCaptureLLM(replies: []))
         let recorder = FakeAudioRecorder()
-        let model = CaptureModel(service: testbed.service, recorder: recorder, transcriber: FakeSpeechTranscriber.offline)
+        let model = CaptureModel(
+            service: testbed.service, recorder: recorder, transcriber: FakeSpeechTranscriber.offline)
 
         await model.startRecording()
         await recorder.send(chunk)
