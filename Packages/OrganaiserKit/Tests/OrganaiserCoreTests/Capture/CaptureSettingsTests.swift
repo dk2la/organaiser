@@ -15,7 +15,10 @@ struct CaptureSettingsTests {
     }
 
     @Test func aShortKeyIsMaskedCompletely() throws {
-        let settings = CaptureSettingsModel(secrets: InMemorySecretStore(), preferences: InMemoryCapturePreferencesStore())
+        let settings = CaptureSettingsModel(
+            secrets: InMemorySecretStore(),
+            preferences: InMemoryCapturePreferencesStore()
+        )
 
         try settings.saveKey("abc12", for: .elevenLabs)
 

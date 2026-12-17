@@ -3,7 +3,9 @@ import Testing
 
 @MainActor
 struct CaptureModelChoiceTests {
-    private func makeSettings(_ store: InMemoryCapturePreferencesStore = InMemoryCapturePreferencesStore()) -> CaptureSettingsModel {
+    private func makeSettings(
+        _ store: InMemoryCapturePreferencesStore = InMemoryCapturePreferencesStore()
+    ) -> CaptureSettingsModel {
         CaptureSettingsModel(secrets: InMemorySecretStore(), preferences: store)
     }
 
