@@ -13,6 +13,12 @@ extension TrackerState {
         if let note = notes.values.first(where: { $0.projectID.map { projects[$0] == nil } ?? false }) {
             return "the Project still has Notes, such as “\(note.title)”."
         }
+        let mismatched = tasks.values.filter { task in
+            task.key.prefix != (task.projectID.flatMap { projects[$0]?.key } ?? TaskKey.noProjectPrefix)
+        }
+        if let task = mismatched.min(by: { $0.key.description < $1.key.description }) {
+            return "Task \(task.key) no longer matches its Project key."
+        }
         return nil
     }
 }

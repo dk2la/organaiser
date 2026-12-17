@@ -9,6 +9,8 @@ struct TrackerBoardView: View {
     @State private var isEditingStatuses = false
     /// The Task whose detail view is open.
     @State private var openTask: TaskSelection?
+    @State private var isGoingToKey = false
+    @State private var keyToFind = ""
     private let commands: CommandLayer
 
     init(commands: CommandLayer) {
@@ -54,6 +56,16 @@ struct TrackerBoardView: View {
                 .pickerStyle(.menu)
             }
             ToolbarItem {
+                Button {
+                    keyToFind = ""
+                    isGoingToKey = true
+                } label: {
+                    Label("Go to Key", systemImage: "number")
+                }
+                .keyboardShortcut("k", modifiers: .command)
+                .help("Open a Task by its Task key or an earlier key")
+            }
+            ToolbarItem {
                 NavigationLink {
                     ProjectListView(commands: model.commands)
                 } label: {
@@ -68,6 +80,22 @@ struct TrackerBoardView: View {
             _Concurrency.Task { await model.refresh() }
         } content: {
             StatusEditorView(commands: commands)
+        }
+        .alert("Go to Key", isPresented: $isGoingToKey) {
+            TextField("Task key, e.g. ORG-12", text: $keyToFind)
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                #endif
+                .autocorrectionDisabled()
+            Button("Open") {
+                let key = keyToFind
+                _Concurrency.Task {
+                    if let id = await model.findTask(key: key) { openTask = TaskSelection(id: id) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A Task's current key or any key it had before it moved.")
         }
         .sheet(item: $openTask) { selection in
             TaskDetailView(commands: commands, taskID: selection.id)

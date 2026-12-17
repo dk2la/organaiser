@@ -13,10 +13,13 @@ final class TaskDetailModel {
 
     private(set) var details: TaskDetails?
     private(set) var statuses: [Status] = []
+    private(set) var projects: [Project] = []
     var title = ""
     var descriptionText = ""
     var priority: Priority?
     var statusID: Status.ID?
+    /// The Project the Task is in; nil = untriaged. Changing it re-keys the Task (old keys stay aliases).
+    var projectID: Project.ID?
     var hasDeadline = false
     var deadlineDate = Date()
     var hasPlannedDate = false
@@ -33,11 +36,13 @@ final class TaskDetailModel {
         do {
             let details = try await commands.execute(GetTask(task: taskID.uuidString), as: .user)
             statuses = try await commands.execute(ListBoard(), as: .user).columns.map(\.status)
+            projects = try await commands.execute(ListProjects(), as: .user)
             self.details = details
             title = details.task.title
             descriptionText = details.task.description ?? ""
             priority = details.task.priority
             statusID = details.task.statusID
+            projectID = details.task.projectID
             hasDeadline = details.task.deadline != nil
             deadlineDate = details.task.deadline?.start(in: .current) ?? Date()
             hasPlannedDate = details.task.plannedDate != nil
@@ -76,6 +81,10 @@ final class TaskDetailModel {
             if let statusID, statusID != task.statusID {
                 _ = try await commands.execute(MoveTask(task: reference, statusID: statusID), as: .user)
             }
+            if projectID != task.projectID {
+                let projectKey = projectID.flatMap { id in projects.first { $0.id == id }?.key }
+                _ = try await commands.execute(MoveTaskToProject(task: reference, projectKey: projectKey), as: .user)
+            }
             errorMessage = nil
             return true
         } catch {
@@ -83,6 +92,12 @@ final class TaskDetailModel {
             await reloadKeepingEdits()
             return false
         }
+    }
+
+    /// The Task's earlier keys, e.g. "ORG-3, T-1"; nil when it never had another key.
+    var aliasesText: String? {
+        guard let aliases = details?.task.aliases, !aliases.isEmpty else { return nil }
+        return aliases.map(\.description).joined(separator: ", ")
     }
 
     /// After a partial save, picks up what was stored so a retry only sends what is still different.
