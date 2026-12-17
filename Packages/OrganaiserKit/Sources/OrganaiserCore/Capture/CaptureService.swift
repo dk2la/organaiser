@@ -20,7 +20,7 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
         case .proposalsFailed(let reason): "Could not make Proposals: \(reason)"
         case .captureNotFound: "The Capture was not found."
         case .proposalNotFound: "The Proposal was not found."
-        case .alreadyDecided(let state): "The Proposal was already \(state.rawValue)."
+        case .alreadyDecided(let state): "The Proposal was already \(state.readableName)."
         case .command(let error): error.localizedDescription
         case .storageFailed(let reason): "Could not save the Capture: \(reason)"
         }
@@ -64,7 +64,7 @@ public actor CaptureService {
     }
 
     /// Makes the Proposals of a Capture again, e.g. after the LLM call failed.
-    /// Pending Proposals are replaced; decided ones are kept.
+    /// Pending Proposals are replaced; decided ones and ones the user edited are kept.
     public func retry(_ captureID: Capture.ID) async throws(CaptureError) -> Capture {
         try await makeProposals(for: capture(captureID))
     }
@@ -82,8 +82,22 @@ public actor CaptureService {
             throw .command(error)
         }
         return try await update(proposalID, in: captureID) { proposal in
-            proposal.state = .confirmed
+            proposal.state = proposal.isEdited ? .editedAndConfirmed : .confirmed
             proposal.createdItem = item
+        }
+    }
+
+    /// Replaces what a pending Proposal will run, e.g. after the user fixed a misheard title or
+    /// changed its type. The LLM's original is kept, so confirming marks it edited-and-confirmed.
+    /// The command layer checks the edited command when the Proposal is confirmed.
+    public func edit(
+        _ proposalID: Proposal.ID, in captureID: Capture.ID, to command: ProposedCommand
+    ) async throws(CaptureError) -> Capture {
+        _ = try await pendingProposal(proposalID, in: captureID)
+        guard !applying.contains(proposalID) else { throw .alreadyDecided(.confirmed) }
+        return try await update(proposalID, in: captureID) { proposal in
+            if proposal.proposedCommand == nil { proposal.proposedCommand = proposal.command }
+            proposal.command = command
         }
     }
 
@@ -151,7 +165,7 @@ public actor CaptureService {
                 calls, projects: projects, taskKeys: await currentTaskKeys(for: calls),
                 allowsNewProject: allowsNewProject, timeZone: clock.timeZone)
             capture = try await self.capture(original.id)
-            capture.proposals.removeAll { $0.state == .pending }
+            capture.proposals.removeAll { $0.state == .pending && !$0.isEdited }
             capture.proposals += reading.proposals
             capture.rejectedCalls = reading.rejectedCalls
             capture.status = .processed
