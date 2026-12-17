@@ -4,6 +4,8 @@ import SwiftUI
 
 @main
 struct OrganaiserMacApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: MacAppDelegate
+    @Environment(\.scenePhase) private var scenePhase
     private let commands: CommandLayer
     @State private var captureSettings = CaptureSettingsModel.live()
     @State private var agentAccess: AgentAccessModel
@@ -21,6 +23,9 @@ struct OrganaiserMacApp: App {
     var body: some Scene {
         WindowGroup {
             MacShell(commands: commands)
+                .onChange(of: scenePhase) {
+                    if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
+                }
         }
         Settings {
             TabView {
@@ -31,6 +36,13 @@ struct OrganaiserMacApp: App {
             }
             .frame(minWidth: 520, minHeight: 440)
         }
+    }
+}
+
+/// Registers for the pushes CloudKit sends when another device changed Tracker data.
+final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppDependencies.syncsWithICloud { NSApplication.shared.registerForRemoteNotifications() }
     }
 }
 

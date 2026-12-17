@@ -24,6 +24,14 @@ final class TrackerBoardModel {
         }
     }
 
+    /// Re-queries whenever the Tracker data changes, including changes synced from another device.
+    /// Runs until the calling task is cancelled (the view disappears).
+    func followUpdates() async {
+        for await _ in await commands.updates() {
+            await refresh()
+        }
+    }
+
     func createTask() async {
         do {
             _ = try await commands.execute(CreateTask(title: newTaskTitle), as: .user)

@@ -8,6 +8,10 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case notFound(String)
     /// The store could not load or save; the command had no effect.
     case storageFailed(String)
+    /// The user has not granted access to their calendars; carries the current state.
+    case calendarAccess(CalendarAuthorization)
+    /// The calendar (EventKit) reported an error.
+    case calendarFailed(String)
     /// An Activity log entry cannot be undone, e.g. because a record changed since; the message says why.
     case cannotUndo(String)
 
@@ -16,6 +20,13 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .validation(_, let message): message
         case .notFound(let what): "\(what) was not found."
         case .storageFailed(let reason): "Could not save the change: \(reason)"
+        case .calendarAccess(.notDetermined):
+            "Organaiser has not been given access to your calendars yet. Allow access to see your Events."
+        case .calendarAccess(.restricted):
+            "Access to calendars is restricted on this device (for example by Screen Time)."
+        case .calendarAccess:
+            "Organaiser has no access to your calendars. Allow it in System Settings > Privacy & Security > Calendars."
+        case .calendarFailed(let reason): "The calendar reported an error: \(reason)"
         case .cannotUndo(let message): message
         }
     }

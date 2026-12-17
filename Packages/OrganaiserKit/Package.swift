@@ -13,6 +13,7 @@ let package = Package(
     ],
     products: [
         .library(name: "OrganaiserCore", targets: ["OrganaiserCore"]),
+        .library(name: "OrganaiserCloudKit", targets: ["OrganaiserCloudKit"]),
         .library(name: "OrganaiserMCP", targets: ["OrganaiserMCP"])
     ],
     dependencies: [
@@ -21,6 +22,11 @@ let package = Package(
     ],
     targets: [
         .target(name: "OrganaiserCore"),
+        .testTarget(name: "OrganaiserCoreTests", dependencies: ["OrganaiserCore"]),
+        // The production storage adapter (ADR 0001): the only code that imports CloudKit.
+        .target(name: "OrganaiserCloudKit", dependencies: ["OrganaiserCore"]),
+        .testTarget(name: "OrganaiserCloudKitTests", dependencies: ["OrganaiserCloudKit"]),
+        // The MCP server for Agents (ADR 0001): linked only into the Mac app.
         .target(
             name: "OrganaiserMCP",
             dependencies: [
@@ -31,7 +37,6 @@ let package = Package(
                 .product(name: "NIOHTTP1", package: "swift-nio")
             ]
         ),
-        .testTarget(name: "OrganaiserCoreTests", dependencies: ["OrganaiserCore"]),
         .testTarget(
             name: "OrganaiserMCPTests",
             dependencies: [
