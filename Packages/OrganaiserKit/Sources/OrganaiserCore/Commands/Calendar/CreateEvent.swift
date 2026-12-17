@@ -74,8 +74,8 @@ public struct CreateEvent: Command {
 }
 
 extension EventDetails {
-    /// The details with title and notes trimmed (empty notes become nil); throws when the title is
-    /// empty or the Event ends before it starts.
+    /// The details with title and notes trimmed (empty notes become nil) and weekdays in order; throws
+    /// when the title is empty, the Event ends before it starts or its recurrence is invalid.
     func validated() throws(CommandError) -> EventDetails {
         var result = self
         result.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -87,6 +87,31 @@ extension EventDetails {
         }
         let trimmedNotes = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         result.notes = trimmedNotes?.isEmpty == false ? trimmedNotes : nil
+        result.recurrence = try recurrence?.validated(startingAt: start)
+        return result
+    }
+}
+
+extension Recurrence {
+    /// The recurrence with its weekdays in order (Monday first) and without repeats; throws when it
+    /// cannot produce occurrences of an Event starting at `start`.
+    func validated(startingAt start: Date) throws(CommandError) -> Recurrence {
+        guard interval >= 1 else {
+            throw .validation(field: "recurrence", message: "An Event repeats at least every 1 day, week, month or year.")
+        }
+        var result = self
+        if let weekdays {
+            guard frequency == .weekly else {
+                throw .validation(field: "recurrence", message: "Only a weekly Event repeats on chosen weekdays.")
+            }
+            guard !weekdays.isEmpty else {
+                throw .validation(field: "recurrence", message: "Choose at least one weekday for a weekly Event.")
+            }
+            result.weekdays = Weekday.allCases.filter(weekdays.contains)
+        }
+        if let end, end < start {
+            throw .validation(field: "recurrence", message: "A recurring Event must end repeating after it starts.")
+        }
         return result
     }
 }
