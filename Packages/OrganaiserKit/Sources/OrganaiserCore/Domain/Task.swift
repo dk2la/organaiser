@@ -23,6 +23,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var priority: Priority?
     /// The day by which the Task must be done; nil = no Deadline.
     public var deadline: Day?
+    /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
+    public var checklist: [ChecklistItem]?
 
     public init(
         id: UUID,
@@ -34,7 +36,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         projectID: Project.ID? = nil,
         description: String? = nil,
         priority: Priority? = nil,
-        deadline: Day? = nil
+        deadline: Day? = nil,
+        checklist: [ChecklistItem]? = nil
     ) {
         self.id = id
         self.key = key
@@ -46,5 +49,6 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.description = description
         self.priority = priority
         self.deadline = deadline
+        self.checklist = checklist
     }
 }
