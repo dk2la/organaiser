@@ -66,7 +66,8 @@ struct TaskKeyAliasTests {
         let commands = try await setUp()
         let loose = try await commands.execute(CreateTask(title: "Loose"), as: .user)
 
-        let triaged = try await commands.execute(MoveTaskToProject(task: loose.key.description, projectKey: "work"), as: .user)
+        let move = MoveTaskToProject(task: loose.key.description, projectKey: "work")
+        let triaged = try await commands.execute(move, as: .user)
 
         #expect(triaged.key.description == "WORK-1")
         #expect(triaged.aliases?.map(\.description) == ["T-1"])

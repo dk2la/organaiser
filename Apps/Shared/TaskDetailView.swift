@@ -1,8 +1,8 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Edits one Task: title, description, priority, Status and Deadline.
-/// Moving a Task to another Project comes with Task key aliases (#12).
+/// Edits one Task: title, description, Project, priority, Status and Deadline.
+/// Moving it to another Project gives it a new Task key; the old one stays valid as an alias.
 struct TaskDetailView: View {
     @State private var model: TaskDetailModel
     @Environment(\.dismiss) private var dismiss
@@ -18,6 +18,17 @@ struct TaskDetailView: View {
                     TextField("Title", text: $model.title)
                     TextField("Description", text: $model.descriptionText, axis: .vertical)
                         .lineLimit(3...10)
+                }
+                Section {
+                    Picker("Project", selection: $model.projectID) {
+                        Text("None").tag(Project.ID?.none)
+                        ForEach(model.projects) { project in
+                            Text("\(project.name) (\(project.key))").tag(Optional(project.id))
+                        }
+                    }
+                    if let aliases = model.aliasesText {
+                        LabeledContent("Earlier keys", value: aliases)
+                    }
                 }
                 Section {
                     Picker("Status", selection: $model.statusID) {

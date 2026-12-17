@@ -1,7 +1,8 @@
 import OrganaiserCore
 import SwiftUI
 
-/// One Project: its name (editable), a field to create a Task in it, and its Tasks with their Status.
+/// One Project: its name and Project key (both editable), a field to create a Task in it,
+/// and its Tasks with their Status. Changing the key re-keys the Tasks; their old keys stay aliases.
 struct ProjectView: View {
     @State private var model: ProjectModel
 
@@ -17,7 +18,12 @@ struct ProjectView: View {
                     .foregroundStyle(.red)
             }
             Section("Project") {
-                LabeledContent("Project key", value: model.projectKey)
+                HStack {
+                    TextField("Project key", text: $model.newKey)
+                        .onSubmit { _Concurrency.Task { await model.changeKey() } }
+                    Button("Change Key") { _Concurrency.Task { await model.changeKey() } }
+                        .disabled(model.newKey.uppercased() == model.projectKey)
+                }
                 HStack {
                     TextField("Name", text: $model.newName)
                         .onSubmit { _Concurrency.Task { await model.rename() } }

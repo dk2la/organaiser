@@ -10,7 +10,7 @@ public struct MoveTaskToProject: Command {
         """
     public static let argumentDescriptions = [
         "task": "The Task: its Task key (or any earlier key), e.g. ORG-3, or its id.",
-        "projectKey": "The Project key of the Project to move the Task to (any case); omit to take it out of its Project."
+        "projectKey": "The Project key to move the Task to (any case); omit to take it out of its Project."
     ]
 
     /// The Task: its Task key, an alias or its id.
