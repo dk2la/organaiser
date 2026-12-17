@@ -15,7 +15,7 @@ struct AreaView: View {
         case .activityLog:
             ActivityLogView(commands: commands)
         case .notes:
-            AreaPlaceholder(area: area)
+            NoteListView(commands: commands)
         }
     }
 }

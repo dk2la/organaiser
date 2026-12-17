@@ -6,7 +6,8 @@ struct NoteSearchTests {
     private func makeNotes() async throws -> CommandLayer {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
-        _ = try await commands.execute(CreateNote(title: "Release plan", body: "Ship on Friday", projectKey: "ORG"), as: .user)
+        _ = try await commands.execute(
+            CreateNote(title: "Release plan", body: "Ship on Friday", projectKey: "ORG"), as: .user)
         _ = try await commands.execute(CreateNote(title: "Groceries", body: "Milk, *bread*, Crème fraîche"), as: .user)
         _ = try await commands.execute(CreateNote(title: "Идеи", body: "Купить молоко"), as: .user)
         return commands
