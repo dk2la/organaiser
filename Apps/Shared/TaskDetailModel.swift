@@ -67,6 +67,17 @@ final class TaskDetailModel {
     }
 
     /// Loads the calendars and the Task's scheduled Events.
+    /// Removes the Task's link to an Event, e.g. a dead link to an Event deleted in the calendar.
+    func removeLink(_ link: EventLink) async {
+        do {
+            _ = try await commands.execute(RemoveEventLink(task: taskID.uuidString, eventID: link.eventID), as: .user)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        await loadEvents()
+    }
+
     func loadEvents() async {
         do {
             calendars = try await commands.execute(ListCalendars(), as: .user)

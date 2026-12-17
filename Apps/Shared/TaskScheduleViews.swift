@@ -26,10 +26,18 @@ struct TaskEventsSection: View {
                     .buttonStyle(.borderless)
                     .help("Open the Event")
                 } else {
-                    LinkedEventRow(
-                        title: linked.link.title, start: linked.link.start, end: linked.link.end, isAllDay: false,
-                        isDeleted: true
-                    )
+                    HStack {
+                        LinkedEventRow(
+                            title: linked.link.title, start: linked.link.start, end: linked.link.end, isAllDay: false,
+                            isDeleted: true
+                        )
+                        Button("Remove Link", systemImage: "xmark.circle") {
+                            _Concurrency.Task { await model.removeLink(linked.link) }
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Remove the link to the deleted Event")
+                    }
                 }
             }
             if let message = model.calendarMessage {

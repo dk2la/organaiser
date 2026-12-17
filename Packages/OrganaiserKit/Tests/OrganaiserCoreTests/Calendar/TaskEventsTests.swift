@@ -36,6 +36,28 @@ struct TaskEventsTests {
         #expect(linked.first?.link.title == "Write the report")
     }
 
+    @Test func aDeadLinkCanBeRemovedFromTheTask() async throws {
+        let (commands, scheduled) = try await scheduledTask()
+        try await commands.execute(DeleteEvent(event: scheduled.event.ref), as: .user)
+
+        let task = try await commands.execute(
+            RemoveEventLink(task: "T-1", eventID: scheduled.event.ref.eventID), as: .user)
+
+        #expect(task.eventLinks == nil)
+        #expect(try await commands.execute(ListTaskEvents(task: "T-1"), as: .user).isEmpty)
+        let entry = try await commands.execute(ListActivityLog(), as: .user).first
+        #expect(entry?.commandName == "remove_event_link")
+    }
+
+    @Test func removingALinkTheTaskDoesNotHaveIsAnError() async throws {
+        let (commands, _) = try await scheduledTask()
+
+        let error = await #expect(throws: CommandError.self) {
+            try await commands.execute(RemoveEventLink(task: "T-1", eventID: "no-such-event"), as: .user)
+        }
+        #expect(error == .notFound("The Event link"))
+    }
+
     @Test func anUnscheduledTaskHasNoEvents() async throws {
         let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home]))
         _ = try await commands.execute(CreateTask(title: "Write the report"), as: .user)
