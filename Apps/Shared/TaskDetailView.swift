@@ -30,6 +30,11 @@ struct TaskDetailView: View {
                     if let aliases = model.aliasesText {
                         LabeledContent("Earlier keys", value: aliases)
                     }
+                    if let note = model.details?.note {
+                        LabeledContent("From Note") {
+                            Label(note.title, systemImage: "note.text")
+                        }
+                    }
                 }
                 Section {
                     Picker("Status", selection: $model.statusID) {

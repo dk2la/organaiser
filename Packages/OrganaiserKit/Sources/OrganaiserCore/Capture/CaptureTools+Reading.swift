@@ -68,7 +68,7 @@ extension CaptureTools {
         allowsNewProject: Bool,
         timeZone: TimeZone,
         offered: (names: Set<String>, reason: String)?,
-        newID: () -> UUID
+        newID: () -> UUID = UUID.init
     ) -> Reading {
         var reading = Reading(proposals: [], rejectedCalls: [])
         for call in calls {

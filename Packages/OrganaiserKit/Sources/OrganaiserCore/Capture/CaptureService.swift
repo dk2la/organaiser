@@ -228,7 +228,9 @@ public actor CaptureService {
     }
 
     /// Replaces the pending Proposals with the new ones; decided Proposals stay.
-    private func record(_ reading: CaptureTools.Reading, on captureID: Capture.ID) async throws(CaptureError) -> Capture {
+    private func record(
+        _ reading: CaptureTools.Reading, on captureID: Capture.ID
+    ) async throws(CaptureError) -> Capture {
         var capture = try await self.capture(captureID)
         capture.proposals.removeAll { $0.state == .pending }
         capture.proposals += reading.proposals

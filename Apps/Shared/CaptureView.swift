@@ -172,7 +172,7 @@ private struct CaptureSection: View {
 }
 
 /// One Proposal: its type and fields, and Confirm / Discard while it is pending.
-private struct ProposalCard: View {
+struct ProposalCard: View {
     let proposal: Proposal
     let isBusy: Bool
     let confirm: () -> Void
@@ -250,7 +250,7 @@ private struct ProposalCard: View {
 }
 
 /// The tool calls Capture refused, so nothing is silently lost.
-private struct RejectedCallsView: View {
+struct RejectedCallsView: View {
     let calls: [RejectedToolCall]
 
     var body: some View {
