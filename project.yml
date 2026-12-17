@@ -33,6 +33,9 @@ targets:
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
+      # The MCP server for Agents (ADR 0001) is Mac-only: keep it out of the iOS target.
+      - package: OrganaiserKit
+        product: OrganaiserMCP
     settings:
       base:
         PRODUCT_NAME: Organaiser
@@ -69,6 +72,7 @@ schemes:
     test:
       targets:
         - package: OrganaiserKit/OrganaiserCoreTests
+        - package: OrganaiserKit/OrganaiserMCPTests
   OrganaiserIOS:
     build:
       targets:
