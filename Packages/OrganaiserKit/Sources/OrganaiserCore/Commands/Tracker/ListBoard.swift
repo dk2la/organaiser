@@ -5,7 +5,14 @@ import Foundation
 /// Optionally only the Tasks of one Project, or only untriaged Tasks (without a Project).
 public struct ListBoard: Query {
     public static let name = "list_board"
-    public static let summary = "List the board: every Status in order with its Tasks, oldest first."
+    public static let summary = """
+        List the board: every Status in order with its Tasks, oldest first. Done shows only recently completed \
+        Tasks. Optionally filter by one Project or by untriaged Tasks, not both.
+        """
+    public static let argumentDescriptions = [
+        "projectKey": "Show only the Tasks of the Project with this Project key (any case), e.g. ORG.",
+        "untriaged": "true shows only untriaged Tasks (those without a Project)."
+    ]
 
     /// Show only the Tasks of the Project with this Project key (any case).
     public var projectKey: String?

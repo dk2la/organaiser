@@ -1,6 +1,11 @@
 /// Gives a Project a new name. Its Project key and its Tasks' keys stay the same.
 public struct RenameProject: Command {
     public static let name = "rename_project"
+    public static let summary = "Rename a Project. Its Project key and its Tasks' keys stay the same."
+    public static let argumentDescriptions = [
+        "projectKey": "The Project key of the Project to rename (any case), e.g. ORG.",
+        "name": "The Project's new name."
+    ]
 
     /// The Project key of the Project to rename (any case).
     public var projectKey: String

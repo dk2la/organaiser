@@ -3,17 +3,21 @@ import OrganaiserCore
 import Testing
 
 struct ArgumentSchemaTests {
-    @Test func aRequiredStringArgumentIsDescribed() throws {
+    @Test func requiredAndOptionalStringArgumentsAreDescribed() throws {
         let schema = try ArgumentSchema.arguments(of: CreateTask.self)
 
         #expect(schema == .object([
             ArgumentProperty(name: "title", schema: .string(), isRequired: true,
-                             description: "The Task's title.")
+                             description: "The Task's title."),
+            ArgumentProperty(
+                name: "projectKey", schema: .string(), isRequired: false,
+                description: "The Project key of the Project to put the Task in (any case); omit to leave it untriaged."
+            )
         ]))
     }
 
     @Test func aCommandWithoutArgumentsIsAnEmptyObject() throws {
-        #expect(try ArgumentSchema.arguments(of: ListBoard.self) == .object([]))
+        #expect(try ArgumentSchema.arguments(of: ListProjects.self) == .object([]))
     }
 
     @Test func anOptionalEnumArgumentListsItsValues() throws {

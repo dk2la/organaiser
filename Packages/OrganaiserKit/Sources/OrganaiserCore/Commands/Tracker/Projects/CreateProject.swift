@@ -3,6 +3,14 @@ import Foundation
 /// Creates a Project with a name and a unique Project key.
 public struct CreateProject: Command {
     public static let name = "create_project"
+    public static let summary = """
+        Create a Project. Its Project key (2 to 10 letters A–Z, stored uppercase, unique among Projects) \
+        becomes the prefix of its Tasks' keys, e.g. ORG-1, and cannot be changed later.
+        """
+    public static let argumentDescriptions = [
+        "name": "The Project's name.",
+        "key": "The Project key: 2 to 10 letters A–Z, e.g. ORG. Must not be used by another Project."
+    ]
 
     public var name: String
     /// The Project key: 2 to 10 letters A–Z, stored uppercase (`org` becomes `ORG`).
