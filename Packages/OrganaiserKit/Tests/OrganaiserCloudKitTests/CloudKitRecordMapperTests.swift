@@ -1,0 +1,77 @@
+import CloudKit
+import Foundation
+@testable import OrganaiserCloudKit
+import OrganaiserCore
+import Testing
+
+/// The mapping between Tracker records and CloudKit records. Pure: no container, no iCloud.
+struct CloudKitRecordMapperTests {
+    static let created = Date(timeIntervalSinceReferenceDate: 800_000_000.123_456)
+
+    static let task = Task(
+        id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
+        statusID: Status.defaults[0].id, createdAt: created)
+
+    /// One fully filled record of every kind. A new kind of record must be added here.
+    static let samples: [TrackerRecord] = [
+        .status(Status(id: UUID(), name: "Review", position: 3, role: .done)),
+        .status(Status(id: UUID(), name: "No role", position: 1)),
+        .task(task),
+        .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
+        .activityEntry(ActivityEntry(
+            id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
+            arguments: #"{"title":"Buy milk"}"#,
+            changes: [RecordChange(before: nil, after: .task(task))]))
+    ]
+
+    @Test func everyKindOfRecordSurvivesTheRoundTrip() throws {
+        for record in Self.samples {
+            let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: record)
+
+            #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == record)
+        }
+    }
+
+    @Test func aTaskIsAReadableCloudKitRecordInTheTrackerZone() throws {
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .task(Self.task))
+
+        #expect(ckRecord.recordType == "Task")
+        #expect(ckRecord.recordID.zoneID.zoneName == "Tracker")
+        #expect(ckRecord["title"] as? String == "Buy milk")
+        #expect(ckRecord["statusID"] as? String == Status.defaults[0].id.uuidString)
+        #expect(ckRecord["createdAt"] as? Date == Self.created)
+    }
+
+    @Test func recordIDsMapBothWays() {
+        for record in Self.samples {
+            let ckID = CloudKitRecordMapper.recordID(for: record.id)
+
+            #expect(CloudKitRecordMapper.trackerRecordID(for: ckID) == record.id)
+        }
+        #expect(CloudKitRecordMapper.trackerRecordID(for: CKRecord.ID(recordName: "garbage")) == nil)
+    }
+
+    @Test func fieldsFromANewerVersionOfTheAppAreKept() throws {
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .task(Self.task))
+        ckRecord["fieldFromTheFuture"] = "keep me"
+        var renamed = Self.task
+        renamed.title = "Buy oat milk"
+
+        try CloudKitRecordMapper.write(.task(renamed), into: ckRecord)
+
+        #expect(ckRecord["title"] as? String == "Buy oat milk")
+        #expect(ckRecord["fieldFromTheFuture"] as? String == "keep me")
+    }
+
+    @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {
+        let status = Status(id: UUID(), name: "Done", position: 4, role: .done)
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .status(status))
+        var plain = status
+        plain.role = nil
+
+        try CloudKitRecordMapper.write(.status(plain), into: ckRecord)
+
+        #expect(ckRecord["role"] == nil)
+        #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .status(plain))
+    }
+}
