@@ -60,8 +60,10 @@ struct OpenRouterCaptureLLMTests {
         let answer = Data(#"""
         {"choices": [{"finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,
           "tool_calls": [
-            {"id": "a", "type": "function", "function": {"name": "create_task", "arguments": "{\"title\":\"Buy milk\"}"}},
-            {"id": "b", "type": "function", "function": {"name": "create_task", "arguments": "{\"title\":\"Call mum\"}"}}
+            {"id": "a", "type": "function",
+             "function": {"name": "create_task", "arguments": "{\"title\":\"Buy milk\"}"}},
+            {"id": "b", "type": "function",
+             "function": {"name": "create_task", "arguments": "{\"title\":\"Call mum\"}"}}
           ]}}]}
         """#.utf8)
 

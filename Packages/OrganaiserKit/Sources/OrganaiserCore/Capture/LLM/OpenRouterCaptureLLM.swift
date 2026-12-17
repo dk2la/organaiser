@@ -62,9 +62,9 @@ public struct OpenRouterCaptureLLM: CaptureLLM {
 
     /// The tool calls of a chat completion answer; none when the model only wrote text.
     public static func toolCalls(from data: Data) throws -> [LLMToolCall] {
-        let answer: Answer
+        let answer: ChatAnswer
         do {
-            answer = try JSONDecoder().decode(Answer.self, from: data)
+            answer = try JSONDecoder().decode(ChatAnswer.self, from: data)
         } catch {
             throw CaptureLLMError.invalidResponse
         }
@@ -91,49 +91,55 @@ public struct OpenRouterCaptureLLM: CaptureLLM {
         case .oneOf(let values): return ["type": "string", "enum": values]
         case .array(let items): return ["type": "array", "items": jsonSchema(items)]
         case .object(let properties):
-            var byName: [String: Any] = [:]
-            for property in properties {
-                var propertySchema = jsonSchema(property.schema)
-                if let description = property.description { propertySchema["description"] = description }
-                byName[property.name] = propertySchema
-            }
-            var result: [String: Any] = ["type": "object", "properties": byName, "additionalProperties": false]
-            let required = properties.filter(\.isRequired).map(\.name)
-            if !required.isEmpty { result["required"] = required }
-            return result
+            return objectSchema(properties)
         }
     }
 
-    private struct Answer: Decodable {
-        let choices: [Choice]
-    }
-
-    private struct Choice: Decodable {
-        let message: Message
-    }
-
-    private struct Message: Decodable {
-        let toolCalls: [ToolCall]?
-
-        enum CodingKeys: String, CodingKey {
-            case toolCalls = "tool_calls"
+    private static func objectSchema(_ properties: [ArgumentProperty]) -> [String: Any] {
+        var byName: [String: Any] = [:]
+        for property in properties {
+            var propertySchema = jsonSchema(property.schema)
+            if let description = property.description { propertySchema["description"] = description }
+            byName[property.name] = propertySchema
         }
+        var result: [String: Any] = ["type": "object", "properties": byName, "additionalProperties": false]
+        let required = properties.filter(\.isRequired).map(\.name)
+        if !required.isEmpty { result["required"] = required }
+        return result
     }
+}
 
-    private struct ToolCall: Decodable {
-        let function: Function
+// MARK: - OpenRouter answer formats
+
+private struct ChatAnswer: Decodable {
+    let choices: [ChatChoice]
+}
+
+private struct ChatChoice: Decodable {
+    let message: ChatMessage
+}
+
+private struct ChatMessage: Decodable {
+    let toolCalls: [ChatToolCall]?
+
+    enum CodingKeys: String, CodingKey {
+        case toolCalls = "tool_calls"
     }
+}
 
-    private struct Function: Decodable {
-        let name: String
-        let arguments: String
-    }
+private struct ChatToolCall: Decodable {
+    let function: ChatFunction
+}
 
-    private struct ErrorAnswer: Decodable {
-        struct Detail: Decodable {
-            let message: String?
-        }
+private struct ChatFunction: Decodable {
+    let name: String
+    let arguments: String
+}
 
-        let error: Detail
-    }
+private struct ErrorAnswer: Decodable {
+    let error: ErrorDetail
+}
+
+private struct ErrorDetail: Decodable {
+    let message: String?
 }

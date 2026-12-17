@@ -44,7 +44,8 @@ struct CaptureModelTests {
 
         await model.submit()
 
-        #expect(model.errorMessage == "Could not make Proposals: There is no OpenRouter API key. Add yours in Settings > Capture.")
+        #expect(model.errorMessage
+            == "Could not make Proposals: There is no OpenRouter API key. Add yours in Settings > Capture.")
         #expect(model.canRetry)
 
         await model.retry()

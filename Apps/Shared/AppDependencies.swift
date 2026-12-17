@@ -33,6 +33,21 @@ enum AppDependencies {
         CommandLayer(store: trackerStore, calendar: calendarStore, clock: SystemWallClock())
     }
 
+    /// The Capture pipeline over this app's command layer: the user's OpenRouter key from the Keychain,
+    /// the chosen model from the device's preferences, and Captures kept in a file on this device.
+    static func makeCaptureService(commands: CommandLayer) -> CaptureService {
+        CaptureService(
+            commands: commands,
+            llm: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
+            store: captureStore,
+            preferences: UserDefaultsCapturePreferencesStore(),
+            clock: SystemWallClock())
+    }
+
+    /// One file of Captures per app, shared by every Capture screen.
+    private static let captureStore: any CaptureStore = FileCaptureStore(
+        file: dataDirectory.appending(path: "Captures.json"))
+
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.
     static func syncNow() async {
         await (trackerStore as? CloudKitTrackerStore)?.syncNow()

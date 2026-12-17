@@ -17,7 +17,8 @@ public enum CaptureTools {
         formatter.timeZone = timeZone
         formatter.dateFormat = "EEEE, d MMMM yyyy, HH:mm"
         let offset = timeZone.secondsFromGMT(for: now)
-        let utc = String(format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+", abs(offset) / 3600, abs(offset) % 3600 / 60)
+        let utc = String(
+            format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+", abs(offset) / 3600, abs(offset) % 3600 / 60)
         let projectList = projects.isEmpty
             ? "The user has no Projects yet: leave projectKey out."
             : "Existing Projects (key: name): "
@@ -29,7 +30,8 @@ public enum CaptureTools {
             Now: \(formatter.string(from: now)), time zone \(timeZone.identifier) (\(utc)).
             \(projectList) Never invent Projects.
             Call create_task once for each separate thing the user has to do. Write each title short, \
-            in the language the user spoke, without filler words. If the transcript contains nothing to do, call no tool.
+            in the language the user spoke, without filler words. \
+            If the transcript contains nothing to do, call no tool.
             """
     }
 
