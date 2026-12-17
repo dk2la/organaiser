@@ -52,3 +52,17 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 - Everything CI needs lives in GitHub repository secrets (sensitive) or variables (non-sensitive); `docs/plan.md` lists them. Workflows fail loudly when one is missing instead of shipping a broken build.
 - Local-only values go into gitignored files (e.g. `*.local.xcconfig`), never into tracked files.
 - Users' own API keys (OpenRouter, STT) are entered in the app and stored in the Keychain, never in the repo or CI.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `dk2la/organaiser`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
