@@ -48,5 +48,6 @@ Requirements: Xcode, and `brew install xcodegen swiftlint actionlint gitleaks`.
 | `./run.sh build` | `build-mac` + `build-ios` |
 | `./run.sh run-mac` | Builds and launches the macOS app |
 | `./run.sh run-ios` | Builds and launches the iOS app in a simulator |
+| `./run.sh version` | Prints `MARKETING_VERSION` from `project.yml` (the Release workflow uses it) |
 
-Several subcommands can run in one call, e.g. `./run.sh prechecks test build`. CI (`.github/workflows/ci.yml`) runs the same subcommands: `lint`, `actionlint` and `secrets` on `ubuntu-latest`; `test`, `build-mac`, `build-ios` and `test-ios` on `macos-latest`.
+Several subcommands can run in one call, e.g. `./run.sh prechecks test build`. CI (`.github/workflows/ci.yml`) runs the same subcommands: `lint`, `actionlint` and `secrets` on `ubuntu-latest`; `test`, `build-mac`, `build-ios` and `test-ios` on `macos-latest`. Releases are built only by `.github/workflows/release.yml` on every push to `master`; see [the plan](docs/plan.md#release-workflow).

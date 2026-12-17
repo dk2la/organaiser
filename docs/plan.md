@@ -63,4 +63,19 @@ Nothing secret is ever committed (the repository is public). CI reads:
 | `APP_STORE_CONNECT_KEY_P8`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` | secret | Notarization and TestFlight upload |
 | `IOS_DISTRIBUTION_P12_BASE64`, `IOS_DISTRIBUTION_P12_PASSWORD` | secret | iOS signing for TestFlight (unless cloud-managed signing via the API key is enough) |
 
+Formats: `DEVELOPER_ID_P12_BASE64` is the exported `.p12` (certificate + private key) as one base64 line (`base64 -i cert.p12 | pbcopy`). `APP_STORE_CONNECT_KEY_P8` is the `AuthKey_<id>.p8` file, either its text as is or base64-encoded. The App Store Connect API key needs the Developer role or higher (notarization, TestFlight upload).
+
+### Release workflow
+
+`.github/workflows/release.yml` runs on every push to `master`:
+
+1. Reads `MARKETING_VERSION` (`./run.sh version`). If the tag `vX.Y.Z` exists, the run stops there: nothing to release. Otherwise `docs/release-notes/vX.Y.Z.md` must exist.
+2. Checks every secret and variable above that it needs, and fails with one error per missing name.
+3. Mac: archives the Release build (Developer ID, hardened runtime, secure timestamp), exports it with `Config/ExportOptions-mac.plist`, notarizes it with the App Store Connect key, staples the ticket and checks it with Gatekeeper (`spctl`).
+4. Tags the pushed merge commit with the annotated tag `vX.Y.Z` and publishes the GitHub Release with the notes and `Organaiser-X.Y.Z.zip`.
+
+The build number (`CURRENT_PROJECT_VERSION`) is `run_number × 100 + run_attempt`, so it grows with every run and re-run.
+
+The Mac build is signed manually with the Developer ID certificate and has no provisioning profile. When the Mac app gains entitlements that need one (iCloud/CloudKit, keychain access groups), the export has to switch to automatic signing with `-allowProvisioningUpdates` and the App Store Connect key (or a Developer ID provisioning profile secret).
+
 OpenRouter and STT keys are the user's runtime keys, entered in the app; they are not CI secrets unless an integration test needs them.
