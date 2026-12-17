@@ -1,7 +1,7 @@
 import Foundation
 
 /// A calendar store in memory, for tests and previews. Holds Event occurrences as given
-/// (it does not expand recurrence rules).
+/// (it does not expand recurrence rules). New Events get the identifiers `event-1`, `event-2`, …
 public actor InMemoryCalendarStore: CalendarStore {
     private var authorizationState: CalendarAuthorization
     /// What `requestAccess` answers when access is not determined yet.
@@ -9,6 +9,7 @@ public actor InMemoryCalendarStore: CalendarStore {
     private var storedCalendars: [CalendarInfo]
     private var storedEvents: [Event]
     private var nextError: (any Error)?
+    private var createdCount = 0
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     public init(
@@ -49,6 +50,55 @@ public actor InMemoryCalendarStore: CalendarStore {
         }
     }
 
+    public func event(_ ref: EventRef) async throws -> Event? {
+        try throwIfFailing()
+        guard authorizationState == .granted else { return nil }
+        return storedEvents.first { $0.ref == ref }
+    }
+
+    /// Like EventKit: `.futureOccurrences` changes are applied to this occurrence only (no recurrence
+    /// expansion here), deletions remove this and every later occurrence of the same Event.
+    public func save(_ details: EventDetails, to ref: EventRef?, span: RecurrenceSpan) async throws -> Event {
+        try throwIfFailing()
+        try requireAccess()
+        guard let calendar = storedCalendars.first(where: { $0.id == details.calendarID }) else {
+            throw InMemoryCalendarError.calendarNotFound
+        }
+        guard calendar.isWritable else { throw InMemoryCalendarError.calendarReadOnly }
+        let saved: Event
+        if let ref {
+            guard let index = storedEvents.firstIndex(where: { $0.ref == ref }) else {
+                throw InMemoryCalendarError.eventNotFound
+            }
+            saved = Event(ref: ref, details: details, isRecurring: storedEvents[index].isRecurring)
+            storedEvents[index] = saved
+        } else {
+            createdCount += 1
+            saved = Event(ref: EventRef(eventID: "event-\(createdCount)"), details: details)
+            storedEvents.append(saved)
+        }
+        notifyObservers()
+        return saved
+    }
+
+    public func delete(_ ref: EventRef, span: RecurrenceSpan) async throws {
+        try throwIfFailing()
+        try requireAccess()
+        guard let deleted = storedEvents.first(where: { $0.ref == ref }) else {
+            throw InMemoryCalendarError.eventNotFound
+        }
+        guard storedCalendars.first(where: { $0.id == deleted.calendarID })?.isWritable ?? false else {
+            throw InMemoryCalendarError.calendarReadOnly
+        }
+        storedEvents.removeAll { event in
+            guard event.ref.eventID == ref.eventID else { return false }
+            guard span == .futureOccurrences, let from = ref.occurrenceDate,
+                  let date = event.ref.occurrenceDate else { return event.ref == ref }
+            return date >= from
+        }
+        notifyObservers()
+    }
+
     public nonisolated func changes() -> AsyncStream<Void> {
         let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
@@ -85,6 +135,10 @@ public actor InMemoryCalendarStore: CalendarStore {
         }
     }
 
+    private func requireAccess() throws {
+        guard authorizationState == .granted else { throw InMemoryCalendarError.notAuthorized }
+    }
+
     private func addObserver(_ continuation: AsyncStream<Void>.Continuation, id: UUID) {
         observers[id] = continuation
     }
@@ -95,5 +149,31 @@ public actor InMemoryCalendarStore: CalendarStore {
 
     private func notifyObservers() {
         for continuation in observers.values { continuation.yield() }
+    }
+}
+
+/// Errors of `InMemoryCalendarStore`, standing in for EventKit's.
+public enum InMemoryCalendarError: Error, Hashable, Sendable, LocalizedError {
+    case notAuthorized
+    case calendarNotFound
+    case calendarReadOnly
+    case eventNotFound
+
+    public var errorDescription: String? {
+        switch self {
+        case .notAuthorized: "No access to calendars."
+        case .calendarNotFound: "No such calendar."
+        case .calendarReadOnly: "The calendar is read-only."
+        case .eventNotFound: "No such Event."
+        }
+    }
+}
+
+extension Event {
+    init(ref: EventRef, details: EventDetails, isRecurring: Bool = false) {
+        self.init(
+            ref: ref, calendarID: details.calendarID, title: details.title, start: details.start,
+            end: details.end, isAllDay: details.isAllDay, notes: details.notes, isRecurring: isRecurring
+        )
     }
 }

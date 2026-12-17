@@ -45,21 +45,37 @@ public actor EventKitCalendarStore: CalendarStore {
 
     public func events(in interval: DateInterval) async throws -> [Event] {
         let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: nil)
-        return store.events(matching: predicate).map { event in
-            Event(
-                ref: EventRef(
-                    eventID: event.eventIdentifier ?? "",
-                    occurrenceDate: event.hasRecurrenceRules || event.isDetached ? event.occurrenceDate : nil
-                ),
-                calendarID: event.calendar?.calendarIdentifier ?? "",
-                title: event.title ?? "",
-                start: event.startDate,
-                end: event.endDate,
-                isAllDay: event.isAllDay,
-                notes: event.notes,
-                isRecurring: event.hasRecurrenceRules || event.isDetached
-            )
+        return store.events(matching: predicate).map(Self.event(from:))
+    }
+
+    public func event(_ ref: EventRef) async throws -> Event? {
+        storedEvent(ref).map(Self.event(from:))
+    }
+
+    public func save(_ details: EventDetails, to ref: EventRef?, span: RecurrenceSpan) async throws -> Event {
+        let event: EKEvent
+        if let ref {
+            guard let found = storedEvent(ref) else { throw EventKitCalendarError.eventNotFound }
+            event = found
+        } else {
+            event = EKEvent(eventStore: store)
         }
+        guard let calendar = store.calendar(withIdentifier: details.calendarID) else {
+            throw EventKitCalendarError.calendarNotFound
+        }
+        event.calendar = calendar
+        event.title = details.title
+        event.isAllDay = details.isAllDay
+        event.startDate = details.start
+        event.endDate = details.end
+        event.notes = details.notes
+        try store.save(event, span: span.ekSpan, commit: true)
+        return Self.event(from: event)
+    }
+
+    public func delete(_ ref: EventRef, span: RecurrenceSpan) async throws {
+        guard let event = storedEvent(ref) else { throw EventKitCalendarError.eventNotFound }
+        try store.remove(event, span: span.ekSpan, commit: true)
     }
 
     /// Fed by `EKEventStoreChanged`, which EventKit posts for changes from any app.
@@ -68,6 +84,38 @@ public actor EventKitCalendarStore: CalendarStore {
         let observer = NotificationObserver(name: .EKEventStoreChanged) { continuation.yield() }
         continuation.onTermination = { _ in observer.cancel() }
         return stream
+    }
+
+    /// The `EKEvent` for `ref`. `event(withIdentifier:)` returns the first occurrence of a recurring
+    /// Event, so an occurrence is looked up around its original start and matched by identifier and date.
+    private func storedEvent(_ ref: EventRef) -> EKEvent? {
+        guard let occurrenceDate = ref.occurrenceDate else {
+            return store.event(withIdentifier: ref.eventID)
+        }
+        // A moved occurrence keeps its original occurrence date; look a few weeks around it.
+        let window: TimeInterval = 31 * 24 * 3600
+        let predicate = store.predicateForEvents(
+            withStart: occurrenceDate.addingTimeInterval(-window),
+            end: occurrenceDate.addingTimeInterval(window),
+            calendars: nil
+        )
+        return store.events(matching: predicate).first { event in
+            event.eventIdentifier == ref.eventID && event.occurrenceDate == occurrenceDate
+        }
+    }
+
+    private static func event(from event: EKEvent) -> Event {
+        let isRecurring = event.hasRecurrenceRules || event.isDetached
+        return Event(
+            ref: EventRef(eventID: event.eventIdentifier ?? "", occurrenceDate: isRecurring ? event.occurrenceDate : nil),
+            calendarID: event.calendar?.calendarIdentifier ?? "",
+            title: event.title ?? "",
+            start: event.startDate,
+            end: event.endDate,
+            isAllDay: event.isAllDay,
+            notes: event.notes,
+            isRecurring: isRecurring
+        )
     }
 
     private static func currentAuthorization() -> CalendarAuthorization {
@@ -94,6 +142,28 @@ public actor EventKitCalendarStore: CalendarStore {
             blue: Double(components[2]),
             alpha: Double(converted.alpha)
         )
+    }
+}
+
+/// Errors of the EventKit adapter beyond EventKit's own `EKError`s.
+enum EventKitCalendarError: Error, LocalizedError {
+    case eventNotFound
+    case calendarNotFound
+
+    var errorDescription: String? {
+        switch self {
+        case .eventNotFound: "The Event no longer exists."
+        case .calendarNotFound: "The calendar no longer exists."
+        }
+    }
+}
+
+extension RecurrenceSpan {
+    var ekSpan: EKSpan {
+        switch self {
+        case .thisOccurrence: .thisEvent
+        case .futureOccurrences: .futureEvents
+        }
     }
 }
 
