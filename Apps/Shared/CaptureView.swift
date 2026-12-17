@@ -166,6 +166,7 @@ private struct RecordSection: View {
 private struct CaptureSection: View {
     let capture: Capture
     let model: CaptureModel
+    @State private var editing: Proposal?
 
     var body: some View {
         Section {
@@ -199,6 +200,7 @@ private struct CaptureSection: View {
                     proposal: proposal,
                     isBusy: model.busyProposals.contains(proposal.id),
                     confirm: { _Concurrency.Task { await model.confirm(proposal) } },
+                    edit: { editing = proposal },
                     discard: { _Concurrency.Task { await model.discard(proposal) } }
                 )
             }
@@ -212,14 +214,18 @@ private struct CaptureSection: View {
                 Text("Created from this Capture: \(capture.createdItems.map(\.label).joined(separator: ", "))")
             }
         }
+        .sheet(item: $editing) { proposal in
+            ProposalEditor(proposal: proposal, model: model)
+        }
     }
 }
 
-/// One Proposal: its type and fields, and Confirm / Discard while it is pending.
+/// One Proposal: its type and fields, and Confirm / Edit / Discard while it is pending.
 struct ProposalCard: View {
     let proposal: Proposal
     let isBusy: Bool
     let confirm: () -> Void
+    let edit: () -> Void
     let discard: () -> Void
 
     var body: some View {
@@ -242,6 +248,8 @@ struct ProposalCard: View {
                 HStack {
                     Button("Confirm", action: confirm)
                         .buttonStyle(.borderedProminent)
+                    Button("Edit", action: edit)
+                        .buttonStyle(.bordered)
                     Button("Discard", role: .destructive, action: discard)
                         .buttonStyle(.bordered)
                     if isBusy { ProgressView().controlSize(.small) }
@@ -255,10 +263,15 @@ struct ProposalCard: View {
     @ViewBuilder private var stateBadge: some View {
         switch proposal.state {
         case .pending:
-            EmptyView()
-        case .confirmed:
+            if proposal.isEdited {
+                Label("Edited", systemImage: "pencil")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        case .confirmed, .editedAndConfirmed:
             Label(
-                proposal.createdItem?.confirmation ?? "Confirmed",
+                (proposal.createdItem?.confirmation ?? "Confirmed")
+                    + (proposal.state == .editedAndConfirmed ? " (edited)" : ""),
                 systemImage: "checkmark.circle.fill")
                 .font(.caption)
                 .foregroundStyle(.green)

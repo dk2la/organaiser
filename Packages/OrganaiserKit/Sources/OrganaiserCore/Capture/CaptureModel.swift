@@ -266,6 +266,25 @@ public final class CaptureModel {
         }
     }
 
+    /// Replaces what the Proposal will run with the user's edit; it is applied as edited.
+    public func edit(_ proposal: Proposal, to command: ProposedCommand) async {
+        await decide(proposal) { service, proposalID, captureID in
+            try await service.edit(proposalID, in: captureID, to: command)
+        }
+    }
+
+    /// Makes the Proposal another type, carrying over its shared fields.
+    public func changeType(of proposal: Proposal, to type: ProposalType) async {
+        await decide(proposal) { service, proposalID, captureID in
+            try await service.changeType(of: proposalID, in: captureID, to: type)
+        }
+    }
+
+    /// The Projects and calendars the Proposal editor offers.
+    public func editingChoices() async -> ProposalEditingChoices {
+        await service.editingChoices()
+    }
+
     /// Drops the Proposal.
     public func discard(_ proposal: Proposal) async {
         await decide(proposal) { service, proposalID, captureID in

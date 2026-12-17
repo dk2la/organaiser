@@ -72,6 +72,18 @@ public final class NoteTasksModel {
         }
     }
 
+    /// Replaces what the Task Proposal will create with the user's edit; it stays a Task from the Note.
+    public func edit(_ proposal: Proposal, to command: ProposedCommand) async {
+        await decide(proposal) { service, proposalID, batchID in
+            try await service.edit(proposalID, in: batchID, to: command)
+        }
+    }
+
+    /// The Projects the Proposal editor offers.
+    public func editingChoices() async -> ProposalEditingChoices {
+        await service.editingChoices()
+    }
+
     /// Drops the Proposal.
     public func discard(_ proposal: Proposal) async {
         await decide(proposal) { service, proposalID, batchID in

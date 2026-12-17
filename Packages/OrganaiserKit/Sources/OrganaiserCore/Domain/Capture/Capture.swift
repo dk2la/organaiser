@@ -98,12 +98,26 @@ public struct Proposal: Identifiable, Hashable, Codable, Sendable {
     public var state: ProposalState
     /// What confirming created; nil until the Proposal is confirmed.
     public var createdItem: CreatedItem?
+    /// The command as the LLM proposed it, kept once the user edits the Proposal; nil while unedited.
+    public var proposedCommand: ProposedCommand?
 
-    public init(id: UUID, command: ProposedCommand, state: ProposalState = .pending, createdItem: CreatedItem? = nil) {
+    public init(
+        id: UUID,
+        command: ProposedCommand,
+        state: ProposalState = .pending,
+        createdItem: CreatedItem? = nil,
+        proposedCommand: ProposedCommand? = nil
+    ) {
         self.id = id
         self.command = command
         self.state = state
         self.createdItem = createdItem
+        self.proposedCommand = proposedCommand
+    }
+
+    /// True when the user changed the Proposal (its fields or its type) from what the LLM proposed.
+    public var isEdited: Bool {
+        proposedCommand.map { $0 != command } ?? false
     }
 
     /// The type shown on the card, e.g. "Task".
@@ -112,11 +126,27 @@ public struct Proposal: Identifiable, Hashable, Codable, Sendable {
     public var title: String { command.title }
 }
 
-/// Where a Proposal is in the user's review. (#29 adds edited-and-confirmed.)
+/// Where a Proposal is in the user's review.
 public enum ProposalState: String, Hashable, Codable, Sendable {
     case pending
+    /// Applied as the LLM proposed it.
     case confirmed
+    /// Applied after the user edited it or changed its type.
+    case editedAndConfirmed
     case discarded
+
+    /// True once the Proposal was applied, edited or not.
+    public var isConfirmed: Bool { self == .confirmed || self == .editedAndConfirmed }
+
+    /// How the state reads in a sentence, e.g. "edited and confirmed".
+    public var readableName: String {
+        switch self {
+        case .pending: "pending"
+        case .confirmed: "confirmed"
+        case .editedAndConfirmed: "edited and confirmed"
+        case .discarded: "discarded"
+        }
+    }
 }
 
 /// The command a Proposal holds. Capture only proposes what the MVP allows it to create: Tasks
@@ -135,16 +165,7 @@ public enum ProposedCommand: Hashable, Codable, Sendable {
     case createProject(CreateProject)
 
     /// The type shown on the card.
-    public var typeName: String {
-        switch self {
-        case .createTask: "Task"
-        case .createEvent: "Event"
-        case .createNote: "Note"
-        case .setTaskDeadline: "Deadline"
-        case .setTaskPlannedDate: "Planned date"
-        case .createProject: "Project"
-        }
-    }
+    public var typeName: String { type.name }
 
     /// The main text shown on the card.
     public var title: String {

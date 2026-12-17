@@ -9,6 +9,8 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
     case proposalNotFound
     /// The Proposal was already confirmed or discarded.
     case alreadyDecided(ProposalState)
+    /// The Proposal lacks what the other type needs, e.g. a Note cannot become a Deadline.
+    case cannotChangeType(from: ProposalType, into: ProposalType)
     /// Applying the Proposal failed in the command layer; it stays pending.
     case command(CommandError)
     /// The Capture could not be loaded or saved.
@@ -26,7 +28,10 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
         case .proposalsFailed(let reason): "Could not make Proposals: \(reason)"
         case .captureNotFound: "The Capture was not found."
         case .proposalNotFound: "The Proposal was not found."
-        case .alreadyDecided(let state): "The Proposal was already \(state.rawValue)."
+        case .alreadyDecided(let state): "The Proposal was already \(state.readableName)."
+        case .cannotChangeType(let type, let other):
+            "\(type.nameWithArticle.prefix(1).uppercased() + type.nameWithArticle.dropFirst()) Proposal "
+                + "cannot become \(other.nameWithArticle)."
         case .command(let error): error.localizedDescription
         case .storageFailed(let reason): "Could not save the Capture: \(reason)"
         case .transcriptionFailed(let reason): "Could not transcribe the Capture: \(reason)"
@@ -40,7 +45,7 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
 /// later (then deleted); one LLM call turns a transcript into Proposals; confirming a Proposal runs
 /// its command on the command layer as the user, and the Capture records what it created.
 public actor CaptureService {
-    private let commands: CommandLayer
+    let commands: CommandLayer
     private let llm: any CaptureLLM
     private let store: any CaptureStore
     private let preferences: any CapturePreferencesStore
@@ -48,7 +53,7 @@ public actor CaptureService {
     let transcriber: (any SpeechTranscriber)?
     let audio: any CaptureAudioStore
     /// Proposals being applied, so a double tap cannot create an item twice.
-    private var applying: Set<Proposal.ID> = []
+    private(set) var applying: Set<Proposal.ID> = []
     /// Captures whose audio is being transcribed, so queue processing and a retry cannot overlap.
     var transcribing: Set<Capture.ID> = []
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
@@ -100,7 +105,8 @@ public actor CaptureService {
     }
 
     /// Runs the failed or waiting step of a Capture again: transcribes its audio when it has no
-    /// transcript yet, otherwise makes its Proposals again (pending ones are replaced; decided ones are kept).
+    /// transcript yet, otherwise makes its Proposals again (pending ones are replaced; decided ones
+    /// and ones the user edited are kept).
     public func retry(_ captureID: Capture.ID) async throws(CaptureError) -> Capture {
         let found = try await capture(captureID)
         if found.status.needsTranscription {
@@ -122,7 +128,7 @@ public actor CaptureService {
             throw .command(error)
         }
         return try await update(proposalID, in: captureID) { proposal in
-            proposal.state = .confirmed
+            proposal.state = proposal.isEdited ? .editedAndConfirmed : .confirmed
             proposal.createdItem = item
         }
     }
@@ -228,7 +234,7 @@ public actor CaptureService {
                 calls, projects: projects, taskKeys: await currentTaskKeys(for: calls),
                 allowsNewProject: allowsNewProject, timeZone: clock.timeZone)
             capture = try await self.capture(original.id)
-            capture.proposals.removeAll { $0.state == .pending }
+            capture.proposals.removeAll { $0.state == .pending && !$0.isEdited }
             capture.proposals += reading.proposals
             capture.rejectedCalls = reading.rejectedCalls
             capture.status = .processed
@@ -313,13 +319,13 @@ public actor CaptureService {
         return found
     }
 
-    private func pendingProposal(_ id: Proposal.ID, in captureID: Capture.ID) async throws(CaptureError) -> Proposal {
+    func pendingProposal(_ id: Proposal.ID, in captureID: Capture.ID) async throws(CaptureError) -> Proposal {
         guard let proposal = try await capture(captureID).proposal(id) else { throw .proposalNotFound }
         guard proposal.state == .pending else { throw .alreadyDecided(proposal.state) }
         return proposal
     }
 
-    private func update(
+    func update(
         _ proposalID: Proposal.ID, in captureID: Capture.ID, _ change: (inout Proposal) -> Void
     ) async throws(CaptureError) -> Capture {
         var updated = try await capture(captureID)
