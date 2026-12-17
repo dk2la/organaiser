@@ -72,7 +72,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             try await engine.fetchChanges()
             try await engine.sendChanges()
         } catch {
-            logger.error("Sync failed: \(error.localizedDescription, privacy: .public)")
+            logError("Sync failed", error)
         }
     }
 
@@ -101,7 +101,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             try save(updated)
         } catch {
             data = updated
-            logger.error("Could not save Tracker data: \(error.localizedDescription, privacy: .public)")
+            logError("Could not save Tracker data", error)
         }
     }
 
@@ -144,7 +144,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             try CloudKitRecordMapper.write(record, into: ckRecord)
             return ckRecord
         } catch {
-            logger.error("Could not map \(recordID.recordName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            logError("Could not map \(recordID.recordName)", error)
             return nil
         }
     }
@@ -225,7 +225,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         }
     }
 
-    private func handleFetchedDatabaseChanges(_ changes: CKSyncEngine.Event.FetchedDatabaseChanges, engine: CKSyncEngine) {
+    private func handleFetchedDatabaseChanges(
+        _ changes: CKSyncEngine.Event.FetchedDatabaseChanges, engine: CKSyncEngine
+    ) {
         for deletion in changes.deletions where deletion.zoneID == CloudKitRecordMapper.zoneID {
             if deletion.reason == .encryptedDataReset {
                 // The user reset their encrypted iCloud data: the local copy is all that is left.
@@ -279,13 +281,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             switch failure.error.code {
             case .serverRecordChanged:
                 // Another device saved this record first: merge, then send again on top of its version.
-                guard let serverRecord = failure.error.serverRecord, let server = decode(serverRecord) else { continue }
-                updated.systemFields[recordID.recordName] = Self.systemFields(of: serverRecord)
-                let local = updated.records[server.id]
-                let kept = Self.resolve(local: local, server: server)
-                updated.records[kept.id] = kept
-                if kept != local { reported.append(.save(kept)) }
-                if kept != server { retry.append(.saveRecord(recordID)) }
+                let outcome = mergeServerRecord(failure.error.serverRecord, into: &updated)
+                reported += outcome.reported
+                if outcome.sendAgain { retry.append(.saveRecord(recordID)) }
             case .zoneNotFound:
                 createZone = true
                 updated.systemFields[recordID.recordName] = nil
@@ -294,13 +292,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
                 // Deleted on the server, still here: send it again as a new record.
                 updated.systemFields[recordID.recordName] = nil
                 retry.append(.saveRecord(recordID))
-            case .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable, .notAuthenticated,
-                 .operationCancelled, .requestRateLimited:
-                // The engine retries these itself.
-                logger.info("Send will be retried: \(failure.error.localizedDescription, privacy: .public)")
             default:
-                logger.error(
-                    "Could not save \(recordID.recordName, privacy: .public): \(failure.error.localizedDescription, privacy: .public)")
+                // Network, account and rate-limit errors are retried by the engine itself.
+                logError("Could not save \(recordID.recordName)", failure.error)
             }
         }
         saveLogging(updated)
@@ -309,6 +303,18 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         }
         engine.state.add(pendingRecordZoneChanges: retry)
         report(reported)
+    }
+
+    /// Keeps the server's change tag and the resolved value of a record both sides changed.
+    private func mergeServerRecord(
+        _ serverRecord: CKRecord?, into updated: inout SyncFile
+    ) -> (reported: [TrackerChange], sendAgain: Bool) {
+        guard let serverRecord, let server = decode(serverRecord) else { return ([], false) }
+        updated.systemFields[serverRecord.recordID.recordName] = Self.systemFields(of: serverRecord)
+        let local = updated.records[server.id]
+        let kept = Self.resolve(local: local, server: server)
+        updated.records[kept.id] = kept
+        return (kept != local ? [.save(kept)] : [], kept != server)
     }
 
     private func reuploadEverything(engine: CKSyncEngine) {
@@ -330,12 +336,15 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         report(current.records.keys.map { .delete($0) })
     }
 
+    private func logError(_ message: String, _ error: any Error) {
+        logger.error("\(message, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+
     private func decode(_ ckRecord: CKRecord) -> TrackerRecord? {
         do {
             return try CloudKitRecordMapper.trackerRecord(from: ckRecord)
         } catch {
-            logger.error(
-                "Skipped \(ckRecord.recordID.recordName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            logError("Skipped \(ckRecord.recordID.recordName)", error)
             return nil
         }
     }

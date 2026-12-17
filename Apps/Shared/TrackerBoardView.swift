@@ -23,7 +23,10 @@ struct TrackerBoardView: View {
         }
         .padding()
         .navigationTitle("Tracker")
-        .task { await model.refresh() }
+        .task {
+            await model.refresh()
+            await model.followUpdates()
+        }
     }
 
     private var newTaskField: some View {

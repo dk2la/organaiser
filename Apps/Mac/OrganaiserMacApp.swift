@@ -3,17 +3,29 @@ import SwiftUI
 
 @main
 struct OrganaiserMacApp: App {
+    @NSApplicationDelegateAdaptor private var appDelegate: MacAppDelegate
+    @Environment(\.scenePhase) private var scenePhase
     private let commands = AppDependencies.makeCommandLayer()
     @State private var captureSettings = CaptureSettingsModel.live()
 
     var body: some Scene {
         WindowGroup {
             MacShell(commands: commands)
+                .onChange(of: scenePhase) {
+                    if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
+                }
         }
         Settings {
             CaptureSettingsView(settings: captureSettings)
                 .frame(minWidth: 480, minHeight: 420)
         }
+    }
+}
+
+/// Registers for the pushes CloudKit sends when another device changed Tracker data.
+final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppDependencies.syncsWithICloud { NSApplication.shared.registerForRemoteNotifications() }
     }
 }
 

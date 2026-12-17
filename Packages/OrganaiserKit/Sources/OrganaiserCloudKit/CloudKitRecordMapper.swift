@@ -32,10 +32,11 @@ enum CloudKitRecordMapper {
 
     // MARK: Schema
 
+    enum FieldKind { case string, int, date, json }
+
     struct Field {
-        enum Kind { case string, int, date, json }
         let name: String
-        let kind: Kind
+        let kind: FieldKind
 
         static func string(_ name: String) -> Field { Field(name: name, kind: .string) }
         static func int(_ name: String) -> Field { Field(name: name, kind: .int) }
@@ -126,8 +127,10 @@ enum CloudKitRecordMapper {
 
     /// The Tracker record a CloudKit record holds.
     static func trackerRecord(from ckRecord: CKRecord) throws -> TrackerRecord {
-        guard let kind = TrackerRecordID.Kind.allCases.first(where: { schema(for: $0).recordType == ckRecord.recordType })
-        else { throw MappingError.unknownRecordType(ckRecord.recordType) }
+        let kinds = TrackerRecordID.Kind.allCases
+        guard let kind = kinds.first(where: { schema(for: $0).recordType == ckRecord.recordType }) else {
+            throw MappingError.unknownRecordType(ckRecord.recordType)
+        }
         let schema = schema(for: kind)
         var object: [String: Any] = [:]
         for field in schema.fields {
@@ -154,7 +157,8 @@ enum CloudKitRecordMapper {
             return Date(timeIntervalSinceReferenceDate: number.doubleValue) as NSDate
         case .json:
             let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
-            return String(decoding: data, as: UTF8.self) as NSString
+            guard let string = String(bytes: data, encoding: .utf8) else { throw invalid }
+            return string as NSString
         }
     }
 

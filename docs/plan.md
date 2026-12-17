@@ -78,4 +78,12 @@ The build number (`CURRENT_PROJECT_VERSION`) is `run_number × 100 + run_attempt
 
 The Mac build is signed manually with the Developer ID certificate and has no provisioning profile. When the Mac app gains entitlements that need one (iCloud/CloudKit, keychain access groups), the export has to switch to automatic signing with `-allowProvisioningUpdates` and the App Store Connect key (or a Developer ID provisioning profile secret).
 
+**CloudKit sync is not in the Mac release yet.** The iCloud entitlement needs a provisioning profile, so `project.yml` gives the Mac target `Apps/Mac/Organaiser.entitlements` (and `ORGANAISER_CLOUDKIT = YES`) for Debug only; the Release build keeps Tracker data in a local file. To ship sync on the Mac: switch the export as described above, add a Developer ID entitlements file with `com.apple.developer.icloud-container-environment = Production` and `com.apple.developer.aps-environment = production`, and set it with `ORGANAISER_CLOUDKIT = YES` for the Mac Release configuration. The iOS target has the entitlements in every configuration; its TestFlight build must be signed with a profile that includes iCloud (automatic signing creates it).
+
+### CloudKit
+
+- Container: `iCloud.com.dk2la.organaiser` (not a secret). Tracker data lives in the custom zone `Tracker` of the user's private database, one record per Task, Status, Task key counter and Activity log entry (`Packages/OrganaiserKit/Sources/OrganaiserCloudKit`).
+- Sync runs only in signed builds (they carry the iCloud entitlement; Swift sees `CLOUDKIT_SYNC`, see `Config/Base.xcconfig`). Unsigned builds from `run.sh` and CI keep the data in a local file. For a signed local build put `DEVELOPMENT_TEAM = …` into the gitignored `Config/Signing.local.xcconfig` and run from Xcode; automatic signing registers the container and the iCloud and push capabilities for the bundle ID.
+- Before the first TestFlight or Developer ID release with sync, the owner deploys the schema in CloudKit Console (Development → "Deploy Schema Changes…" to Production). The Development schema is created by the first records a debug build saves. Production schema changes are additive only: never rename or remove a field.
+
 OpenRouter and STT keys are the user's runtime keys, entered in the app; they are not CI secrets unless an integration test needs them.
