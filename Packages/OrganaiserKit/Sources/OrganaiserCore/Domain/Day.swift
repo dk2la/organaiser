@@ -43,8 +43,8 @@ public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
     /// The day `days` days later (earlier when negative).
     public func adding(days: Int) -> Day {
         let calendar = Self.calendar(in: .gmt)
-        let start = start(in: .gmt)
-        return Day(containing: calendar.date(byAdding: .day, value: days, to: start) ?? start, in: .gmt)
+        let startDate = start(in: .gmt)
+        return Day(containing: calendar.date(byAdding: .day, value: days, to: startDate) ?? startDate, in: .gmt)
     }
 
     public var description: String {

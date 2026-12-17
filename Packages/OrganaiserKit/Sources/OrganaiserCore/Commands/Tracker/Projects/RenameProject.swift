@@ -27,9 +27,9 @@ public struct RenameProject: Command {
 extension TrackerState {
     /// The Project with this Project key (any case), or `notFound`.
     func requireProject(withKey key: String) throws(CommandError) -> Project {
-        guard let project = project(withKey: key) else {
+        guard let found = project(withKey: key) else {
             throw .notFound("Project \(key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased())")
         }
-        return project
+        return found
     }
 }

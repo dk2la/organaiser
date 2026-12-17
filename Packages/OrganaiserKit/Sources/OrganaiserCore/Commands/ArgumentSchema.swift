@@ -68,7 +68,7 @@ extension ArgumentSchema {
 
     /// The schema of `type` and a placeholder value of it.
     static func probe<T: Decodable>(_ type: T.Type, path: String) throws(ArgumentSchemaError) -> Probe {
-        if let primitive = primitive(type) { return primitive }
+        if let primitiveSchema = primitive(type) { return primitiveSchema }
         if let provider = type as? any ArgumentSchemaProviding.Type {
             return Probe(provider.argumentSchema, provider.schemaPlaceholder)
         }
