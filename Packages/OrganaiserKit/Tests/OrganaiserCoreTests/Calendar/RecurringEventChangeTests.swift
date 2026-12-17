@@ -164,4 +164,47 @@ struct RecurringEventChangeTests {
             field: "repeats", message: "To make an Event repeat, pass a recurrence instead of repeats."
         ))
     }
+
+    // MARK: Undo
+
+    private func undoLatest(_ commands: CommandLayer) async throws {
+        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+    }
+
+    @Test func undoingTheCreationOfARecurringEventDeletesAllItsOccurrences() async throws {
+        let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home], timeZone: testTimeZone))
+        _ = try await commands.execute(
+            CreateEvent(calendarID: "home", title: "Swim", start: day(1, hour: 7), end: day(1, hour: 8),
+                        recurrence: Recurrence(frequency: .daily)),
+            as: .user
+        )
+
+        try await undoLatest(commands)
+
+        #expect(try await events(commands).isEmpty)
+    }
+
+    @Test func undoingAChangeToThisOccurrenceRestoresIt() async throws {
+        let commands = makeCommands()
+        let before = try await events(commands)
+        let wednesday = try await occurrence(2, of: commands)
+        _ = try await commands.execute(MoveEvent(event: wednesday.ref, start: day(2, hour: 20)), as: .user)
+
+        try await undoLatest(commands)
+
+        #expect(try await events(commands) == before)
+        #expect(try await latestEntry(commands).summary == "Undo: moved Event “Run” (this occurrence)")
+    }
+
+    @Test func undoingMakingAOneOffEventRepeatMakesItOneOffAgain() async throws {
+        let walk = Event.sample("Walk", calendar: .home, start: day(5, hour: 10))
+        let commands = makeCommandLayer(
+            calendar: InMemoryCalendarStore(calendars: [.home], events: [walk], timeZone: testTimeZone)
+        )
+        _ = try await commands.execute(UpdateEvent(event: walk.ref, recurrence: Recurrence(frequency: .daily)), as: .user)
+
+        try await undoLatest(commands)
+
+        #expect(try await events(commands) == [walk])
+    }
 }
