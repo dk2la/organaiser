@@ -31,7 +31,10 @@ struct UndoRulesTests {
             try await commands.execute(UndoChange(entryID: creation.id), as: .user)
         }
 
-        guard case .cannotUndo = error else { Issue.record("Expected cannotUndo, got \(String(describing: error))"); return }
+        guard case .cannotUndo = error else {
+            Issue.record("Expected cannotUndo, got \(String(describing: error))")
+            return
+        }
         #expect(error?.localizedDescription == "This change can no longer be undone: the Task was changed afterwards.")
         #expect(try await taskTitles(commands) == ["Buy oat milk"])
         #expect(try await commands.execute(ListActivityLog(), as: .user).count == 2)
@@ -89,6 +92,7 @@ struct UndoRulesTests {
         let restarted = CommandLayer(store: store, clock: clock)
 
         #expect(try await taskTitles(restarted).isEmpty)
-        #expect(try await restarted.execute(ListActivityLog(), as: .user).map(\.commandName) == ["undo_change", "create_task"])
+        let log = try await restarted.execute(ListActivityLog(), as: .user)
+        #expect(log.map(\.commandName) == ["undo_change", "create_task"])
     }
 }
