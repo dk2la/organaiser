@@ -260,9 +260,29 @@ struct CaptureProposalTypeTests {
         #expect(entries.map(\.actor) == [.user])
     }
 
-    @Test(arguments: ["The project is new to me", "Add a task to the Organaiser project", "Новость про проект"])
+    @Test(arguments: [
+        "The project is new to me",
+        "Add a task to the Organaiser project",
+        "Новость про проект",
+        "Review the new project proposal by Friday",
+        "The new project is going well, call Anna tomorrow",
+        "Ask Anna about the new project",
+        "В новом проекте надо починить сборку",
+        "Новый проект идёт хорошо, позвонить Ане"
+    ])
     func onlyAnExplicitRequestCountsAsAskingForANewProject(transcript: String) {
         #expect(!CaptureTools.asksForNewProject(transcript))
+    }
+
+    @Test(arguments: [
+        "Buy milk. New project Garden: buy seeds",
+        "new project garden: buy seeds",
+        "Let's start a new project called Garden",
+        "Заведи новый проект «Сад», купить семена",
+        "Новый проект — Сад: купить семена"
+    ])
+    func anInstructionToMakeANewProjectCountsAnywhereInTheTranscript(transcript: String) {
+        #expect(CaptureTools.asksForNewProject(transcript))
     }
 
     @Test func aCaptureMadeBeforeRejectedCallsWereRecordedStillLoads() throws {

@@ -26,14 +26,27 @@ public enum CaptureTools {
         return tools
     }
 
-    /// Whether the transcript explicitly asks for a new project ("new project …", "новый проект …").
-    /// Only then may Capture propose a Project; otherwise it assigns existing Projects only.
+    /// Whether the transcript explicitly asks for a new project: an instruction such as "New project
+    /// Garden: …", "Start a new project called Garden" or "Создай новый проект Сад". Only then may Capture
+    /// propose a Project; otherwise it assigns existing Projects only. A mention ("review the new project
+    /// proposal", "в новом проекте …") does not count: the phrase must open a sentence, possibly after a
+    /// verb such as "create" or "start", and be followed by the Project's name.
     public static func asksForNewProject(_ transcript: String) -> Bool {
-        transcript.range(
-            of: #"\bnew\s+project|\bнов(ый|ого|ому|ым|ом|ая|ую|ые|ых)\s+проект"#,
-            options: [.regularExpression, .caseInsensitive]
-        ) != nil
+        transcript.range(of: newProjectInstruction, options: [.regularExpression, .caseInsensitive]) != nil
     }
+
+    private static let newProjectInstruction: String = {
+        let sentenceStart = #"(?:^|[.!?;\n]\s*)"#
+        let englishVerb = #"(?:(?:please\s+|let'?s\s+|let\s+us\s+|i\s+want\s+to\s+)?"#
+            + #"(?:create|start|make|add|open|begin|set\s+up)\s+)?(?:a\s+)?"#
+        let russianVerb = #"(?:(?:давай\s+)?(?:создай|создать|создадим|заведи|завести|заведём|начни|начать|"#
+            + #"начнём|открой|открыть|добавь|добавить|сделай|сделать)\s+(?:мне\s+)?)?"#
+        // The Project's name follows: after "called"/"named", a colon or dash, a quote, a capital letter,
+        // or as one word ending in a colon or dash.
+        let name = #"\s*(?:called\b|named\b|под\s+названием|с\s+названием|[:\-—–«"“„]|\p{Lu}|\S+\s*[:\-—–])"#
+        return sentenceStart + "(?:" + englishVerb + #"new\s+project"# + "|" + russianVerb + #"новый\s+проект"# + ")"
+            + name
+    }()
 
     // MARK: - Instructions
 
