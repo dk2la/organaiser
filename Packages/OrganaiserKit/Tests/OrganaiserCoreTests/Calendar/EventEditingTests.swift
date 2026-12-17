@@ -183,4 +183,36 @@ struct EventEditingTests {
         #expect(error == .calendarFailed("No such Event."))
         #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)
     }
+
+    @Test func withoutACalendarTheEventGoesIntoTheDefaultCalendarForNewEvents() async throws {
+        let commands = makeCommandLayer(
+            calendar: InMemoryCalendarStore(calendars: [.home, .work], defaultCalendarID: "work"))
+
+        let created = try await commands.execute(
+            CreateEvent(calendarID: nil, title: "Standup", start: day(1, hour: 10), end: day(1, hour: 11)),
+            as: .user)
+
+        #expect(created.calendarID == "work")
+    }
+
+    @Test func withoutADefaultCalendarTheFirstWritableCalendarByTitleIsUsed() async throws {
+        let birthdays = CalendarInfo(id: "birthdays", title: "Birthdays", color: CalendarInfo.home.color, isWritable: false)
+        let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.work, birthdays, .home]))
+
+        let created = try await commands.execute(
+            CreateEvent(calendarID: nil, title: "Standup", start: day(1, hour: 10), end: day(1, hour: 11)),
+            as: .user)
+
+        #expect(created.calendarID == "home")
+    }
+
+    @Test func withoutAWritableCalendarAnEventCannotBeCreated() async throws {
+        let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: []))
+
+        await #expect(throws: CommandError.notFound("A calendar you can add Events to")) {
+            try await commands.execute(
+                CreateEvent(calendarID: nil, title: "Standup", start: day(1, hour: 10), end: day(1, hour: 11)),
+                as: .user)
+        }
+    }
 }

@@ -11,6 +11,7 @@ public actor InMemoryCalendarStore: CalendarStore {
     /// What `requestAccess` answers when access is not determined yet.
     private var answerToRequest: CalendarAuthorization
     private var storedCalendars: [CalendarInfo]
+    private let storedDefaultCalendarID: String?
     private var storedEvents: [Event]
     private var series: [Series] = []
     /// Days, weeks and months of recurring Events are counted in this calendar.
@@ -23,12 +24,14 @@ public actor InMemoryCalendarStore: CalendarStore {
         authorization: CalendarAuthorization = .granted,
         answerToRequest: CalendarAuthorization = .granted,
         calendars: [CalendarInfo] = [],
+        defaultCalendarID: String? = nil,
         events: [Event] = [],
         timeZone: TimeZone = .current
     ) {
         authorizationState = authorization
         self.answerToRequest = answerToRequest
         storedCalendars = calendars
+        storedDefaultCalendarID = defaultCalendarID
         storedEvents = events.filter { $0.recurrence == nil }
         series = events.filter { $0.recurrence != nil }.map { Series(eventID: $0.ref.eventID, details: $0.details) }
         var calendar = Calendar(identifier: .gregorian)
@@ -52,6 +55,11 @@ public actor InMemoryCalendarStore: CalendarStore {
     public func calendars() async throws -> [CalendarInfo] {
         try throwIfFailing()
         return authorizationState == .granted ? storedCalendars : []
+    }
+
+    public func defaultCalendarID() async throws -> String? {
+        try throwIfFailing()
+        return authorizationState == .granted ? storedDefaultCalendarID : nil
     }
 
     public func events(in interval: DateInterval) async throws -> [Event] {
