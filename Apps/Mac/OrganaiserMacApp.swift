@@ -27,6 +27,7 @@ struct OrganaiserMacApp: App {
         _Concurrency.Task { await notifier.run() }
         _captureWindow = State(initialValue: CaptureWindowController(
             model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands))))
+        AppDependencies.startCaptureQueue(commands: commands)
     }
 
     var body: some Scene {
@@ -34,7 +35,10 @@ struct OrganaiserMacApp: App {
             MacShell(commands: commands)
                 .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
-                    if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
+                    if scenePhase == .active {
+                        _Concurrency.Task { await AppDependencies.syncNow() }
+                        _Concurrency.Task { await AppDependencies.processCaptureQueue(commands: commands) }
+                    }
                 }
         }
         .commands { OrganaiserCommands() }
