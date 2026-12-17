@@ -274,18 +274,19 @@ struct EventEditorView: View {
     }
 }
 
-/// The button that opens the Event editor for a new Event (Cmd+N), shown in the Calendar's header.
+/// The button that opens the Event editor for a new Event, shown in the Calendar's header.
+/// On the Mac its shortcut (⌥⌘N) is the File menu's New Event.
 struct NewEventButton: View {
     let isEnabled: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label("New Event", systemImage: "plus")
+            Label(AppAction.newEvent.title, systemImage: "plus")
         }
-        .keyboardShortcut("n", modifiers: .command)
+        .screenShortcutOutsideTheMac(.newEvent)
         .disabled(!isEnabled)
-        .help("New Event")
+        .help(AppAction.newEvent.title)
     }
 }
 

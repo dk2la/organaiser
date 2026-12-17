@@ -94,6 +94,12 @@ final class CalendarWeekModel {
         editing = EventForm(newAt: newEventStart(on: day), calendarID: calendar.id)
     }
 
+    /// Opens the Event editor for a new Event today, or on the first shown day when today is not shown.
+    func newEventOnShownDay() {
+        let today = Date()
+        newEvent(on: week.interval.contains(today) ? today : week.start)
+    }
+
     /// Opens the Event editor for a new Event starting exactly at `start`.
     func newEvent(at start: Date) {
         guard let calendar = calendarsByID.values.writableByTitle.first else { return }

@@ -70,7 +70,7 @@ public enum AppAction: Hashable, Sendable {
         Area.allCases.map(AppAction.showArea) + [
             .newTask, .newNote, .newEvent, .goToTaskKey,
             .showToday, .showPrevious, .showNext,
-            .editNote, .saveNote, .makeProposals, .toggleRecording,
+            .editNote, .saveNote, .makeProposals, .toggleRecording
         ]
     }
 

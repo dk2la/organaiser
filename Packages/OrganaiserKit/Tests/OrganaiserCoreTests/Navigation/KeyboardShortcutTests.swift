@@ -26,7 +26,7 @@ struct KeyboardShortcutTests {
     @Test func noActionTakesAStandardMacShortcut() {
         let standard: Set<String> = [
             "⌘Q", "⌘W", "⌘H", "⌥⌘H", "⌘M", "⌘,", "⌘Z", "⇧⌘Z", "⌘X", "⌘C", "⌘V", "⌘A",
-            "⌘F", "⌘G", "⇧⌘G", "⌘P", "⌘O", "⌃⌘S", "⌃⌘F", "⌘`", "⌘?",
+            "⌘F", "⌘G", "⇧⌘G", "⌘P", "⌘O", "⌃⌘S", "⌃⌘F", "⌘`", "⌘?"
         ]
         for action in AppAction.allCases {
             #expect(!standard.contains(action.shortcut.description), "\(action.title) takes \(action.shortcut)")

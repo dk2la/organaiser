@@ -19,10 +19,10 @@ struct CaptureView: View {
                 HStack {
                     if model.isMakingProposals { ProgressView().controlSize(.small) }
                     Spacer()
-                    Button("Make Proposals") {
+                    Button(AppAction.makeProposals.title) {
                         _Concurrency.Task { await model.submit() }
                     }
-                    .keyboardShortcut(.return, modifiers: .command)
+                    .keyboardShortcut(.makeProposals)
                     .disabled(model.isMakingProposals
                         || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
