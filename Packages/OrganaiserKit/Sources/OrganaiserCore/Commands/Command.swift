@@ -4,7 +4,8 @@ import Foundation
 /// are thin wrappers that build commands and pass them to `CommandLayer.execute(_:as:)`.
 ///
 /// A command reads and changes `context.state` (and reaches the user's calendars through
-/// `context.calendar`) and returns its output or throws a `CommandError`. It never saves or logs itself: the command layer diffs the state,
+/// `context.calendar`) and returns its output or throws a `CommandError`. It never saves or
+/// logs itself: the command layer diffs the state,
 /// persists the changes and records one Activity log entry for every command that changed something.
 /// Commands are `Codable` so they can be logged, sent as MCP tool calls and held by Proposals.
 public protocol Command: Codable, Sendable {

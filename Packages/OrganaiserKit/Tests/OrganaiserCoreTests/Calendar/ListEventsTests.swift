@@ -73,7 +73,9 @@ struct ListEventsTests {
     }
 
     @Test func listingEventsIsNotRecordedInTheActivityLog() async throws {
-        let calendar = InMemoryCalendarStore(calendars: [.home], events: [.sample("Run", calendar: .home, start: day(1))])
+        let calendar = InMemoryCalendarStore(
+            calendars: [.home], events: [.sample("Run", calendar: .home, start: day(1))]
+        )
         let commands = makeCommandLayer(calendar: calendar)
 
         _ = try await commands.execute(ListEvents(start: day(0), end: day(7)), as: .agent(name: "Claude"))
@@ -82,7 +84,9 @@ struct ListEventsTests {
     }
 
     @Test func tasksNeverAppearAmongEvents() async throws {
-        let calendar = InMemoryCalendarStore(calendars: [.home], events: [.sample("Run", calendar: .home, start: day(1))])
+        let calendar = InMemoryCalendarStore(
+            calendars: [.home], events: [.sample("Run", calendar: .home, start: day(1))]
+        )
         let commands = makeCommandLayer(calendar: calendar, now: day(1, hour: 9))
         _ = try await commands.execute(CreateTask(title: "Write report"), as: .user)
 

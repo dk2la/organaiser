@@ -10,7 +10,9 @@ struct AreaView: View {
         switch area {
         case .tracker:
             TrackerBoardView(commands: commands)
-        case .calendar, .notes:
+        case .calendar:
+            CalendarWeekView(commands: commands)
+        case .notes:
             AreaPlaceholder(area: area)
         }
     }
