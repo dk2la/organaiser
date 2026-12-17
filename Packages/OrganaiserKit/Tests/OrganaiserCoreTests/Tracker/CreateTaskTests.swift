@@ -64,4 +64,33 @@ struct CreateTaskTests {
 
         #expect(error.localizedDescription == "A Task needs a title.")
     }
+
+    @Test func aTaskCanBeCreatedWithADeadlineAndAPlannedDateInOneLogEntry() async throws {
+        let commands = makeCommandLayer()
+
+        let task = try await commands.execute(
+            CreateTask(title: "Send the report", deadline: Day("2026-12-18"), plannedDate: Day("2026-12-17")),
+            as: .user)
+
+        let stored = try await commands.execute(GetTask(task: "T-1"), as: .user).task
+        #expect(stored.deadline == Day("2026-12-18"))
+        #expect(stored.plannedDate == Day("2026-12-17"))
+        #expect(task == stored)
+        #expect(try await commands.execute(ListActivityLog(), as: .user).count == 1)
+    }
+
+    @Test func anInvalidDeadlineOrPlannedDateIsAValidationError() async throws {
+        let commands = makeCommandLayer()
+        let invalid = Day(year: 2026, month: 2, day: 30)
+
+        await #expect(throws: CommandError.validation(field: "deadline", message: "2026-02-30 is not a valid day.")) {
+            try await commands.execute(CreateTask(title: "One", deadline: invalid), as: .user)
+        }
+        await #expect(
+            throws: CommandError.validation(field: "plannedDate", message: "2026-02-30 is not a valid day.")
+        ) {
+            try await commands.execute(CreateTask(title: "One", plannedDate: invalid), as: .user)
+        }
+        #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)
+    }
 }

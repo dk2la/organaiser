@@ -4,14 +4,16 @@ import Testing
 
 struct ArgumentSchemaTests {
     @Test func requiredAndOptionalStringArgumentsAreDescribed() throws {
-        let schema = try ArgumentSchema.arguments(of: CreateTask.self)
+        let schema = try ArgumentSchema.arguments(of: CreateNote.self)
 
         #expect(schema == .object([
             ArgumentProperty(name: "title", schema: .string(), isRequired: true,
-                             description: "The Task's title."),
+                             description: "The Note's title."),
+            ArgumentProperty(name: "body", schema: .string(), isRequired: false,
+                             description: "The Note's text in Markdown; omit for an empty Note."),
             ArgumentProperty(
                 name: "projectKey", schema: .string(), isRequired: false,
-                description: "The Project key of the Project to put the Task in (any case); omit to leave it untriaged."
+                description: "The Project key of the Project to put the Note in (any case); omit for no Project."
             )
         ]))
     }

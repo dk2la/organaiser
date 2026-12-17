@@ -5,6 +5,7 @@ import SwiftUI
 /// The Mac shows titles in each day cell; the iPhone shows colored dots and lists the selected day.
 struct CalendarMonthView: View {
     @State private var model: CalendarMonthModel
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
 
     init(commands: CommandLayer, calendarStore: any CalendarStore = AppDependencies.calendarStore) {
         _model = State(initialValue: CalendarMonthModel(commands: commands, calendarStore: calendarStore))
@@ -29,9 +30,29 @@ struct CalendarMonthView: View {
         .navigationTitle("Calendar")
         .task { await model.refresh() }
         .task { await model.followChanges() }
+        .onAreaRequest(navigator) { navigator in
+            // Taken even while the editor is open, so the request does not linger.
+            guard navigator.take(.newEvent), model.editing == nil else { return }
+            if !model.canCreateEvents { await model.refresh() }
+            model.newEventOnShownDay()
+        }
+        .focusedSceneValue(\.calendarNavigation, model.editing == nil ? navigation : nil)
         .eventEditor($model.editing, commands: model.commands, calendars: Array(model.calendarsByID.values)) {
             await model.refresh()
         }
+    }
+}
+
+extension CalendarMonthView {
+    /// The Go menu's Calendar items for this view.
+    private var navigation: CalendarNavigation {
+        let model = model
+        return CalendarNavigation(
+            unit: "Month",
+            showToday: { _Concurrency.Task { await model.showThisMonth() } },
+            showPrevious: { _Concurrency.Task { await model.showPreviousMonth() } },
+            showNext: { _Concurrency.Task { await model.showNextMonth() } }
+        )
     }
 }
 
@@ -48,19 +69,16 @@ private struct MonthNavigationBar: View {
             } label: {
                 Label("Previous Month", systemImage: "chevron.left")
             }
-            .keyboardShortcut(.leftArrow, modifiers: .command)
-            Button("Today") { _Concurrency.Task { await model.showThisMonth() } }
-                .keyboardShortcut("t", modifiers: .command)
+            .screenShortcutOutsideTheMac(.showPrevious)
+            Button(AppAction.showToday.title) { _Concurrency.Task { await model.showThisMonth() } }
+                .screenShortcutOutsideTheMac(.showToday)
             Button {
                 _Concurrency.Task { await model.showNextMonth() }
             } label: {
                 Label("Next Month", systemImage: "chevron.right")
             }
-            .keyboardShortcut(.rightArrow, modifiers: .command)
-            NewEventButton(isEnabled: model.canCreateEvents) {
-                let today = Date()
-                model.newEvent(on: today >= model.month.start && today < model.month.end ? today : model.month.start)
-            }
+            .screenShortcutOutsideTheMac(.showNext)
+            NewEventButton(isEnabled: model.canCreateEvents) { model.newEventOnShownDay() }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)

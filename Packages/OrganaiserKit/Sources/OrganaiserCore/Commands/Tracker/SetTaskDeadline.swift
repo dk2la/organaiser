@@ -1,5 +1,5 @@
 /// Sets or removes a Task's Deadline.
-public struct SetTaskDeadline: Command {
+public struct SetTaskDeadline: Command, Hashable {
     public static let name = "set_task_deadline"
     public static let summary = """
         Set the Deadline of a Task: the day by which it must be done, as YYYY-MM-DD. \

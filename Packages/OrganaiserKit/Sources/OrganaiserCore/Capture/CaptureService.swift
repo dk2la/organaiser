@@ -44,13 +44,13 @@ public actor CaptureService {
     private let llm: any CaptureLLM
     private let store: any CaptureStore
     private let preferences: any CapturePreferencesStore
-    private let clock: any WallClock
-    private let transcriber: (any SpeechTranscriber)?
-    private let audio: any CaptureAudioStore
+    let clock: any WallClock
+    let transcriber: (any SpeechTranscriber)?
+    let audio: any CaptureAudioStore
     /// Proposals being applied, so a double tap cannot create an item twice.
     private var applying: Set<Proposal.ID> = []
     /// Captures whose audio is being transcribed, so queue processing and a retry cannot overlap.
-    private var transcribing: Set<Capture.ID> = []
+    var transcribing: Set<Capture.ID> = []
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     /// - Parameters:
@@ -89,109 +89,6 @@ public actor CaptureService {
         observers[id] = nil
     }
 
-    // MARK: - Queue
-
-    /// Keeps audio recorded without a network as a queued Capture. The audio is saved before the
-    /// Capture, so a queued Capture always has its audio.
-    public func queue(audio recorded: Data) async throws(CaptureError) -> Capture {
-        let capture = Capture(id: UUID(), transcript: "", createdAt: clock.now, status: .queued)
-        do {
-            try await audio.save(recorded, for: capture.id)
-        } catch {
-            throw .storageFailed(error.localizedDescription)
-        }
-        try await save(capture)
-        return capture
-    }
-
-    /// Transcribes the queued Captures, oldest first, and makes their Proposals. Stops at the first
-    /// one the speech recognition service cannot be reached for (still offline). Failures are kept
-    /// on each Capture's status. Returns the Captures that got their transcript.
-    @discardableResult
-    public func processQueue() async -> [Capture] {
-        guard let queued = try? await captures().filter({ $0.status == .queued }).reversed() else { return [] }
-        var transcribed: [Capture] = []
-        for capture in queued {
-            do {
-                transcribed.append(try await transcribeAndPropose(capture))
-            } catch .offline {
-                break
-            } catch .proposalsFailed {
-                if let kept = try? await self.capture(capture.id) { transcribed.append(kept) }
-            } catch {
-                continue
-            }
-        }
-        return transcribed
-    }
-
-    /// Transcribes the Capture's audio, keeps the transcript, deletes the audio, then makes Proposals.
-    private func transcribeAndPropose(_ queued: Capture) async throws(CaptureError) -> Capture {
-        guard let transcriber else { throw .offline }
-        guard transcribing.insert(queued.id).inserted else { throw .alreadyTranscribing }
-        defer { transcribing.remove(queued.id) }
-
-        let recorded: Data
-        do {
-            guard let found = try await audio.audio(for: queued.id) else {
-                return try await failTranscription(queued, reason: "The recording is missing.")
-            }
-            recorded = found
-        } catch {
-            throw .storageFailed(error.localizedDescription)
-        }
-
-        var heard = LiveTranscript()
-        do {
-            for try await update in transcriber.transcribe(Self.chunks(of: recorded)) {
-                heard.apply(update)
-            }
-        } catch SpeechTranscriberError.connectionFailed {
-            var stillQueued = try await capture(queued.id)
-            stillQueued.status = .queued
-            try await save(stillQueued)
-            throw .offline
-        } catch {
-            return try await failTranscription(queued, reason: error.localizedDescription)
-        }
-        guard !heard.isEmpty else {
-            return try await failTranscription(queued, reason: "Nothing was heard in the recording.")
-        }
-
-        var capture = try await capture(queued.id)
-        capture.transcript = heard.text
-        capture.status = .transcribed
-        // The transcript is kept before the audio goes, so nothing is lost in between.
-        try await save(capture)
-        do {
-            try await audio.deleteAudio(for: capture.id)
-        } catch {
-            throw .storageFailed(error.localizedDescription)
-        }
-        return try await makeProposals(for: capture)
-    }
-
-    /// Keeps the audio and records why transcription failed; throws `.transcriptionFailed`.
-    private func failTranscription(_ queued: Capture, reason: String) async throws(CaptureError) -> Capture {
-        var capture = try await capture(queued.id)
-        capture.status = .transcriptionFailed(reason: reason)
-        try await save(capture)
-        throw .transcriptionFailed(reason)
-    }
-
-    /// The recording as the chunked audio stream a `SpeechTranscriber` takes.
-    static func chunks(of recorded: Data) -> AsyncThrowingStream<Data, Error> {
-        AsyncThrowingStream { continuation in
-            var start = recorded.startIndex
-            while start < recorded.endIndex {
-                let end = min(start + AudioFormat.chunkBytes, recorded.endIndex)
-                continuation.yield(recorded[start..<end])
-                start = end
-            }
-            continuation.finish()
-        }
-    }
-
     /// Keeps the transcript as a new Capture and makes its Proposals. If the LLM call fails,
     /// the Capture is still kept (status `failed`) and the error is thrown; `retry` tries again.
     public func capture(transcript: String) async throws(CaptureError) -> Capture {
@@ -220,11 +117,7 @@ public actor CaptureService {
 
         let item: CreatedItem
         do {
-            switch proposal.command {
-            case .createTask(let command):
-                let task = try await commands.execute(command, as: .user)
-                item = .task(id: task.id, key: task.key)
-            }
+            item = try await apply(proposal.command)
         } catch {
             throw .command(error)
         }
@@ -260,25 +153,55 @@ public actor CaptureService {
 
     // MARK: - Steps
 
-    private func makeProposals(for original: Capture) async throws(CaptureError) -> Capture {
+    /// Runs the Proposal's command as the user (changes from Proposals are the user's decisions).
+    private func apply(_ command: ProposedCommand) async throws(CommandError) -> CreatedItem {
+        switch command {
+        case .createTask(let command):
+            let task = try await commands.execute(command, as: .user)
+            return .task(id: task.id, key: task.key)
+        case .createEvent(let command):
+            let event = try await commands.execute(command, as: .user)
+            return .event(ref: event.ref, title: event.title)
+        case .createNote(let command):
+            let note = try await commands.execute(command, as: .user)
+            return .note(id: note.id, title: note.title)
+        case .setTaskDeadline(let command):
+            let task = try await commands.execute(command, as: .user)
+            return .taskDeadline(id: task.id, key: task.key)
+        case .setTaskPlannedDate(let command):
+            let task = try await commands.execute(command, as: .user)
+            return .taskPlannedDate(id: task.id, key: task.key)
+        case .createProject(let command):
+            let project = try await commands.execute(command, as: .user)
+            return .project(id: project.id, key: project.key)
+        }
+    }
+
+    func makeProposals(for original: Capture) async throws(CaptureError) -> Capture {
         let projects: [Project]
         do {
             projects = try await commands.execute(ListProjects(), as: .user)
         } catch {
             throw .command(error)
         }
+        let allowsNewProject = CaptureTools.asksForNewProject(original.transcript)
         let request = ProposalRequest(
             modelID: preferences.load().llmModelID,
-            instructions: CaptureTools.instructions(projects: projects, now: clock.now, timeZone: clock.timeZone),
+            instructions: CaptureTools.instructions(
+                projects: projects, now: clock.now, timeZone: clock.timeZone, allowsNewProject: allowsNewProject),
             transcript: original.transcript,
-            tools: CaptureTools.tools(projects: projects)
+            tools: CaptureTools.tools(projects: projects, allowsNewProject: allowsNewProject)
         )
         var capture = original
         do {
             let calls = try await llm.propose(request)
+            let reading = CaptureTools.read(
+                calls, projects: projects, taskKeys: await currentTaskKeys(for: calls),
+                allowsNewProject: allowsNewProject, timeZone: clock.timeZone)
             capture = try await self.capture(original.id)
             capture.proposals.removeAll { $0.state == .pending }
-            capture.proposals += CaptureTools.proposals(from: calls, projects: projects)
+            capture.proposals += reading.proposals
+            capture.rejectedCalls = reading.rejectedCalls
             capture.status = .processed
             try await save(capture)
             return capture
@@ -292,7 +215,18 @@ public actor CaptureService {
         }
     }
 
-    private func capture(_ id: Capture.ID) async throws(CaptureError) -> Capture {
+    /// The current Task key of every Task the calls refer to by key, alias or id (unknown ones left out).
+    private func currentTaskKeys(for calls: [LLMToolCall]) async -> [String: TaskKey] {
+        var keys: [String: TaskKey] = [:]
+        for reference in CaptureTools.taskReferences(in: calls) {
+            if let task = try? await commands.execute(GetTask(task: reference), as: .user).task {
+                keys[reference] = task.key
+            }
+        }
+        return keys
+    }
+
+    func capture(_ id: Capture.ID) async throws(CaptureError) -> Capture {
         guard let found = try await captures().first(where: { $0.id == id }) else { throw .captureNotFound }
         return found
     }
@@ -315,7 +249,7 @@ public actor CaptureService {
         return updated
     }
 
-    private func save(_ capture: Capture) async throws(CaptureError) {
+    func save(_ capture: Capture) async throws(CaptureError) {
         do {
             try await store.save(capture)
         } catch {

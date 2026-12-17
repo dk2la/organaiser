@@ -11,7 +11,7 @@ struct CaptureTestbed {
     let llm: FakeCaptureLLM
     let audio: InMemoryCaptureAudioStore
     let transcriber: SwitchableTranscriber
-    let clock = FixedWallClock(now: CaptureTestbed.now)
+    let clock: FixedWallClock
     let service: CaptureService
 
     init(
@@ -20,9 +20,11 @@ struct CaptureTestbed {
         commands: CommandLayer = makeCommandLayer(now: CaptureTestbed.now),
         store: InMemoryCaptureStore = InMemoryCaptureStore(),
         audio: InMemoryCaptureAudioStore = InMemoryCaptureAudioStore(),
-        modelID: String = "anthropic/claude-haiku-5.5"
+        modelID: String = "anthropic/claude-haiku-5.5",
+        timeZone: TimeZone = testTimeZone
     ) {
         self.commands = commands
+        self.clock = FixedWallClock(now: CaptureTestbed.now, timeZone: timeZone)
         self.store = store
         self.llm = llm
         self.audio = audio
@@ -45,6 +47,12 @@ struct CaptureTestbed {
 }
 
 extension LLMToolCall {
+    /// A call of the tool `name` with these JSON arguments, as the LLM would send it.
+    static func call(_ name: String, _ arguments: [String: Any]) -> LLMToolCall {
+        let data = (try? JSONSerialization.data(withJSONObject: arguments, options: .sortedKeys)) ?? Data()
+        return LLMToolCall(name: name, arguments: String(bytes: data, encoding: .utf8) ?? "{}")
+    }
+
     /// A `create_task` call as the LLM would send it.
     static func createTask(title: String, projectKey: String? = nil) -> LLMToolCall {
         var arguments: [String: String] = ["title": title]

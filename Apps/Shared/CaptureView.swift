@@ -7,7 +7,12 @@ struct CaptureView: View {
     @State private var model: CaptureModel
 
     init(commands: CommandLayer) {
-        _model = State(initialValue: AppDependencies.makeCaptureModel(commands: commands))
+        self.init(model: AppDependencies.makeCaptureModel(commands: commands))
+    }
+
+    /// Shows an existing Capture flow, e.g. the Mac Capture window's.
+    init(model: CaptureModel) {
+        _model = State(initialValue: model)
     }
 
     var body: some View {
@@ -23,10 +28,10 @@ struct CaptureView: View {
                 HStack {
                     if model.isMakingProposals { ProgressView().controlSize(.small) }
                     Spacer()
-                    Button("Make Proposals") {
+                    Button(AppAction.makeProposals.title) {
                         _Concurrency.Task { await model.submit() }
                     }
-                    .keyboardShortcut(.return, modifiers: .command)
+                    .keyboardShortcut(.makeProposals)
                     .disabled(model.isMakingProposals
                         || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -105,7 +110,7 @@ private struct RecordSection: View {
                 .buttonStyle(.borderedProminent)
                 .tint(model.isRecording ? .red : .accentColor)
                 .controlSize(.large)
-                .keyboardShortcut("r", modifiers: .command)
+                .keyboardShortcut(.toggleRecording)
                 .disabled(model.isFinishingRecording || model.isMakingProposals)
 
                 if model.isRecording || model.isFinishingRecording {
@@ -186,6 +191,9 @@ private struct CaptureSection: View {
                     discard: { _Concurrency.Task { await model.discard(proposal) } }
                 )
             }
+            if !capture.rejectedCalls.isEmpty {
+                RejectedCallsView(calls: capture.rejectedCalls)
+            }
         } header: {
             Text("Capture of \(capture.createdAt.formatted(date: .abbreviated, time: .shortened))")
         } footer: {
@@ -193,100 +201,6 @@ private struct CaptureSection: View {
                 Text("Created from this Capture: \(capture.createdItems.map(\.label).joined(separator: ", "))")
             }
         }
-    }
-}
-
-/// Every Capture on this device, newest first: its status and transcript. Choosing one shows it above.
-private struct CaptureListSection: View {
-    let model: CaptureModel
-
-    var body: some View {
-        Section("All Captures") {
-            ForEach(model.captures) { capture in
-                Button {
-                    model.select(capture)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            CaptureStatusLabel(status: capture.status)
-                            Spacer()
-                            Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(capture.transcript.isEmpty ? "Waiting to be transcribed" : capture.transcript)
-                            .lineLimit(2)
-                            .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
-                        if !capture.createdItems.isEmpty {
-                            Text(capture.createdItems.map(\.label).joined(separator: ", "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(model.capture?.id == capture.id ? Color.accentColor.opacity(0.12) : nil)
-            }
-        }
-    }
-}
-
-/// A Capture's status as a short label: Queued, Transcribed, Processed or Failed.
-struct CaptureStatusLabel: View {
-    let status: CaptureStatus
-
-    var body: some View {
-        Label(title, systemImage: symbol)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(color)
-    }
-
-    private var title: String {
-        switch status {
-        case .queued: "Queued"
-        case .transcriptionFailed: "Transcription failed"
-        case .transcribed: "Transcribed"
-        case .processed: "Processed"
-        case .failed: "Proposals failed"
-        }
-    }
-
-    private var symbol: String {
-        switch status {
-        case .queued: "tray.and.arrow.down"
-        case .transcriptionFailed, .failed: "exclamationmark.triangle"
-        case .transcribed: "text.quote"
-        case .processed: "checkmark.circle"
-        }
-    }
-
-    private var color: Color {
-        switch status {
-        case .queued, .transcribed: .secondary
-        case .transcriptionFailed, .failed: .red
-        case .processed: .green
-        }
-    }
-}
-
-/// On an item's detail: the Capture it was created from, so the user sees where it came from.
-struct CaptureSourceSection: View {
-    let source: Capture
-
-    var body: some View {
-        Section("From Capture") {
-            Text(source.transcript)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-            LabeledContent("Captured", value: source.createdAt.formatted(date: .abbreviated, time: .shortened))
-        }
-    }
-
-    /// The Capture the item was created from on this device, if any.
-    static func source(of itemID: UUID, commands: CommandLayer) async -> Capture? {
-        try? await AppDependencies.makeCaptureService(commands: commands).capture(thatCreated: itemID)
     }
 }
 
@@ -300,7 +214,7 @@ private struct ProposalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Label(proposal.typeName, systemImage: "checklist")
+                Label(proposal.typeName, systemImage: proposal.command.systemImage)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -333,7 +247,7 @@ private struct ProposalCard: View {
             EmptyView()
         case .confirmed:
             Label(
-                proposal.createdItem.map { "Created \($0.label)" } ?? "Confirmed",
+                proposal.createdItem?.confirmation ?? "Confirmed",
                 systemImage: "checkmark.circle.fill")
                 .font(.caption)
                 .foregroundStyle(.green)
@@ -349,6 +263,75 @@ private struct ProposalCard: View {
         switch proposal.command {
         case .createTask(let command):
             [("Project", command.projectKey ?? "None")]
+                + (command.deadline.map { [("Deadline", $0.shownDay)] } ?? [])
+                + (command.plannedDate.map { [("Planned date", $0.shownDay)] } ?? [])
+        case .createEvent(let command):
+            [("When", command.shownTime)]
+                + (command.calendarID == nil ? [("Calendar", "Default for new Events")] : [])
+                + (command.notes.map { [("Notes", $0)] } ?? [])
+        case .createNote(let command):
+            [("Project", command.projectKey ?? "None")] + (command.body.map { [("Text", $0)] } ?? [])
+        case .setTaskDeadline(let command):
+            [("Deadline", command.deadline?.shownDay ?? "None")]
+        case .setTaskPlannedDate(let command):
+            [("Planned date", command.plannedDate?.shownDay ?? "None")]
+        case .createProject(let command):
+            [("Project key", command.key)]
+                + (command.starterTasks.map { [("Starter Tasks", $0.joined(separator: "\n"))] } ?? [])
         }
+    }
+}
+
+/// The tool calls Capture refused, so nothing is silently lost.
+private struct RejectedCallsView: View {
+    let calls: [RejectedToolCall]
+
+    var body: some View {
+        DisclosureGroup("Left out (\(calls.count))") {
+            ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(call.reason)
+                    Text("\(call.name) \(call.arguments)")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+        }
+        .font(.callout)
+    }
+}
+
+private extension ProposedCommand {
+    /// The symbol shown next to the Proposal's type.
+    var systemImage: String {
+        switch self {
+        case .createTask: "checklist"
+        case .createEvent: "calendar"
+        case .createNote: "note.text"
+        case .setTaskDeadline: "flag"
+        case .setTaskPlannedDate: "calendar.badge.clock"
+        case .createProject: "folder"
+        }
+    }
+}
+
+private extension Day {
+    /// The day as shown on a card, e.g. "Fri, 18 Dec 2026".
+    var shownDay: String {
+        start(in: .current).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+    }
+}
+
+private extension CreateEvent {
+    /// When the Event takes place, as shown on a card.
+    var shownTime: String {
+        if isAllDay {
+            let first = Day(containing: start, in: .current)
+            let last = Day(containing: end, in: .current).adding(days: -1)
+            return first == last ? "\(first.shownDay), all day" : "\(first.shownDay) – \(last.shownDay), all day"
+        }
+        let from = start.formatted(date: .abbreviated, time: .shortened)
+        return "\(from) – \(end.formatted(date: .omitted, time: .shortened))"
     }
 }

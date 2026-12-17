@@ -100,30 +100,38 @@ struct CaptureProposalTests {
         let request = try #require(await llm.requests.first)
         #expect(request.modelID == "anthropic/claude-haiku-4.5")
         #expect(request.transcript == "Купить молоко")
-        #expect(request.tools.map(\.name) == ["create_task"])
+        #expect(request.tools[0].name == "create_task")
         #expect(request.tools[0].parameters == .object([
             ArgumentProperty(name: "title", schema: .string(), isRequired: true, description: "The Task's title."),
             ArgumentProperty(
                 name: "projectKey", schema: .oneOf(["ORG", "WORK"]), isRequired: false,
-                description: CreateTask.argumentDescriptions["projectKey"])
+                description: CreateTask.argumentDescriptions["projectKey"]),
+            ArgumentProperty(
+                name: "deadline", schema: .string(format: "date"), isRequired: false,
+                description: CreateTask.argumentDescriptions["deadline"]),
+            ArgumentProperty(
+                name: "plannedDate", schema: .string(format: "date"), isRequired: false,
+                description: CreateTask.argumentDescriptions["plannedDate"])
         ]))
         #expect(request.instructions.contains("Thursday, 17 December 2026, 14:30"))
         #expect(request.instructions.contains("Europe/Moscow (UTC+03:00)"))
         #expect(request.instructions.contains("ORG: Organaiser; WORK: Work"))
     }
 
-    @Test func withoutProjectsTheToolHasNoProjectKey() async throws {
+    @Test func withoutProjectsNoToolHasAProjectKey() async throws {
         let llm = FakeCaptureLLM()
         let capture = CaptureTestbed(llm: llm)
 
         _ = try await capture.service.capture(transcript: "Buy milk")
 
         let request = try #require(await llm.requests.first)
-        guard case .object(let properties) = request.tools[0].parameters else {
-            Issue.record("Expected an object schema")
-            return
+        for tool in request.tools {
+            guard case .object(let properties) = tool.parameters else {
+                Issue.record("Expected an object schema")
+                return
+            }
+            #expect(!properties.map(\.name).contains("projectKey"))
         }
-        #expect(properties.map(\.name) == ["title"])
     }
 
     @Test func unusableToolCallsAreDropped() async throws {

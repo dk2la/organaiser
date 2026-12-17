@@ -1,7 +1,7 @@
 import Foundation
 
 /// Creates a Note: a title and Markdown text, optionally in a Project.
-public struct CreateNote: Command {
+public struct CreateNote: Command, Hashable {
     public static let name = "create_note"
     public static let summary = """
         Create a Note: a title and a body in Markdown, optionally in a Project. Notes live in one flat list.
