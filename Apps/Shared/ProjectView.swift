@@ -6,6 +6,8 @@ import SwiftUI
 struct ProjectView: View {
     @State private var model: ProjectModel
     private let commands: CommandLayer
+    @Environment(\.dismiss) private var dismiss
+    @State private var isConfirmingDelete = false
 
     init(commands: CommandLayer, projectKey: String) {
         self.commands = commands
@@ -71,6 +73,21 @@ struct ProjectView: View {
             }
         }
         .navigationTitle(model.details?.project.name ?? model.projectKey)
+        .toolbar {
+            ToolbarItem {
+                Button("Delete Project", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                    .disabled(model.details == nil)
+            }
+        }
+        .confirmationDialog("Delete Project \(model.projectKey)?", isPresented: $isConfirmingDelete) {
+            Button("Delete Project", role: .destructive) {
+                _Concurrency.Task {
+                    if await model.delete() { dismiss() }
+                }
+            }
+        } message: {
+            Text("The Project, its Tasks and its Notes go to Trash. Restoring the Project brings them all back.")
+        }
         .navigationDestination(for: NoteRoute.self) { route in
             NoteView(commands: commands, noteID: route.id)
         }

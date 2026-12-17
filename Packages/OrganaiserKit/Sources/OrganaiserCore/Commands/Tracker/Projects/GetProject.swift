@@ -19,13 +19,13 @@ public struct GetProject: Query {
         let statuses = context.state.orderedStatuses
         let position = Dictionary(uniqueKeysWithValues: statuses.enumerated().map { ($1.id, $0) })
         let tasks = context.state.tasks.values
-            .filter { $0.projectID == project.id }
+            .filter { $0.projectID == project.id && !$0.isInTrash }
             .sorted {
                 (position[$0.statusID] ?? .max, $0.createdAt, $0.key.number)
                     < (position[$1.statusID] ?? .max, $1.createdAt, $1.key.number)
             }
         let notes = context.state.notes.values
-            .filter { $0.projectID == project.id }
+            .filter { $0.projectID == project.id && !$0.isInTrash }
             .sorted(by: Note.mostRecentlyChangedFirst)
         return ProjectDetails(project: project, tasks: tasks, statuses: statuses, notes: notes)
     }

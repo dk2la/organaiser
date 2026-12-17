@@ -27,6 +27,7 @@ struct OrganaiserMacApp: App {
     var body: some Scene {
         WindowGroup {
             MacShell(commands: commands)
+                .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active { _Concurrency.Task { await AppDependencies.syncNow() } }
                 }

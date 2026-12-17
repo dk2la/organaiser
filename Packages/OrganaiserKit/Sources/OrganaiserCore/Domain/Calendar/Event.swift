@@ -18,6 +18,13 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
     /// How the Event repeats; nil when it does not, or when its rule is one Organaiser cannot show
     /// (e.g. "the last Friday of every month", set in another app; `isRecurring` is still true then).
     public var recurrence: Recurrence?
+    /// A link stored with the Event (EventKit's `url`), e.g. back to the Task it was scheduled for
+    /// (`TaskLink`); nil when it has none.
+    public var url: URL?
+    /// The identifier the calendar server gives the Event (EventKit's `calendarItemExternalIdentifier`): the
+    /// same on every device, unlike `ref.eventID`, so a Task synced to another device still finds its Event.
+    /// Nil when the calendar has not given one.
+    public var externalID: String?
 
     public init(
         ref: EventRef,
@@ -28,7 +35,9 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
         isAllDay: Bool = false,
         notes: String? = nil,
         isRecurring: Bool = false,
-        recurrence: Recurrence? = nil
+        recurrence: Recurrence? = nil,
+        url: URL? = nil,
+        externalID: String? = nil
     ) {
         self.ref = ref
         self.calendarID = calendarID
@@ -39,6 +48,8 @@ public struct Event: Identifiable, Hashable, Codable, Sendable {
         self.notes = notes
         self.isRecurring = isRecurring
         self.recurrence = recurrence
+        self.url = url
+        self.externalID = externalID
     }
 
     public var id: EventRef { ref }

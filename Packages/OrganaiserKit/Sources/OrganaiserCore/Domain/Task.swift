@@ -29,6 +29,12 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var aliases: [TaskKey]?
     /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
     public var checklist: [ChecklistItem]?
+    /// Links to the Events made by scheduling the Task, oldest first; nil = never scheduled.
+    public var eventLinks: [EventLink]?
+    /// When the Task was moved to Trash; nil while it is not in Trash.
+    public var deletedAt: Date?
+    /// true when the Task went to Trash because its Project was deleted, so restoring the Project brings it back.
+    public var deletedWithProject: Bool?
 
     public init(
         id: UUID,
@@ -43,7 +49,10 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         deadline: Day? = nil,
         plannedDate: Day? = nil,
         aliases: [TaskKey]? = nil,
-        checklist: [ChecklistItem]? = nil
+        checklist: [ChecklistItem]? = nil,
+        eventLinks: [EventLink]? = nil,
+        deletedAt: Date? = nil,
+        deletedWithProject: Bool? = nil
     ) {
         self.id = id
         self.key = key
@@ -58,7 +67,13 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.plannedDate = plannedDate
         self.aliases = aliases
         self.checklist = checklist
+        self.eventLinks = eventLinks
+        self.deletedAt = deletedAt
+        self.deletedWithProject = deletedWithProject
     }
+
+    /// Whether the Task is in Trash.
+    public var isInTrash: Bool { deletedAt != nil }
 
     /// The current Task key followed by every alias.
     public var allKeys: [TaskKey] { [key] + (aliases ?? []) }

@@ -4,6 +4,7 @@ import SwiftUI
 /// One Note: its Markdown rendered, or a form to edit its title, Project and text.
 struct NoteView: View {
     @State private var model: NoteModel
+    @Environment(\.dismiss) private var dismiss
 
     init(commands: CommandLayer, noteID: Note.ID) {
         _model = State(initialValue: NoteModel(commands: commands, noteID: noteID))
@@ -28,6 +29,14 @@ struct NoteView: View {
                         .keyboardShortcut(.saveNote)
                 }
             } else {
+                ToolbarItem {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        _Concurrency.Task {
+                            if await model.delete() { dismiss() }
+                        }
+                    }
+                    .disabled(model.details == nil)
+                }
                 ToolbarItem {
                     Button(AppAction.editNote.title) { model.startEditing() }
                         .keyboardShortcut(.editNote)

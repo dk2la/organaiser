@@ -1,17 +1,21 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Capture from a typed or pasted transcript: one LLM call turns it into Proposals, shown as
-/// cards the user confirms or discards. (#27 adds recording; the typed entry stays for debugging.)
+/// Capture by voice (or from a typed or pasted transcript): one LLM call turns it into Proposals,
+/// shown as cards the user confirms or discards.
 struct CaptureView: View {
     @State private var model: CaptureModel
 
     init(commands: CommandLayer) {
-        _model = State(initialValue: CaptureModel(service: AppDependencies.makeCaptureService(commands: commands)))
+        _model = State(initialValue: AppDependencies.makeCaptureModel(commands: commands))
     }
 
     var body: some View {
         Form {
+            if model.canRecord {
+                RecordSection(model: model)
+            }
+
             Section {
                 TextEditor(text: $model.transcript)
                     .frame(minHeight: 100)
@@ -27,7 +31,7 @@ struct CaptureView: View {
                         || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             } header: {
-                Text("Transcript")
+                Text("Or type it")
             } footer: {
                 Text("Type or paste what you would say. Each thing in it becomes a Proposal.")
             }
@@ -36,6 +40,9 @@ struct CaptureView: View {
                 Section {
                     Label(message, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.red)
+                    if model.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
+                        Link("Open Privacy Settings", destination: url)
+                    }
                     if model.canRetry {
                         Button("Retry") { _Concurrency.Task { await model.retry() } }
                     }
@@ -49,6 +56,82 @@ struct CaptureView: View {
         .formStyle(.grouped)
         .navigationTitle(Area.capture.title)
         .task { await model.load() }
+    }
+}
+
+extension CaptureView {
+    /// Where the user turns microphone access back on.
+    static var microphoneSettingsURL: URL? {
+        #if os(macOS)
+        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        #else
+        URL(string: UIApplication.openSettingsURLString)
+        #endif
+    }
+}
+
+/// The Capture button and, while the user speaks, the live transcript.
+private struct RecordSection: View {
+    let model: CaptureModel
+
+    var body: some View {
+        Section {
+            VStack(spacing: 12) {
+                Button {
+                    _Concurrency.Task {
+                        if model.isRecording {
+                            await model.stopRecording()
+                        } else {
+                            await model.startRecording()
+                        }
+                    }
+                } label: {
+                    Label(model.isRecording ? "Stop" : "Capture",
+                          systemImage: model.isRecording ? "stop.circle.fill" : "mic.circle.fill")
+                        .font(.title2)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(model.isRecording ? .red : .accentColor)
+                .controlSize(.large)
+                .keyboardShortcut(.toggleRecording)
+                .disabled(model.isFinishingRecording || model.isMakingProposals)
+
+                if model.isRecording || model.isFinishingRecording {
+                    liveTranscript
+                } else if model.isMakingProposals {
+                    ProgressView("Making Proposals…")
+                }
+            }
+            .padding(.vertical, 4)
+        } footer: {
+            Text("Speak in Russian, English or both. Stop when you are done; each thing you said becomes a Proposal.")
+        }
+    }
+
+    /// The settled words, then a space before the partial guess.
+    private var settled: String {
+        let committed = model.liveTranscript.committed.joined(separator: " ")
+        return committed.isEmpty || model.liveTranscript.partial.isEmpty ? committed : committed + " "
+    }
+
+    private var liveTranscript: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "waveform")
+                    .symbolEffect(.variableColor.iterative, isActive: model.isRecording)
+                Text(model.isFinishingRecording ? "Finishing…" : "Listening…")
+                Spacer()
+                if model.isFinishingRecording { ProgressView().controlSize(.small) }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            Text("\(settled)\(Text(model.liveTranscript.partial).foregroundStyle(.secondary))")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+                .accessibilityLabel("Live transcript")
+                .accessibilityValue(model.liveTranscript.text)
+        }
     }
 }
 

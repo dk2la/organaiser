@@ -162,6 +162,9 @@ struct EventEditorView: View {
                 if isEditable {
                     RecurrenceSection(form: $form)
                 }
+                if let taskID = form.event?.linkedTaskID {
+                    EventTaskSection(taskID: taskID, commands: commands)
+                }
                 Section("Notes") {
                     TextEditor(text: $form.notes)
                         .frame(minHeight: 80)
