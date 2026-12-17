@@ -107,6 +107,7 @@ extension TrackerRecordID {
         case .status: "the Status"
         case .task: "the Task"
         case .project: "the Project"
+        case .note: "the Note"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         }
