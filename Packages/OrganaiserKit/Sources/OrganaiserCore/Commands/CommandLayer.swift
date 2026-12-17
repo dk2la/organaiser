@@ -4,20 +4,33 @@ import Foundation
 /// and returns the command's output or a `CommandError`.
 public actor CommandLayer {
     private let store: any TrackerStore
+    private let calendar: any CalendarStore
     private let clock: any WallClock
     /// The loaded Tracker data; `nil` until first use or after a failed save.
     private var state: TrackerState?
+    /// True while a command runs; commands run one at a time (see `execute`).
+    private var isRunning = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
 
-    public init(store: any TrackerStore, clock: any WallClock) {
+    /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
+    /// the apps pass the EventKit adapter.
+    public init(store: any TrackerStore, calendar: any CalendarStore = InMemoryCalendarStore(), clock: any WallClock) {
         self.store = store
+        self.calendar = calendar
         self.clock = clock
     }
 
     public func execute<C: Command>(_ command: C, as actor: Actor) async throws(CommandError) -> C.Output {
+        // A command may await the calendar while it runs. Running commands one at a time keeps a
+        // second command from starting on the same state and overwriting the first one's changes.
+        await startRunning()
+        defer { finishRunning() }
         let current = try await loadedState()
         let now = clock.now
-        var context = CommandContext(state: current, now: now, timeZone: clock.timeZone, actor: actor)
-        let output = try command.execute(in: &context)
+        var context = CommandContext(
+            state: current, now: now, timeZone: clock.timeZone, actor: actor, calendar: calendar
+        )
+        let output = try await command.execute(in: &context)
         if command is any Query { return output }
 
         let changes = context.state.changes(since: current)
@@ -42,6 +55,22 @@ public actor CommandLayer {
             throw .storageFailed(error.localizedDescription)
         }
         return output
+    }
+
+    private func startRunning() async {
+        guard isRunning else {
+            isRunning = true
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    private func finishRunning() {
+        if waiting.isEmpty {
+            isRunning = false
+        } else {
+            waiting.removeFirst().resume()  // Hand over to the next command; isRunning stays true.
+        }
     }
 
     private func loadedState() async throws(CommandError) -> TrackerState {

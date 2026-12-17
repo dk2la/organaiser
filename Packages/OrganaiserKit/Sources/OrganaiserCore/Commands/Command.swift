@@ -3,8 +3,8 @@ import Foundation
 /// One operation of the organizer (ADR 0002). The SwiftUI views and the MCP server
 /// are thin wrappers that build commands and pass them to `CommandLayer.execute(_:as:)`.
 ///
-/// A command reads and changes `context.state` and returns its output or throws a
-/// `CommandError`. It never saves or logs itself: the command layer diffs the state,
+/// A command reads and changes `context.state` (and reaches the user's calendars through
+/// `context.calendar`) and returns its output or throws a `CommandError`. It never saves or logs itself: the command layer diffs the state,
 /// persists the changes and records one Activity log entry for every command that changed something.
 /// Commands are `Codable` so they can be logged, sent as MCP tool calls and held by Proposals.
 public protocol Command: Codable, Sendable {
@@ -13,7 +13,8 @@ public protocol Command: Codable, Sendable {
     /// Stable snake_case name, used as the MCP tool name and in the Activity log, e.g. `create_task`.
     static var name: String { get }
 
-    func execute(in context: inout CommandContext) throws(CommandError) -> Output
+    /// `async` so calendar commands can await the calendar boundary; Tracker commands may stay synchronous.
+    func execute(in context: inout CommandContext) async throws(CommandError) -> Output
 }
 
 /// A command that only reads. The command layer skips diffing, saving and logging for it.
@@ -29,6 +30,9 @@ public struct CommandContext: Sendable {
     public let timeZone: TimeZone
     /// Who runs the command.
     public let actor: Actor
+    /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
+    /// Call `requireCalendarAccess()` before using it.
+    public let calendar: any CalendarStore
 
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
