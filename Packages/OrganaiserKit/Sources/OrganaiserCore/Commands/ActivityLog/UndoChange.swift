@@ -7,6 +7,11 @@ import Foundation
 /// value of each record it changed. It refuses when a record has changed since (or was
 /// already restored), so it never overwrites a later change.
 /// Task key counters are never rolled back: Task key numbers are never reused.
+///
+/// Events live in the external calendar, which has no undo: their changes are undone by a compensating
+/// change through the calendar boundary (delete a created Event, save the old details, re-create a deleted
+/// Event, which then gets a new identifier). Where EventKit cannot restore the old state (changes to all
+/// future occurrences of a recurring Event, a deleted occurrence) it throws `.cannotUndo`.
 public struct UndoChange: Command {
     public static let name = "undo_change"
 
@@ -17,7 +22,7 @@ public struct UndoChange: Command {
         self.entryID = entryID
     }
 
-    public func execute(in context: inout CommandContext) throws(CommandError) {
+    public func execute(in context: inout CommandContext) async throws(CommandError) {
         guard let entry = context.state.activityLog.first(where: { $0.id == entryID }) else {
             throw .notFound("The Activity log entry")
         }
@@ -32,9 +37,53 @@ public struct UndoChange: Command {
                 throw .cannotUndo("This change can no longer be undone: \(id.readableKind) was changed afterwards.")
             }
         }
+        if !entry.eventChanges.isEmpty {
+            try await context.requireCalendarAccess()
+            for change in entry.eventChanges { try await Self.checkUndoable(change, in: context) }
+        }
         for change in restorable {
             guard let id = (change.after ?? change.before)?.id else { continue }
             context.state.setRecord(change.before, for: id)
+        }
+        for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
+    }
+
+    /// Writes the Event back as it was before the change.
+    private static func compensate(_ change: EventChange, in context: inout CommandContext) async throws(CommandError) {
+        switch (change.before, change.after) {
+        case (nil, let after?):
+            try await context.deleteEvent(after.ref, span: after.isRecurring ? .futureOccurrences : .thisOccurrence)
+        case (let before?, let after?):
+            _ = try await context.saveEvent(before.details, to: after.ref, span: .thisOccurrence)
+        case (let before?, nil):
+            _ = try await context.saveEvent(before.details, to: nil)
+        case (nil, nil):
+            break
+        }
+    }
+
+    /// Throws `.cannotUndo` unless the calendar still holds the Event as the change left it and EventKit
+    /// can restore the old state.
+    private static func checkUndoable(_ change: EventChange, in context: CommandContext) async throws(CommandError) {
+        if change.before != nil && change.span == .futureOccurrences {
+            throw .cannotUndo(
+                "Changes to all future occurrences of a recurring Event cannot be undone. Change the Event instead."
+            )
+        }
+        guard let after = change.after else {
+            if change.before?.isRecurring == true {
+                throw .cannotUndo("A deleted occurrence of a recurring Event cannot be restored.")
+            }
+            return
+        }
+        let current: Event?
+        do {
+            current = try await context.calendar.event(after.ref)
+        } catch {
+            throw .calendarFailed(error.localizedDescription)
+        }
+        guard current == after else {
+            throw .cannotUndo("This change can no longer be undone: the Event was changed afterwards.")
         }
     }
 }

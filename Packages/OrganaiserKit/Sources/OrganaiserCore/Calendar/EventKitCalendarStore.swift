@@ -107,7 +107,9 @@ public actor EventKitCalendarStore: CalendarStore {
     private static func event(from event: EKEvent) -> Event {
         let isRecurring = event.hasRecurrenceRules || event.isDetached
         return Event(
-            ref: EventRef(eventID: event.eventIdentifier ?? "", occurrenceDate: isRecurring ? event.occurrenceDate : nil),
+            ref: EventRef(
+                eventID: event.eventIdentifier ?? "", occurrenceDate: isRecurring ? event.occurrenceDate : nil
+            ),
             calendarID: event.calendar?.calendarIdentifier ?? "",
             title: event.title ?? "",
             start: event.startDate,

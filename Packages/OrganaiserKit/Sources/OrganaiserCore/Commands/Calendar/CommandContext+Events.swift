@@ -45,7 +45,9 @@ extension CommandContext {
 
     /// Deletes an Event occurrence (with `.futureOccurrences`, also the later ones) and records it
     /// for the Activity log, like `saveEvent`.
-    public mutating func deleteEvent(_ ref: EventRef, span: RecurrenceSpan = .thisOccurrence) async throws(CommandError) {
+    public mutating func deleteEvent(
+        _ ref: EventRef, span: RecurrenceSpan = .thisOccurrence
+    ) async throws(CommandError) {
         let before = try await existingEvent(ref)
         do {
             try await calendar.delete(ref, span: span)

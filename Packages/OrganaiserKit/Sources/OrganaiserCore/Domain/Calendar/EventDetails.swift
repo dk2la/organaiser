@@ -12,7 +12,9 @@ public struct EventDetails: Hashable, Codable, Sendable {
     public var isAllDay: Bool
     public var notes: String?
 
-    public init(calendarID: String, title: String, start: Date, end: Date, isAllDay: Bool = false, notes: String? = nil) {
+    public init(
+        calendarID: String, title: String, start: Date, end: Date, isAllDay: Bool = false, notes: String? = nil
+    ) {
         self.calendarID = calendarID
         self.title = title
         self.start = start
