@@ -10,10 +10,14 @@ let package = Package(
         .iOS(.v18)
     ],
     products: [
-        .library(name: "OrganaiserCore", targets: ["OrganaiserCore"])
+        .library(name: "OrganaiserCore", targets: ["OrganaiserCore"]),
+        .library(name: "OrganaiserCloudKit", targets: ["OrganaiserCloudKit"])
     ],
     targets: [
         .target(name: "OrganaiserCore"),
-        .testTarget(name: "OrganaiserCoreTests", dependencies: ["OrganaiserCore"])
+        .testTarget(name: "OrganaiserCoreTests", dependencies: ["OrganaiserCore"]),
+        // The production storage adapter (ADR 0001): the only code that imports CloudKit.
+        .target(name: "OrganaiserCloudKit", dependencies: ["OrganaiserCore"]),
+        .testTarget(name: "OrganaiserCloudKitTests", dependencies: ["OrganaiserCloudKit"])
     ]
 )

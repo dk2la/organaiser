@@ -1,0 +1,179 @@
+import CloudKit
+import Foundation
+import OrganaiserCore
+
+/// Converts Tracker records to CloudKit records and back.
+///
+/// Every kind of record has a CloudKit record type and a list of fields. A domain value is
+/// encoded with its `Codable` conformance and each top-level property becomes one field,
+/// so the data stays readable in CloudKit Console.
+///
+/// To store a new property (e.g. `Task.deadline`), add one `Field` to its schema below; a test
+/// fails while a property has no field. To store a new kind of record, add a `TrackerRecord.Kind`
+/// case to `schema(for:)` and to `encode`/`decode`. Production schema changes must be
+/// additive: never rename or remove a field, and new properties must be optional.
+enum CloudKitRecordMapper {
+    /// All Tracker records live in one custom zone of the private database.
+    static let zoneID = CKRecordZone.ID(zoneName: "Tracker")
+
+    enum MappingError: Error, LocalizedError {
+        case unknownRecordType(String)
+        case undeclaredField(kind: TrackerRecordID.Kind, field: String)
+        case invalidField(recordType: String, field: String)
+
+        var errorDescription: String? {
+            switch self {
+            case .unknownRecordType(let type): "Unknown CloudKit record type \(type)."
+            case .undeclaredField(let kind, let field): "The \(kind) field \(field) has no CloudKit mapping."
+            case .invalidField(let type, let field): "The \(type) field \(field) has an unexpected value."
+            }
+        }
+    }
+
+    // MARK: Schema
+
+    struct Field {
+        enum Kind { case string, int, date, json }
+        let name: String
+        let kind: Kind
+
+        static func string(_ name: String) -> Field { Field(name: name, kind: .string) }
+        static func int(_ name: String) -> Field { Field(name: name, kind: .int) }
+        static func date(_ name: String) -> Field { Field(name: name, kind: .date) }
+        /// A nested value (array or object), stored as a JSON string.
+        static func json(_ name: String) -> Field { Field(name: name, kind: .json) }
+    }
+
+    struct Schema {
+        let recordType: String
+        let fields: [Field]
+    }
+
+    static func schema(for kind: TrackerRecordID.Kind) -> Schema {
+        switch kind {
+        case .status:
+            Schema(recordType: "Status", fields: [.string("id"), .string("name"), .int("position"), .string("role")])
+        case .task:
+            Schema(recordType: "Task", fields: [
+                .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt")
+            ])
+        case .taskKeyCounter:
+            Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
+        case .activityEntry:
+            Schema(recordType: "ActivityEntry", fields: [
+                .string("id"), .date("time"), .json("actor"), .string("commandName"),
+                .string("arguments"), .json("changes")
+            ])
+        }
+    }
+
+    private static func encode(_ record: TrackerRecord) throws -> Data {
+        let encoder = JSONEncoder()
+        switch record {
+        case .status(let value): return try encoder.encode(value)
+        case .task(let value): return try encoder.encode(value)
+        case .taskKeyCounter(let value): return try encoder.encode(value)
+        case .activityEntry(let value): return try encoder.encode(value)
+        }
+    }
+
+    private static func decode(_ kind: TrackerRecordID.Kind, from data: Data) throws -> TrackerRecord {
+        let decoder = JSONDecoder()
+        switch kind {
+        case .status: return .status(try decoder.decode(Status.self, from: data))
+        case .task: return .task(try decoder.decode(Task.self, from: data))
+        case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
+        case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
+        }
+    }
+
+    // MARK: Record IDs
+
+    /// The CloudKit record name is `<kind>.<name>`, e.g. `task.6F9619FF-…` or `taskKeyCounter.ORG`.
+    static func recordID(for id: TrackerRecordID) -> CKRecord.ID {
+        CKRecord.ID(recordName: "\(id.kind.rawValue).\(id.name)", zoneID: zoneID)
+    }
+
+    static func trackerRecordID(for recordID: CKRecord.ID) -> TrackerRecordID? {
+        let parts = recordID.recordName.split(separator: ".", maxSplits: 1)
+        guard parts.count == 2, let kind = TrackerRecordID.Kind(rawValue: String(parts[0])) else { return nil }
+        return TrackerRecordID(kind: kind, name: String(parts[1]))
+    }
+
+    // MARK: Records
+
+    /// A new CloudKit record holding `record`.
+    static func makeCKRecord(for record: TrackerRecord) throws -> CKRecord {
+        let ckRecord = CKRecord(recordType: schema(for: record.id.kind).recordType, recordID: recordID(for: record.id))
+        try write(record, into: ckRecord)
+        return ckRecord
+    }
+
+    /// Writes the known fields of `record` into `ckRecord`. Fields this version does not know
+    /// (written by a newer version of the app) are left as they are.
+    static func write(_ record: TrackerRecord, into ckRecord: CKRecord) throws {
+        let kind = record.id.kind
+        let schema = schema(for: kind)
+        let object = try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
+        let declared = Set(schema.fields.map(\.name))
+        if let undeclared = object.keys.sorted().first(where: { !declared.contains($0) }) {
+            throw MappingError.undeclaredField(kind: kind, field: undeclared)
+        }
+        for field in schema.fields {
+            ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: schema.recordType)
+        }
+    }
+
+    /// The Tracker record a CloudKit record holds.
+    static func trackerRecord(from ckRecord: CKRecord) throws -> TrackerRecord {
+        guard let kind = TrackerRecordID.Kind.allCases.first(where: { schema(for: $0).recordType == ckRecord.recordType })
+        else { throw MappingError.unknownRecordType(ckRecord.recordType) }
+        let schema = schema(for: kind)
+        var object: [String: Any] = [:]
+        for field in schema.fields {
+            object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: schema.recordType)
+        }
+        return try decode(kind, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    // MARK: Field values
+
+    private static func ckValue(_ value: Any?, as field: Field, recordType: String) throws -> (any CKRecordValue)? {
+        guard let value, !(value is NSNull) else { return nil }
+        let invalid = MappingError.invalidField(recordType: recordType, field: field.name)
+        switch field.kind {
+        case .string:
+            guard let string = value as? String else { throw invalid }
+            return string as NSString
+        case .int:
+            guard let number = value as? NSNumber else { throw invalid }
+            return NSNumber(value: number.int64Value)
+        case .date:
+            // JSONEncoder's default date strategy: seconds since the reference date.
+            guard let number = value as? NSNumber else { throw invalid }
+            return Date(timeIntervalSinceReferenceDate: number.doubleValue) as NSDate
+        case .json:
+            let data = try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .fragmentsAllowed])
+            return String(decoding: data, as: UTF8.self) as NSString
+        }
+    }
+
+    private static func jsonValue(_ value: (any CKRecordValue)?, as field: Field, recordType: String) throws -> Any? {
+        guard let value else { return nil }
+        let invalid = MappingError.invalidField(recordType: recordType, field: field.name)
+        switch field.kind {
+        case .string:
+            guard let string = value as? String else { throw invalid }
+            return string
+        case .int:
+            guard let number = value as? NSNumber else { throw invalid }
+            return number
+        case .date:
+            guard let date = value as? Date else { throw invalid }
+            return date.timeIntervalSinceReferenceDate
+        case .json:
+            guard let string = value as? String else { throw invalid }
+            return try JSONSerialization.jsonObject(with: Data(string.utf8), options: .fragmentsAllowed)
+        }
+    }
+}
