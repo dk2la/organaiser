@@ -1,3 +1,4 @@
+import KeyboardShortcuts
 import OrganaiserCore
 import OrganaiserMCP
 import SwiftUI
@@ -10,6 +11,8 @@ struct OrganaiserMacApp: App {
     @State private var captureSettings = CaptureSettingsModel.live()
     @State private var agentAccess: AgentAccessModel
     @State private var notificationSettings: NotificationSettingsModel
+    /// The Spotlight-style Capture window, opened by the global hotkey and the menu bar icon.
+    @State private var captureWindow: CaptureWindowController
 
     init() {
         let commands = AppDependencies.makeCommandLayer()
@@ -22,10 +25,12 @@ struct OrganaiserMacApp: App {
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
+        _captureWindow = State(initialValue: CaptureWindowController(
+            model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands))))
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MacScene.main) {
             MacShell(commands: commands)
                 .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
@@ -35,8 +40,14 @@ struct OrganaiserMacApp: App {
         .commands { OrganaiserCommands() }
         Settings {
             TabView {
-                CaptureSettingsView(settings: captureSettings)
-                    .tabItem { Label("Capture", systemImage: "mic") }
+                CaptureSettingsView(settings: captureSettings) {
+                    Section {
+                        KeyboardShortcuts.Recorder("Capture hotkey", name: .captureWindow)
+                    } footer: {
+                        Text("Opens the Capture window from any app and starts recording; press it again to stop.")
+                    }
+                }
+                .tabItem { Label("Capture", systemImage: "mic") }
                 AgentAccessSettingsView(access: agentAccess)
                     .tabItem { Label("Agent access", systemImage: "point.3.connected.trianglepath.dotted") }
                 NotificationSettingsView(settings: notificationSettings)
@@ -44,6 +55,40 @@ struct OrganaiserMacApp: App {
             }
             .frame(minWidth: 520, minHeight: 440)
         }
+        MenuBarExtra {
+            CaptureMenu(captureWindow: captureWindow)
+        } label: {
+            Image(systemName: captureWindow.model.capture.isRecording ? "waveform.circle.fill" : "waveform")
+                .accessibilityLabel("Organaiser")
+        }
+    }
+}
+
+enum MacScene {
+    /// The main window (sidebar and Areas).
+    static let main = "main"
+}
+
+/// The menu bar icon's menu: start a Capture from any app, or bring Organaiser forward.
+private struct CaptureMenu: View {
+    let captureWindow: CaptureWindowController
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button(captureWindow.model.capture.isRecording ? "Stop Capture" : "New Capture") {
+            captureWindow.hotkeyPressed()
+        }
+        .globalKeyboardShortcut(.captureWindow)
+        Button("Open Organaiser") {
+            // The main window may have been closed; the Capture panel is not a main window.
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+                openWindow(id: MacScene.main)
+            }
+            NSApp.activate()
+        }
+        SettingsLink { Text("Settings…") }
+        Divider()
+        Button("Quit Organaiser") { NSApp.terminate(nil) }
     }
 }
 
