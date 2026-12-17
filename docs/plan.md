@@ -25,8 +25,9 @@ A personal organizer for a single user on macOS and iOS (built in parallel). Two
 
 ### Capture
 - See [ADR 0003](adr/0003-capture-pipeline.md): cloud streaming STT (ElevenLabs Scribe realtime by default, behind an adapter) → one OpenRouter LLM call (default Claude Haiku) with the create commands as tools → Proposals.
-- MVP creates only: Events, Tasks, Notes, Deadlines, Planned dates, and a Project with starter Tasks only when the user explicitly says "new project …". The LLM picks existing Projects, never invents them.
-- Offline: audio queued on device, deleted right after transcription; transcript kept and linked to everything created from it.
+- MVP creates only: Events, Tasks (with their Deadline and Planned date), Notes, and a Project with starter Tasks only when the user explicitly gives the instruction "new project …". It never changes existing items (no Deadline or Planned date for an existing Task). The LLM picks existing Projects, never invents them.
+- Every Capture step is a command (`capture_transcript`, `confirm_proposal`, `discard_proposal`, `change_proposal_type`, `retry_capture`, `generate_tasks_from_note`, `list_captures`), so it is logged, undoable and open to the Agent. Captures (transcripts, statuses, Proposals and links to created items) and Note → Tasks generations are Tracker records and sync through CloudKit (record type `Capture`).
+- Offline: audio queued on the recording device, deleted right after transcription; only that device transcribes it. The transcript is kept and linked to everything created from it.
 - Entry points: Mac — global hotkey + menu bar icon; iPhone — in-app button + App Intent (Action Button, widget, Control Center, Siri).
 - API keys in the Keychain, synced via iCloud Keychain.
 

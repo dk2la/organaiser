@@ -23,7 +23,7 @@ public final class CaptureModel {
     public var transcript = ""
     /// The Capture whose Proposals are shown.
     public private(set) var capture: Capture?
-    /// Every Capture on this device, newest first.
+    /// Every Capture, from all devices, newest first.
     public private(set) var captures: [Capture] = []
     /// Something the user should know that is not an error, e.g. that a Capture was queued.
     public private(set) var noticeMessage: String?

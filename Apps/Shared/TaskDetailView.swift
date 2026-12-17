@@ -8,7 +8,6 @@ struct TaskDetailView: View {
     @State private var model: TaskDetailModel
     @Environment(\.dismiss) private var dismiss
     /// The Capture this Task was created from, if any.
-    @State private var captureSource: Capture?
 
     init(commands: CommandLayer, taskID: UUID) {
         _model = State(initialValue: TaskDetailModel(commands: commands, taskID: taskID))
@@ -61,7 +60,7 @@ struct TaskDetailView: View {
                 }
                 ChecklistSection(model: model)
                 TaskEventsSection(model: model, commands: model.commands)
-                if let captureSource {
+                if let captureSource = model.captureSource {
                     CaptureSourceSection(source: captureSource)
                 }
                 if let message = model.errorMessage {
@@ -80,7 +79,7 @@ struct TaskDetailView: View {
             }
             .formStyle(.grouped)
             .navigationTitle(model.details?.task.key.description ?? "Task")
-            .task { captureSource = await CaptureSourceSection.source(of: model.taskID, commands: model.commands) }
+            .task { await model.loadCaptureSource() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

@@ -110,6 +110,7 @@ extension TrackerRecordID {
         case .note: "the Note"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
+        case .capture: "the Capture"
         }
     }
 }

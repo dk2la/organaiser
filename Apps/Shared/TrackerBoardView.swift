@@ -45,7 +45,7 @@ struct TrackerBoardView: View {
                     if !model.projects.isEmpty {
                         Divider()
                         ForEach(model.projects) { project in
-                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(key: project.key))
+                            Text("\(project.name) (\(project.key))").tag(BoardFilter.project(id: project.id))
                         }
                     }
                 }
@@ -229,7 +229,7 @@ private struct TaskSelection: Identifiable {
 }
 
 /// A Task on the board: its Task key, priority, title, checklist progress, Deadline (marked when
-/// overdue or due soon) and Planned date.
+/// overdue or with its Deadline soon) and Planned date.
 struct TaskCardView: View {
     let task: OrganaiserCore.Task
     let deadlineMark: DeadlineMark?
@@ -300,7 +300,7 @@ private struct PriorityBadge: View {
     }
 }
 
-/// The Deadline day; says "Overdue" or "Due soon" when it is marked.
+/// The Deadline day; says "Overdue" or "Deadline soon" when it is marked.
 private struct DeadlineLabel: View {
     let deadline: Day
     let mark: DeadlineMark?
@@ -310,7 +310,7 @@ private struct DeadlineLabel: View {
             Image(systemName: mark == .overdue ? "exclamationmark.circle.fill" : "flag")
             Text(deadline.start(in: .current), format: .dateTime.day().month(.abbreviated))
             if let mark {
-                Text(mark == .overdue ? "Overdue" : "Due soon").fontWeight(.semibold)
+                Text(mark == .overdue ? "Overdue" : "Deadline soon").fontWeight(.semibold)
             }
         }
         .font(.caption)
@@ -322,7 +322,7 @@ private extension DeadlineMark {
     var color: Color {
         switch self {
         case .overdue: .red
-        case .dueSoon: .orange
+        case .deadlineSoon: .orange
         }
     }
 }

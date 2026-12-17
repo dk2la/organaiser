@@ -149,18 +149,14 @@ public enum ProposalState: String, Hashable, Codable, Sendable {
     }
 }
 
-/// The command a Proposal holds. Capture only proposes what the MVP allows it to create: Tasks
-/// (with a Deadline and a Planned date), Events, Notes, the Deadline or Planned date of an existing
-/// Task, and a Project with starter Tasks when the user explicitly asks for a new project.
+/// The command a Proposal holds. Capture only creates (spec #3, Out of Scope): Tasks (with their
+/// Deadline and Planned date), Events, Notes, and a Project with starter Tasks when the user explicitly
+/// asks for a new project. It never changes existing items.
 public enum ProposedCommand: Hashable, Codable, Sendable {
     case createTask(CreateTask)
     /// An Event; without a calendar it goes into the user's default calendar for new Events.
     case createEvent(CreateEvent)
     case createNote(CreateNote)
-    /// The Deadline of an existing Task (its current Task key).
-    case setTaskDeadline(SetTaskDeadline)
-    /// The Planned date of an existing Task (its current Task key).
-    case setTaskPlannedDate(SetTaskPlannedDate)
     /// A new Project with its starter Tasks; only when the transcript explicitly asks for one.
     case createProject(CreateProject)
 
@@ -168,35 +164,79 @@ public enum ProposedCommand: Hashable, Codable, Sendable {
     public var typeName: String { type.name }
 
     /// The main text shown on the card.
-    public var title: String {
+    public var title: String { held.proposalTitle }
+
+    /// The Proposal's type.
+    public var type: ProposalType { Swift.type(of: held).proposalType }
+
+    /// The create command the Proposal holds.
+    var held: any ProposableCommand {
         switch self {
-        case .createTask(let command): command.title
-        case .createEvent(let command): command.title
-        case .createNote(let command): command.title
-        case .setTaskDeadline(let command): "Task \(command.task)"
-        case .setTaskPlannedDate(let command): "Task \(command.task)"
-        case .createProject(let command): command.name
+        case .createTask(let command): command
+        case .createEvent(let command): command
+        case .createNote(let command): command
+        case .createProject(let command): command
         }
+    }
+
+    /// Runs the held command in `context` and returns what it created.
+    func apply(in context: inout CommandContext) async throws(CommandError) -> CreatedItem {
+        try await Self.run(held, in: &context)
+    }
+
+    private static func run<C: ProposableCommand>(
+        _ command: C, in context: inout CommandContext
+    ) async throws(CommandError) -> CreatedItem {
+        command.createdItem(from: try await command.execute(in: &context))
     }
 }
 
-/// An item a confirmed Proposal created or changed.
+/// A create command a Proposal can hold: its type, the text shown on its card and the item it creates.
+protocol ProposableCommand: Command {
+    static var proposalType: ProposalType { get }
+    /// The main text shown on the card.
+    var proposalTitle: String { get }
+    /// The item `output` (what the command returned) is.
+    func createdItem(from output: Output) -> CreatedItem
+}
+
+extension CreateTask: ProposableCommand {
+    static var proposalType: ProposalType { .task }
+    var proposalTitle: String { title }
+    func createdItem(from output: Task) -> CreatedItem { .task(id: output.id, key: output.key) }
+}
+
+extension CreateEvent: ProposableCommand {
+    static var proposalType: ProposalType { .event }
+    var proposalTitle: String { title }
+    func createdItem(from output: Event) -> CreatedItem { .event(ref: output.ref, title: output.title) }
+}
+
+extension CreateNote: ProposableCommand {
+    static var proposalType: ProposalType { .note }
+    var proposalTitle: String { title }
+    func createdItem(from output: Note) -> CreatedItem { .note(id: output.id, title: output.title) }
+}
+
+extension CreateProject: ProposableCommand {
+    static var proposalType: ProposalType { .project }
+    var proposalTitle: String { name }
+    func createdItem(from output: Project) -> CreatedItem { .project(id: output.id, key: output.key) }
+}
+
+/// An item a confirmed Proposal created.
 public enum CreatedItem: Hashable, Codable, Sendable {
     case task(id: Task.ID, key: TaskKey)
     case event(ref: EventRef, title: String)
     case note(id: Note.ID, title: String)
     /// The Project; its starter Tasks are in it.
     case project(id: Project.ID, key: String)
-    /// The Task whose Deadline was set.
-    case taskDeadline(id: Task.ID, key: TaskKey)
-    /// The Task whose Planned date was set.
-    case taskPlannedDate(id: Task.ID, key: TaskKey)
 
     /// The id of the Tracker record the item is (or belongs to), so the item can lead back to its
     /// Capture; nil for an Event, which lives in the system calendar.
     public var itemID: UUID? {
         switch self {
-        case .task(let id, _), .taskDeadline(let id, _), .taskPlannedDate(let id, _): id
+        case .task(let id, _): id
         case .note(let id, _): id
         case .project(let id, _): id
         case .event: nil
@@ -210,17 +250,12 @@ public enum CreatedItem: Hashable, Codable, Sendable {
         case .event(_, let title): "Event “\(title)”"
         case .note(_, let title): "Note “\(title)”"
         case .project(_, let key): "Project \(key)"
-        case .taskDeadline(_, let key): "Deadline of Task \(key)"
-        case .taskPlannedDate(_, let key): "Planned date of Task \(key)"
         }
     }
 
     /// What confirming did, shown on the card, e.g. "Created Task T-3".
     public var confirmation: String {
-        switch self {
-        case .task, .event, .note, .project: "Created \(label)"
-        case .taskDeadline, .taskPlannedDate: "Set the \(label)"
-        }
+        "Created \(label)"
     }
 }
 

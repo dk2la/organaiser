@@ -17,6 +17,27 @@ struct CommandDuringSyncTests {
 
         #expect(Set(try await iPhone.taskTitles()) == ["From the Mac", "On the iPhone"])
     }
+
+    @Test func remoteChangesAreKeptWhenSavingTheirRepairFailedWhileACommandAwaits() async throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let mac = Device(now: start)
+        let iPhone = Device(now: start.addingTimeInterval(60))
+        // Both devices hand out T-1 offline, so merging needs a repair the iPhone saves.
+        _ = try await mac.commands.execute(CreateTask(title: "From the Mac"), as: .user)
+        _ = try await iPhone.commands.execute(CreateTask(title: "Earlier on the iPhone"), as: .user)
+
+        let pause = await Pause.register {
+            await iPhone.store.failNextApply(with: CocoaError(.fileWriteUnknown))
+            try? await iPhone.waitForUpdate { await deliver(from: mac, to: iPhone) }
+            // The layer drops its data once saving the repair failed.
+            for _ in 0..<1_000 where await iPhone.commands.state != nil {
+                await _Concurrency.Task.yield()
+            }
+        }
+        _ = try await iPhone.commands.execute(CreateTaskAfterPause(pauseID: pause, title: "On the iPhone"), as: .user)
+
+        #expect(Set(try await iPhone.taskTitles()) == ["From the Mac", "Earlier on the iPhone", "On the iPhone"])
+    }
 }
 
 /// Creates a Task like `CreateTask`, after running a registered action in the middle of the command.
@@ -27,7 +48,7 @@ private struct CreateTaskAfterPause: Command {
 
     func execute(in context: inout CommandContext) async throws(CommandError) -> Task {
         await Pause.run(pauseID)
-        return try await CreateTask(title: title).execute(in: &context)
+        return try CreateTask(title: title).execute(in: &context)
     }
 }
 

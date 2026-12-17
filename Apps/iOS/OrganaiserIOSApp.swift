@@ -44,17 +44,17 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-/// The iPhone screen: a tab bar with one tab per Area.
+/// The iPhone screen: a tab bar with Calendar, Tracker, Notes, Capture and More (Activity log, Trash and
+/// the settings), plus a prominent Capture button that starts a Capture from any other tab.
 struct IOSShell: View {
     let commands: CommandLayer
     let notificationSettings: NotificationSettingsModel
-    @State private var captureSettings = CaptureSettingsModel.live()
-    @State private var selectedTab = IOSTab.area(Area.allCases[0])
+    @State private var selectedTab = IOSTab.area(Area.iPhoneTabs[0])
     private let captureLauncher = CaptureLauncher.shared
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            ForEach(Area.allCases) { area in
+            ForEach(Area.iPhoneTabs) { area in
                 NavigationStack {
                     AreaView(area: area, commands: commands)
                 }
@@ -62,29 +62,79 @@ struct IOSShell: View {
                 .tag(IOSTab.area(area))
             }
             NavigationStack {
-                List {
-                    NavigationLink("Capture") {
-                        CaptureSettingsView(settings: captureSettings).navigationTitle("Capture")
-                    }
-                    NavigationLink("Notifications") {
-                        NotificationSettingsView(settings: notificationSettings).navigationTitle("Notifications")
-                    }
-                }
-                .navigationTitle("Settings")
+                MoreView(commands: commands, notificationSettings: notificationSettings)
             }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
-            .tag(IOSTab.settings)
+            .tabItem { Label("More", systemImage: "ellipsis.circle") }
+            .tag(IOSTab.more)
         }
-        // A Capture started from Siri, the Action Button, a widget or Control Center: show the
-        // Capture tab, whose screen starts recording.
+        .overlay(alignment: .bottomTrailing) {
+            if selectedTab != .area(.capture) {
+                CaptureButton { captureLauncher.requestStart() }
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 64)
+            }
+        }
+        // A Capture started from the Capture button, Siri, the Action Button, a widget or Control Center:
+        // show the Capture tab, whose screen starts recording.
         .onChange(of: captureLauncher.hasPendingStart, initial: true) {
             if captureLauncher.hasPendingStart { selectedTab = .area(.capture) }
         }
     }
 }
 
+/// The round button that starts a Capture, always one tap away.
+private struct CaptureButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "mic.fill")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Color.accentColor))
+                .shadow(radius: 4, y: 2)
+        }
+        .accessibilityLabel("New Capture")
+    }
+}
+
+/// The "More" tab: the Areas without their own tab, and the settings.
+private struct MoreView: View {
+    let commands: CommandLayer
+    let notificationSettings: NotificationSettingsModel
+    @State private var captureSettings = CaptureSettingsModel.live()
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(Area.iPhoneMore) { area in
+                    NavigationLink {
+                        AreaView(area: area, commands: commands)
+                    } label: {
+                        Label(area.title, systemImage: area.systemImage)
+                    }
+                }
+            }
+            Section("Settings") {
+                NavigationLink {
+                    CaptureSettingsView(settings: captureSettings).navigationTitle("Capture")
+                } label: {
+                    Label("Capture", systemImage: "waveform")
+                }
+                NavigationLink {
+                    NotificationSettingsView(settings: notificationSettings).navigationTitle("Notifications")
+                } label: {
+                    Label("Notifications", systemImage: "bell")
+                }
+            }
+        }
+        .navigationTitle("More")
+    }
+}
+
 /// A tab of the iPhone tab bar.
 enum IOSTab: Hashable {
     case area(Area)
-    case settings
+    case more
 }

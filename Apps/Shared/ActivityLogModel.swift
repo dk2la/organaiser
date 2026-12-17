@@ -28,6 +28,14 @@ final class ActivityLogModel {
         }
     }
 
+    /// Re-lists the entries whenever the Tracker data changes: a command here, an Agent's change or
+    /// changes synced from another device. Runs until the calling task is cancelled.
+    func followUpdates() async {
+        for await _ in await commands.updates() {
+            await refresh()
+        }
+    }
+
     func undo(_ entry: ActivityEntry) async {
         do {
             try await commands.execute(UndoChange(entryID: entry.id), as: .user)

@@ -70,7 +70,7 @@ struct CaptureLauncherTests {
         await model.stopRecording()
 
         // The Capture screen opened later (or after the app restarted) shows them, still pending.
-        let afterRestart = CaptureTestbed(llm: llm, commands: testbed.commands, store: testbed.store)
+        let afterRestart = testbed.restarted()
         let reopened = CaptureModel(service: afterRestart.service)
         await reopened.load()
         #expect(reopened.capture?.proposals.map(\.title) == ["Buy milk"])

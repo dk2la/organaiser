@@ -20,14 +20,14 @@ struct ProposalEditor: View {
     /// False for Tasks generated from a Note: they stay Tasks.
     let allowsTypeChange: Bool
     @Environment(\.dismiss) private var dismiss
-    @State private var draft: ProposedCommand
+    @State private var edited: ProposedCommand
     @State private var choices = ProposalEditingChoices()
 
     init(proposal: Proposal, model: any ProposalEditing, allowsTypeChange: Bool = true) {
         self.proposal = proposal
         self.model = model
         self.allowsTypeChange = allowsTypeChange
-        _draft = State(initialValue: proposal.command)
+        _edited = State(initialValue: proposal.command)
     }
 
     var body: some View {
@@ -54,9 +54,9 @@ struct ProposalEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        let edited = draft
+                        let command = edited
                         _Concurrency.Task {
-                            if edited != proposal.command { await model.edit(proposal, to: edited) }
+                            if command != proposal.command { await model.edit(proposal, to: command) }
                             dismiss()
                         }
                     }
@@ -69,50 +69,32 @@ struct ProposalEditor: View {
         .task { choices = await model.editingChoices() }
     }
 
-    /// The draft's type and the types it can change to, in a fixed order.
+    /// The edited type and the types it can change to, in a fixed order.
     private var typeChoices: [ProposalType] {
-        ProposalType.allCases.filter { $0 == draft.type || draft.otherTypes.contains($0) }
+        ProposalType.allCases.filter { $0 == edited.type || edited.otherTypes.contains($0) }
     }
 
     private var type: Binding<ProposalType> {
         Binding {
-            draft.type
+            edited.type
         } set: { newType in
             let today = Day(containing: Date(), in: .current)
-            if let changed = draft.changingType(to: newType, today: today, timeZone: .current) {
-                draft = changed
+            if let changed = edited.changingType(to: newType, today: today, timeZone: .current) {
+                edited = changed
             }
         }
     }
 
     @ViewBuilder private var fields: some View {
-        switch draft {
+        switch edited {
         case .createTask(let command):
-            TaskFields(command: Binding { command } set: { draft = .createTask($0) }, projects: choices.projects)
+            TaskFields(command: Binding { command } set: { edited = .createTask($0) }, projects: choices.projects)
         case .createEvent(let command):
-            EventFields(command: Binding { command } set: { draft = .createEvent($0) }, calendars: choices.calendars)
+            EventFields(command: Binding { command } set: { edited = .createEvent($0) }, calendars: choices.calendars)
         case .createNote(let command):
-            NoteFields(command: Binding { command } set: { draft = .createNote($0) }, projects: choices.projects)
-        case .setTaskDeadline(let command):
-            Section {
-                TextField("Task", text: Binding { command.task } set: {
-                    draft = .setTaskDeadline(SetTaskDeadline(task: $0, deadline: command.deadline))
-                })
-                OptionalDayPicker(title: "Deadline", day: Binding { command.deadline } set: {
-                    draft = .setTaskDeadline(SetTaskDeadline(task: command.task, deadline: $0))
-                })
-            }
-        case .setTaskPlannedDate(let command):
-            Section {
-                TextField("Task", text: Binding { command.task } set: {
-                    draft = .setTaskPlannedDate(SetTaskPlannedDate(task: $0, plannedDate: command.plannedDate))
-                })
-                OptionalDayPicker(title: "Planned date", day: Binding { command.plannedDate } set: {
-                    draft = .setTaskPlannedDate(SetTaskPlannedDate(task: command.task, plannedDate: $0))
-                })
-            }
+            NoteFields(command: Binding { command } set: { edited = .createNote($0) }, projects: choices.projects)
         case .createProject(let command):
-            ProjectFields(command: Binding { command } set: { draft = .createProject($0) })
+            ProjectFields(command: Binding { command } set: { edited = .createProject($0) })
         }
     }
 }

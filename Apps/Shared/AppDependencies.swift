@@ -1,7 +1,6 @@
 import Foundation
 import OrganaiserCloudKit
 import OrganaiserCore
-import Synchronization
 
 /// The composition root shared by both apps: picks the adapters behind the command layer.
 enum AppDependencies {
@@ -29,32 +28,24 @@ enum AppDependencies {
     /// and the Calendar screen uses it to ask for access and to hear about changes.
     static let calendarStore: any CalendarStore = EventKitCalendarStore()
 
-    /// The command layer the app runs on.
+    /// The command layer the app runs on, with the Capture pipeline its Capture commands use: the user's
+    /// OpenRouter key from the Keychain, the chosen model from the device's preferences, the chosen STT
+    /// provider for queued audio, and queued audio kept in files on this device (Captures themselves are
+    /// Tracker data and sync).
     static func makeCommandLayer() -> CommandLayer {
-        CommandLayer(store: trackerStore, calendar: calendarStore, clock: SystemWallClock())
+        CommandLayer(store: trackerStore, calendar: calendarStore, clock: SystemWallClock(), capture: capturePipeline)
     }
 
-    /// The Capture pipeline over this app's command layer: the user's OpenRouter key from the Keychain,
-    /// the chosen model from the device's preferences, the chosen STT provider for queued audio, and
-    /// Captures and queued audio kept in files on this device. One per command layer, so every Capture
-    /// screen hears about Captures the queue processed in the background.
+    private static let capturePipeline = CapturePipeline(
+        llm: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
+        preferences: UserDefaultsCapturePreferencesStore(),
+        transcriber: makeSpeechTranscriber(),
+        audio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")))
+
+    /// The Capture screens' service over this app's command layer.
     static func makeCaptureService(commands: CommandLayer) -> CaptureService {
-        captureService.withLock { cached in
-            if let cached, cached.commands === commands { return cached.service }
-            let service = CaptureService(
-                commands: commands,
-                llm: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
-                store: captureStore,
-                preferences: UserDefaultsCapturePreferencesStore(),
-                clock: SystemWallClock(),
-                transcriber: makeSpeechTranscriber(),
-                audio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")))
-            cached = (commands, service)
-            return service
-        }
+        CaptureService(commands: commands)
     }
-
-    private static let captureService = Mutex<(commands: CommandLayer, service: CaptureService)?>(nil)
 
     /// Transcribes queued Captures each time the network returns. Call once at launch.
     static func startCaptureQueue(commands: CommandLayer) {
@@ -85,9 +76,15 @@ enum AppDependencies {
         }
     }
 
-    /// One file of Captures per app, shared by every Capture screen.
-    private static let captureStore: any CaptureStore = FileCaptureStore(
-        file: dataDirectory.appending(path: "Captures.json"))
+    /// Whether this device shows the morning notification until the user chooses: the iPhone does, the Mac
+    /// does not, so it does not come twice.
+    private static var showsMorningNotificationByDefault: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
+    }
 
     /// Keeps the morning Planned-date notifications in step with the Tracker data. Call `run()` once at launch.
     static func makePlannedDateNotifier(commands: CommandLayer) -> PlannedDateNotifier {
@@ -95,7 +92,7 @@ enum AppDependencies {
             commands: commands,
             scheduler: UserNotificationScheduler(),
             clock: SystemWallClock(),
-            timeStore: UserDefaultsNotificationTimeStore())
+            timeStore: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault))
     }
 
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.

@@ -32,8 +32,8 @@ struct CaptureProposalTests {
 
         #expect(try await capture.taskTitles() == ["Call the dentist"])
         let log = try await capture.commands.execute(ListActivityLog(), as: .user)
-        #expect(log.map(\.commandName) == ["create_task"])
-        #expect(log.map(\.actor) == [.user])
+        #expect(log.map(\.commandName) == ["confirm_proposal", "capture_transcript"])
+        #expect(log.map(\.actor) == [.user, .user])
         let board = try await capture.commands.execute(ListBoard(), as: .user)
         let task = try #require(board.columns.flatMap(\.tasks).first)
         #expect(result.createdItems == [.task(id: task.id, key: task.key)])
@@ -50,7 +50,8 @@ struct CaptureProposalTests {
         #expect(result.proposals.map(\.state) == [.discarded])
         #expect(result.createdItems.isEmpty)
         #expect(try await capture.taskTitles().isEmpty)
-        #expect(try await capture.commands.execute(ListActivityLog(), as: .user).isEmpty)
+        #expect(try await capture.commands.execute(ListActivityLog(), as: .user).map(\.commandName)
+            == ["discard_proposal", "capture_transcript"])
     }
 
     @Test func aDecidedProposalCannotBeConfirmedOrDiscardedAgain() async throws {
@@ -180,29 +181,13 @@ struct CaptureProposalTests {
     }
 
     @Test func capturesAreKeptBetweenLaunches() async throws {
-        let store = InMemoryCaptureStore()
-        let commands = makeCommandLayer(now: CaptureTestbed.now)
-        let first = CaptureTestbed(llm: FakeCaptureLLM(replies: [[.createTask(title: "Buy milk")]]),
-                                   commands: commands, store: store)
+        let first = CaptureTestbed(llm: FakeCaptureLLM(replies: [[.createTask(title: "Buy milk")]]))
         let made = try await first.service.capture(transcript: "Buy milk")
 
-        let relaunched = CaptureTestbed(llm: FakeCaptureLLM(), commands: commands, store: store)
+        let relaunched = first.restarted(llm: FakeCaptureLLM())
         let result = try await relaunched.service.confirm(made.proposals[0].id, in: made.id)
 
         #expect(result.createdItems.map(\.label) == ["Task T-1"])
         #expect(try await relaunched.service.captures().map(\.id) == [made.id])
-    }
-
-    @Test func aFileCaptureStoreReadsBackWhatItSaved() async throws {
-        let file = FileManager.default.temporaryDirectory.appending(path: "captures-\(UUID()).json")
-        defer { try? FileManager.default.removeItem(at: file) }
-        let capture = Capture(
-            id: UUID(), transcript: "Buy milk", createdAt: CaptureTestbed.now, status: .failed(reason: "Offline"),
-            proposals: [Proposal(id: UUID(), command: .createTask(CreateTask(title: "Buy milk")), state: .confirmed,
-                                 createdItem: .task(id: UUID(), key: TaskKey(prefix: "T", number: 1)))])
-
-        try await FileCaptureStore(file: file).save(capture)
-
-        #expect(try await FileCaptureStore(file: file).load() == [capture])
     }
 }

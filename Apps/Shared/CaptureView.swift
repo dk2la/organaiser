@@ -172,7 +172,7 @@ private struct CaptureSection: View {
         Section {
             CaptureStatusLabel(status: capture.status)
             if capture.transcript.isEmpty {
-                Text("The recording waits on this device and is transcribed when the network returns.")
+                Text("The Capture’s audio waits on the device that recorded it and is transcribed when it is online.")
                     .foregroundStyle(.secondary)
             } else {
                 Text(capture.transcript)
@@ -295,10 +295,6 @@ struct ProposalCard: View {
                 + (command.notes.map { [("Notes", $0)] } ?? [])
         case .createNote(let command):
             [("Project", command.projectKey ?? "None")] + (command.body.map { [("Text", $0)] } ?? [])
-        case .setTaskDeadline(let command):
-            [("Deadline", command.deadline?.shownDay ?? "None")]
-        case .setTaskPlannedDate(let command):
-            [("Planned date", command.plannedDate?.shownDay ?? "None")]
         case .createProject(let command):
             [("Project key", command.key)]
                 + (command.starterTasks.map { [("Starter Tasks", $0.joined(separator: "\n"))] } ?? [])
@@ -333,8 +329,6 @@ private extension ProposedCommand {
         case .createTask: "checklist"
         case .createEvent: "calendar"
         case .createNote: "note.text"
-        case .setTaskDeadline: "flag"
-        case .setTaskPlannedDate: "calendar.badge.clock"
         case .createProject: "folder"
         }
     }

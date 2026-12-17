@@ -24,19 +24,33 @@ public struct NotificationTime: Hashable, Codable, Sendable {
     }
 }
 
-/// Where the user's notification time is kept between launches.
+/// Where this device keeps the morning notification's settings between launches: its time and whether
+/// the device shows it at all (a per-device choice, so the notification need not come twice).
 public protocol NotificationTimeStore: Sendable {
     func load() -> NotificationTime
     func save(_ time: NotificationTime)
+    /// Whether this device shows the morning notification.
+    func isEnabled() -> Bool
+    func setEnabled(_ enabled: Bool)
 }
 
 /// A `NotificationTimeStore` kept in memory, for tests and previews.
 public final class InMemoryNotificationTimeStore: NotificationTimeStore, @unchecked Sendable {
     private let lock = NSLock()
     private var time: NotificationTime
+    private var enabled: Bool
 
-    public init(_ time: NotificationTime = .defaultMorning) {
+    public init(_ time: NotificationTime = .defaultMorning, isEnabled: Bool = true) {
         self.time = time
+        self.enabled = isEnabled
+    }
+
+    public func isEnabled() -> Bool {
+        lock.withLock { enabled }
+    }
+
+    public func setEnabled(_ enabled: Bool) {
+        lock.withLock { self.enabled = enabled }
     }
 
     public func load() -> NotificationTime {
@@ -48,15 +62,28 @@ public final class InMemoryNotificationTimeStore: NotificationTimeStore, @unchec
     }
 }
 
-/// Keeps the notification time in `UserDefaults` on this device.
+/// Keeps the notification settings in `UserDefaults` on this device.
 public struct UserDefaultsNotificationTimeStore: NotificationTimeStore, @unchecked Sendable {
     private static let hourKey = "plannedDateNotification.hour"
     private static let minuteKey = "plannedDateNotification.minute"
+    private static let enabledKey = "plannedDateNotification.enabled"
 
     private let defaults: UserDefaults
+    private let enabledByDefault: Bool
 
-    public init(defaults: UserDefaults = .standard) {
+    /// - Parameter enabledByDefault: whether this device shows the notification until the user chooses
+    ///   (the iPhone does, the Mac does not).
+    public init(defaults: UserDefaults = .standard, enabledByDefault: Bool = true) {
         self.defaults = defaults
+        self.enabledByDefault = enabledByDefault
+    }
+
+    public func isEnabled() -> Bool {
+        defaults.object(forKey: Self.enabledKey) == nil ? enabledByDefault : defaults.bool(forKey: Self.enabledKey)
+    }
+
+    public func setEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.enabledKey)
     }
 
     public func load() -> NotificationTime {

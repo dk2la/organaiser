@@ -6,16 +6,8 @@ enum BoardFilter: Hashable {
     case allTasks
     /// Tasks without a Project.
     case untriaged
-    /// The Tasks of the Project with this Project key.
-    case project(key: String)
-
-    var query: ListBoard {
-        switch self {
-        case .allTasks: ListBoard()
-        case .untriaged: ListBoard(untriaged: true)
-        case .project(let key): ListBoard(projectKey: key)
-        }
-    }
+    /// The Tasks of this Project. Kept by id, so the filter stays when the Project key changes.
+    case project(id: Project.ID)
 }
 
 /// State of the Tracker board screen. A thin wrapper: every change goes through the command layer.
@@ -39,17 +31,31 @@ final class TrackerBoardModel {
 
     /// The Project new Tasks go into: the one the board is filtered by, if any.
     var newTaskProjectKey: String? {
-        if case .project(let key) = filter { key } else { nil }
+        filteredProject?.key
+    }
+
+    /// The Project the board is filtered by, with its current Project key.
+    private var filteredProject: Project? {
+        guard case .project(let id) = filter else { return nil }
+        return projects.first { $0.id == id }
+    }
+
+    private var query: ListBoard {
+        switch filter {
+        case .allTasks: ListBoard()
+        case .untriaged: ListBoard(untriaged: true)
+        case .project: ListBoard(projectKey: filteredProject?.key)
+        }
     }
 
     func refresh() async {
         do {
             projects = try await commands.execute(ListProjects(), as: .user)
-            if case .project(let key) = filter, !projects.contains(where: { $0.key == key }) {
+            if case .project = filter, filteredProject == nil {
                 filter = .allTasks  // The Project is gone (e.g. undone on another device).
                 return
             }
-            board = try await commands.execute(filter.query, as: .user)
+            board = try await commands.execute(query, as: .user)
         } catch {
             errorMessage = error.localizedDescription
         }

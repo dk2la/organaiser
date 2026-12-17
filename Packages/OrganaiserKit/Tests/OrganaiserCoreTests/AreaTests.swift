@@ -11,4 +11,11 @@ struct AreaTests {
             #expect(!area.systemImage.isEmpty)
         }
     }
+
+    @Test func theIPhoneTabBarHasAtMostFiveItemsSoNothingHidesUnderTheSystemMore() {
+        // The Areas with their own tab, plus one "More" tab for the rest and the settings.
+        #expect(Area.iPhoneTabs.map(\.title) == ["Calendar", "Tracker", "Notes", "Capture"])
+        #expect(Area.iPhoneTabs.count + 1 <= 5)
+        #expect(Area.iPhoneMore.map(\.title) == ["Activity log", "Trash"])
+    }
 }

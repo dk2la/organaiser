@@ -31,24 +31,31 @@ public struct ChangeProjectKey: Command {
         guard newKey != project.key else { return project }
         if let existing = context.state.project(withKey: newKey) { throw .projectKeyInUse(existing.key) }
 
-        let tasks = context.state.tasks.values
+        project = context.state.changeKey(of: project, to: newKey)
+        return project
+    }
+}
+
+extension TrackerState {
+    /// Gives the Project `newKey` (valid and unused) and re-keys its Tasks; returns the changed Project.
+    /// A key never used before takes over the old numbers (ORG-3 becomes OGR-3); otherwise its counter
+    /// hands out new ones. The old Task keys stay as aliases.
+    mutating func changeKey(of original: Project, to newKey: String) -> Project {
+        var project = original
+        let projectTasks = tasks.values
             .filter { $0.projectID == project.id }
             .sorted { $0.key.number < $1.key.number }
-        // A key never used before can take over the old numbers; otherwise its counter hands out new ones.
-        let keepsNumbers = (context.state.taskKeyCounters[newKey]?.lastNumber ?? 0) == 0
-        for var task in tasks {
-            let key = keepsNumbers
-                ? TaskKey(prefix: newKey, number: task.key.number)
-                : context.state.nextTaskKey(prefix: newKey)
+        let keepsNumbers = (taskKeyCounters[newKey]?.lastNumber ?? 0) == 0
+        for var task in projectTasks {
+            let key = keepsNumbers ? TaskKey(prefix: newKey, number: task.key.number) : nextTaskKey(prefix: newKey)
             task.rekey(to: key)
-            context.state.tasks[task.id] = task
+            tasks[task.id] = task
         }
-        if keepsNumbers, let old = context.state.taskKeyCounters[project.key], old.lastNumber > 0 {
-            context.state.taskKeyCounters[newKey] = TaskKeyCounter(prefix: newKey, lastNumber: old.lastNumber)
+        if keepsNumbers, let old = taskKeyCounters[project.key], old.lastNumber > 0 {
+            taskKeyCounters[newKey] = TaskKeyCounter(prefix: newKey, lastNumber: old.lastNumber)
         }
-
         project.key = newKey
-        context.state.projects[project.id] = project
+        projects[project.id] = project
         return project
     }
 }

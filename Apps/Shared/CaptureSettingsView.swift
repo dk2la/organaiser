@@ -59,7 +59,7 @@ private struct APIKeyRow: View {
     let settings: CaptureSettingsModel
     let secret: CaptureSecret
 
-    @State private var draft = ""
+    @State private var enteredKey = ""
     @State private var isEditing = false
     @State private var errorMessage: String?
 
@@ -73,15 +73,15 @@ private struct APIKeyRow: View {
                 }
                 .buttonStyle(.borderless)
             } else {
-                SecureField(secret.title, text: $draft)
+                SecureField(secret.title, text: $enteredKey)
                     .textContentType(.password)
                     .onSubmit(save)
                 HStack {
                     Button("Save", action: save)
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(enteredKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isEditing {
                         Button("Cancel") {
-                            draft = ""
+                            enteredKey = ""
                             isEditing = false
                         }
                     }
@@ -98,8 +98,8 @@ private struct APIKeyRow: View {
 
     private func save() {
         perform {
-            try settings.saveKey(draft, for: secret)
-            draft = ""
+            try settings.saveKey(enteredKey, for: secret)
+            enteredKey = ""
             isEditing = false
         }
     }

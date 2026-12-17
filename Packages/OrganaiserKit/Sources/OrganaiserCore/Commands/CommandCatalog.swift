@@ -50,6 +50,14 @@ public enum CommandCatalog {
         DeleteFromTrash.self,
         EmptyTrash.self,
         ScheduleTask.self,
-        ListTaskEvents.self
+        ListTaskEvents.self,
+        RemoveEventLink.self,
+        ListCaptures.self,
+        CaptureTranscript.self,
+        ConfirmProposal.self,
+        DiscardProposal.self,
+        ChangeProposalType.self,
+        RetryCapture.self,
+        GenerateTasksFromNote.self
     ]
 }

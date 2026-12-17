@@ -69,11 +69,27 @@ public struct KeychainSecretStore: SecretStore {
 }
 
 /// A Keychain call failed. Carries only the status code, never the key.
-public struct KeychainError: Error, Equatable, CustomStringConvertible {
+public struct KeychainError: Error, Equatable, LocalizedError, CustomStringConvertible {
     public let status: OSStatus
 
+    public init(status: OSStatus) {
+        self.status = status
+    }
+
+    /// User-facing English: why the key could not be read or saved.
+    public var errorDescription: String? {
+        if status == errSecMissingEntitlement {
+            return "This build of Organaiser cannot use the Keychain, so it cannot keep API keys. "
+                + "Unsigned builds (for example from run.sh) have no Keychain access; use a signed build."
+        }
+        return "The Keychain could not be used: \(systemMessage)"
+    }
+
     public var description: String {
-        let message = SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error"
-        return "Keychain error \(status): \(message)"
+        "Keychain error \(status): \(systemMessage)"
+    }
+
+    private var systemMessage: String {
+        SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
     }
 }

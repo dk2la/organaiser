@@ -22,6 +22,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case protectedStatus(name: String, role: Status.Role)
     /// The Task, Note or Project the command refers to is in Trash; carries its name, e.g. "Task T-1 “Buy milk”".
     case inTrash(String)
+    /// A Capture step failed, e.g. the Proposal was already decided or the LLM could not be reached.
+    indirect case capture(CaptureError)
 
     public var errorDescription: String? {
         switch self {
@@ -39,6 +41,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .calendarFailed(let reason): "The calendar reported an error: \(reason)"
         case .cannotUndo(let message): message
         case .inTrash(let what): "\(what) is in Trash. Restore it from Trash first (restore_from_trash)."
+        case .capture(let error): error.localizedDescription
         case .protectedStatus(let name, let role):
             "The Status “\(name)” cannot be deleted: it is the \(role == .backlog ? "Backlog" : "Done") Status, "
                 + "which the board always keeps. Rename it instead."

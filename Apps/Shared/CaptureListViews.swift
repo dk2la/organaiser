@@ -1,7 +1,7 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Every Capture on this device, newest first: its status and transcript. Choosing one shows it above.
+/// Every Capture, from all devices, newest first: its status and transcript. Choosing one shows it above.
 struct CaptureListSection: View {
     let model: CaptureModel
 
@@ -87,10 +87,5 @@ struct CaptureSourceSection: View {
                 .textSelection(.enabled)
             LabeledContent("Captured", value: source.createdAt.formatted(date: .abbreviated, time: .shortened))
         }
-    }
-
-    /// The Capture the item was created from on this device, if any.
-    static func source(of itemID: UUID, commands: CommandLayer) async -> Capture? {
-        try? await AppDependencies.makeCaptureService(commands: commands).capture(thatCreated: itemID)
     }
 }

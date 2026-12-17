@@ -5,9 +5,12 @@ import Testing
 /// Editing Proposal cards on the Capture screen.
 @MainActor
 struct CaptureModelEditTests {
-    private func submitted(_ replies: [[LLMToolCall]], commands: CommandLayer? = nil) async -> CaptureModel {
-        let testbed = CaptureTestbed(
-            llm: FakeCaptureLLM(replies: replies), commands: commands ?? makeCommandLayer(now: CaptureTestbed.now))
+    private func submitted(
+        _ replies: [[LLMToolCall]], calendar: InMemoryCalendarStore = InMemoryCalendarStore(),
+        before setUp: (CommandLayer) async throws -> Void = { _ in }
+    ) async throws -> CaptureModel {
+        let testbed = CaptureTestbed(llm: FakeCaptureLLM(replies: replies), calendar: calendar)
+        try await setUp(testbed.commands)
         let model = CaptureModel(service: testbed.service)
         model.transcript = "Something"
         await model.submit()
@@ -15,7 +18,7 @@ struct CaptureModelEditTests {
     }
 
     @Test func editingAndChangingTheTypeUpdateTheCard() async throws {
-        let model = await submitted([[.createTask(title: "By milk"), .createTask(title: "Dentist")]])
+        let model = try await submitted([[.createTask(title: "By milk"), .createTask(title: "Dentist")]])
         let proposals = try #require(model.capture?.proposals)
 
         await model.edit(proposals[0], to: .createTask(CreateTask(title: "Buy milk")))
@@ -31,23 +34,24 @@ struct CaptureModelEditTests {
     }
 
     @Test func aRefusedTypeChangeShowsWhy() async throws {
-        let model = await submitted([[.createTask(title: "Buy milk")]])
+        let model = try await submitted([[.createTask(title: "Buy milk")]])
         let proposal = try #require(model.capture?.proposals.first)
 
-        await model.changeType(of: proposal, to: .deadline)
+        await model.changeType(of: proposal, to: .project)
 
-        #expect(model.errorMessage == "A Task Proposal cannot become a Deadline.")
+        #expect(model.errorMessage == "A Task Proposal cannot become a Project.")
         #expect(model.capture?.proposals.first?.typeName == "Task")
     }
 
     @Test func theEditorOffersTheProjectsAndTheWritableCalendars() async throws {
         let readOnly = CalendarInfo(
             id: "birthdays", title: "Birthdays", color: CalendarColor(red: 0, green: 0, blue: 0), isWritable: false)
-        let commands = makeCommandLayer(
-            calendar: InMemoryCalendarStore(calendars: [.home, .work, readOnly], defaultCalendarID: "work"),
-            now: CaptureTestbed.now)
-        _ = try await commands.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
-        let model = await submitted([[.createTask(title: "Buy milk")]], commands: commands)
+        let model = try await submitted(
+            [[.createTask(title: "Buy milk")]],
+            calendar: InMemoryCalendarStore(calendars: [.home, .work, readOnly], defaultCalendarID: "work")
+        ) { commands in
+            _ = try await commands.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
+        }
 
         let choices = await model.editingChoices()
 
@@ -56,11 +60,12 @@ struct CaptureModelEditTests {
     }
 
     @Test func withoutCalendarAccessTheEditorStillOffersTheProjects() async throws {
-        let commands = makeCommandLayer(
-            calendar: InMemoryCalendarStore(authorization: .denied, answerToRequest: .denied, calendars: [.home]),
-            now: CaptureTestbed.now)
-        _ = try await commands.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
-        let model = await submitted([[.createTask(title: "Buy milk")]], commands: commands)
+        let model = try await submitted(
+            [[.createTask(title: "Buy milk")]],
+            calendar: InMemoryCalendarStore(authorization: .denied, answerToRequest: .denied, calendars: [.home])
+        ) { commands in
+            _ = try await commands.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
+        }
 
         let choices = await model.editingChoices()
 

@@ -5,6 +5,8 @@ import Foundation
 public actor CommandLayer {
     let store: any TrackerStore
     private let calendar: any CalendarStore
+    /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
+    public nonisolated let capturePipeline: CapturePipeline?
     private let clock: any WallClock
     /// The loaded Tracker data; `nil` until first use or after a failed save.
     var state: TrackerState?
@@ -19,18 +21,27 @@ public actor CommandLayer {
     var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
-    /// the apps pass the EventKit adapter.
-    public init(store: any TrackerStore, calendar: any CalendarStore = InMemoryCalendarStore(), clock: any WallClock) {
+    /// the apps pass the EventKit adapter. `capture` is what the Capture commands use to transcribe and
+    /// make Proposals; without it they fail with `CaptureError.notSetUp`.
+    public init(
+        store: any TrackerStore,
+        calendar: any CalendarStore = InMemoryCalendarStore(),
+        clock: any WallClock,
+        capture: CapturePipeline? = nil
+    ) {
         self.store = store
         self.calendar = calendar
         self.clock = clock
+        self.capturePipeline = capture
     }
 
     deinit {
         remoteListener?.cancel()
     }
 
-    public func execute<C: Command>(_ command: C, as actor: Actor) async throws(CommandError) -> C.Output {
+    public func execute<C: Command>(_ given: C, as actor: Actor) async throws(CommandError) -> C.Output {
+        // Slow work (an LLM call, transcription) runs first, so other commands are not held up meanwhile.
+        let command = try await prepare(given, as: actor)
         // A command may await the calendar while it runs. Running commands one at a time keeps a
         // second command from starting on the same state and overwriting the first one's changes.
         await startRunning()
@@ -56,16 +67,19 @@ public actor CommandLayer {
             eventChanges: context.eventChanges
         )
         // Sync may have merged remote changes while the command awaited the calendar:
-        // apply this command's changes on top of them instead of replacing them.
-        var updated = state ?? context.state
-        for change in changes {
-            // A change always has a before or an after value.
-            guard let id = (change.after ?? change.before)?.id else { continue }
-            updated.setRecord(change.after, for: id)
+        // apply this command's changes on top of them instead of replacing them. If the data was
+        // dropped meanwhile (saving a sync repair failed), it stays dropped: the next command
+        // reloads it from the store, which holds both the remote changes and this command's.
+        if var updated = state {
+            for change in changes {
+                // A change always has a before or an after value.
+                guard let id = (change.after ?? change.before)?.id else { continue }
+                updated.setRecord(change.after, for: id)
+            }
+            updated.activityLog.append(entry)
+            // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
+            state = updated
         }
-        updated.activityLog.append(entry)
-        // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
-        state = updated
         do {
             try await store.apply(changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
         } catch {
@@ -74,6 +88,21 @@ public actor CommandLayer {
         }
         notifyUpdate()
         return output
+    }
+
+    /// Runs the slow part of a `PreparedCommand` on the data as it is now; other commands are returned as is.
+    private func prepare<C: Command>(_ command: C, as actor: Actor) async throws(CommandError) -> C {
+        guard let preparing = command as? any PreparedCommand else { return command }
+        let context = PreparationContext(
+            state: try await loadedState(), now: clock.now, timeZone: clock.timeZone, actor: actor,
+            capture: capturePipeline)
+        return try await Self.prepare(preparing, in: context) as? C ?? command
+    }
+
+    private static func prepare<P: PreparedCommand>(
+        _ command: P, in context: PreparationContext
+    ) async throws(CommandError) -> any PreparedCommand {
+        try await command.prepared(in: context)
     }
 
     private func startRunning() async {

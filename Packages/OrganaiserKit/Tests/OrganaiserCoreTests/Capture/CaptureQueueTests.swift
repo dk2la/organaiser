@@ -101,7 +101,7 @@ extension CaptureQueueTests {
         await testbed.service.processQueue()
 
         #expect(try await testbed.service.captures().map(\.status)
-            == [.transcriptionFailed(reason: "Nothing was heard in the recording.")])
+            == [.transcriptionFailed(reason: "Nothing was heard in the Capture’s audio.")])
         #expect(await testbed.audio.audio(for: queued.id) == audio)
     }
 

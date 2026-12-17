@@ -62,7 +62,7 @@ struct NoteListView: View {
                     if !model.projects.isEmpty {
                         Divider()
                         ForEach(model.projects) { project in
-                            Text("\(project.name) (\(project.key))").tag(NoteFilter.project(key: project.key))
+                            Text("\(project.name) (\(project.key))").tag(NoteFilter.project(id: project.id))
                         }
                     }
                 }

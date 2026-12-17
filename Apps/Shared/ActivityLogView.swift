@@ -41,7 +41,10 @@ struct ActivityLogView: View {
                 .pickerStyle(.segmented)
             }
         }
-        .task { await model.refresh() }
+        .task {
+            await model.refresh()
+            await model.followUpdates()
+        }
     }
 }
 

@@ -62,7 +62,19 @@ struct CloudKitRecordMapperTests {
                              end: created.addingTimeInterval(10800), notes: "Park", isRecurring: true,
                              url: URL(string: "organaiser://task/\(UUID().uuidString)"), externalID: "run-ext"),
                 span: .thisOccurrence
-            )]))
+            )])),
+        .capture(Capture(
+            id: UUID(), transcript: "Buy milk, call mum", createdAt: created, status: .failed(reason: "Offline"),
+            proposals: [
+                Proposal(
+                    id: UUID(), command: .createTask(CreateTask(title: "Buy milk", deadline: Day("2026-12-18"))),
+                    state: .editedAndConfirmed, createdItem: .task(id: UUID(), key: TaskKey(prefix: "T", number: 4)),
+                    proposedCommand: .createTask(CreateTask(title: "By milk"))),
+                Proposal(id: UUID(), command: .createNote(CreateNote(title: "Call mum")))
+            ],
+            rejectedCalls: [RejectedToolCall(name: "delete_task", arguments: "{}", reason: "Not allowed")],
+            noteID: UUID())),
+        .capture(Capture(id: UUID(), transcript: "", createdAt: created, status: .queued))
     ]
 
     @Test func everyKindOfRecordSurvivesTheRoundTrip() throws {
