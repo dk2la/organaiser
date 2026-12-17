@@ -36,6 +36,9 @@ Build and test (CI runs them on macos-latest):
   build-ios    Build the iOS app for the iOS Simulator (Debug, unsigned)
   build        build-mac + build-ios
 
+Release (the Release workflow uses it; it builds nothing):
+  version      Print MARKETING_VERSION from project.yml (fails unless it is X.Y.Z)
+
 Run locally:
   run-mac      Build and launch the macOS app
   run-ios      Build and launch the iOS app in a simulator
@@ -136,6 +139,20 @@ cmd_build() {
     cmd_build_ios
 }
 
+cmd_version() {
+    local versions
+    versions="$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}[[:space:]]*$/\1/p' project.yml)"
+    if [[ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]]; then
+        echo "error: expected exactly one MARKETING_VERSION in project.yml, found: ${versions:-none}" >&2
+        exit 1
+    fi
+    if [[ ! "$versions" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "error: MARKETING_VERSION '$versions' is not X.Y.Z" >&2
+        exit 1
+    fi
+    echo "$versions"
+}
+
 cmd_run_mac() {
     cmd_build_mac
     open "$DERIVED_DATA/Build/Products/Debug/Organaiser.app"
@@ -168,6 +185,7 @@ for subcommand in "$@"; do
         build-mac) cmd_build_mac ;;
         build-ios) cmd_build_ios ;;
         build) cmd_build ;;
+        version) cmd_version ;;
         run-mac) cmd_run_mac ;;
         run-ios) cmd_run_ios ;;
         help | -h | --help) usage ;;
