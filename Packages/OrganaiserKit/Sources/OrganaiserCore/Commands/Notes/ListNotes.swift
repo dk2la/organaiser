@@ -37,6 +37,7 @@ public struct ListNotes: Query {
         let words = (text ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
 
         return context.state.notes.values
+            .filter { !$0.isInTrash }
             .filter { note in
                 if let project { return note.projectID == project.id }
                 return !onlyWithoutProject || note.projectID == nil

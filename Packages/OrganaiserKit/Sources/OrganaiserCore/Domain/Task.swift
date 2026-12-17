@@ -27,6 +27,10 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var plannedDate: Day?
     /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
     public var aliases: [TaskKey]?
+    /// When the Task was moved to Trash; nil while it is not in Trash.
+    public var deletedAt: Date?
+    /// true when the Task went to Trash because its Project was deleted, so restoring the Project brings it back.
+    public var deletedWithProject: Bool?
 
     public init(
         id: UUID,
@@ -40,7 +44,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         priority: Priority? = nil,
         deadline: Day? = nil,
         plannedDate: Day? = nil,
-        aliases: [TaskKey]? = nil
+        aliases: [TaskKey]? = nil,
+        deletedAt: Date? = nil,
+        deletedWithProject: Bool? = nil
     ) {
         self.id = id
         self.key = key
@@ -54,7 +60,12 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.deadline = deadline
         self.plannedDate = plannedDate
         self.aliases = aliases
+        self.deletedAt = deletedAt
+        self.deletedWithProject = deletedWithProject
     }
+
+    /// Whether the Task is in Trash.
+    public var isInTrash: Bool { deletedAt != nil }
 
     /// The current Task key followed by every alias.
     public var allKeys: [TaskKey] { [key] + (aliases ?? []) }
