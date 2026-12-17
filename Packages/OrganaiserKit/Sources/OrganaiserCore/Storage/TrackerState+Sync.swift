@@ -12,8 +12,16 @@ extension TrackerState {
                 remove(id)
             }
         }
-        for record in repairTaskKeys() { writeBack[record.id] = record }
+        for record in repairTaskKeys() + addDefaultStatusesIfNone() { writeBack[record.id] = record }
         return writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
+    }
+
+    /// An organizer always has Statuses: a new one (or one whose data sync removed, e.g. after
+    /// signing out of iCloud) starts with the defaults. Returns the added records.
+    mutating func addDefaultStatusesIfNone() -> [TrackerRecord] {
+        guard statuses.isEmpty else { return [] }
+        for status in Status.defaults { statuses[status.id] = status }
+        return Status.defaults.map { .status($0) }
     }
 
     /// Restores the Task key rules after data from two devices met:

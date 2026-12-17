@@ -32,10 +32,13 @@ extension CommandLayer {
         }
     }
 
-    /// Merges changes another device made. Before the first load there is nothing to merge:
-    /// the load reads them from the store.
+    /// Merges changes another device made. Without loaded data they are kept for the next load,
+    /// which may already have read the store before they arrived.
     func receiveRemote(_ changes: [TrackerChange]) async {
-        guard var current = state else { return }
+        guard var current = state else {
+            remoteDuringLoad.append(changes)
+            return
+        }
         let writeBack = current.merge(remote: changes)
         state = current
         notifyUpdate()

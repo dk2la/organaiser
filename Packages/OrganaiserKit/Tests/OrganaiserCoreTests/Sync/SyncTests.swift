@@ -112,6 +112,20 @@ struct SyncTests {
         #expect(try await launched.execute(CreateTask(title: "Next"), as: .user).key.description == "T-3")
     }
 
+    @Test func whenSyncRemovesAllDataTheBoardStartsOverWithTheDefaultStatuses() async throws {
+        // E.g. the user signed out of iCloud: the adapter removes the previous account's data.
+        let iPhone = Device()
+        _ = try await iPhone.commands.execute(CreateTask(title: "Old account"), as: .user)
+        let everything = try await iPhone.store.load().map { TrackerChange.delete($0.id) }
+
+        try await iPhone.waitForUpdate { await iPhone.store.receiveRemote(everything) }
+
+        let board = try await iPhone.board()
+        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
+        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        #expect(try await iPhone.commands.execute(CreateTask(title: "New"), as: .user).key.description == "T-1")
+    }
+
     @Test func changesThatArriveBeforeTheAppFirstLoadsAreShown() async throws {
         let mac = Device()
         let iPhone = Device()

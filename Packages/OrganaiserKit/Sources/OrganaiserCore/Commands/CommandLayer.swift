@@ -9,6 +9,8 @@ public actor CommandLayer {
     var state: TrackerState?
     /// Merges remote changes from the store into `state` (see CommandLayer+Sync.swift).
     var remoteListener: _Concurrency.Task<Void, Never>?
+    /// Remote changes that arrived while the data was loading; merged once it is loaded.
+    var remoteDuringLoad: [[TrackerChange]] = []
     /// Subscribers of `updates()`.
     var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
@@ -58,6 +60,7 @@ public actor CommandLayer {
         // Subscribe before loading so no remote change falls between the two.
         await listenToRemoteChanges()
         if let state { return state }
+        remoteDuringLoad = []
         let records: [TrackerRecord]
         do {
             records = try await store.load()
@@ -66,14 +69,12 @@ public actor CommandLayer {
         }
         if let state { return state }  // Another command loaded it while this one waited.
         var loaded = TrackerState(records: records)
-        // Setup, not changes by an Actor, so neither has an Activity log entry:
-        // a new organizer starts with the default Statuses, and Task keys that met from two
-        // devices while this one was closed are repaired (CommandLayer+Sync.swift).
-        var setup = loaded.repairTaskKeys()
-        if loaded.statuses.isEmpty {
-            for status in Status.defaults { loaded.statuses[status.id] = status }
-            setup += Status.defaults.map { .status($0) }
-        }
+        // Changes that arrived while loading may or may not be in `records`; merging them again is harmless.
+        // The merge is also setup, not a change by an Actor, so it has no Activity log entry:
+        // a new organizer gets the default Statuses, and Task keys that met from two devices
+        // while this one was closed are repaired (TrackerState+Sync.swift).
+        let setup = loaded.merge(remote: remoteDuringLoad.flatMap(\.self))
+        remoteDuringLoad = []
         if !setup.isEmpty {
             do {
                 try await store.apply(setup.map { .save($0) })
