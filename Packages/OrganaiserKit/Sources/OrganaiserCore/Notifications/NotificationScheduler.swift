@@ -2,6 +2,9 @@ import Foundation
 
 /// A local notification to show at `fireDate`.
 public struct PlannedNotification: Hashable, Sendable {
+    /// Every Planned-date notification id starts with this, so rescheduling can leave other notifications alone.
+    public static let idPrefix = "planned-date-"
+
     /// Stable per day, so rescheduling replaces the day's notification.
     public var id: String
     public var day: Day

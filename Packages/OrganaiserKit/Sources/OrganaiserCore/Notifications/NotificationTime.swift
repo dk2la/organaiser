@@ -61,7 +61,8 @@ public struct UserDefaultsNotificationTimeStore: NotificationTimeStore, @uncheck
 
     public func load() -> NotificationTime {
         guard defaults.object(forKey: Self.hourKey) != nil else { return .defaultMorning }
-        return NotificationTime(hour: defaults.integer(forKey: Self.hourKey), minute: defaults.integer(forKey: Self.minuteKey))
+        return NotificationTime(
+            hour: defaults.integer(forKey: Self.hourKey), minute: defaults.integer(forKey: Self.minuteKey))
     }
 
     public func save(_ time: NotificationTime) {

@@ -33,6 +33,15 @@ enum AppDependencies {
         CommandLayer(store: trackerStore, calendar: calendarStore, clock: SystemWallClock())
     }
 
+    /// Keeps the morning Planned-date notifications in step with the Tracker data. Call `run()` once at launch.
+    static func makePlannedDateNotifier(commands: CommandLayer) -> PlannedDateNotifier {
+        PlannedDateNotifier(
+            commands: commands,
+            scheduler: UserNotificationScheduler(),
+            clock: SystemWallClock(),
+            timeStore: UserDefaultsNotificationTimeStore())
+    }
+
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.
     static func syncNow() async {
         await (trackerStore as? CloudKitTrackerStore)?.syncNow()

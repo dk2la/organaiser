@@ -9,6 +9,7 @@ struct OrganaiserMacApp: App {
     private let commands: CommandLayer
     @State private var captureSettings = CaptureSettingsModel.live()
     @State private var agentAccess: AgentAccessModel
+    @State private var notificationSettings: NotificationSettingsModel
 
     init() {
         let commands = AppDependencies.makeCommandLayer()
@@ -18,6 +19,9 @@ struct OrganaiserMacApp: App {
         _agentAccess = State(initialValue: agentAccess)
         // The MCP server runs while the app runs, if the user left Agent access on.
         _Concurrency.Task { await agentAccess.restore() }
+        let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
+        _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
+        _Concurrency.Task { await notifier.run() }
     }
 
     var body: some Scene {
@@ -33,6 +37,8 @@ struct OrganaiserMacApp: App {
                     .tabItem { Label("Capture", systemImage: "mic") }
                 AgentAccessSettingsView(access: agentAccess)
                     .tabItem { Label("Agent access", systemImage: "point.3.connected.trianglepath.dotted") }
+                NotificationSettingsView(settings: notificationSettings)
+                    .tabItem { Label("Notifications", systemImage: "bell") }
             }
             .frame(minWidth: 520, minHeight: 440)
         }

@@ -67,7 +67,7 @@ public actor PlannedDateNotifier {
 
     static func notification(for plannedDay: PlannedDay, at fireDate: Date) -> PlannedNotification {
         PlannedNotification(
-            id: "planned-date-\(plannedDay.day)",
+            id: PlannedNotification.idPrefix + plannedDay.day.description,
             day: plannedDay.day,
             fireDate: fireDate,
             title: "Planned for today",
