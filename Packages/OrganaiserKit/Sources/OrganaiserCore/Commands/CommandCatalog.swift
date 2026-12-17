@@ -4,6 +4,11 @@ public enum CommandCatalog {
     public static let all: [any Command.Type] = [
         CreateTask.self,
         MoveTask.self,
+        ListStatuses.self,
+        CreateStatus.self,
+        RenameStatus.self,
+        MoveStatus.self,
+        DeleteStatus.self,
         ListBoard.self,
         CreateProject.self,
         RenameProject.self,
