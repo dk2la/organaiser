@@ -33,7 +33,7 @@ struct ArgumentSchemaTests {
             ArgumentProperty(name: "day", schema: .string(format: "date-time"), isRequired: true, description: nil),
             ArgumentProperty(name: "count", schema: .integer, isRequired: true, description: nil),
             ArgumentProperty(name: "flag", schema: .boolean, isRequired: false, description: nil),
-            ArgumentProperty(name: "names", schema: .array(of: .string()), isRequired: true, description: nil),
+            ArgumentProperty(name: "names", schema: .array(items: .string()), isRequired: true, description: nil),
             ArgumentProperty(name: "nested", schema: .object([
                 ArgumentProperty(name: "weight", schema: .number, isRequired: true, description: nil)
             ]), isRequired: false, description: nil)

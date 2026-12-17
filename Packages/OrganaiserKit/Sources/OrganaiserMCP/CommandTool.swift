@@ -33,7 +33,9 @@ struct CommandTool: Sendable {
         }
     }
 
-    func call(_ arguments: [String: Value], as actor: Actor, on commands: CommandLayer) async throws -> CallTool.Result {
+    func call(
+        _ arguments: [String: Value], as actor: Actor, on commands: CommandLayer
+    ) async throws -> CallTool.Result {
         let json = try JSONEncoder().encode(Value.object(arguments))
         return try await run(json, actor, commands)
     }
@@ -68,7 +70,7 @@ enum JSONCoding {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
-        return String(decoding: try encoder.encode(encodable), as: UTF8.self)
+        return String(bytes: try encoder.encode(encodable), encoding: .utf8) ?? ""
     }
 }
 

@@ -14,7 +14,8 @@ public indirect enum ArgumentSchema: Hashable, Sendable {
     case boolean
     /// A string that must be one of these values.
     case oneOf([String])
-    case array(of: ArgumentSchema)
+    /// A list whose elements all have the `items` schema.
+    case array(items: ArgumentSchema)
     /// An object with these properties, in declaration order.
     case object([ArgumentProperty])
 }
@@ -67,21 +68,12 @@ extension ArgumentSchema {
 
     /// The schema of `type` and a placeholder value of it.
     static func probe<T: Decodable>(_ type: T.Type, path: String) throws(ArgumentSchemaError) -> Probe {
-        switch type {
-        case is String.Type: return Probe(.string(), "")
-        case is UUID.Type: return Probe(.string(format: "uuid"), UUID())
-        case is Date.Type: return Probe(.string(format: "date-time"), Date(timeIntervalSince1970: 0))
-        case is URL.Type: return Probe(.string(format: "uri"), URL(fileURLWithPath: "/"))
-        case is Bool.Type: return Probe(.boolean, false)
-        case is Int.Type: return Probe(.integer, 0)
-        case is Double.Type: return Probe(.number, 0.0)
-        default: break
-        }
+        if let primitive = primitive(type) { return primitive }
         if let provider = type as? any ArgumentSchemaProviding.Type {
             return Probe(provider.argumentSchema, provider.schemaPlaceholder)
         }
         if let array = type as? any ArgumentArray.Type {
-            return try Probe(.array(of: array.elementSchema(path: path)), array.empty)
+            return try Probe(.array(items: array.elementSchema(path: path)), array.empty)
         }
         let decoder = SchemaProbingDecoder(path: path)
         do {
@@ -96,6 +88,20 @@ extension ArgumentSchema {
                 \(path): cannot derive the argument schema of \(T.self). \
                 Conform it to ArgumentSchemaProviding (String enums only need the conformance).
                 """)
+        }
+    }
+
+    /// JSON's own types and the Foundation types that are strings in JSON.
+    private static func primitive(_ type: Any.Type) -> Probe? {
+        switch type {
+        case is String.Type: Probe(.string(), "")
+        case is UUID.Type: Probe(.string(format: "uuid"), UUID())
+        case is Date.Type: Probe(.string(format: "date-time"), Date(timeIntervalSince1970: 0))
+        case is URL.Type: Probe(.string(format: "uri"), URL(fileURLWithPath: "/"))
+        case is Bool.Type: Probe(.boolean, false)
+        case is Int.Type: Probe(.integer, 0)
+        case is Double.Type: Probe(.number, 0.0)
+        default: nil
         }
     }
 
