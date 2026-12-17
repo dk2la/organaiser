@@ -1,0 +1,42 @@
+/// One stored Tracker record. This is the unit the storage boundary saves and syncs
+/// (one CloudKit record each). Add a case when a new kind of Tracker data is stored.
+public enum TrackerRecord: Hashable, Codable, Sendable {
+    case status(Status)
+    case task(Task)
+    case taskKeyCounter(TaskKeyCounter)
+    case activityEntry(ActivityEntry)
+
+    public var id: TrackerRecordID {
+        switch self {
+        case .status(let status): TrackerRecordID(kind: .status, name: status.id.uuidString)
+        case .task(let task): TrackerRecordID(kind: .task, name: task.id.uuidString)
+        case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
+        case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
+        }
+    }
+}
+
+/// Identifies a stored record: its kind plus a name unique within that kind
+/// (a UUID string, or the prefix for a Task key counter).
+public struct TrackerRecordID: Hashable, Codable, Sendable {
+    public enum Kind: String, Hashable, Codable, Sendable, CaseIterable {
+        case status
+        case task
+        case taskKeyCounter
+        case activityEntry
+    }
+
+    public var kind: Kind
+    public var name: String
+
+    public init(kind: Kind, name: String) {
+        self.kind = kind
+        self.name = name
+    }
+}
+
+/// A change the command layer asks the store to persist.
+public enum TrackerChange: Hashable, Sendable {
+    case save(TrackerRecord)
+    case delete(TrackerRecordID)
+}
