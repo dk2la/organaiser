@@ -57,11 +57,6 @@ public actor InMemoryCalendarStore: CalendarStore {
         return authorizationState == .granted ? storedCalendars : []
     }
 
-    public func defaultCalendarID() async throws -> String? {
-        try throwIfFailing()
-        return authorizationState == .granted ? storedDefaultCalendarID : nil
-    }
-
     public func events(in interval: DateInterval) async throws -> [Event] {
         try throwIfFailing()
         guard authorizationState == .granted else { return [] }
@@ -159,17 +154,6 @@ public actor InMemoryCalendarStore: CalendarStore {
     public func add(_ event: Event) {
         insert(event)
         notifyObservers()
-    }
-
-    /// Changes the permission as if the user had changed it in the system settings, and signals a change.
-    public func setAuthorization(_ authorization: CalendarAuthorization) {
-        authorizationState = authorization
-        notifyObservers()
-    }
-
-    /// Makes the next call that can throw fail with `error`.
-    public func failNextCall(with error: any Error) {
-        nextError = error
     }
 
     // MARK: Private
@@ -315,6 +299,24 @@ public actor InMemoryCalendarStore: CalendarStore {
 }
 
 /// Errors of `InMemoryCalendarStore`, standing in for EventKit's.
+extension InMemoryCalendarStore {
+    /// Changes the permission as if the user had changed it in the system settings, and signals a change.
+    public func setAuthorization(_ authorization: CalendarAuthorization) {
+        authorizationState = authorization
+        notifyObservers()
+    }
+
+    /// Makes the next call that can throw fail with `error`.
+    public func failNextCall(with error: any Error) {
+        nextError = error
+    }
+
+    public func defaultCalendarID() async throws -> String? {
+        try throwIfFailing()
+        return authorizationState == .granted ? storedDefaultCalendarID : nil
+    }
+}
+
 public enum InMemoryCalendarError: Error, Hashable, Sendable, LocalizedError {
     case notAuthorized
     case calendarNotFound
