@@ -92,7 +92,9 @@ struct ElevenLabsSpeechTranscriberTests {
         let object = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
         #expect(object["message_type"] as? String == "input_audio_chunk")
         #expect(object["sample_rate"] as? Int == 16_000)
-        return Chunk(audio: try #require(object["audio_base_64"] as? String), commit: try #require(object["commit"] as? Bool))
+        return Chunk(
+            audio: try #require(object["audio_base_64"] as? String),
+            commit: try #require(object["commit"] as? Bool))
     }
 
     private func audio(_ chunks: [Data]) -> AsyncThrowingStream<Data, Error> {

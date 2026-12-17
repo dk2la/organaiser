@@ -1,6 +1,5 @@
 import Foundation
 
-
 /// What the user said so far: the settled segments plus the service's current partial guess.
 public struct LiveTranscript: Equatable, Sendable {
     public private(set) var committed: [String] = []

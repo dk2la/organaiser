@@ -106,7 +106,11 @@ public struct ElevenLabsSpeechTranscriber: SpeechTranscriber {
 
     /// Sends every chunk; the last one commits the transcript. One chunk is held back so the
     /// commit can ride on real audio.
-    private func send(_ audio: AsyncThrowingStream<Data, Error>, to socket: any TranscriptionSocket, progress: Progress) async throws {
+    private func send(
+        _ audio: AsyncThrowingStream<Data, Error>,
+        to socket: any TranscriptionSocket,
+        progress: Progress
+    ) async throws {
         var pending: Data?
         for try await chunk in audio {
             if let pending { try await socket.send(Self.chunkMessage(pending, commit: false)) }
@@ -154,14 +158,16 @@ public struct ElevenLabsSpeechTranscriber: SpeechTranscriber {
             "commit": commit,
             "sample_rate": AudioFormat.sampleRate
         ]
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys)) ?? Data()
-        return String(decoding: data, as: UTF8.self)
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys) else { return "" }
+        return String(bytes: data, encoding: .utf8) ?? ""
     }
 
     /// The transcript update in a service message; nil for messages that carry none
     /// (`session_started`, timestamps, warnings). Error messages throw.
     public static func update(from message: String) throws -> TranscriptUpdate? {
-        guard let decoded = try? JSONDecoder().decode(ServerMessage.self, from: Data(message.utf8)) else {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        guard let decoded = try? decoder.decode(ServerMessage.self, from: Data(message.utf8)) else {
             return nil
         }
         if let error = decoded.error {
@@ -182,11 +188,6 @@ public struct ElevenLabsSpeechTranscriber: SpeechTranscriber {
         let messageType: String
         let text: String?
         let error: String?
-
-        enum CodingKeys: String, CodingKey {
-            case messageType = "message_type"
-            case text, error
-        }
     }
 
     /// What the receiver has seen, for deciding when the last words are in.
@@ -229,7 +230,7 @@ struct URLSessionTranscriptionSocket: TranscriptionSocket {
     func receive() async throws -> String {
         switch try await task.receive() {
         case .string(let text): return text
-        case .data(let data): return String(decoding: data, as: UTF8.self)
+        case .data(let data): return String(bytes: data, encoding: .utf8) ?? ""
         @unknown default: return ""
         }
     }

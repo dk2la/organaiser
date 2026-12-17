@@ -44,6 +44,23 @@ enum AppDependencies {
             clock: SystemWallClock())
     }
 
+    /// The Capture screen's model: the Capture pipeline plus voice input from the microphone,
+    /// transcribed by the STT provider chosen in settings (ADR 0003).
+    @MainActor
+    static func makeCaptureModel(commands: CommandLayer) -> CaptureModel {
+        CaptureModel(
+            service: makeCaptureService(commands: commands),
+            recorder: MicrophoneRecorder(),
+            transcriber: makeSpeechTranscriber())
+    }
+
+    /// The STT adapter for the chosen provider; the key is read from the Keychain when recording starts.
+    static func makeSpeechTranscriber() -> any SpeechTranscriber {
+        switch UserDefaultsCapturePreferencesStore().load().sttProvider {
+        case .elevenLabsScribeRealtime: ElevenLabsSpeechTranscriber(secrets: KeychainSecretStore())
+        }
+    }
+
     /// One file of Captures per app, shared by every Capture screen.
     private static let captureStore: any CaptureStore = FileCaptureStore(
         file: dataDirectory.appending(path: "Captures.json"))

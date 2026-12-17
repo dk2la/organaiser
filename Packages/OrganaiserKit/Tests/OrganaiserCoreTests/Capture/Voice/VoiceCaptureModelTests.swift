@@ -13,7 +13,8 @@ struct VoiceCaptureModelTests {
             perChunk: [.partial("Купить"), .committed("Купить молоко."), .partial("and call")],
             final: [.committed("and call mum.")])
         let llm = FakeCaptureLLM(replies: [[.createTask(title: "Купить молоко"), .createTask(title: "Call mum")]])
-        let model = CaptureModel(service: CaptureTestbed(llm: llm).service, recorder: recorder, transcriber: transcriber)
+        let model = CaptureModel(
+            service: CaptureTestbed(llm: llm).service, recorder: recorder, transcriber: transcriber)
 
         await model.startRecording()
         #expect(model.isRecording)
