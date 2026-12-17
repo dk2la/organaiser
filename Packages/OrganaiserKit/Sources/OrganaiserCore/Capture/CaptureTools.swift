@@ -1,17 +1,78 @@
 import Foundation
 
-/// What Capture offers the LLM and how it reads the answer: the create commands as tools,
-/// the instructions with the current date, time zone and existing Projects, and the
-/// translation of tool calls into Proposals.
+/// What Capture offers the LLM and how it reads the answer: the allowed create commands as tools,
+/// the instructions with the current date, time zone and existing Projects, and the translation of
+/// tool calls into Proposals (refusing everything else).
 public enum CaptureTools {
-    /// The create commands Capture may propose, as tools. The Project key argument may only
-    /// name an existing Project; without Projects it is left out.
-    public static func tools(projects: [Project]) -> [LLMTool] {
-        [tool(CreateTask.self, projects: projects)]
+    /// The commands Capture may always propose, in the order they are offered.
+    static let everydayCommands: [any Command.Type] = [
+        CreateTask.self, CreateEvent.self, CreateNote.self, SetTaskDeadline.self, SetTaskPlannedDate.self
+    ]
+
+    /// Why a call to a tool that is not an allowed create command is refused.
+    static let notAllowedReason =
+        "Capture only creates Events, Tasks, Notes, Deadlines, Planned dates and new Projects."
+    static let unreadableReason = "Its arguments could not be read."
+    static let noNewProjectReason = "The transcript does not ask for a new Project."
+
+    // MARK: - Tools
+
+    /// The commands Capture may propose, as tools: `create_project` only when the transcript
+    /// explicitly asks for a new project (`allowsNewProject`). A Project key argument may only name
+    /// an existing Project; without Projects it is left out.
+    public static func tools(projects: [Project], allowsNewProject: Bool = false) -> [LLMTool] {
+        var tools = everydayCommands.map { tool($0, projects: projects) }
+        if allowsNewProject { tools.append(tool(CreateProject.self, projects: projects)) }
+        return tools
     }
 
+    /// Whether the transcript explicitly asks for a new project ("new project …", "новый проект …").
+    /// Only then may Capture propose a Project; otherwise it assigns existing Projects only.
+    public static func asksForNewProject(_ transcript: String) -> Bool {
+        transcript.range(
+            of: #"\bnew\s+project|\bнов(ый|ого|ому|ым|ом|ая|ую|ые|ых)\s+проект"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil
+    }
+
+    // MARK: - Instructions
+
     /// The system instructions for one Capture.
-    public static func instructions(projects: [Project], now: Date, timeZone: TimeZone) -> String {
+    public static func instructions(
+        projects: [Project], now: Date, timeZone: TimeZone, allowsNewProject: Bool = false
+    ) -> String {
+        let projectList = projects.isEmpty
+            ? "The user has no Projects yet: leave projectKey out."
+            : "Existing Projects (key: name): "
+                + projects.map { "\($0.key): \($0.name)" }.joined(separator: "; ")
+                + ". Use projectKey only for one of these, when the user clearly refers to it; otherwise leave it out."
+        let projectRule = allowsNewProject
+            ? "- create_project only for the new project the user explicitly asks for, with a short key "
+                + "(2 to 10 letters A–Z, not one of the existing keys) and its first Tasks as starterTasks."
+            : "- The user did not ask for a new project: never create one."
+        return """
+            You turn the user's voice transcript into items for their personal organizer. \
+            The transcript may be in Russian, English or both.
+            \(calendarLines(now: now, timeZone: timeZone))
+            Resolve relative dates and times ("tomorrow at 10", "by Friday", "next Monday") against these days. \
+            Write days as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM in the user's time zone, without an offset.
+            \(projectList) Never invent Projects.
+            Make one tool call for each separate thing the user mentions:
+            - create_task for something the user has to do; add deadline when they say by when it must be done \
+            and plannedDate when they say on which day they will do it.
+            - create_event for an appointment, meeting or trip at a time or on days (isAllDay for whole days; \
+            then start and end are days, end being the last day).
+            - create_note for an idea or information to keep; structure its body in Markdown.
+            - set_task_deadline or set_task_planned_date only when the user names an existing Task by its key \
+            (e.g. ORG-12).
+            \(projectRule)
+            Write each title short, in the language the user spoke, without filler words. \
+            If the transcript contains nothing to do, call no tool.
+            """
+    }
+
+    /// "Now: …, time zone …", today, tomorrow and the two weeks after, so relative days are looked up.
+    private static func calendarLines(now: Date, timeZone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = timeZone
@@ -19,64 +80,65 @@ public enum CaptureTools {
         let offset = timeZone.secondsFromGMT(for: now)
         let utc = String(
             format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+", abs(offset) / 3600, abs(offset) % 3600 / 60)
-        let projectList = projects.isEmpty
-            ? "The user has no Projects yet: leave projectKey out."
-            : "Existing Projects (key: name): "
-                + projects.map { "\($0.key): \($0.name)" }.joined(separator: "; ")
-                + ". Use projectKey only for one of these, when the user clearly refers to it; otherwise leave it out."
+        let today = Day(containing: now, in: timeZone)
+        let later = (2...15).map { dayLine(today.adding(days: $0)) }.joined(separator: "; ")
         return """
-            You turn the user's voice transcript into items for their personal organizer. \
-            The transcript may be in Russian, English or both.
             Now: \(formatter.string(from: now)), time zone \(timeZone.identifier) (\(utc)).
-            \(projectList) Never invent Projects.
-            Call create_task once for each separate thing the user has to do. Write each title short, \
-            in the language the user spoke, without filler words. \
-            If the transcript contains nothing to do, call no tool.
+            Today: \(dayLine(today)). Tomorrow: \(dayLine(today.adding(days: 1))). The days after: \(later).
             """
     }
 
-    /// Turns the LLM's tool calls into pending Proposals. Calls to tools that were not offered,
-    /// with unreadable arguments or without a title are dropped; a Project key that names
-    /// no existing Project is removed, so Proposals assign only existing Projects.
-    public static func proposals(
-        from calls: [LLMToolCall], projects: [Project], newID: () -> UUID = UUID.init
-    ) -> [Proposal] {
-        calls.compactMap { call in
-            command(from: call, projects: projects).map { Proposal(id: newID(), command: $0) }
-        }
+    /// "Friday, 18 December 2026 (2026-12-18)".
+    private static func dayLine(_ day: Day) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .gmt
+        formatter.dateFormat = "EEEE, d MMMM yyyy"
+        return "\(formatter.string(from: day.start(in: .gmt))) (\(day))"
     }
 
-    private static func command(from call: LLMToolCall, projects: [Project]) -> ProposedCommand? {
-        switch call.name {
-        case CreateTask.name:
-            guard var command = decode(CreateTask.self, from: call.arguments) else { return nil }
-            command.title = command.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !command.title.isEmpty else { return nil }
-            command.projectKey = command.projectKey.flatMap { key in
-                projects.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.key
-            }
-            return .createTask(command)
-        default:
-            return nil
-        }
-    }
-
-    private static func decode<T: Decodable>(_ type: T.Type, from arguments: String) -> T? {
-        try? JSONDecoder().decode(type, from: Data(arguments.utf8))
-    }
+    // MARK: - Schemas
 
     private static func tool(_ command: any Command.Type, projects: [Project]) -> LLMTool {
         // Catalog commands always have a schema (ArgumentSchemaTests checks it).
         var parameters = (try? ArgumentSchema.arguments(of: command)) ?? .object([])
         if case .object(let properties) = parameters {
-            parameters = .object(properties.compactMap { property in
-                guard property.name == "projectKey" else { return property }
-                guard !projects.isEmpty else { return nil }
-                var restricted = property
-                restricted.schema = .oneOf(projects.map(\.key))
-                return restricted
-            })
+            parameters = .object(properties.compactMap { adjusted($0, of: command.name, projects: projects) })
         }
         return LLMTool(name: command.name, description: command.summary, parameters: parameters)
+    }
+
+    /// An argument as Capture offers it, or nil when Capture leaves it out.
+    private static func adjusted(
+        _ property: ArgumentProperty, of commandName: String, projects: [Project]
+    ) -> ArgumentProperty? {
+        var result = property
+        switch (commandName, property.name) {
+        case (_, "projectKey"):
+            guard !projects.isEmpty else { return nil }
+            result.schema = .oneOf(projects.map(\.key))
+        case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"):
+            return nil
+        case (CreateEvent.name, "start"):
+            result.schema = .string()
+            result.description = "When the Event starts: YYYY-MM-DDTHH:MM in the user's time zone "
+                + "(YYYY-MM-DD for an all-day Event)."
+        case (CreateEvent.name, "end"):
+            result.schema = .string()
+            result.isRequired = false
+            result.description = "When the Event ends, written like start (for an all-day Event its last day); "
+                + "omit for one hour (or one day)."
+        case (SetTaskDeadline.name, "deadline"):
+            result.isRequired = true
+            result.description = "The day by which the Task must be done, as YYYY-MM-DD."
+        case (SetTaskPlannedDate.name, "plannedDate"):
+            result.isRequired = true
+            result.description = "The day the user intends to work on the Task, as YYYY-MM-DD."
+        case (SetTaskDeadline.name, "task"), (SetTaskPlannedDate.name, "task"):
+            result.description = "The Task key the user named, e.g. ORG-12."
+        default:
+            break
+        }
+        return result
     }
 }

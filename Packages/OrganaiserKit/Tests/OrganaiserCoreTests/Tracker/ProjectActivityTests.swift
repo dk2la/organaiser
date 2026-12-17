@@ -91,4 +91,33 @@ struct ProjectActivityTests {
         }
         #expect(try await commands.execute(ListProjects(), as: .user).map(\.name) == ["Organic garden"])
     }
+
+    @Test func aProjectCanBeCreatedWithStarterTasksInOneUndoableEntry() async throws {
+        let commands = makeCommandLayer()
+
+        let project = try await commands.execute(
+            CreateProject(name: "Garden", key: "GARDEN", starterTasks: ["Buy seeds", " Dig the beds "]), as: .user)
+
+        let details = try await commands.execute(GetProject(projectKey: "GARDEN"), as: .user)
+        #expect(details.project == project)
+        #expect(details.tasks.map(\.key.description) == ["GARDEN-1", "GARDEN-2"])
+        #expect(details.tasks.map(\.title) == ["Buy seeds", "Dig the beds"])
+        let log = try await commands.execute(ListActivityLog(), as: .user)
+        #expect(log.map(\.commandName) == ["create_project"])
+
+        try await commands.execute(UndoChange(entryID: try #require(log.first).id), as: .user)
+
+        #expect(try await commands.execute(ListProjects(), as: .user).isEmpty)
+        #expect(try await commands.execute(ListBoard(), as: .user).columns.allSatisfy { $0.tasks.isEmpty })
+    }
+
+    @Test func anEmptyStarterTaskTitleIsAValidationErrorAndCreatesNothing() async throws {
+        let commands = makeCommandLayer()
+
+        await #expect(throws: CommandError.validation(field: "starterTasks", message: "A Task needs a title.")) {
+            try await commands.execute(
+                CreateProject(name: "Garden", key: "GARDEN", starterTasks: ["Buy seeds", "  "]), as: .user)
+        }
+        #expect(try await commands.execute(ListProjects(), as: .user).isEmpty)
+    }
 }

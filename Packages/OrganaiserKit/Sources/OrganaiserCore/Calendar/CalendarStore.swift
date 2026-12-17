@@ -10,6 +10,8 @@ public protocol CalendarStore: Sendable {
     func requestAccess() async throws -> CalendarAuthorization
     /// All calendars of the user.
     func calendars() async throws -> [CalendarInfo]
+    /// The calendar the user chose for new Events (system setting), or nil when there is none.
+    func defaultCalendarID() async throws -> String?
     /// Every Event occurrence that overlaps `interval`, from all calendars, in no particular order.
     func events(in interval: DateInterval) async throws -> [Event]
     /// The Event occurrence `ref` points to, or nil when it no longer exists.
