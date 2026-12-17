@@ -62,7 +62,9 @@ public struct UpdateEvent: Command {
 
     public func execute(in context: inout CommandContext) async throws(CommandError) -> Event {
         if repeats == true && recurrence == nil {
-            throw .validation(field: "repeats", message: "To make an Event repeat, pass a recurrence instead of repeats.")
+            throw .validation(
+                field: "repeats", message: "To make an Event repeat, pass a recurrence instead of repeats."
+            )
         }
         try await context.requireCalendarAccess()
         let existing = try await context.existingEvent(event)

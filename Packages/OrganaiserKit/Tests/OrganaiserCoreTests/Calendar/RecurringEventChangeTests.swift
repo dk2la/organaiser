@@ -11,7 +11,9 @@ struct RecurringEventChangeTests {
     )
 
     private func makeCommands() -> CommandLayer {
-        makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home, .work], events: [run], timeZone: testTimeZone))
+        makeCommandLayer(
+            calendar: InMemoryCalendarStore(calendars: [.home, .work], events: [run], timeZone: testTimeZone)
+        )
     }
 
     private func events(_ commands: CommandLayer) async throws -> [Event] {
@@ -119,7 +121,9 @@ struct RecurringEventChangeTests {
         let wednesday = try await occurrence(2, of: commands)
 
         _ = try await commands.execute(
-            UpdateEvent(event: wednesday.ref, recurrence: Recurrence(frequency: .weekly, weekdays: [.wednesday, .friday])),
+            UpdateEvent(
+                event: wednesday.ref, recurrence: Recurrence(frequency: .weekly, weekdays: [.wednesday, .friday])
+            ),
             as: .user
         )
 
@@ -201,7 +205,9 @@ struct RecurringEventChangeTests {
         let commands = makeCommandLayer(
             calendar: InMemoryCalendarStore(calendars: [.home], events: [walk], timeZone: testTimeZone)
         )
-        _ = try await commands.execute(UpdateEvent(event: walk.ref, recurrence: Recurrence(frequency: .daily)), as: .user)
+        _ = try await commands.execute(
+            UpdateEvent(event: walk.ref, recurrence: Recurrence(frequency: .daily)), as: .user
+        )
 
         try await undoLatest(commands)
 

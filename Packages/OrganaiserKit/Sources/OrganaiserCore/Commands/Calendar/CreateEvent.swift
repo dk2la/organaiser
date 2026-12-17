@@ -97,7 +97,9 @@ extension Recurrence {
     /// cannot produce occurrences of an Event starting at `start`.
     func validated(startingAt start: Date) throws(CommandError) -> Recurrence {
         guard interval >= 1 else {
-            throw .validation(field: "recurrence", message: "An Event repeats at least every 1 day, week, month or year.")
+            throw .validation(
+                field: "recurrence", message: "An Event repeats at least every 1 day, week, month or year."
+            )
         }
         var result = self
         if let weekdays {

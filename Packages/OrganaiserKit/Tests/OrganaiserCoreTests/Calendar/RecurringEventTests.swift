@@ -82,12 +82,12 @@ struct RecurringEventTests {
     }
 
     @Test(arguments: [
-        (Recurrence(frequency: .daily, interval: 0), "recurrence", "An Event repeats at least every 1 day, week, month or year."),
-        (Recurrence(frequency: .weekly, weekdays: []), "recurrence", "Choose at least one weekday for a weekly Event."),
-        (Recurrence(frequency: .daily, weekdays: [.monday]), "recurrence", "Only a weekly Event repeats on chosen weekdays."),
-        (Recurrence(frequency: .daily, end: day(0)), "recurrence", "A recurring Event must end repeating after it starts.")
+        (Recurrence(frequency: .daily, interval: 0), "An Event repeats at least every 1 day, week, month or year."),
+        (Recurrence(frequency: .weekly, weekdays: []), "Choose at least one weekday for a weekly Event."),
+        (Recurrence(frequency: .daily, weekdays: [.monday]), "Only a weekly Event repeats on chosen weekdays."),
+        (Recurrence(frequency: .daily, end: day(0)), "A recurring Event must end repeating after it starts.")
     ])
-    func anInvalidRecurrenceIsRejected(recurrence: Recurrence, field: String, message: String) async throws {
+    func anInvalidRecurrenceIsRejected(recurrence: Recurrence, message: String) async throws {
         let commands = makeCommandLayer(calendar: calendar())
 
         let error = await #expect(throws: CommandError.self) {
@@ -98,7 +98,7 @@ struct RecurringEventTests {
             )
         }
 
-        #expect(error == .validation(field: field, message: message))
+        #expect(error == .validation(field: "recurrence", message: message))
         #expect(try await events(commands).isEmpty)
     }
 
