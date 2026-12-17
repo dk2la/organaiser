@@ -1,0 +1,81 @@
+# Organaiser
+
+A personal organizer for a single user. Two independent areas: **Calendar** (what happens and when) and **Tracker** (what needs to be done), connected by voice **Capture**.
+
+## Language
+
+### Calendar
+
+**Event**:
+Any calendar entry with a specific time: a meeting, a call, a routine such as a run (a recurring Event), or time set aside to work on a Task (the Event then links to it).
+_Avoid_: event-task, meeting (as the general term), Routine, habit
+
+### Tracker
+
+**Project**:
+A named group of Tasks and Notes. Exists only in the Tracker.
+_Avoid_: area, category, folder
+
+**Project key**:
+A short prefix of a Project (e.g. ORG, WORK) from which Task keys are built.
+_Avoid_: project code, slug
+
+**Task**:
+Something the user has to do. Lives in the Tracker, has a Status and can be completed.
+_Avoid_: ticket, todo, event-task
+
+**Task key**:
+Human-readable identifier of a Task: Project key plus number (ORG-12); Tasks without a Project share the prefix T. An old key stays valid as an alias after the Task moves.
+_Avoid_: ID, task number, ticket
+
+**Status**:
+The board column a Task is in (e.g. To Do, In Progress).
+_Avoid_: stage, phase, column (as a model term)
+
+**Backlog**:
+The initial Status: Tasks not yet taken into work. New Tasks land here by default, including those without a Project.
+_Avoid_: Inbox
+
+**Checklist item**:
+An entry of a simple checklist inside a Task: no Status and no Task key; can be promoted to a separate Task.
+_Avoid_: subtask
+
+**Deadline**:
+The day by which a Task must be done.
+_Avoid_: due date
+
+**Planned date**:
+The day the user intends to work on a Task; a reminder fires on that day.
+_Avoid_: do date, start date, Slot
+
+**Note**:
+Free-form text in the Tracker with an optional Project; Tasks may later be generated from it and link back to it.
+_Avoid_: memo
+
+### Capture
+
+**Capture**:
+One voice recording by the user and its transcript, from which Events, Tasks, Notes and (when explicitly asked) Projects are proposed.
+_Avoid_: recording, dictation, voice note
+
+**Proposal**:
+A single change suggested from a Capture or a Note (e.g. "create Event"), shown as a card that the user confirms, edits or discards before it is applied.
+_Avoid_: item, card (as a model term), suggestion, draft
+
+### Agents
+
+**Agent**:
+An external AI assistant (e.g. Claude) that works with the organizer with the same capabilities as the user.
+_Avoid_: bot, assistant, integration
+
+**Actor**:
+Whoever made a change: the user or an Agent.
+_Avoid_: author, source
+
+**Activity log**:
+A chronological list of all changes with their Actor, used to review and undo them.
+_Avoid_: history, audit, changelog
+
+**Trash**:
+Where deleted Tasks, Notes and Projects go before permanent deletion; they can be restored from it.
+_Avoid_: archive, bin
