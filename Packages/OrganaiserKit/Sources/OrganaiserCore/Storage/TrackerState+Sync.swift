@@ -12,7 +12,9 @@ extension TrackerState {
                 remove(id)
             }
         }
-        for record in repairTaskKeys() + addDefaultStatusesIfNone() { writeBack[record.id] = record }
+        for record in repairProjectKeys() + repairTaskKeys() + addDefaultStatusesIfNone() {
+            writeBack[record.id] = record
+        }
         return writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
     }
 
@@ -22,6 +24,32 @@ extension TrackerState {
         guard statuses.isEmpty else { return [] }
         for status in Status.defaults { statuses[status.id] = status }
         return Status.defaults.map { .status($0) }
+    }
+
+    /// Two Projects with the same Project key (both devices created one offline): the earlier Project
+    /// (createdAt, then id) keeps the key, the later one gets the first free key made by adding a letter
+    /// (ORG becomes ORGA), and its Tasks follow with their old keys kept as aliases. The rule is
+    /// deterministic, so both devices make the same repair. Returns the changed records.
+    mutating func repairProjectKeys() -> [TrackerRecord] {
+        let before = self
+        let sameKey = Dictionary(grouping: projects.values, by: \.key).values.filter { $0.count > 1 }
+        for group in sameKey.sorted(by: { $0[0].key < $1[0].key }) {
+            let later = group.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }.dropFirst()
+            for project in later {
+                _ = changeKey(of: project, to: freeProjectKey(like: project.key))
+            }
+        }
+        return changes(since: before).compactMap(\.after)
+    }
+
+    /// The first Project key made from `key` by adding (or, at the maximum length, replacing) a last letter
+    /// that no Project uses and whose Task key counter was never used.
+    private func freeProjectKey(like key: String) -> String {
+        let stem = key.count < Project.keyLength.upperBound ? key : String(key.dropLast())
+        let candidates = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { stem + String($0) }
+        return candidates.first { candidate in
+            project(withKey: candidate) == nil && (taskKeyCounters[candidate]?.lastNumber ?? 0) == 0
+        } ?? candidates.first { project(withKey: $0) == nil } ?? key
     }
 
     /// Restores the Task key rules after data from two devices met:
