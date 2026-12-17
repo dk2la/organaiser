@@ -5,6 +5,8 @@ import Observation
 /// latest Capture's Proposals come out as cards the user confirms or discards.
 /// Voice: `startRecording()` shows `liveTranscript` while the user speaks; `stopRecording()` waits
 /// for the last words and sends the final transcript into the same Proposal flow as typed text.
+/// Without a network the recording goes on and is queued on stop (ADR 0003); `captures` lists every
+/// Capture with its status, and `observeChanges()` follows queued Captures processed in the background.
 @MainActor
 @Observable
 public final class CaptureModel {
@@ -12,11 +14,22 @@ public final class CaptureModel {
     private let recorder: (any AudioRecorder)?
     private let transcriber: (any SpeechTranscriber)?
     private var recording: _Concurrency.Task<Void, Never>?
+    /// Reads the microphone, keeps the audio and passes it on to the transcriber.
+    private var listening: _Concurrency.Task<Void, Never>?
+    /// The audio of the current recording, kept so it can be queued if the network fails.
+    private var recordedAudio = Data()
 
     /// The text to make Proposals from.
     public var transcript = ""
     /// The Capture whose Proposals are shown.
     public private(set) var capture: Capture?
+    /// Every Capture on this device, newest first.
+    public private(set) var captures: [Capture] = []
+    /// Something the user should know that is not an error, e.g. that a Capture was queued.
+    public private(set) var noticeMessage: String?
+    /// True when the speech recognition service could not be reached during the current recording:
+    /// the recording goes on and is queued when it stops.
+    public private(set) var isRecordingOffline = false
     /// True while the LLM call runs.
     public private(set) var isMakingProposals = false
     /// The last error, user-facing; cleared by the next successful step.
@@ -36,6 +49,8 @@ public final class CaptureModel {
     public static let microphoneDeniedMessage =
         "Organaiser may not use the microphone. Allow it in the system's Privacy settings, then try again."
     public static let nothingHeardMessage = "Nothing was heard. Try again a little closer to the microphone."
+    public static let queuedMessage =
+        "There is no network. The Capture is queued and will be transcribed when the network returns."
 
     /// - Parameters:
     ///   - recorder, transcriber: voice input; without them the screen takes typed text only.
@@ -52,18 +67,45 @@ public final class CaptureModel {
     /// True when this screen has voice input.
     public var canRecord: Bool { recorder != nil && transcriber != nil }
 
-    /// True when the shown Capture failed and can be sent again.
+    /// True when the shown Capture failed, or still waits for the network, and can be sent again.
     public var canRetry: Bool {
-        if case .failed = capture?.status { return !isMakingProposals }
-        return false
+        guard let status = capture?.status, !isMakingProposals else { return false }
+        return status.failureReason != nil || status == .queued
     }
 
-    /// Shows the latest Capture, e.g. when the screen opens.
+    /// Lists the Captures and shows the latest one, e.g. when the screen opens.
     public func load() async {
         do {
-            capture = try await service.captures().first
+            captures = try await service.captures()
+            capture = captures.first
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Shows this Capture's transcript, status and Proposals.
+    public func select(_ capture: Capture) {
+        self.capture = captures.first { $0.id == capture.id } ?? capture
+        errorMessage = nil
+        noticeMessage = nil
+    }
+
+    /// Keeps the list and the shown Capture up to date while the screen is open, e.g. when queued
+    /// Captures are processed in the background. Runs until the calling task is cancelled.
+    public func observeChanges() async {
+        for await _ in await service.changes() {
+            await refresh()
+        }
+    }
+
+    /// Reloads the list; the shown Capture stays shown with its latest state.
+    private func refresh() async {
+        guard let latest = try? await service.captures() else { return }
+        captures = latest
+        if let shown = capture {
+            capture = latest.first { $0.id == shown.id } ?? shown
+        } else {
+            capture = latest.first
         }
     }
 
@@ -71,6 +113,7 @@ public final class CaptureModel {
     public func startRecording() async {
         guard let recorder, let transcriber, !isRecording, recording == nil, !isMakingProposals else { return }
         errorMessage = nil
+        noticeMessage = nil
         guard await recorder.requestPermission() else {
             isMicrophoneDenied = true
             errorMessage = Self.microphoneDeniedMessage
@@ -85,13 +128,30 @@ public final class CaptureModel {
             return
         }
         liveTranscript = LiveTranscript()
+        recordedAudio = Data()
+        isRecordingOffline = false
         isRecording = true
-        let updates = transcriber.transcribe(audio)
+        let (heard, feed) = AsyncThrowingStream<Data, Error>.makeStream()
+        listening = _Concurrency.Task { [weak self] in
+            do {
+                for try await chunk in audio {
+                    self?.recordedAudio.append(chunk)
+                    feed.yield(chunk)
+                }
+                feed.finish()
+            } catch {
+                feed.finish(throwing: error)
+            }
+        }
+        let updates = transcriber.transcribe(heard)
         recording = _Concurrency.Task { [weak self] in
             do {
                 for try await update in updates {
                     self?.liveTranscript.apply(update)
                 }
+            } catch SpeechTranscriberError.connectionFailed {
+                // No network: keep recording; the audio is queued when the user stops.
+                self?.isRecordingOffline = true
             } catch {
                 await recorder.stop()
                 self?.recordingFailed(error)
@@ -105,11 +165,20 @@ public final class CaptureModel {
         isFinishingRecording = true
         await recorder.stop()
         await recording.value
+        await listening?.value
         isFinishingRecording = false
         // A failure while finishing was already reported by `recordingFailed`.
         guard isRecording else { return }
         isRecording = false
         self.recording = nil
+        listening = nil
+        let audio = recordedAudio
+        recordedAudio = Data()
+        if isRecordingOffline {
+            isRecordingOffline = false
+            await queue(audio)
+            return
+        }
         let text = liveTranscript.text
         guard !text.isEmpty else {
             errorMessage = Self.nothingHeardMessage
@@ -122,9 +191,27 @@ public final class CaptureModel {
     /// transcript field, so nothing said is lost: the user can send them as typed text.
     private func recordingFailed(_ error: any Error) {
         isRecording = false
+        isRecordingOffline = false
         recording = nil
+        listening = nil
+        recordedAudio = Data()
         errorMessage = error.localizedDescription
         if !liveTranscript.isEmpty { transcript = liveTranscript.text }
+    }
+
+    /// Keeps a recording made without a network as a queued Capture.
+    private func queue(_ audio: Data) async {
+        guard !audio.isEmpty else {
+            errorMessage = Self.nothingHeardMessage
+            return
+        }
+        do {
+            capture = try await service.queue(audio: audio)
+            noticeMessage = Self.queuedMessage
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     /// Makes Proposals from `transcript`. The field is cleared once the Capture is kept.
@@ -138,34 +225,38 @@ public final class CaptureModel {
     private func makeProposals(from text: String) async -> Bool {
         guard !isMakingProposals else { return false }
         isMakingProposals = true
+        noticeMessage = nil
         defer { isMakingProposals = false }
         do {
             capture = try await service.capture(transcript: text)
             errorMessage = nil
+            await refresh()
             return true
         } catch {
             errorMessage = error.localizedDescription
             // A failed LLM call still keeps the Capture: show it so it can be retried.
             if case CaptureError.proposalsFailed = error {
                 capture = try? await service.captures().first
+                await refresh()
                 return true
             }
             return false
         }
     }
 
-    /// Sends the shown Capture to the LLM again.
+    /// Runs the shown Capture's failed or waiting step again: transcription of queued audio, or the LLM call.
     public func retry() async {
         guard let capture, !isMakingProposals else { return }
         isMakingProposals = true
+        noticeMessage = nil
         defer { isMakingProposals = false }
         do {
             self.capture = try await service.retry(capture.id)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
-            self.capture = (try? await service.captures())?.first { $0.id == capture.id } ?? capture
         }
+        await refresh()
     }
 
     /// Applies the Proposal as the user.

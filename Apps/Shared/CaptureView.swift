@@ -5,6 +5,8 @@ import SwiftUI
 /// shown as cards the user confirms or discards.
 struct CaptureView: View {
     @State private var model: CaptureModel
+    @Environment(\.scenePhase) private var scenePhase
+    private let launcher = CaptureLauncher.shared
 
     init(commands: CommandLayer) {
         self.init(model: AppDependencies.makeCaptureModel(commands: commands))
@@ -41,6 +43,13 @@ struct CaptureView: View {
                 Text("Type or paste what you would say. Each thing in it becomes a Proposal.")
             }
 
+            if let message = model.noticeMessage {
+                Section {
+                    Label(message, systemImage: "tray.and.arrow.down")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             if let message = model.errorMessage {
                 Section {
                     Label(message, systemImage: "exclamationmark.triangle")
@@ -48,19 +57,32 @@ struct CaptureView: View {
                     if model.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
                         Link("Open Privacy Settings", destination: url)
                     }
-                    if model.canRetry {
-                        Button("Retry") { _Concurrency.Task { await model.retry() } }
-                    }
                 }
             }
 
             if let capture = model.capture {
                 CaptureSection(capture: capture, model: model)
             }
+
+            if !model.captures.isEmpty {
+                CaptureListSection(model: model)
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(Area.capture.title)
-        .task { await model.load() }
+        .task {
+            await model.load()
+            await model.observeChanges()
+        }
+        // A Capture started from outside the screen (iPhone App Intent, widget): record once the
+        // app is in the foreground, the only time iOS lets it use the microphone.
+        .onChange(of: launcher.hasPendingStart, initial: true) { startRecordingIfRequested() }
+        .onChange(of: scenePhase) { startRecordingIfRequested() }
+    }
+
+    private func startRecordingIfRequested() {
+        guard scenePhase == .active, launcher.hasPendingStart else { return }
+        _Concurrency.Task { await model.startRecording(ifRequestedBy: launcher) }
     }
 }
 
@@ -147,9 +169,27 @@ private struct CaptureSection: View {
 
     var body: some View {
         Section {
-            Text(capture.transcript)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
+            CaptureStatusLabel(status: capture.status)
+            if capture.transcript.isEmpty {
+                Text("The recording waits on this device and is transcribed when the network returns.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(capture.transcript)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+            if let reason = capture.status.failureReason {
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            }
+            if model.canRetry {
+                HStack {
+                    Button(capture.status == .queued ? "Transcribe Now" : "Retry") {
+                        _Concurrency.Task { await model.retry() }
+                    }
+                    if model.isMakingProposals { ProgressView().controlSize(.small) }
+                }
+            }
             if capture.status == .processed, capture.proposals.isEmpty {
                 Text("Nothing to propose in this Capture.")
                     .foregroundStyle(.secondary)
@@ -167,6 +207,10 @@ private struct CaptureSection: View {
             }
         } header: {
             Text("Capture of \(capture.createdAt.formatted(date: .abbreviated, time: .shortened))")
+        } footer: {
+            if !capture.createdItems.isEmpty {
+                Text("Created from this Capture: \(capture.createdItems.map(\.label).joined(separator: ", "))")
+            }
         }
     }
 }
