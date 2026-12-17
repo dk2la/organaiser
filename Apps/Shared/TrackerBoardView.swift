@@ -3,9 +3,11 @@ import OrganaiserCore
 import SwiftUI
 
 /// The Tracker board: a field to create a Task and one column per Status,
-/// filtered by Project or by untriaged Tasks, with a way to the Projects.
+/// filtered by Project or by untriaged Tasks, with a way to the Projects. Its search field finds any
+/// Task (including old completed ones) and shows the results instead of the columns.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
+    @State private var search: TaskSearchModel
     @State private var isEditingStatuses = false
     /// The Task whose detail view is open.
     @State private var openTask: TaskSelection?
@@ -15,33 +17,24 @@ struct TrackerBoardView: View {
 
     init(commands: CommandLayer) {
         _model = State(initialValue: TrackerBoardModel(commands: commands))
+        _search = State(initialValue: TaskSearchModel(commands: commands))
         self.commands = commands
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             newTaskField
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 12) {
-                    if let board = model.board {
-                        ForEach(board.columns) { column in
-                            StatusColumnView(
-                                column: column,
-                                board: board,
-                                move: { taskID, statusID in
-                                    _Concurrency.Task { await model.move(taskID, to: statusID) }
-                                },
-                                open: { task in openTask = TaskSelection(id: task.id) },
-                                delete: { task in _Concurrency.Task { await model.delete(task.id) } }
-                            )
-                        }
-                    }
-                }
-                .padding(.bottom)
+            if search.isSearching {
+                TaskSearchResultsView(model: search) { openTask = TaskSelection(id: $0) }
+            } else {
+                boardColumns
             }
         }
         .padding()
         .navigationTitle("Tracker")
+        .searchable(text: $search.text, prompt: "Search Tasks or keys")
+        .task(id: search.text) { await search.search() }
+        .task { await search.followUpdates() }
         .toolbar {
             ToolbarItem {
                 Picker("Show", selection: $model.filter) {
@@ -104,6 +97,27 @@ struct TrackerBoardView: View {
         .task {
             await model.refresh()
             await model.followUpdates()
+        }
+    }
+
+    private var boardColumns: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                if let board = model.board {
+                    ForEach(board.columns) { column in
+                        StatusColumnView(
+                            column: column,
+                            board: board,
+                            move: { taskID, statusID in
+                                _Concurrency.Task { await model.move(taskID, to: statusID) }
+                            },
+                            open: { task in openTask = TaskSelection(id: task.id) },
+                            delete: { task in _Concurrency.Task { await model.delete(task.id) } }
+                        )
+                    }
+                }
+            }
+            .padding(.bottom)
         }
     }
 
