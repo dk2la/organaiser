@@ -241,6 +241,14 @@ public actor CaptureService {
         return try await update(proposalID, in: captureID) { $0.state = .discarded }
     }
 
+    /// The Capture an item was created from, e.g. to show where a Task came from; nil when the
+    /// item was not created from a Capture on this device.
+    public func capture(thatCreated itemID: UUID) async throws(CaptureError) -> Capture? {
+        try await captures().first { capture in
+            capture.createdItems.contains { $0.itemID == itemID }
+        }
+    }
+
     /// All Captures, newest first.
     public func captures() async throws(CaptureError) -> [Capture] {
         do {

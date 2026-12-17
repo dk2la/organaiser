@@ -119,6 +119,13 @@ public enum ProposedCommand: Hashable, Codable, Sendable {
 public enum CreatedItem: Hashable, Codable, Sendable {
     case task(id: Task.ID, key: TaskKey)
 
+    /// The id of the created item (a Task's id, ...).
+    public var itemID: UUID {
+        switch self {
+        case .task(let id, _): id
+        }
+    }
+
     /// How the item is named on the card, e.g. "Task T-3".
     public var label: String {
         switch self {
