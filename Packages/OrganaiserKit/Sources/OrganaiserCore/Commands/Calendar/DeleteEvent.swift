@@ -3,6 +3,14 @@ import Foundation
 /// Deletes an Event from the user's calendar.
 public struct DeleteEvent: Command {
     public static let name = "delete_event"
+    public static let summary = """
+        Deletes an Event from the user's calendar. The user can undo it from the Activity log (the Event is \
+        created again), except for occurrences of recurring Events.
+        """
+    public static let argumentDescriptions = [
+        "event": "The Event to delete: its ref as list_events returned it.",
+        "span": "For a recurring Event: thisOccurrence (default) or futureOccurrences (this and all later ones)."
+    ]
 
     /// The Event (occurrence) to delete, as `list_events` returned it.
     public var event: EventRef

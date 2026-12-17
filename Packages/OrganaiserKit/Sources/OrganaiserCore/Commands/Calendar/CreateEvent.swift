@@ -3,6 +3,18 @@ import Foundation
 /// Creates an Event in one of the user's writable calendars.
 public struct CreateEvent: Command {
     public static let name = "create_event"
+    public static let summary = """
+        Creates an Event in one of the user's calendars. Get calendar IDs from list_calendars; read-only \
+        calendars are refused. For an all-day Event, start and end are midnights (end = the day after the last day).
+        """
+    public static let argumentDescriptions = [
+        "calendarID": "The calendar's id from list_calendars.",
+        "title": "The Event's title (required).",
+        "start": "When the Event starts.",
+        "end": "When the Event ends; must be after start.",
+        "isAllDay": "True for an all-day Event. Default false.",
+        "notes": "Optional notes."
+    ]
 
     /// The calendar to put the Event in (`CalendarInfo.id` from `list_calendars`).
     public var calendarID: String

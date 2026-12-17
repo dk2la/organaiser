@@ -3,6 +3,12 @@ import Foundation
 /// Moves an Event to a new start and keeps its duration, e.g. after drag and drop in the week view.
 public struct MoveEvent: Command {
     public static let name = "move_event"
+    public static let summary = "Moves an Event to a new start time and keeps its duration."
+    public static let argumentDescriptions = [
+        "event": "The Event to move: its ref as list_events returned it.",
+        "start": "The new start.",
+        "span": "For a recurring Event: thisOccurrence (default) or futureOccurrences."
+    ]
 
     /// The Event (occurrence) to move, as `list_events` returned it.
     public var event: EventRef

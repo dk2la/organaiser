@@ -4,6 +4,15 @@ import Foundation
 /// Moving an Event to another calendar is a change of `calendarID`.
 public struct UpdateEvent: Command {
     public static let name = "update_event"
+    public static let summary = """
+        Changes an Event's calendar, title, times, all-day flag or notes. Arguments left out stay as they are; \
+        pass empty notes to remove them. Use move_event to only shift an Event in time.
+        """
+    public static let argumentDescriptions = [
+        "event": "The Event to change: its ref as list_events returned it.",
+        "calendarID": "Move the Event to this calendar (id from list_calendars).",
+        "span": "For a recurring Event: thisOccurrence (default) or futureOccurrences."
+    ]
 
     /// The Event (occurrence) to change, as `list_events` returned it.
     public var event: EventRef
