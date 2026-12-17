@@ -22,6 +22,10 @@ struct CloudKitRecordMapperTests {
             id: UUID(), key: TaskKey(prefix: "ORG", number: 41), title: "Ship", statusID: Status.defaults[1].id,
             createdAt: created, projectID: UUID())),
         .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
+        .note(Note(
+            id: UUID(), title: "Roadmap", body: "# Q1\n- **Ship**", projectID: UUID(), createdAt: created,
+            updatedAt: created.addingTimeInterval(60))),
+        .note(Note(id: UUID(), title: "Loose idea", createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",

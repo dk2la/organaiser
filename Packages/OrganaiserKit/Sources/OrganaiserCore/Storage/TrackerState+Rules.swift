@@ -10,6 +10,9 @@ extension TrackerState {
         if let task = tasks.values.first(where: { $0.projectID.map { projects[$0] == nil } ?? false }) {
             return "the Project still has Tasks, such as \(task.key)."
         }
+        if let note = notes.values.first(where: { $0.projectID.map { projects[$0] == nil } ?? false }) {
+            return "the Project still has Notes, such as “\(note.title)”."
+        }
         return nil
     }
 }

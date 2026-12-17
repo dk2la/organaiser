@@ -4,6 +4,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case status(Status)
     case task(Task)
     case project(Project)
+    case note(Note)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
 
@@ -12,6 +13,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .status(let status): TrackerRecordID(kind: .status, name: status.id.uuidString)
         case .task(let task): TrackerRecordID(kind: .task, name: task.id.uuidString)
         case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
+        case .note(let note): TrackerRecordID(kind: .note, name: note.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         }
@@ -22,6 +24,7 @@ extension TrackerRecord {
     var status: Status? { if case .status(let value) = self { value } else { nil } }
     var task: Task? { if case .task(let value) = self { value } else { nil } }
     var project: Project? { if case .project(let value) = self { value } else { nil } }
+    var note: Note? { if case .note(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
 }
 
@@ -32,6 +35,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case status
         case task
         case project
+        case note
         case taskKeyCounter
         case activityEntry
     }
