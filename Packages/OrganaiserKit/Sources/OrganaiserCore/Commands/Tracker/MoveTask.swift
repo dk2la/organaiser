@@ -10,7 +10,7 @@ public struct MoveTask: Command {
         """
     public static let argumentDescriptions = [
         "task": "The Task key (e.g. T-3) or the Task id.",
-        "statusID": "The id of the Status to move the Task to, as list_board returns it.",
+        "statusID": "The id of the Status to move the Task to, as list_board returns it."
     ]
 
     /// The Task key (e.g. "T-3") or the Task id.
