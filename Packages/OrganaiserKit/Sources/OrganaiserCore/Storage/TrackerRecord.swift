@@ -18,6 +18,13 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     }
 }
 
+extension TrackerRecord {
+    var status: Status? { if case .status(let value) = self { value } else { nil } }
+    var task: Task? { if case .task(let value) = self { value } else { nil } }
+    var project: Project? { if case .project(let value) = self { value } else { nil } }
+    var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
+}
+
 /// Identifies a stored record: its kind plus a name unique within that kind
 /// (a UUID string, or the prefix for a Task key counter).
 public struct TrackerRecordID: Hashable, Codable, Sendable {

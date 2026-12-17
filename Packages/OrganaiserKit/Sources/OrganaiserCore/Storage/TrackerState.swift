@@ -63,24 +63,17 @@ public struct TrackerState: Sendable, Equatable {
     /// Activity log entries are not handled here: only the command layer appends to the log.
     mutating func setRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
         switch id.kind {
-        case .status:
-            guard let key = UUID(uuidString: id.name) else { return }
-            if case .status(let status) = record { statuses[key] = status } else { statuses[key] = nil }
-        case .task:
-            guard let key = UUID(uuidString: id.name) else { return }
-            if case .task(let task) = record { tasks[key] = task } else { tasks[key] = nil }
-        case .project:
-            guard let key = UUID(uuidString: id.name) else { return }
-            if case .project(let project) = record { projects[key] = project } else { projects[key] = nil }
-        case .taskKeyCounter:
-            if case .taskKeyCounter(let counter) = record {
-                taskKeyCounters[id.name] = counter
-            } else {
-                taskKeyCounters[id.name] = nil
-            }
-        case .activityEntry:
-            break
+        case .status: Self.set(&statuses, name: id.name, to: record?.status)
+        case .task: Self.set(&tasks, name: id.name, to: record?.task)
+        case .project: Self.set(&projects, name: id.name, to: record?.project)
+        case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
+        case .activityEntry: break
         }
+    }
+
+    private static func set<Value>(_ values: inout [UUID: Value], name: String, to value: Value?) {
+        guard let key = UUID(uuidString: name) else { return }
+        values[key] = value
     }
 
     private func insert(_ record: TrackerRecord, into records: inout [TrackerRecordID: TrackerRecord]) {

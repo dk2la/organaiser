@@ -1,0 +1,59 @@
+import OrganaiserCore
+import SwiftUI
+
+/// One Project: its name (editable), a field to create a Task in it, and its Tasks with their Status.
+struct ProjectView: View {
+    @State private var model: ProjectModel
+
+    init(commands: CommandLayer, projectKey: String) {
+        _model = State(initialValue: ProjectModel(commands: commands, projectKey: projectKey))
+    }
+
+    var body: some View {
+        List {
+            if let message = model.errorMessage {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+            }
+            Section("Project") {
+                LabeledContent("Project key", value: model.projectKey)
+                HStack {
+                    TextField("Name", text: $model.newName)
+                        .onSubmit { _Concurrency.Task { await model.rename() } }
+                    Button("Rename") { _Concurrency.Task { await model.rename() } }
+                        .disabled(model.newName == model.details?.project.name)
+                }
+            }
+            Section("Tasks") {
+                HStack {
+                    TextField("New Task in \(model.projectKey)", text: $model.newTaskTitle)
+                        .onSubmit { _Concurrency.Task { await model.createTask() } }
+                    Button("Add Task") { _Concurrency.Task { await model.createTask() } }
+                }
+                if let details = model.details {
+                    if details.tasks.isEmpty {
+                        Text("No Tasks in this Project yet.").foregroundStyle(.secondary)
+                    }
+                    ForEach(details.tasks) { task in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(task.key.description)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                            Text(task.title)
+                            Spacer()
+                            Text(details.status(of: task)?.name ?? "")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(model.details?.project.name ?? model.projectKey)
+        .task {
+            await model.refresh()
+            await model.followUpdates()
+        }
+    }
+}

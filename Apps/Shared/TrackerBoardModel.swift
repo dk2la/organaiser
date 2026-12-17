@@ -1,13 +1,34 @@
 import Observation
 import OrganaiserCore
 
+/// Which Tasks the board shows.
+enum BoardFilter: Hashable {
+    case allTasks
+    /// Tasks without a Project.
+    case untriaged
+    /// The Tasks of the Project with this Project key.
+    case project(key: String)
+
+    var query: ListBoard {
+        switch self {
+        case .allTasks: ListBoard()
+        case .untriaged: ListBoard(untriaged: true)
+        case .project(let key): ListBoard(projectKey: key)
+        }
+    }
+}
+
 /// State of the Tracker board screen. A thin wrapper: every change goes through the command layer.
 @MainActor
 @Observable
 final class TrackerBoardModel {
-    private let commands: CommandLayer
+    let commands: CommandLayer
 
     private(set) var board: Board?
+    private(set) var projects: [Project] = []
+    var filter: BoardFilter = .allTasks {
+        didSet { _Concurrency.Task { await refresh() } }
+    }
     var newTaskTitle = ""
     /// The last command error, shown under the input until the user edits or retries.
     var errorMessage: String?
@@ -16,9 +37,19 @@ final class TrackerBoardModel {
         self.commands = commands
     }
 
+    /// The Project new Tasks go into: the one the board is filtered by, if any.
+    var newTaskProjectKey: String? {
+        if case .project(let key) = filter { key } else { nil }
+    }
+
     func refresh() async {
         do {
-            board = try await commands.execute(ListBoard(), as: .user)
+            projects = try await commands.execute(ListProjects(), as: .user)
+            if case .project(let key) = filter, !projects.contains(where: { $0.key == key }) {
+                filter = .allTasks  // The Project is gone (e.g. undone on another device).
+                return
+            }
+            board = try await commands.execute(filter.query, as: .user)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -34,7 +65,7 @@ final class TrackerBoardModel {
 
     func createTask() async {
         do {
-            _ = try await commands.execute(CreateTask(title: newTaskTitle), as: .user)
+            _ = try await commands.execute(CreateTask(title: newTaskTitle, projectKey: newTaskProjectKey), as: .user)
             newTaskTitle = ""
             errorMessage = nil
         } catch {
