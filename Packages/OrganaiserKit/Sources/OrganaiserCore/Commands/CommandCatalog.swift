@@ -3,6 +3,7 @@
 public enum CommandCatalog {
     public static let all: [any Command.Type] = [
         CreateTask.self,
+        MoveTask.self,
         ListBoard.self,
         CreateProject.self,
         RenameProject.self,
@@ -11,6 +12,10 @@ public enum CommandCatalog {
         ListActivityLog.self,
         UndoChange.self,
         ListCalendars.self,
-        ListEvents.self
+        ListEvents.self,
+        CreateEvent.self,
+        UpdateEvent.self,
+        MoveEvent.self,
+        DeleteEvent.self
     ]
 }

@@ -10,17 +10,21 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var title: String
     public var statusID: Status.ID
     public var createdAt: Date
+    /// When the Task entered the Done-role Status; nil while it is in any other Status.
+    public var doneAt: Date?
     /// The Project the Task belongs to; nil for an untriaged Task (key prefix `T`).
     public var projectID: Project.ID?
 
     public init(
-        id: UUID, key: TaskKey, title: String, statusID: Status.ID, createdAt: Date, projectID: Project.ID? = nil
+        id: UUID, key: TaskKey, title: String, statusID: Status.ID, createdAt: Date,
+        doneAt: Date? = nil, projectID: Project.ID? = nil
     ) {
         self.id = id
         self.key = key
         self.title = title
         self.statusID = statusID
         self.createdAt = createdAt
+        self.doneAt = doneAt
         self.projectID = projectID
     }
 }

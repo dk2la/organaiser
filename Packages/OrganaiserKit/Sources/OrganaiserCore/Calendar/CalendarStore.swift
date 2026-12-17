@@ -12,6 +12,14 @@ public protocol CalendarStore: Sendable {
     func calendars() async throws -> [CalendarInfo]
     /// Every Event occurrence that overlaps `interval`, from all calendars, in no particular order.
     func events(in interval: DateInterval) async throws -> [Event]
+    /// The Event occurrence `ref` points to, or nil when it no longer exists.
+    func event(_ ref: EventRef) async throws -> Event?
+    /// Creates an Event (`ref` nil) or changes the one `ref` points to, and returns it as saved.
+    /// For an occurrence of a recurring Event, `span` says whether the change applies to this
+    /// occurrence only or to it and all future ones.
+    func save(_ details: EventDetails, to ref: EventRef?, span: RecurrenceSpan) async throws -> Event
+    /// Deletes the Event occurrence `ref` points to (and, with `.futureOccurrences`, all later ones).
+    func delete(_ ref: EventRef, span: RecurrenceSpan) async throws
     /// Yields whenever the calendars may have changed (also from other apps); re-query what is shown.
     func changes() -> AsyncStream<Void>
 }

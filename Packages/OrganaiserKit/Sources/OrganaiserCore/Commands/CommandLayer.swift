@@ -44,7 +44,7 @@ public actor CommandLayer {
         if command is any Query { return output }
 
         let changes = context.state.changes(since: current)
-        guard !changes.isEmpty else { return output }
+        guard !changes.isEmpty || !context.eventChanges.isEmpty else { return output }
 
         let entry = ActivityEntry(
             id: UUID(),
@@ -52,7 +52,8 @@ public actor CommandLayer {
             actor: actor,
             commandName: C.name,
             arguments: Self.arguments(of: command),
-            changes: changes
+            changes: changes,
+            eventChanges: context.eventChanges
         )
         // Sync may have merged remote changes while the command awaited the calendar:
         // apply this command's changes on top of them instead of replacing them.

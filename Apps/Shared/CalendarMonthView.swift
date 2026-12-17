@@ -29,6 +29,9 @@ struct CalendarMonthView: View {
         .navigationTitle("Calendar")
         .task { await model.refresh() }
         .task { await model.followChanges() }
+        .eventEditor($model.editing, commands: model.commands, calendars: Array(model.calendarsByID.values)) {
+            await model.refresh()
+        }
     }
 }
 
@@ -54,6 +57,10 @@ private struct MonthNavigationBar: View {
                 Label("Next Month", systemImage: "chevron.right")
             }
             .keyboardShortcut(.rightArrow, modifiers: .command)
+            NewEventButton(isEnabled: model.canCreateEvents) {
+                let today = Date()
+                model.newEvent(on: today >= model.month.start && today < model.month.end ? today : model.month.start)
+            }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)
@@ -162,6 +169,7 @@ private struct MonthDayCell: View {
                     ForEach(events.prefix(visible)) { event in
                         EventChip(event: event, color: model.color(of: event))
                             .frame(height: chipHeight)
+                            .onTapGesture { model.edit(event) }
                     }
                     if events.count > visible {
                         Text("\(events.count - visible) more")
@@ -174,6 +182,8 @@ private struct MonthDayCell: View {
         .padding(4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isInMonth ? Color.clear : Color.secondary.opacity(0.06))
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { model.newEvent(on: day.start) }
         #else
         VStack(spacing: 4) {
             Text(day.start.formatted(.dateTime.day()))
@@ -233,14 +243,22 @@ private struct DayEventList: View {
                         Text("No Events").foregroundStyle(.secondary)
                     }
                     ForEach(entry.events) { event in
-                        HStack(spacing: 10) {
-                            Circle().fill(Color(model.color(of: event))).frame(width: 10, height: 10)
-                            Text(time(of: event, on: entry.day))
-                                .font(.callout.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 72, alignment: .leading)
-                            Text(event.title.isEmpty ? "New Event" : event.title)
+                        Button {
+                            model.edit(event)
+                        } label: {
+                            HStack(spacing: 10) {
+                                Circle().fill(Color(model.color(of: event))).frame(width: 10, height: 10)
+                                Text(time(of: event, on: entry.day))
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 72, alignment: .leading)
+                                Text(event.title.isEmpty ? "New Event" : event.title)
+                                    .foregroundStyle(Color.primary)
+                            }
                         }
+                    }
+                    if model.canCreateEvents {
+                        Button("New Event on This Day") { model.newEvent(on: entry.day.start) }
                     }
                 }
             }

@@ -1,3 +1,4 @@
+import Foundation
 import OrganaiserCore
 import SwiftUI
 
@@ -16,7 +17,11 @@ struct TrackerBoardView: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(model.board?.columns ?? []) { column in
-                        StatusColumnView(column: column)
+                        StatusColumnView(
+                            column: column,
+                            statuses: model.board?.columns.map(\.status) ?? [],
+                            move: { taskID, statusID in _Concurrency.Task { await model.move(taskID, to: statusID) } }
+                        )
                     }
                 }
                 .padding(.bottom)
@@ -71,9 +76,14 @@ struct TrackerBoardView: View {
     }
 }
 
-/// One board column: a Status and its Tasks.
+/// One board column: a Status and its Tasks. Tasks dropped on it move to its Status.
 private struct StatusColumnView: View {
     let column: BoardColumn
+    /// All Statuses in board order, for the cards' "Move to" menu.
+    let statuses: [Status]
+    let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
+
+    @State private var isTargeted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -84,13 +94,42 @@ private struct StatusColumnView: View {
             }
             ForEach(column.tasks) { task in
                 TaskCardView(task: task)
+                    .draggable(task.id.uuidString)
+                    .contextMenu { moveMenu(for: task) }
+            }
+            if column.olderTaskCount > 0 {
+                Text(olderTasksNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
         .padding(10)
         .frame(width: 240, alignment: .topLeading)
         .frame(minHeight: 200, alignment: .top)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .background(
+            isTargeted ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.quaternary.opacity(0.5)),
+            in: RoundedRectangle(cornerRadius: 10)
+        )
+        .dropDestination(for: String.self) { items, _ in
+            let taskIDs = items.compactMap(UUID.init(uuidString:))
+            for taskID in taskIDs { move(taskID, column.status.id) }
+            return !taskIDs.isEmpty
+        } isTargeted: { isTargeted = $0 }
+    }
+
+    private var olderTasksNote: String {
+        let count = column.olderTaskCount
+        return "\(count) \(count == 1 ? "Task" : "Tasks") completed more than \(Board.recentlyDoneDays) days ago"
+    }
+
+    @ViewBuilder
+    private func moveMenu(for task: OrganaiserCore.Task) -> some View {
+        Menu("Move to") {
+            ForEach(statuses.filter { $0.id != task.statusID }) { status in
+                Button(status.name) { move(task.id, status.id) }
+            }
+        }
     }
 }
 

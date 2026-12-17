@@ -12,6 +12,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case storageFailed(String)
     /// The user has not granted access to their calendars; carries the current state.
     case calendarAccess(CalendarAuthorization)
+    /// The calendar (named by its title) is read-only, e.g. a subscription or birthdays: its Events cannot change.
+    case calendarReadOnly(String)
     /// The calendar (EventKit) reported an error.
     case calendarFailed(String)
     /// An Activity log entry cannot be undone, e.g. because a record changed since; the message says why.
@@ -29,6 +31,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
             "Access to calendars is restricted on this device (for example by Screen Time)."
         case .calendarAccess:
             "Organaiser has no access to your calendars. Allow it in System Settings > Privacy & Security > Calendars."
+        case .calendarReadOnly(let title): "The calendar “\(title)” is read-only, so its Events cannot be changed."
         case .calendarFailed(let reason): "The calendar reported an error: \(reason)"
         case .cannotUndo(let message): message
         }
