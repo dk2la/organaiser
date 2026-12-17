@@ -14,6 +14,7 @@ public enum CommandCatalog {
         SetTaskPriority.self,
         SetTaskDeadline.self,
         MoveTaskToProject.self,
+        ChangeProjectKey.self,
         ListActivityLog.self,
         UndoChange.self,
         ListCalendars.self,

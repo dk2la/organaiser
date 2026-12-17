@@ -21,6 +21,8 @@ extension RecordChange {
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
             before.rekeyedSummary(to: after)
+        case (.project(let before)?, .project(let after)?) where before.key != after.key:
+            "Changed the key of Project \(before.key) “\(after.name)” to \(after.key)"
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
