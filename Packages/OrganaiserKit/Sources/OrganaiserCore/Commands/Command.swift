@@ -41,6 +41,9 @@ public struct CommandContext: Sendable {
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
     /// Call `requireCalendarAccess()` before using it.
     public let calendar: any CalendarStore
+    /// The Events this command created, changed or deleted, in order. Filled by `saveEvent` and
+    /// `deleteEvent`; the command layer records them in the Activity log entry.
+    public internal(set) var eventChanges: [EventChange] = []
 
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }

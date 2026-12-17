@@ -33,6 +33,9 @@ struct CalendarWeekView: View {
         .navigationTitle("Calendar")
         .task { await model.refresh() }
         .task { await model.followChanges() }
+        .eventEditor($model.editing, commands: model.commands, calendars: Array(model.calendarsByID.values)) {
+            await model.refresh()
+        }
     }
 }
 
@@ -58,6 +61,10 @@ private struct WeekNavigationBar: View {
                 Label("Next Week", systemImage: "chevron.right")
             }
             .keyboardShortcut(.rightArrow, modifiers: .command)
+            NewEventButton(isEnabled: model.canCreateEvents) {
+                let today = Date()
+                model.newEvent(on: model.week.interval.contains(today) ? today : model.week.start)
+            }
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.bordered)
@@ -166,6 +173,7 @@ private struct WeekGridView: View {
                         ForEach(entry.schedule.allDay) { event in
                             EventChip(event: event, color: model.color(of: event))
                                 .frame(height: 20)
+                                .onTapGesture { model.edit(event) }
                         }
                     }
                     .padding(4)
@@ -178,7 +186,7 @@ private struct WeekGridView: View {
                     HStack(alignment: .top, spacing: 0) {
                         hourLabels
                         ForEach(days, id: \.day.id) { entry in
-                            dayColumn(entry.schedule)
+                            dayColumn(entry.day, entry.schedule)
                         }
                     }
                 }
@@ -200,7 +208,7 @@ private struct WeekGridView: View {
         }
     }
 
-    private func dayColumn(_ schedule: DaySchedule) -> some View {
+    private func dayColumn(_ day: CalendarDay, _ schedule: DaySchedule) -> some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
@@ -211,17 +219,36 @@ private struct WeekGridView: View {
                             .overlay(alignment: .top) { Divider() }
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { location in
+                    if model.canCreateEvents { model.newEvent(at: time(at: location.y, on: day)) }
+                }
                 ForEach(schedule.timed) { timed in
                     let width = geometry.size.width / CGFloat(timed.laneCount)
                     EventChip(event: timed.event, color: model.color(of: timed.event), showsTime: true)
                         .frame(width: max(width - 2, 0), height: height(of: timed))
+                        .onTapGesture { model.edit(timed.event) }
+                        .draggable(EventDragToken(timed.event.ref).text)
                         .offset(x: width * CGFloat(timed.lane), y: CGFloat(timed.startMinute) * hourHeight / 60)
                 }
             }
         }
         .frame(height: hourHeight * 24)
+        .dropDestination(for: String.self) { items, location in
+            // The Event starts where it is dropped, on the 15-minute mark above the pointer.
+            guard let ref = items.first.flatMap(EventDragToken.init(text:))?.ref,
+                  let event = model.events.first(where: { $0.ref == ref }) else { return false }
+            _Concurrency.Task { await model.move(event, to: time(at: location.y, on: day)) }
+            return true
+        }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .leading) { Divider() }
+    }
+
+    /// The time at `height` in a day column, rounded down to 15 minutes.
+    private func time(at height: CGFloat, on day: CalendarDay) -> Date {
+        let minute = min(max(Int(height / hourHeight * 60) / 15 * 15, 0), 24 * 60 - 15)
+        return Calendar.current.date(byAdding: .minute, value: minute, to: day.start) ?? day.start
     }
 
     private func height(of timed: TimedEvent) -> CGFloat {
@@ -258,14 +285,38 @@ private struct WeekListView: View {
     }
 
     private func row(_ event: Event, time: String) -> some View {
-        HStack(spacing: 10) {
-            Circle().fill(Color(model.color(of: event))).frame(width: 10, height: 10)
-            Text(time)
-                .font(.callout.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 72, alignment: .leading)
-            Text(event.title.isEmpty ? "New Event" : event.title)
+        Button {
+            model.edit(event)
+        } label: {
+            HStack(spacing: 10) {
+                Circle().fill(Color(model.color(of: event))).frame(width: 10, height: 10)
+                Text(time)
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 72, alignment: .leading)
+                Text(event.title.isEmpty ? "New Event" : event.title)
+                    .foregroundStyle(Color.primary)
+            }
         }
     }
 }
 #endif
+
+/// What an Event chip carries while dragged in the week grid: its `EventRef` as JSON text.
+struct EventDragToken {
+    let ref: EventRef
+
+    init(_ ref: EventRef) {
+        self.ref = ref
+    }
+
+    init?(text: String) {
+        guard let ref = try? JSONDecoder().decode(EventRef.self, from: Data(text.utf8)) else { return nil }
+        self.ref = ref
+    }
+
+    var text: String {
+        guard let data = try? JSONEncoder().encode(ref) else { return "" }
+        return String(bytes: data, encoding: .utf8) ?? ""
+    }
+}
