@@ -21,6 +21,12 @@ struct CloudKitRecordMapperTests {
         .task(Task(
             id: UUID(), key: TaskKey(prefix: "ORG", number: 41), title: "Ship", statusID: Status.defaults[1].id,
             createdAt: created, projectID: UUID())),
+        .task(Task(
+            id: UUID(), key: TaskKey(prefix: "T", number: 3), title: "Write the report",
+            statusID: Status.defaults[0].id, createdAt: created,
+            eventLinks: [EventLink(
+                externalID: "8C1E-EXT", eventID: "local-1", title: "Write the report", start: created,
+                end: created.addingTimeInterval(3600))])),
         .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
         .note(Note(
             id: UUID(), title: "Roadmap", body: "# Q1\n- **Ship**", projectID: UUID(), createdAt: created,
@@ -39,7 +45,8 @@ struct CloudKitRecordMapperTests {
                               title: "Run", start: created, end: created.addingTimeInterval(3600), isRecurring: true),
                 after: Event(ref: EventRef(eventID: "run", occurrenceDate: created), calendarID: "home",
                              title: "Run", start: created.addingTimeInterval(7200),
-                             end: created.addingTimeInterval(10800), notes: "Park", isRecurring: true),
+                             end: created.addingTimeInterval(10800), notes: "Park", isRecurring: true,
+                             url: URL(string: "organaiser://task/\(UUID().uuidString)"), externalID: "run-ext"),
                 span: .thisOccurrence
             )]))
     ]
