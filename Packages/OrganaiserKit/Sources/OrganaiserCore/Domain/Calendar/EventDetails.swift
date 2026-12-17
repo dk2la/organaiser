@@ -11,9 +11,17 @@ public struct EventDetails: Hashable, Codable, Sendable {
     public var end: Date
     public var isAllDay: Bool
     public var notes: String?
+    /// How the Event repeats; nil for an Event that does not (or whose rule Organaiser cannot show).
+    public var recurrence: Recurrence?
 
     public init(
-        calendarID: String, title: String, start: Date, end: Date, isAllDay: Bool = false, notes: String? = nil
+        calendarID: String,
+        title: String,
+        start: Date,
+        end: Date,
+        isAllDay: Bool = false,
+        notes: String? = nil,
+        recurrence: Recurrence? = nil
     ) {
         self.calendarID = calendarID
         self.title = title
@@ -21,18 +29,22 @@ public struct EventDetails: Hashable, Codable, Sendable {
         self.end = end
         self.isAllDay = isAllDay
         self.notes = notes
+        self.recurrence = recurrence
     }
 }
 
 extension Event {
     /// The Event's details, e.g. to change some of them and save the Event again.
     public var details: EventDetails {
-        EventDetails(calendarID: calendarID, title: title, start: start, end: end, isAllDay: isAllDay, notes: notes)
+        EventDetails(
+            calendarID: calendarID, title: title, start: start, end: end, isAllDay: isAllDay, notes: notes,
+            recurrence: recurrence
+        )
     }
 }
 
 /// Which occurrences of a recurring Event a change or deletion applies to. Ignored for an Event
-/// that does not recur.
+/// that does not recur. A change to how an Event repeats always applies to all future occurrences.
 public enum RecurrenceSpan: String, Hashable, Codable, Sendable, CaseIterable {
     /// Only this occurrence (EventKit detaches it from the series).
     case thisOccurrence
