@@ -1,20 +1,6 @@
 import Foundation
-@testable import OrganaiserCore
+import OrganaiserCore
 import Testing
-
-/// A stand-in for a later editing command (rename, move …): it changes a Task and
-/// provides nothing for undo, as every real command will.
-private struct RetitleTask: Command {
-    static let name = "test_retitle_task"
-    var taskID: UUID
-    var title: String
-
-    func execute(in context: inout CommandContext) throws(CommandError) {
-        guard var task = context.state.tasks[taskID] else { throw .notFound("The Task") }
-        task.title = title
-        context.state.tasks[taskID] = task
-    }
-}
 
 struct UndoRulesTests {
     private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
