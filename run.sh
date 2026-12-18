@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# Build, test and lint Organaiser. CI calls exactly these subcommands, so a
+# green local run means the same steps pass in GitHub Actions.
+#
+# Usage: ./run.sh <subcommand> [...]   (several subcommands run in order)
+# Run ./run.sh help for the list.
+#
+# Builds are Debug and unsigned. Never build Release or signed builds locally;
+# releases are built only in GitHub Actions.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+PROJECT="Organaiser.xcodeproj"
+PACKAGE_DIR="Packages/OrganaiserKit"
+DERIVED_DATA="$ROOT/build/DerivedData"
+UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+
+usage() {
+    cat <<'EOF'
+Usage: ./run.sh <subcommand> [<subcommand> ...]
+
+Checks (run before every pull request; CI runs them on ubuntu-latest):
+  lint         SwiftLint in strict mode
+  actionlint   Lint the GitHub Actions workflows
+  secrets      Scan the repository and its history for secrets (gitleaks)
+  prechecks    lint + actionlint + secrets
+
+Build and test (CI runs them on macos-latest):
+  generate     Generate Organaiser.xcodeproj from project.yml (XcodeGen)
+  test         Run the shared package tests on macOS (swift test)
+  test-ios     Run the shared package tests on an iOS Simulator
+  build-mac    Build the macOS app (Debug, unsigned)
+  build-ios    Build the iOS app for the iOS Simulator (Debug, unsigned)
+  build        build-mac + build-ios
+
+Release (the Release workflow uses it; it builds nothing):
+  version      Print MARKETING_VERSION from project.yml (fails unless it is X.Y.Z)
+
+Run locally:
+  run-mac      Build and launch the macOS app
+  run-ios      Build and launch the iOS app in a simulator
+
+  help         Show this help
+EOF
+}
+
+require() {
+    command -v "$1" >/dev/null 2>&1 || {
+        echo "error: '$1' is not installed ($2)" >&2
+        exit 1
+    }
+}
+
+# xcodebuild output is long; xcbeautify shortens it when available.
+xcb() {
+    if command -v xcbeautify >/dev/null 2>&1; then
+        xcodebuild "$@" | xcbeautify --quiet
+    else
+        xcodebuild -quiet "$@"
+    fi
+}
+
+# The iOS Simulator to test and run on: $IOS_SIMULATOR (a name or UDID) if set,
+# otherwise the first available iPhone simulator.
+ios_simulator_id() {
+    local wanted="${IOS_SIMULATOR:-}"
+    xcrun simctl list devices available --json | python3 -c '
+import json, sys
+wanted = sys.argv[1]
+devices = [d for runtime, ds in json.load(sys.stdin)["devices"].items()
+           if "iOS" in runtime for d in ds]
+for d in devices:
+    if wanted and wanted in (d["name"], d["udid"]):
+        print(d["udid"]); sys.exit(0)
+    if not wanted and d["name"].startswith("iPhone"):
+        print(d["udid"]); sys.exit(0)
+sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)")
+' "$wanted"
+}
+
+cmd_lint() {
+    require swiftlint "brew install swiftlint"
+    swiftlint lint --strict --quiet
+}
+
+cmd_actionlint() {
+    require actionlint "brew install actionlint"
+    actionlint
+}
+
+cmd_secrets() {
+    require gitleaks "brew install gitleaks"
+    gitleaks detect --no-banner --redact --source .
+}
+
+cmd_prechecks() {
+    cmd_lint
+    cmd_actionlint
+    cmd_secrets
+}
+
+cmd_generate() {
+    require xcodegen "brew install xcodegen"
+    xcodegen generate --quiet
+}
+
+cmd_test() {
+    # Package.resolved is shared with xcodebuild, which also pins the app-only packages (e.g.
+    # KeyboardShortcuts). Using the pinned versions keeps swift test from rewriting the file.
+    swift test --package-path "$PACKAGE_DIR" --force-resolved-versions
+}
+
+cmd_test_ios() {
+    cmd_generate
+    local sim
+    sim="$(ios_simulator_id)"
+    xcb test -project "$PROJECT" -scheme OrganaiserIOS \
+        -destination "platform=iOS Simulator,id=$sim" \
+        -derivedDataPath "$DERIVED_DATA" "${UNSIGNED[@]}"
+}
+
+cmd_build_mac() {
+    cmd_generate
+    xcb build -project "$PROJECT" -scheme OrganaiserMac -configuration Debug \
+        -destination "generic/platform=macOS" \
+        -derivedDataPath "$DERIVED_DATA" "${UNSIGNED[@]}"
+}
+
+cmd_build_ios() {
+    cmd_generate
+    xcb build -project "$PROJECT" -scheme OrganaiserIOS -configuration Debug \
+        -destination "generic/platform=iOS Simulator" \
+        -derivedDataPath "$DERIVED_DATA" "${UNSIGNED[@]}"
+}
+
+cmd_build() {
+    cmd_build_mac
+    cmd_build_ios
+}
+
+cmd_version() {
+    local versions
+    versions="$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"\{0,1\}\([^"[:space:]]*\)"\{0,1\}[[:space:]]*$/\1/p' project.yml)"
+    if [[ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]]; then
+        echo "error: expected exactly one MARKETING_VERSION in project.yml, found: ${versions:-none}" >&2
+        exit 1
+    fi
+    if [[ ! "$versions" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "error: MARKETING_VERSION '$versions' is not X.Y.Z" >&2
+        exit 1
+    fi
+    echo "$versions"
+}
+
+cmd_run_mac() {
+    cmd_build_mac
+    open "$DERIVED_DATA/Build/Products/Debug/Organaiser.app"
+}
+
+cmd_run_ios() {
+    cmd_build_ios
+    local sim
+    sim="$(ios_simulator_id)"
+    xcrun simctl boot "$sim" 2>/dev/null || true
+    open -a Simulator 2>/dev/null || true # show the window when Simulator.app is installed
+    xcrun simctl install "$sim" "$DERIVED_DATA/Build/Products/Debug-iphonesimulator/Organaiser.app"
+    xcrun simctl launch "$sim" com.dk2la.organaiser
+}
+
+if [[ $# -eq 0 ]]; then
+    usage
+    exit 1
+fi
+
+for subcommand in "$@"; do
+    case "$subcommand" in
+        lint) cmd_lint ;;
+        actionlint) cmd_actionlint ;;
+        secrets) cmd_secrets ;;
+        prechecks) cmd_prechecks ;;
+        generate) cmd_generate ;;
+        test) cmd_test ;;
+        test-ios) cmd_test_ios ;;
+        build-mac) cmd_build_mac ;;
+        build-ios) cmd_build_ios ;;
+        build) cmd_build ;;
+        version) cmd_version ;;
+        run-mac) cmd_run_mac ;;
+        run-ios) cmd_run_ios ;;
+        help | -h | --help) usage ;;
+        *)
+            echo "error: unknown subcommand '$subcommand'" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done

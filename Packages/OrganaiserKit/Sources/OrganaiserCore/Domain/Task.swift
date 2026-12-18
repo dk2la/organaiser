@@ -1,0 +1,91 @@
+import Foundation
+
+/// Something the user has to do. Lives in the Tracker and has a Status.
+///
+/// Note: inside this package and in files that import it, `Task` means this type.
+/// Write `_Concurrency.Task` for a Swift concurrency task (or use `.task {}` in SwiftUI).
+///
+/// Fields added after the first release are optional, so records written by an older
+/// version (and the CloudKit schema) stay compatible.
+public struct Task: Identifiable, Hashable, Codable, Sendable {
+    public let id: UUID
+    public var key: TaskKey
+    public var title: String
+    public var statusID: Status.ID
+    public var createdAt: Date
+    /// When the Task entered the Done-role Status; nil while it is in any other Status.
+    public var doneAt: Date?
+    /// The Project the Task belongs to; nil for an untriaged Task (key prefix `T`).
+    public var projectID: Project.ID?
+    /// Free-form context for the Task; nil when there is none.
+    public var description: String?
+    /// How much the Task matters; nil = no priority.
+    public var priority: Priority?
+    /// The day by which the Task must be done; nil = no Deadline.
+    public var deadline: Day?
+    /// The day the user intends to work on the Task; nil = not planned.
+    public var plannedDate: Day?
+    /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
+    public var aliases: [TaskKey]?
+    /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
+    public var checklist: [ChecklistItem]?
+    /// Links to the Events made by scheduling the Task, oldest first; nil = never scheduled.
+    public var eventLinks: [EventLink]?
+    /// When the Task was moved to Trash; nil while it is not in Trash.
+    public var deletedAt: Date?
+    /// true when the Task went to Trash because its Project was deleted, so restoring the Project brings it back.
+    public var deletedWithProject: Bool?
+    /// The Note the Task was generated from; nil when it comes from no Note.
+    public var noteID: Note.ID?
+
+    public init(
+        id: UUID,
+        key: TaskKey,
+        title: String,
+        statusID: Status.ID,
+        createdAt: Date,
+        doneAt: Date? = nil,
+        projectID: Project.ID? = nil,
+        description: String? = nil,
+        priority: Priority? = nil,
+        deadline: Day? = nil,
+        plannedDate: Day? = nil,
+        aliases: [TaskKey]? = nil,
+        checklist: [ChecklistItem]? = nil,
+        eventLinks: [EventLink]? = nil,
+        deletedAt: Date? = nil,
+        deletedWithProject: Bool? = nil,
+        noteID: Note.ID? = nil
+    ) {
+        self.id = id
+        self.key = key
+        self.title = title
+        self.statusID = statusID
+        self.createdAt = createdAt
+        self.doneAt = doneAt
+        self.projectID = projectID
+        self.description = description
+        self.priority = priority
+        self.deadline = deadline
+        self.plannedDate = plannedDate
+        self.aliases = aliases
+        self.checklist = checklist
+        self.eventLinks = eventLinks
+        self.deletedAt = deletedAt
+        self.deletedWithProject = deletedWithProject
+        self.noteID = noteID
+    }
+
+    /// Whether the Task is in Trash.
+    public var isInTrash: Bool { deletedAt != nil }
+
+    /// The current Task key followed by every alias.
+    public var allKeys: [TaskKey] { [key] + (aliases ?? []) }
+
+    /// Gives the Task `newKey` and keeps its current key as an alias.
+    mutating func rekey(to newKey: TaskKey) {
+        guard newKey != key else { return }
+        aliases = (aliases ?? []) + [key]
+        key = newKey
+    }
+}

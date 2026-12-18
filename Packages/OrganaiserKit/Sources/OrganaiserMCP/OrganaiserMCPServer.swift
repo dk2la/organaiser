@@ -1,0 +1,37 @@
+import Foundation
+import MCP
+import OrganaiserCore
+
+/// The organizer's MCP server (ADR 0001, ADR 0002): one tool per command of the command layer.
+///
+/// The tool list is generated from `CommandCatalog.all`, so a command added there is a tool
+/// without any MCP code: its name is the tool name, `Command.summary` the description, and its
+/// input schema is derived from the command's fields (`ArgumentSchema.arguments(of:)`).
+/// Every call runs as `Actor.agent`, named after the MCP client.
+public enum OrganaiserMCPServer {
+    static let instructions = """
+        Organaiser is the user's personal organizer: a Tracker (Tasks on a board of Statuses) and \
+        the Activity log of every change. Each tool is one command; read tools (list_*) are safe to \
+        call any time. Your changes apply directly and appear in the Activity log as made by an Agent; \
+        the user can undo them. Refer to Tasks by Task key (e.g. T-12).
+        """
+
+    /// A server with a tool for every command in `catalog`, running commands on `commands` as the Agent.
+    /// Throws when a command's argument schema cannot be derived (a contract test prevents that).
+    public static func makeServer(
+        commands: CommandLayer,
+        catalog: [any Command.Type] = CommandCatalog.all,
+        version: String = "0"
+    ) async throws -> Server {
+        let server = Server(
+            info: Implementation(name: "organaiser", version: version, title: "Organaiser"),
+            instructions: instructions)
+        for command in catalog {
+            let tool = try CommandTool(command)
+            await server.addTool(tool.definition) { arguments, context in
+                try await tool.call(arguments, as: .agent(name: context.clientInfo?.name), on: commands)
+            }
+        }
+        return server
+    }
+}
