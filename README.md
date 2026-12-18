@@ -56,7 +56,7 @@ Native Swift (SwiftUI), macOS and iOS, data in CloudKit, calendars through Event
 - `project.yml` — the XcodeGen spec for `Organaiser.xcodeproj` (generated, not committed).
 - `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both.
 - `Packages/OrganaiserKit` — the shared Swift package: `OrganaiserCore` (domain model and command layer) and `OrganaiserMCP` (the Mac app's MCP server over the command layer), with their tests.
-- `Config/` — xcconfig files. Put your signing team into the gitignored `Config/Signing.local.xcconfig` (`DEVELOPMENT_TEAM = …`) if you need a signed local build; unsigned Debug builds need nothing.
+- `Config/` — xcconfig files. Put your signing team into the gitignored `Config/Signing.local.xcconfig` (`DEVELOPMENT_TEAM = …`) if you need a signed local build: `./run.sh run-mac` then signs the app with that team's Apple Development certificate, so macOS keeps the calendar and microphone permissions. Unsigned Debug builds need nothing.
 
 ### `run.sh`
 
@@ -74,7 +74,7 @@ Requirements: Xcode, and `brew install xcodegen swiftlint actionlint gitleaks`.
 | `./run.sh build-mac` | Builds the macOS app (Debug, unsigned) |
 | `./run.sh build-ios` | Builds the iOS app for the simulator (Debug, unsigned) |
 | `./run.sh build` | `build-mac` + `build-ios` |
-| `./run.sh run-mac` | Builds and launches the macOS app |
+| `./run.sh run-mac` | Builds and launches the macOS app (signed with your Apple Development certificate when `Config/Signing.local.xcconfig` sets `DEVELOPMENT_TEAM`) |
 | `./run.sh run-ios` | Builds and launches the iOS app in a simulator |
 | `./run.sh version` | Prints `MARKETING_VERSION` from `project.yml` (the Release workflow uses it) |
 

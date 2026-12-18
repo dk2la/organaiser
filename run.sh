@@ -40,7 +40,8 @@ Release (the Release workflow uses it; it builds nothing):
   version      Print MARKETING_VERSION from project.yml (fails unless it is X.Y.Z)
 
 Run locally:
-  run-mac      Build and launch the macOS app
+  run-mac      Build and launch the macOS app (signed Debug when Config/Signing.local.xcconfig
+               sets DEVELOPMENT_TEAM, otherwise unsigned)
   run-ios      Build and launch the iOS app in a simulator
 
   help         Show this help
@@ -155,9 +156,50 @@ cmd_version() {
     echo "$versions"
 }
 
+# The team that Config/Signing.local.xcconfig (gitignored) names, or nothing.
+signing_team() {
+    sed -n 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*\([A-Z0-9]*\).*/\1/p' \
+        "$ROOT/Config/Signing.local.xcconfig" 2>/dev/null | head -n 1
+}
+
+# The SHA-1 of the keychain's Apple Development identity that belongs to team $1.
+development_identity() {
+    local hash name
+    while read -r hash name; do
+        name="${name#\"}"
+        name="${name%\"}"
+        if security find-certificate -c "$name" -p 2>/dev/null |
+            openssl x509 -noout -subject 2>/dev/null | grep -q "OU *= *$1"; then
+            echo "$hash"
+            return
+        fi
+    done < <(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) \("Apple Development: .*"\)$/\1 \2/p')
+    echo "error: no Apple Development certificate for team $1 in the keychain" >&2
+    exit 1
+}
+
+# run-mac signs the Debug build with the Apple Development certificate when a team is set:
+# macOS keeps calendar and microphone permissions only for a signed app. It builds unsigned,
+# as CI does, then signs the app with Config/OrganaiserMac.entitlements and no provisioning
+# profile, so it has no iCloud entitlement and Tracker data stays in a local file.
 cmd_run_mac() {
     cmd_build_mac
-    open "$DERIVED_DATA/Build/Products/Debug/Organaiser.app"
+    local app="$DERIVED_DATA/Build/Products/Debug/Organaiser.app"
+    local team
+    team="$(signing_team)"
+    if [[ -n "$team" ]]; then
+        local identity nested
+        identity="$(development_identity "$team")"
+        while IFS= read -r nested; do
+            codesign --force --timestamp=none --sign "$identity" "$nested"
+        done < <(find "$app/Contents" -depth \( -name '*.dylib' -o -name '*.bundle' -o -name '*.framework' \) -print)
+        codesign --force --timestamp=none --options runtime --sign "$identity" \
+            --entitlements "$ROOT/Config/OrganaiserMac.entitlements" "$app"
+    else
+        echo "warning: no DEVELOPMENT_TEAM in Config/Signing.local.xcconfig; the app is unsigned." >&2
+        echo "warning: macOS will not keep calendar or microphone permissions." >&2
+    fi
+    open "$app"
 }
 
 cmd_run_ios() {
