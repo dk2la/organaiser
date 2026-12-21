@@ -8,6 +8,9 @@ public struct NoteStyle: Hashable, Sendable {
     /// The Note's paper margin: 26 pt in the prototype on the Mac, 16 pt on the iPhone.
     public var horizontalPadding: CGFloat
 
+    /// The Mac Note list column (prototype `.nlist`).
+    public static let listColumnWidth: CGFloat = 290
+
     public static func `for`(_ platform: DesignPlatform) -> NoteStyle {
         switch platform {
         case .mac:

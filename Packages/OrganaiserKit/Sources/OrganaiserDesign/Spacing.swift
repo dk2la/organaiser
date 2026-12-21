@@ -6,12 +6,16 @@ public enum Spacing {
     public static let xSmall: CGFloat = 4
     public static let small: CGFloat = 6
     public static let medium: CGFloat = 8
+    /// Prototype rows and strips such as `.pev`, `.transcript` and `.chips` (10 px).
+    public static let mediumPlus: CGFloat = 10
     public static let large: CGFloat = 12
+    /// Prototype sheet headers (`.sheet .hd`, 14 px).
+    public static let largePlus: CGFloat = 14
     public static let xLarge: CGFloat = 16
     public static let xxLarge: CGFloat = 24
 
     /// Every spacing, smallest first.
-    public static let scale: [CGFloat] = [tiny, xSmall, small, medium, large, xLarge, xxLarge]
+    public static let scale: [CGFloat] = [tiny, xSmall, small, medium, mediumPlus, large, largePlus, xLarge, xxLarge]
 }
 
 /// Corner radii, in points, from the prototype.

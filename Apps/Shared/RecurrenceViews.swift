@@ -95,7 +95,7 @@ private struct WeekdayPicker: View {
     @Binding var selection: Set<Weekday>
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.small) {
             ForEach(Weekday.allCases, id: \.self) { weekday in
                 let isOn = selection.contains(weekday)
                 let style = SelectableChipStyle(isSelected: isOn, track: .chip)
@@ -107,7 +107,7 @@ private struct WeekdayPicker: View {
                     }
                 } label: {
                     Text(weekday.initial)
-                        .frame(width: 28, height: 28)
+                        .frame(width: SelectableChipStyle.circleDiameter, height: SelectableChipStyle.circleDiameter)
                         .background(style.fill, in: Circle())
                         .foregroundStyle(style.textColor.color)
                 }

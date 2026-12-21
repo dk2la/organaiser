@@ -48,7 +48,7 @@ public struct EventBlock: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(colors.fill.color)
         .overlay(alignment: .leading) {
-            Rectangle().fill(colors.edge.color).frame(width: 3)
+            Rectangle().fill(colors.edge.color).frame(width: CalendarLayout.eventEdgeWidth)
         }
         .clipShape(RoundedRectangle(cornerRadius: Self.radius))
         .contentShape(RoundedRectangle(cornerRadius: Self.radius))
@@ -94,7 +94,7 @@ public struct CalendarLegend: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.medium + 2) {
+        HStack(spacing: Spacing.mediumPlus) {
             ForEach(calendars) { calendar in
                 HStack(spacing: Spacing.xSmall) {
                     CalendarDot(calendar.color)
@@ -118,7 +118,7 @@ public struct NowLine: View {
     public var body: some View {
         Rectangle()
             .fill(ColorRole.nowLine.color)
-            .frame(height: 2)
+            .frame(height: CalendarLayout.nowLineThickness)
             .overlay(alignment: .leading) {
                 if showsDot {
                     Circle().fill(ColorRole.nowLine.color).frame(width: 8, height: 8).offset(x: -4)

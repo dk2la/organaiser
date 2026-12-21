@@ -70,10 +70,10 @@ struct IOSShell: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if selectedTab != .area(.capture) {
-                // 16 pt from the edge and above the tab bar (49 pt), as in the prototype's `.pcap`.
+                // 16 pt from the edge and above the tab bar, as in the prototype's `.pcap`.
                 CaptureButton(placement: .floating) { captureLauncher.requestStart() }
-                    .padding(.trailing, Spacing.xLarge)
-                    .padding(.bottom, 49 + Spacing.xLarge)
+                    .padding(.trailing, CaptureButtonStyle.floatingEdgeInset)
+                    .padding(.bottom, CaptureButtonStyle.floatingBottomPadding)
             }
         }
         // A Capture started from the Capture button, Siri, the Action Button, a widget or Control Center:

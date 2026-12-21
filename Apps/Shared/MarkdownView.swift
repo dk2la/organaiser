@@ -34,9 +34,9 @@ struct MarkdownView: View {
             .padding(.leading, CGFloat(indent) * MarkdownStyle.listIndent)
         case .quote(let text):
             styled(Text(inline(text)), as: .quote)
-                .padding(.leading, Spacing.medium + Spacing.tiny)
+                .padding(.leading, MarkdownStyle.quoteInset)
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(MarkdownStyle.quoteBar.color).frame(width: 3)
+                    Rectangle().fill(MarkdownStyle.quoteBar.color).frame(width: MarkdownStyle.quoteBarWidth)
                 }
         case .code(let text):
             styled(Text(text), as: .code)

@@ -176,7 +176,7 @@ private struct MacTaskDetail: View {
         }
         .controlSize(.small)
         .padding(.horizontal, Self.inset)
-        .padding(.vertical, 10)
+        .padding(.vertical, Spacing.mediumPlus)
     }
 
     private var fields: some View {

@@ -17,7 +17,7 @@ struct CaptureSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
                 .padding(.horizontal, Spacing.xLarge)
-                .padding(.vertical, Spacing.large + Spacing.tiny)
+                .padding(.vertical, Spacing.largePlus)
             Divider()
             messages
             transcriptStrip
@@ -147,7 +147,7 @@ struct CaptureSheet: View {
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Spacing.xLarge)
-                    .padding(.vertical, Spacing.medium + Spacing.tiny)
+                    .padding(.vertical, Spacing.mediumPlus)
                     .background(ColorRole.surface.color)
                 Divider()
             }

@@ -12,7 +12,7 @@ struct CaptureListSection: View {
                 Button {
                     model.select(capture)
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Spacing.xSmall) {
                         HStack(spacing: Spacing.xSmall) {
                             CaptureStatusLabel(status: capture.status)
                             if let pending = CaptureStatusStyle.pendingProposalsPill(count: pendingCount(of: capture)) {

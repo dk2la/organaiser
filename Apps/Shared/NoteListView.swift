@@ -55,7 +55,7 @@ struct NoteListView: View {
     private var content: some View {
         HStack(spacing: 0) {
             noteList
-                .frame(width: 290)
+                .frame(width: NoteStyle.listColumnWidth)
             Divider()
             Group {
                 if let selectedNoteID {

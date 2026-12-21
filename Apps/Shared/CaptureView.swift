@@ -157,7 +157,7 @@ struct RejectedCallsView: View {
     var body: some View {
         DisclosureGroup("Left out (\(calls.count))") {
             ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.tiny) {
                     Text(call.reason)
                     Text("\(call.name) \(call.arguments)")
                         .font(.caption.monospaced())

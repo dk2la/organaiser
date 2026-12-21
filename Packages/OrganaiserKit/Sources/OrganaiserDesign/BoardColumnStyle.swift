@@ -26,6 +26,10 @@ public enum BoardColumnStyle {
     public static let padding: CGFloat = Spacing.medium
     public static let cardSpacing: CGFloat = Spacing.small
     /// Padding around the board and the gap between columns.
-    public static let boardPadding: CGFloat = 14
+    /// The shortest a Status column gets, so an empty one is still a drop target.
+    public static let minHeight: CGFloat = 200
+    /// A dot of the iPhone Tracker's Status pager (prototype `.pager i`).
+    public static let pagerDotDiameter: CGFloat = 7
+    public static let boardPadding: CGFloat = Spacing.largePlus
     public static let columnSpacing: CGFloat = Spacing.large
 }

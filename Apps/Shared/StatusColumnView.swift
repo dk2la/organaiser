@@ -148,7 +148,7 @@ private struct StatusColumnView: View {
         }
         .padding(BoardColumnStyle.padding)
         .frame(width: BoardColumnStyle.width, alignment: .topLeading)
-        .frame(minHeight: 200, alignment: .top)
+        .frame(minHeight: BoardColumnStyle.minHeight, alignment: .top)
         .background(
             BoardColumnStyle.background(isDropTarget: isTargeted).color,
             in: RoundedRectangle(cornerRadius: Radius.large)

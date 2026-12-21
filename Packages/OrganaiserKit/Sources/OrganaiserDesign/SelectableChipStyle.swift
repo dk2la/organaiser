@@ -10,6 +10,9 @@ public struct SelectableChipStyle: Hashable, Sendable {
     public var background: ColorRole
     public var textColor: ColorRole
 
+    /// A round chip's diameter, e.g. a weekday in the recurrence picker.
+    public static let circleDiameter: CGFloat = 28
+
     /// `track` is the fill of a chip that is off, e.g. `.segment` for the Status chips, `.chip` for weekdays.
     public init(isSelected: Bool, track: ColorRole) {
         usesAccentBackground = isSelected
