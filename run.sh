@@ -109,6 +109,9 @@ if not expected:
 # directory argument, and the fixtures are deliberately outside them.
 run = subprocess.run(["swiftlint", "lint", "--strict", "--quiet", "--no-cache",
                       "--reporter", "json", *files], capture_output=True, text=True)
+# 0: no violations, 2: violations (strict). Anything else means SwiftLint did not lint.
+if run.returncode not in (0, 2):
+    sys.exit(f"error: swiftlint exited with {run.returncode}:\n" + run.stdout + run.stderr)
 try:
     violations = json.loads(run.stdout or "[]")
 except json.JSONDecodeError:
