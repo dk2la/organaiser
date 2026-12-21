@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// What the Event editor shows: a new Event or the values of an existing one.
@@ -147,7 +148,7 @@ struct EventEditorView: View {
                         Label {
                             Text(calendar.title)
                         } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(Color(calendar.color))
+                            Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
                         }
                         .tag(calendar.id)
                     }
