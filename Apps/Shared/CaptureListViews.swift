@@ -61,11 +61,13 @@ struct CaptureSourceSection: View {
     let source: Capture
 
     var body: some View {
-        Section("From Capture") {
+        Section {
             Text(source.transcript)
                 .foregroundStyle(ColorRole.textTranscript.color)
                 .textSelection(.enabled)
             LabeledContent("Captured", value: source.createdAt.formatted(date: .abbreviated, time: .shortened))
+        } header: {
+            SectionHeader("From Capture")
         }
     }
 }
