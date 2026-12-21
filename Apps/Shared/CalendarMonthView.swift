@@ -14,16 +14,25 @@ struct CalendarMonthView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MonthNavigationBar(model: model)
-            Divider()
+            CalendarHeader(
+                title: model.month.start.formatted(.dateTime.month(.wide).year()),
+                unit: "Month",
+                calendars: Array(model.calendarsByID.values),
+                canCreateEvents: model.canCreateEvents,
+                showPrevious: { _Concurrency.Task { await model.showPreviousMonth() } },
+                showToday: { _Concurrency.Task { await model.showThisMonth() } },
+                showNext: { _Concurrency.Task { await model.showNextMonth() } },
+                newEvent: { model.newEventOnShownDay() }
+            )
+            ColorRole.separator.color.frame(height: 1)
             if let missingAccess = model.missingAccess {
                 CalendarAccessView(authorization: missingAccess) { await model.requestAccess() }
             } else {
                 if let message = model.errorMessage {
                     Text(message)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .padding(8)
+                        .font(TextRole.callout.font)
+                        .foregroundStyle(ColorRole.danger.color)
+                        .padding(Spacing.medium)
                 }
                 MonthGridView(model: model)
             }
@@ -57,38 +66,8 @@ extension CalendarMonthView {
     }
 }
 
-/// The month's name with buttons to the previous, current and next month.
-private struct MonthNavigationBar: View {
-    let model: CalendarMonthModel
-
-    var body: some View {
-        HStack {
-            Text(model.month.start.formatted(.dateTime.month(.wide).year())).font(.headline)
-            Spacer()
-            Button {
-                _Concurrency.Task { await model.showPreviousMonth() }
-            } label: {
-                Label("Previous Month", systemImage: "chevron.left")
-            }
-            .screenShortcutOutsideTheMac(.showPrevious)
-            Button(AppAction.showToday.title) { _Concurrency.Task { await model.showThisMonth() } }
-                .screenShortcutOutsideTheMac(.showToday)
-            Button {
-                _Concurrency.Task { await model.showNextMonth() }
-            } label: {
-                Label("Next Month", systemImage: "chevron.right")
-            }
-            .screenShortcutOutsideTheMac(.showNext)
-            NewEventButton(isEnabled: model.canCreateEvents) { model.newEventOnShownDay() }
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.bordered)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-    }
-}
-
-/// Weekday headers over the grid of days.
+/// Weekday headers over the grid of days (prototype `monthView`; iPhone: the Month view's grid and the
+/// selected day's agenda).
 private struct MonthGridView: View {
     let model: CalendarMonthModel
     #if os(iOS)
@@ -100,55 +79,73 @@ private struct MonthGridView: View {
         #if os(macOS)
         VStack(spacing: 0) {
             weekdayHeader(weeks.first ?? [])
-            Divider()
+            ColorRole.separator.color.frame(height: 1)
             ForEach(weeks.indices, id: \.self) { row in
                 HStack(spacing: 0) {
                     ForEach(weeks[row], id: \.day.id) { entry in
                         MonthDayCell(day: entry.day, events: entry.events, model: model)
-                            .overlay(alignment: .leading) { Divider() }
+                            .overlay(alignment: .leading) { ColorRole.hourLine.color.frame(width: 1) }
                     }
                 }
                 .frame(maxHeight: .infinity)
-                Divider()
+                .overlay(alignment: .bottom) { ColorRole.hourLine.color.frame(height: 1) }
             }
         }
+        .background(ColorRole.background.color)
         #else
         let selected = selectedEntry(in: weeks)
         VStack(spacing: 0) {
             weekdayHeader(weeks.first ?? [])
-            ForEach(weeks.indices, id: \.self) { row in
-                HStack(spacing: 0) {
-                    ForEach(weeks[row], id: \.day.id) { entry in
-                        Button {
-                            selectedDay = entry.day.start
-                        } label: {
-                            MonthDayCell(
-                                day: entry.day,
-                                events: entry.events,
-                                model: model,
-                                isSelected: entry.day.id == selected?.day.id
-                            )
+            VStack(spacing: 0) {
+                ForEach(weeks.indices, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(weeks[row], id: \.day.id) { entry in
+                            Button {
+                                selectedDay = entry.day.start
+                            } label: {
+                                MonthDayCell(
+                                    day: entry.day,
+                                    events: entry.events,
+                                    model: model,
+                                    isSelected: entry.day.id == selected?.day.id
+                                )
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .overlay(alignment: .top) { ColorRole.separatorSecondary.color.frame(height: 0.5) }
                 }
             }
-            Divider()
+            .padding(.horizontal, Spacing.medium)
+            .padding(.bottom, Spacing.medium)
+            ColorRole.separator.color.frame(height: 0.5)
             DayEventList(entry: selected, model: model)
         }
+        .background(ColorRole.background.color)
         #endif
     }
 
     private func weekdayHeader(_ firstWeek: [(day: CalendarDay, events: [Event])]) -> some View {
         HStack(spacing: 0) {
             ForEach(firstWeek, id: \.day.id) { entry in
+                #if os(macOS)
                 Text(entry.day.start.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(TextRole.subheadline.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                    .padding(.horizontal, Spacing.medium)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                Text(entry.day.start.formatted(.dateTime.weekday(.narrow)))
+                    .font(TextRole.caption2.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
                     .frame(maxWidth: .infinity)
+                #endif
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xSmall)
+        #if os(iOS)
+        .padding(.horizontal, Spacing.medium)
+        #endif
     }
 
     #if os(iOS)
@@ -166,7 +163,8 @@ private struct MonthGridView: View {
     #endif
 }
 
-/// One day of the month grid: the day number and its Events (titles on the Mac, dots on the iPhone).
+/// One day of the month grid: the day number and its Events (rows with calendar dots on the Mac, dots on
+/// the iPhone). Days outside the month have a dimmed number, today a red circle.
 private struct MonthDayCell: View {
     let day: CalendarDay
     let events: [Event]
@@ -176,80 +174,93 @@ private struct MonthDayCell: View {
     private var isToday: Bool { day.interval.contains(Date()) }
     private var isInMonth: Bool { model.month.contains(day) }
 
+    private var numberStyle: CalendarDayNumberStyle {
+        CalendarDayNumberStyle(isToday: isToday, isSelected: isSelected, isInMonth: isInMonth, platform: .current)
+    }
+
     var body: some View {
         #if os(macOS)
-        VStack(alignment: .leading, spacing: 2) {
-            Text(day.start.formatted(.dateTime.day()))
-                .font(.subheadline.weight(isToday ? .bold : .regular))
-                .foregroundStyle(isToday ? Color.accentColor : (isInMonth ? Color.primary : Color.secondary))
+        VStack(alignment: .leading, spacing: Spacing.tiny) {
+            CalendarDayNumber(
+                day.start.formatted(.dateTime.day()), style: numberStyle, diameter: 22, font: TextRole.callout.font
+            )
             GeometryReader { geometry in
                 let visible = visibleCount(fitting: geometry.size.height)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.tiny) {
                     ForEach(events.prefix(visible)) { event in
-                        EventChip(event: event, color: model.color(of: event))
-                            .frame(height: chipHeight)
+                        eventRow(event)
                             .onTapGesture { model.edit(event) }
                     }
                     if events.count > visible {
-                        Text("\(events.count - visible) more")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        Text("+\(events.count - visible) more")
+                            .foregroundStyle(ColorRole.textSecondary.color)
+                            .frame(height: rowHeight)
                     }
                 }
+                .font(TextRole.subheadline.font)
             }
         }
-        .padding(4)
+        .padding(.horizontal, Spacing.small)
+        .padding(.vertical, Spacing.xSmall)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isInMonth ? Color.clear : Color.secondary.opacity(0.06))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { model.newEvent(on: day.start) }
         #else
-        VStack(spacing: 4) {
-            Text(day.start.formatted(.dateTime.day()))
-                .font(.callout.weight(isToday || isSelected ? .semibold : .regular))
-                .foregroundStyle(dayNumberStyle)
-                .frame(width: 30, height: 30)
-                .background {
-                    if isSelected {
-                        Circle().fill(isToday ? Color.accentColor : Color.primary)
-                    }
-                }
-            HStack(spacing: 3) {
+        VStack(spacing: Spacing.tiny) {
+            CalendarDayNumber(
+                day.start.formatted(.dateTime.day()), style: numberStyle, diameter: 30, font: TextRole.body.font
+            )
+            HStack(spacing: Spacing.tiny) {
                 ForEach(events.prefix(3)) { event in
-                    Circle().fill(Color.calendar(model.color(of: event))).frame(width: 6, height: 6)
+                    CalendarDot(model.color(of: event), diameter: 5)
                 }
             }
-            .frame(height: 6)
+            .frame(height: 5)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, minHeight: 50, alignment: .top)
+        .padding(.top, Spacing.xSmall)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             "\(day.start.formatted(date: .complete, time: .omitted)), \(events.count) Events"
         )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         #endif
     }
 
     #if os(macOS)
-    private let chipHeight: CGFloat = 18
+    private let rowHeight: CGFloat = 15
 
-    /// How many Event chips fit, keeping a line for "N more" when not all of them do.
-    private func visibleCount(fitting height: CGFloat) -> Int {
-        let fitting = max(Int((height + 2) / (chipHeight + 2)), 0)
-        return events.count <= fitting ? events.count : max(fitting - 1, 0)
+    /// One Event in the cell (prototype `.mev`): its calendar's dot, start time and title on one line.
+    private func eventRow(_ event: Event) -> some View {
+        HStack(spacing: Spacing.xSmall) {
+            CalendarDot(model.color(of: event), diameter: 7)
+            Text(rowText(event))
+                .foregroundStyle(ColorRole.text.color)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .frame(height: rowHeight)
+        .contentShape(Rectangle())
+        .help(event.title)
     }
-    #else
-    private var dayNumberStyle: Color {
-        if isSelected { return isToday ? .white : Color.systemBackground }
-        if isToday { return .accentColor }
-        return isInMonth ? .primary : .secondary
+
+    private func rowText(_ event: Event) -> String {
+        guard !event.isAllDay, event.start >= day.start else { return event.shownTitle }
+        return "\(event.start.formatted(date: .omitted, time: .shortened)) \(event.shownTitle)"
+    }
+
+    /// How many Event rows fit, keeping a line for "+N more" when not all of them do.
+    private func visibleCount(fitting height: CGFloat) -> Int {
+        let fitting = max(Int((height + 2) / (rowHeight + 2)), 0)
+        return events.count <= fitting ? events.count : max(fitting - 1, 0)
     }
     #endif
 }
 
 #if os(iOS)
-/// The Events of the selected day under the iPhone month grid.
+/// The selected day's agenda under the iPhone month grid (prototype `.pev`): a bar in the calendar's
+/// color, the title and "time · calendar".
 private struct DayEventList: View {
     let entry: (day: CalendarDay, events: [Event])?
     let model: CalendarMonthModel
@@ -257,38 +268,60 @@ private struct DayEventList: View {
     var body: some View {
         List {
             if let entry {
-                Section(entry.day.start.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                Section {
                     if entry.events.isEmpty {
-                        Text("No Events").foregroundStyle(.secondary)
+                        Text("No Events").foregroundStyle(ColorRole.textSecondary.color)
                     }
                     ForEach(entry.events) { event in
                         Button {
                             model.edit(event)
                         } label: {
-                            HStack(spacing: 10) {
-                                Circle().fill(Color.calendar(model.color(of: event))).frame(width: 10, height: 10)
-                                Text(time(of: event, on: entry.day))
-                                    .font(.callout.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 72, alignment: .leading)
-                                Text(event.title.isEmpty ? "New Event" : event.title)
-                                    .foregroundStyle(Color.primary)
-                            }
+                            row(event, on: entry.day)
                         }
+                        .buttonStyle(.plain)
                     }
                     if model.canCreateEvents {
                         Button("New Event on This Day") { model.newEvent(on: entry.day.start) }
                     }
+                } header: {
+                    Text(entry.day.start.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        .font(TextRole.subheadline.font.weight(.semibold))
+                        .foregroundStyle(ColorRole.textSecondary.color)
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
         .refreshable { await model.refresh() }
     }
 
-    private func time(of event: Event, on day: CalendarDay) -> String {
-        if event.isAllDay || (event.start <= day.start && event.end >= day.interval.end) { return "All day" }
-        return max(event.start, day.start).formatted(date: .omitted, time: .shortened)
+    private func row(_ event: Event, on day: CalendarDay) -> some View {
+        HStack(alignment: .top, spacing: Spacing.medium + 2) {
+            RoundedRectangle(cornerRadius: Spacing.tiny)
+                .fill(Color.calendar(model.color(of: event)))
+                .frame(width: 4)
+            VStack(alignment: .leading, spacing: Spacing.tiny) {
+                HStack(spacing: Spacing.xSmall) {
+                    Text(event.shownTitle).fontWeight(.semibold)
+                    if event.isRecurring {
+                        Image(systemName: "repeat").accessibilityLabel("Recurring")
+                    }
+                }
+                .foregroundStyle(ColorRole.text.color)
+                Text(detail(of: event, on: day))
+                    .font(TextRole.subheadline.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+            }
+            Spacer(minLength: 0)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
+    }
+
+    private func detail(of event: Event, on day: CalendarDay) -> String {
+        let calendar = model.calendarsByID[event.calendarID]?.title
+        let time = event.isAllDay || (event.start <= day.start && event.end >= day.interval.end)
+            ? "All day" : event.shownTimeSpan
+        return [time, calendar].compactMap { $0 }.joined(separator: " · ")
     }
 }
 #endif
