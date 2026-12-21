@@ -93,7 +93,7 @@ DESIGN_RULES="no_raw_color no_fixed_size_font"
 cmd_lint_fixtures() {
     require swiftlint "brew install swiftlint"
     python3 -c '
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, tempfile
 fixtures, rules = sys.argv[1], set(sys.argv[2].split())
 files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(fixtures)
                for name in names if name.endswith(".swift"))
@@ -105,10 +105,22 @@ for path in files:
                 expected.add((path, number, rule))
 if not expected:
     sys.exit("error: no lint expectations found in " + fixtures)
-# Files are passed one by one: SwiftLint applies the config`s included paths to a
-# directory argument, and the fixtures are deliberately outside them.
-run = subprocess.run(["swiftlint", "lint", "--strict", "--quiet", "--no-cache",
-                      "--reporter", "json", *files], capture_output=True, text=True)
+# The fixtures are deliberately outside the included paths, and SwiftLint (on Linux even for
+# files named on the command line) lints only included files. So lint them with a copy of the
+# config without its top-level included block: the same rules, applied to these files.
+with open(".swiftlint.yml") as f:
+    config, skipping = [], False
+    for line in f:
+        if re.match(r"\S", line):
+            skipping = line.startswith("included:")
+        if not skipping:
+            config.append(line)
+with tempfile.TemporaryDirectory() as temp:
+    config_path = os.path.join(temp, "swiftlint.yml")
+    with open(config_path, "w") as f:
+        f.writelines(config)
+    run = subprocess.run(["swiftlint", "lint", "--strict", "--no-cache", "--config", config_path,
+                          "--reporter", "json", *files], capture_output=True, text=True)
 # 0: no violations, 2: violations (strict). Anything else means SwiftLint did not lint.
 if run.returncode not in (0, 2):
     sys.exit(f"error: swiftlint exited with {run.returncode}:\n" + run.stdout + run.stderr)
@@ -126,6 +138,7 @@ for path, line, rule in sorted(actual - expected):
     print(f"error: {path}:{line}: {rule} fired where it must not", file=sys.stderr)
     ok = False
 if not ok:
+    print(run.stderr, file=sys.stderr)
     sys.exit("error: the design lint rules do not match the fixtures in " + fixtures)
 print(f"Design lint rules: {len(expected)} expected violations in {len(files)} fixtures, all as expected.")
 ' "$LINT_FIXTURES" "$DESIGN_RULES"
