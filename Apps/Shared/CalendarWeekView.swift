@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// The Calendar's week view: the Events of all the user's calendars, colored by calendar.
@@ -140,12 +141,6 @@ struct CalendarAccessView: View {
     }
 }
 
-extension Color {
-    init(_ color: CalendarColor) {
-        self.init(.sRGB, red: color.red, green: color.green, blue: color.blue, opacity: color.alpha)
-    }
-}
-
 /// One Event as a small colored block or row.
 struct EventChip: View {
     let event: Event
@@ -155,7 +150,7 @@ struct EventChip: View {
     var body: some View {
         HStack(spacing: 4) {
             RoundedRectangle(cornerRadius: 2)
-                .fill(Color(color))
+                .fill(Color.calendar(color))
                 .frame(width: 3)
             VStack(alignment: .leading, spacing: 0) {
                 Text(event.title.isEmpty ? "New Event" : event.title)
@@ -172,7 +167,7 @@ struct EventChip: View {
         .padding(.vertical, 2)
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(color).opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+        .background(Color.calendar(color).opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
         .help(event.title)
     }
 }
@@ -313,7 +308,7 @@ private struct WeekListView: View {
             model.edit(event)
         } label: {
             HStack(spacing: 10) {
-                Circle().fill(Color(model.color(of: event))).frame(width: 10, height: 10)
+                Circle().fill(Color.calendar(model.color(of: event))).frame(width: 10, height: 10)
                 Text(time)
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
