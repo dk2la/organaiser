@@ -56,8 +56,11 @@ struct CaptureSheet: View {
                 Spacer(minLength: 0)
             } else {
                 VStack(alignment: .leading, spacing: Spacing.tiny) {
-                    Text(model.capture == nil ? "Capture" : "Proposals from your Capture")
-                        .font(TextRole.headline.font)
+                    HStack(spacing: Spacing.medium) {
+                        Text(model.capture == nil ? "Capture" : "Proposals from your Capture")
+                            .font(TextRole.headline.font)
+                        if let capture = model.capture { CaptureStatusLabel(status: capture.status) }
+                    }
                     Text(subtitle)
                         .font(TextRole.footnote.font)
                         .foregroundStyle(ColorRole.textSecondary.color)

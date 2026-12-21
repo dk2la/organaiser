@@ -126,14 +126,7 @@ public struct ProposalCardLayout<Actions: View>: View {
             HStack(spacing: Spacing.medium) { actions }
             #endif
         } else if let badge = style.badge {
-            let text: ColorRole = badge.isSuccess ? .pillSuccessText : .pillNeutralText
-            let fill: ColorRole = badge.isSuccess ? .pillSuccessBackground : .pillNeutralBackground
-            Text(badge.title)
-                .font(TextRole.caption.font)
-                .padding(.horizontal, Spacing.medium)
-                .padding(.vertical, Spacing.tiny)
-                .foregroundStyle(text.color)
-                .background(Capsule().fill(fill.color))
+            Pill(badge.title, style: badge.style)
         }
     }
 }

@@ -3,12 +3,12 @@ import OrganaiserCore
 /// The badge a decided Proposal shows in place of its actions: green "Confirmed", neutral "Discarded".
 public struct ProposalBadge: Hashable, Sendable {
     public var title: String
-    /// True for a confirmed Proposal (success pill), false for a discarded one (neutral pill).
-    public var isSuccess: Bool
+    /// Success for a confirmed Proposal, neutral for a discarded one.
+    public var style: PillStyle
 
-    public init(title: String, isSuccess: Bool) {
+    public init(title: String, style: PillStyle) {
         self.title = title
-        self.isSuccess = isSuccess
+        self.style = style
     }
 }
 
@@ -38,12 +38,12 @@ public struct ProposalCardStyle: Hashable, Sendable {
             ProposalCardStyle(
                 background: .proposalConfirmedBackground, border: .proposalConfirmed, opacity: 1,
                 badge: ProposalBadge(
-                    title: state == .confirmed ? "Confirmed" : "Edited and confirmed", isSuccess: true),
+                    title: state == .confirmed ? "Confirmed" : "Edited and confirmed", style: .success),
                 showsActions: false, showsError: false)
         case .discarded:
             ProposalCardStyle(
                 background: .card, border: .separator, opacity: 0.45,
-                badge: ProposalBadge(title: "Discarded", isSuccess: false),
+                badge: ProposalBadge(title: "Discarded", style: .neutral),
                 showsActions: false, showsError: false)
         }
     }
