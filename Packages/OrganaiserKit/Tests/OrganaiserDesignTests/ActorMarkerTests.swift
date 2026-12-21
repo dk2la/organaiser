@@ -11,16 +11,14 @@ struct ActorMarkerTests {
 
         #expect(user.label != agent.label)
         #expect(user.systemImage != agent.systemImage)
-        #expect(user.background != agent.background)
-        #expect(user.foreground != agent.foreground)
+        #expect(user.pill != agent.pill)
     }
 
     @Test func theUserIsYouOnTheNeutralPill() {
         let marker = ActorMarker.marker(for: .user)
 
         #expect(marker.label == "You")
-        #expect(marker.background == .pillNeutralBackground)
-        #expect(marker.foreground == .pillNeutralText)
+        #expect(marker.pill == .neutral)
     }
 
     @Test(arguments: [
@@ -33,8 +31,7 @@ struct ActorMarkerTests {
 
         #expect(marker.label == label)
         #expect(marker.systemImage == "sparkles")
-        #expect(marker.background == .pillAgentBackground)
-        #expect(marker.foreground == .pillAgentText)
+        #expect(marker.pill == .agent)
     }
 
     @Test func anAgentWithABlankNameIsJustAgent() {

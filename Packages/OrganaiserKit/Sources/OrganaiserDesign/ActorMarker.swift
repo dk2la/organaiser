@@ -1,3 +1,4 @@
+import Foundation
 import OrganaiserCore
 
 /// How the Activity log marks who made a change: a pill with the Actor's name and symbol. The user is a
@@ -8,31 +9,22 @@ public struct ActorMarker: Hashable, Sendable {
     public var label: String
     /// The SF Symbol shown before the label.
     public var systemImage: String
-    /// The pill's fill.
-    public var background: ColorRole
-    /// The pill's text and symbol color.
-    public var foreground: ColorRole
+    /// The pill's colors.
+    public var pill: PillStyle
 
-    public init(label: String, systemImage: String, background: ColorRole, foreground: ColorRole) {
+    public init(label: String, systemImage: String, pill: PillStyle) {
         self.label = label
         self.systemImage = systemImage
-        self.background = background
-        self.foreground = foreground
+        self.pill = pill
     }
 
     /// The marker for an Actor.
     public static func marker(for actor: Actor) -> ActorMarker {
         switch actor {
         case .user:
-            ActorMarker(
-                label: "You", systemImage: "person.fill",
-                background: .pillNeutralBackground, foreground: .pillNeutralText
-            )
+            ActorMarker(label: "You", systemImage: "person.fill", pill: .neutral)
         case .agent(let name):
-            ActorMarker(
-                label: agentLabel(name), systemImage: "sparkles",
-                background: .pillAgentBackground, foreground: .pillAgentText
-            )
+            ActorMarker(label: agentLabel(name), systemImage: "sparkles", pill: .agent)
         }
     }
 
@@ -41,5 +33,12 @@ public struct ActorMarker: Hashable, Sendable {
             return "Agent"
         }
         return "\(name) (Agent)"
+    }
+}
+
+public extension Pill {
+    /// The Activity log's Actor pill.
+    init(_ marker: ActorMarker) {
+        self.init(marker.label, style: marker.pill, systemImage: marker.systemImage)
     }
 }
