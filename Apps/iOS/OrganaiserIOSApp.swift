@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 @main
@@ -69,9 +70,10 @@ struct IOSShell: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if selectedTab != .area(.capture) {
-                CaptureButton { captureLauncher.requestStart() }
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 64)
+                // 16 pt from the edge and above the tab bar (49 pt), as in the prototype's `.pcap`.
+                CaptureButton(placement: .floating) { captureLauncher.requestStart() }
+                    .padding(.trailing, Spacing.xLarge)
+                    .padding(.bottom, 49 + Spacing.xLarge)
             }
         }
         // A Capture started from the Capture button, Siri, the Action Button, a widget or Control Center:
@@ -79,23 +81,6 @@ struct IOSShell: View {
         .onChange(of: captureLauncher.hasPendingStart, initial: true) {
             if captureLauncher.hasPendingStart { selectedTab = .area(.capture) }
         }
-    }
-}
-
-/// The round button that starts a Capture, always one tap away.
-private struct CaptureButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "mic.fill")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 60, height: 60)
-                .background(Circle().fill(Color.accentColor))
-                .shadow(radius: 4, y: 2)
-        }
-        .accessibilityLabel("New Capture")
     }
 }
 
