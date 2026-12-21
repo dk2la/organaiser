@@ -36,15 +36,29 @@ public struct CaptureButtonStyle: Hashable, Sendable {
         case .sidebar(let hint):
             CaptureButtonStyle(
                 font: FontSpec(textStyle: .body, weight: .semibold), shape: .rounded(cornerRadius: 9), height: nil,
-                horizontalPadding: Spacing.medium + Spacing.tiny, verticalPadding: Spacing.medium,
+                horizontalPadding: Spacing.mediumPlus, verticalPadding: Spacing.medium,
                 hint: hint?.isEmpty == false ? hint : nil, shadow: nil, fillsWidth: true)
         case .floating:
             CaptureButtonStyle(
-                font: FontSpec(textStyle: .headline, weight: .semibold), shape: .capsule, height: 50,
+                font: FontSpec(textStyle: .headline, weight: .semibold), shape: .capsule, height: floatingHeight,
                 horizontalPadding: Spacing.xLarge + Spacing.xSmall, verticalPadding: 0,
                 hint: nil, shadow: .captureShadow, fillsWidth: false)
         }
     }
+}
+
+public extension CaptureButtonStyle {
+    /// The floating button's distance from the trailing edge and from the tab bar (prototype `.pcap`).
+    static let floatingEdgeInset = Spacing.xLarge
+    /// The iPhone tab bar's height, which the floating button sits above.
+    static let tabBarHeight: CGFloat = 49
+    /// The floating button's bottom padding over the tab view: above the tab bar by the edge inset.
+    static let floatingBottomPadding = tabBarHeight + floatingEdgeInset
+    /// The room a scrolling tab leaves at the end of its content, so the floating button covers none of
+    /// it: the button's inset and height above the tab bar, plus air.
+    static let floatingContentClearance = floatingEdgeInset + floatingHeight + Spacing.xxLarge
+    /// The floating button's height (prototype `.pcap`: 50 pt).
+    static let floatingHeight: CGFloat = 50
 }
 
 /// The red Capture button, the same on Mac and iPhone (ADR 0004).

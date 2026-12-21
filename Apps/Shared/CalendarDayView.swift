@@ -9,7 +9,7 @@ struct DayTimelineView: View {
     let model: CalendarWeekModel
     @State private var selectedDay: Date?
     private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.iPhoneHourHeight)
-    private let hourLabelWidth: CGFloat = 52
+    private let layout = CalendarLayout.for(.iPhone)
 
     var body: some View {
         let days = model.days
@@ -33,8 +33,8 @@ struct DayTimelineView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .frame(height: 28)
-                    .padding(.leading, hourLabelWidth + 4)
+                    .frame(height: layout.allDayEventHeight)
+                    .padding(.leading, layout.eventLeading)
                     .padding(.trailing, Spacing.tiny)
                     .padding(.top, Spacing.xSmall)
                 }
@@ -59,7 +59,7 @@ struct DayTimelineView: View {
                 Button {
                     selectedDay = entry.day.start
                 } label: {
-                    VStack(spacing: 3) {
+                    VStack(spacing: layout.weekStripGap) {
                         Text(entry.day.start.formatted(.dateTime.weekday(.narrow)))
                             .font(TextRole.caption2.font)
                             .foregroundStyle(ColorRole.textSecondary.color)
@@ -69,7 +69,7 @@ struct DayTimelineView: View {
                                 isToday: isToday, isSelected: entry.day.id == selected?.id, isInMonth: true,
                                 platform: .iPhone
                             ),
-                            diameter: 36,
+                            diameter: layout.weekDayNumberDiameter,
                             font: TextRole.title3.font
                         )
                     }
@@ -87,22 +87,21 @@ struct DayTimelineView: View {
 
     private func hours(of day: CalendarDay, _ schedule: DaySchedule) -> some View {
         GeometryReader { geometry in
-            let eventsWidth = geometry.size.width - hourLabelWidth - 4
+            let column = geometry.size.width
             ZStack(alignment: .topLeading) {
                 ForEach(0..<24, id: \.self) { hour in
-                    HStack(alignment: .top, spacing: Spacing.small) {
+                    HStack(alignment: .top, spacing: layout.hourLabelGap) {
                         Text(hour == 0 ? "" : "\(hour):00")
                             .font(TextRole.caption2.font.monospacedDigit())
                             .foregroundStyle(ColorRole.textTertiary.color)
-                            .frame(width: hourLabelWidth - Spacing.small, alignment: .trailing)
-                            .offset(y: -7)
+                            .frame(width: layout.hourLabelWidth - layout.hourLabelGap, alignment: .trailing)
+                            .offset(y: -layout.hourLabelLift)
                         ColorRole.separator.color.frame(height: 0.5)
                     }
                     .offset(y: CGFloat(hour) * timeline.hourHeight)
                     .id(hour)
                 }
                 ForEach(schedule.timed) { timed in
-                    let width = eventsWidth / CGFloat(timed.laneCount)
                     Button { model.edit(timed.event) } label: {
                         EventBlock(
                             title: timed.event.shownTitle,
@@ -112,17 +111,18 @@ struct DayTimelineView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .frame(width: max(width - 2, 0), height: height(of: timed))
+                    .frame(width: layout.eventWidth(laneCount: timed.laneCount, columnWidth: column))
+                    .frame(height: height(of: timed))
                     .offset(
-                        x: hourLabelWidth + 4 + width * CGFloat(timed.lane),
+                        x: layout.eventX(lane: timed.lane, laneCount: timed.laneCount, columnWidth: column),
                         y: CGFloat(timed.startMinute) * timeline.hourHeight / 60
                     )
                 }
                 TimelineView(.everyMinute) { context in
                     if let offset = timeline.nowLineOffset(now: context.date, onDayStarting: day.start) {
                         NowLine(showsDot: true)
-                            .padding(.leading, hourLabelWidth - 4)
-                            .offset(y: offset - 1)
+                            .padding(.leading, layout.nowLineLeading)
+                            .offset(y: offset - CalendarLayout.nowLineThickness / 2)
                     }
                 }
             }
@@ -131,7 +131,7 @@ struct DayTimelineView: View {
     }
 
     private func height(of timed: TimedEvent) -> CGFloat {
-        max(CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60 - 2, 24)
+        layout.eventHeight(spanning: CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60)
     }
 
     /// The tapped day if it is in the shown week, else today if shown, else the week's first day.

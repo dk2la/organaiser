@@ -5,20 +5,17 @@ import Testing
 /// The Activity log marks each change with its Actor: the user and an Agent look different at a glance
 /// (prototype: a neutral "You" pill, a purple Agent pill).
 struct ActorMarkerTests {
-    @Test func theUserAndAnAgentMapToDistinctMarkers() {
-        let user = ActorMarker.marker(for: .user)
-        let agent = ActorMarker.marker(for: .agent(name: "Claude"))
+    @Test func theUserAndAnAgentMapToDistinctPills() {
+        let user = ActorMarker.pill(for: .user)
+        let agent = ActorMarker.pill(for: .agent(name: "Claude"))
 
-        #expect(user.label != agent.label)
+        #expect(user.text != agent.text)
         #expect(user.systemImage != agent.systemImage)
-        #expect(user.pill != agent.pill)
+        #expect(user.style != agent.style)
     }
 
     @Test func theUserIsYouOnTheNeutralPill() {
-        let marker = ActorMarker.marker(for: .user)
-
-        #expect(marker.label == "You")
-        #expect(marker.pill == .neutral)
+        #expect(ActorMarker.pill(for: .user) == PillContent(text: "You", style: .neutral, systemImage: "person.fill"))
     }
 
     @Test(arguments: [
@@ -27,14 +24,10 @@ struct ActorMarkerTests {
         (Actor.agent(name: nil), "Agent")
     ])
     func anAgentIsNamedAndOnTheAgentPill(actor: Actor, label: String) {
-        let marker = ActorMarker.marker(for: actor)
-
-        #expect(marker.label == label)
-        #expect(marker.systemImage == "sparkles")
-        #expect(marker.pill == .agent)
+        #expect(ActorMarker.pill(for: actor) == PillContent(text: label, style: .agent, systemImage: "sparkles"))
     }
 
     @Test func anAgentWithABlankNameIsJustAgent() {
-        #expect(ActorMarker.marker(for: .agent(name: "  ")).label == "Agent")
+        #expect(ActorMarker.pill(for: .agent(name: "  ")).text == "Agent")
     }
 }

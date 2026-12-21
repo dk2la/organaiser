@@ -24,7 +24,7 @@ struct ProposalCardStyleTests {
         #expect(style.background == .proposalConfirmedBackground)
         #expect(style.border == .proposalConfirmed)
         #expect(style.opacity == 1)
-        #expect(style.badge == ProposalBadge(title: badge, style: .success))
+        #expect(style.badge == PillContent(text: badge, style: .success))
         #expect(!style.showsActions)
     }
 
@@ -33,7 +33,7 @@ struct ProposalCardStyleTests {
         #expect(style.background == .card)
         #expect(style.border == .separator)
         #expect(style.opacity == 0.45)
-        #expect(style.badge == ProposalBadge(title: "Discarded", style: .neutral))
+        #expect(style.badge == PillContent(text: "Discarded", style: .neutral))
         #expect(!style.showsActions)
     }
 

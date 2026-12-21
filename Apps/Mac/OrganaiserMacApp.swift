@@ -122,7 +122,7 @@ struct MacShell: View {
             }
             .safeAreaInset(edge: .top) {
                 CaptureButton(placement: .sidebar(hint: hotkey.text), action: startCapture)
-                    .padding(.horizontal, Spacing.medium + Spacing.tiny)
+                    .padding(.horizontal, Spacing.mediumPlus)
                     .padding(.bottom, Spacing.medium)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 200)

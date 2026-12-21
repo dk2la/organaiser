@@ -101,13 +101,13 @@ private struct WeekGridView: View {
     let model: CalendarWeekModel
     @State private var targetedDay: CalendarDay.ID?
     private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.macHourHeight)
-    private let hourLabelWidth: CGFloat = 48
+    private let layout = CalendarLayout.for(.mac)
 
     var body: some View {
         let days = model.days
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
-                Color.clear.frame(width: hourLabelWidth, height: 1)
+                Color.clear.frame(width: layout.hourLabelWidth, height: 1)
                 ForEach(days, id: \.day.id) { entry in
                     dayHeader(entry.day, allDay: entry.schedule.allDay)
                 }
@@ -137,7 +137,7 @@ private struct WeekGridView: View {
                 CalendarDayNumber(
                     day.start.formatted(.dateTime.day()),
                     style: CalendarDayNumberStyle(isToday: isToday(day), isInMonth: true, platform: .mac),
-                    diameter: 28,
+                    diameter: layout.weekDayNumberDiameter,
                     font: isToday(day) ? TextRole.body.font : TextRole.title3.font
                 )
             }
@@ -145,7 +145,7 @@ private struct WeekGridView: View {
                 EventBlock(
                     title: event.shownTitle, isRecurring: event.isRecurring, calendarColor: model.color(of: event)
                 )
-                    .frame(height: 20)
+                    .frame(height: layout.allDayEventHeight)
                     .onTapGesture { model.edit(event) }
                     .help(event.title)
             }
@@ -161,9 +161,9 @@ private struct WeekGridView: View {
                 Text(hour == 0 ? "" : "\(hour):00")
                     .font(TextRole.caption2.font.monospacedDigit())
                     .foregroundStyle(ColorRole.textTertiary.color)
-                    .padding(.trailing, Spacing.small)
-                    .frame(width: hourLabelWidth, height: timeline.hourHeight, alignment: .topTrailing)
-                    .offset(y: -6)
+                    .padding(.trailing, layout.hourLabelGap)
+                    .frame(width: layout.hourLabelWidth, height: timeline.hourHeight, alignment: .topTrailing)
+                    .offset(y: -layout.hourLabelLift)
                     .id(hour)
             }
         }
@@ -173,6 +173,7 @@ private struct WeekGridView: View {
         let today = isToday(day)
         let surface: ColorRole = today ? .todayColumn : .background
         return GeometryReader { geometry in
+            let column = geometry.size.width
             ZStack(alignment: .topLeading) {
                 hourLines(line: today ? .todayColumnLine : .hourLine)
                     .contentShape(Rectangle())
@@ -180,7 +181,6 @@ private struct WeekGridView: View {
                     if model.canCreateEvents { model.newEvent(at: time(at: location.y, on: day)) }
                 }
                 ForEach(schedule.timed) { timed in
-                    let width = (geometry.size.width - 6) / CGFloat(timed.laneCount)
                     EventBlock(
                         title: timed.event.shownTitle,
                         detail: timed.event.shownTimeSpan,
@@ -188,19 +188,20 @@ private struct WeekGridView: View {
                         calendarColor: model.color(of: timed.event),
                         surface: surface
                     )
-                    .frame(width: max(width - 2, 0), height: height(of: timed))
+                    .frame(width: layout.eventWidth(laneCount: timed.laneCount, columnWidth: column))
+                    .frame(height: height(of: timed))
                     .onTapGesture { model.edit(timed.event) }
                     .help(timed.event.title)
                     .draggable(EventDragToken(timed.event.ref).text)
                     .offset(
-                        x: 3 + width * CGFloat(timed.lane),
+                        x: layout.eventX(lane: timed.lane, laneCount: timed.laneCount, columnWidth: column),
                         y: CGFloat(timed.startMinute) * timeline.hourHeight / 60
                     )
                 }
                 if today {
                     TimelineView(.everyMinute) { context in
                         if let offset = timeline.nowLineOffset(now: context.date, onDayStarting: day.start) {
-                            NowLine().offset(y: offset - 1)
+                            NowLine().offset(y: offset - CalendarLayout.nowLineThickness / 2)
                         }
                     }
                 }
@@ -239,7 +240,7 @@ private struct WeekGridView: View {
     }
 
     private func height(of timed: TimedEvent) -> CGFloat {
-        max(CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60 - 2, 18)
+        layout.eventHeight(spanning: CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60)
     }
 
     private func isToday(_ day: CalendarDay) -> Bool {

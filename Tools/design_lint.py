@@ -1,6 +1,6 @@
 """The design guard rail (ADR 0004): colors and fonts come from the design layer.
 
-Flags a raw Color(...) initializer (no_raw_color) and a .system(size:) font
+Flags a raw Color(...), UIColor(...) or NSColor(...) initializer (no_raw_color) and a .system(size:) font
 (no_fixed_size_font) in Swift code outside Sources/OrganaiserDesign/. Comments and
 string literals are ignored. It is a plain scanner rather than a SwiftLint custom
 rule because CI's Linux SwiftLint has no SourceKit and skips custom rules.
@@ -19,8 +19,9 @@ import sys
 
 RULES = {
     "no_raw_color": (
-        re.compile(r"\bColor\s*(\.init\s*)?\("),
-        "Build colors in OrganaiserDesign and use its tokens, not a raw Color(...) initializer.",
+        re.compile(r"\b(UI|NS)?Color\s*(\.init\s*)?\("),
+        "Build colors in OrganaiserDesign and use its tokens, not a raw Color(...), UIColor(...) or "
+        "NSColor(...) initializer.",
     ),
     "no_fixed_size_font": (
         re.compile(r"\.system\s*\(\s*size\s*:"),

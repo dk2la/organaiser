@@ -32,18 +32,18 @@ struct DeadlinePillTests {
         (3, .neutral, "Deadline Thu, Dec 17")
     ])
     func pillAgainstToday(offset: Int, style: PillStyle, text: String) throws {
-        let pill = try #require(TaskPill.deadline(Fixtures.day(offset), isDone: false, on: Fixtures.calendarDay))
+        let pill = try #require(PillContent.deadline(Fixtures.day(offset), isDone: false, on: Fixtures.calendarDay))
 
         #expect(pill.style == style)
         #expect(pill.text == text)
     }
 
     @Test func noDeadlineShowsNoPill() {
-        #expect(TaskPill.deadline(nil, isDone: false, on: Fixtures.calendarDay) == nil)
+        #expect(PillContent.deadline(nil, isDone: false, on: Fixtures.calendarDay) == nil)
     }
 
     @Test func aDoneTaskPastItsDeadlineIsNotMarked() throws {
-        let pill = try #require(TaskPill.deadline(Fixtures.day(-1), isDone: true, on: Fixtures.calendarDay))
+        let pill = try #require(PillContent.deadline(Fixtures.day(-1), isDone: true, on: Fixtures.calendarDay))
 
         #expect(pill.style == .neutral)
         #expect(pill.text == "Deadline Sun, Dec 13")

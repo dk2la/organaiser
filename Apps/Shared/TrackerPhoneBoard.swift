@@ -66,7 +66,7 @@ struct PhoneBoard: View {
                 }
                 .padding(.horizontal, Spacing.xLarge)
                 .padding(.top, Spacing.xSmall)
-                .padding(.bottom, 10)
+                .padding(.bottom, Spacing.mediumPlus)
             }
             .onChange(of: shownStatusID) { _, id in
                 withAnimation { proxy.scrollTo(id, anchor: .center) }
@@ -116,7 +116,7 @@ private struct PhoneColumn: View {
             .padding(.horizontal, Spacing.xLarge)
             .padding(.top, Spacing.large)
             // Room for the floating Capture button above the tab bar.
-            .padding(.bottom, 96)
+            .padding(.bottom, CaptureButtonStyle.floatingContentClearance)
         }
     }
 
@@ -125,7 +125,7 @@ private struct PhoneColumn: View {
             ForEach(statuses.indices, id: \.self) { dot in
                 Circle()
                     .fill(dot == index ? ColorRole.text.color : ColorRole.textQuaternary.color)
-                    .frame(width: 7, height: 7)
+                    .frame(width: BoardColumnStyle.pagerDotDiameter, height: BoardColumnStyle.pagerDotDiameter)
             }
         }
         .padding(.vertical, Spacing.xSmall)

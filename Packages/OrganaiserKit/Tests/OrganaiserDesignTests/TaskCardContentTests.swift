@@ -26,8 +26,8 @@ struct TaskCardContentTests {
         #expect(content.key == "ORG-12")
         #expect(content.title == "Design the Proposal review sheet")
         #expect(content.priority == PriorityMark(.high))
-        #expect(content.project == TaskPill(text: "Organaiser", style: .neutral, systemImage: "folder"))
-        #expect(content.pills.map(\TaskPill.text) == ["Deadline Fri, Dec 18", "Planned Today", "1/2", "Scheduled"])
+        #expect(content.project == PillContent(text: "Organaiser", style: .neutral, systemImage: "folder"))
+        #expect(content.pills.map(\PillContent.text) == ["Deadline Fri, Dec 18", "Planned Today", "1/2", "Scheduled"])
     }
 
     @Test func aBareTaskShowsNoPillsAndIsUntriaged() {
@@ -47,7 +47,7 @@ struct TaskCardContentTests {
 
         let content = TaskCardContent(task: task, status: Fixtures.done, project: nil, on: Fixtures.calendarDay)
 
-        #expect(content.pills == [TaskPill(text: "Deadline Sat, Dec 12", style: .neutral)])
+        #expect(content.pills == [PillContent(text: "Deadline Sat, Dec 12", style: .neutral)])
     }
 
     @Test func searchResultsAddTheStatusPillAndEarlierKeys() {
@@ -57,7 +57,7 @@ struct TaskCardContentTests {
             task: task, status: Fixtures.toDo, project: Fixtures.project, on: Fixtures.calendarDay, showsStatus: true
         )
 
-        #expect(content.pills == [TaskPill(text: "To Do", style: .neutral)])
+        #expect(content.pills == [PillContent(text: "To Do", style: .neutral)])
         #expect(content.earlierKeys == "was T-3, WORK-7")
     }
 }

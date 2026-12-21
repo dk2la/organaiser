@@ -61,7 +61,7 @@ public struct ProposalCardLayout<Actions: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, Spacing.large - Spacing.tiny)
+        .padding(.vertical, Spacing.mediumPlus)
         .padding(.horizontal, Spacing.large)
         .padding(.leading, Spacing.tiny)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +126,7 @@ public struct ProposalCardLayout<Actions: View>: View {
             HStack(spacing: Spacing.medium) { actions }
             #endif
         } else if let badge = style.badge {
-            Pill(badge.title, style: badge.style)
+            Pill(badge)
         }
     }
 }

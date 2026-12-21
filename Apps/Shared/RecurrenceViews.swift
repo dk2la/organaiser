@@ -95,9 +95,10 @@ private struct WeekdayPicker: View {
     @Binding var selection: Set<Weekday>
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.small) {
             ForEach(Weekday.allCases, id: \.self) { weekday in
                 let isOn = selection.contains(weekday)
+                let style = SelectableChipStyle(isSelected: isOn, track: .chip)
                 Button {
                     if isOn {
                         if selection.count > 1 { selection.remove(weekday) }
@@ -106,9 +107,9 @@ private struct WeekdayPicker: View {
                     }
                 } label: {
                     Text(weekday.initial)
-                        .frame(width: 28, height: 28)
-                        .background(isOn ? Color.accentColor : ColorRole.chip.color, in: Circle())
-                        .foregroundStyle(isOn ? ColorRole.onAccent.color : ColorRole.text.color)
+                        .frame(width: SelectableChipStyle.circleDiameter, height: SelectableChipStyle.circleDiameter)
+                        .background(style.fill, in: Circle())
+                        .foregroundStyle(style.textColor.color)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(weekday.name)

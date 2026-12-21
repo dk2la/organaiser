@@ -25,10 +25,7 @@ public struct StatusChip: View {
         .lineLimit(1)
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.small)
-        .background(
-            style.usesAccentBackground ? AnyShapeStyle(.tint) : AnyShapeStyle(style.background.color),
-            in: Capsule()
-        )
+        .background(style.chip.fill, in: Capsule())
         .contentShape(Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(style.usesAccentBackground ? .isSelected : [])

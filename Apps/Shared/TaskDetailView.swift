@@ -176,7 +176,7 @@ private struct MacTaskDetail: View {
         }
         .controlSize(.small)
         .padding(.horizontal, Self.inset)
-        .padding(.vertical, 10)
+        .padding(.vertical, Spacing.mediumPlus)
     }
 
     private var fields: some View {
@@ -359,15 +359,15 @@ private struct PhoneTaskDetail: View {
     }
 
     /// The saved Deadline as its pill (red when overdue, orange when due soon).
-    private var deadlinePill: TaskPill? {
-        TaskPill.deadline(model.details?.task.deadline, isDone: isDone, on: .current())
+    private var deadlinePill: PillContent? {
+        PillContent.deadline(model.details?.task.deadline, isDone: isDone, on: .current())
     }
 
-    private var plannedPill: TaskPill? {
-        TaskPill.planned(model.details?.task.plannedDate, isDone: isDone, on: .current())
+    private var plannedPill: PillContent? {
+        PillContent.planned(model.details?.task.plannedDate, isDone: isDone, on: .current())
     }
 
-    private func pillLabel(_ title: String, pill: TaskPill?) -> some View {
+    private func pillLabel(_ title: String, pill: PillContent?) -> some View {
         HStack {
             Text(title)
             Spacer()

@@ -47,6 +47,10 @@ public enum MarkdownStyle {
     public static let listIndent = Spacing.xLarge
     /// The bar beside a quote.
     public static let quoteBar = ColorRole.separator
+    /// The quote bar's width.
+    public static let quoteBarWidth: CGFloat = 3
+    /// How far a quote's text sits from its bar.
+    public static let quoteInset = Spacing.mediumPlus
     /// The background of a code block.
     public static let codeBackground = ColorRole.surface
     public static let codeRadius = Radius.small

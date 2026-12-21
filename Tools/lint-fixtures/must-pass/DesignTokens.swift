@@ -2,9 +2,14 @@
 // text styles.
 import SwiftUI
 
+extension UIColor {
+    static var brand: UIColor { .systemBlue }
+}
+
 struct DesignTokens: View {
     let calendarColor = CalendarColor(red: 0.2, green: 0.6, blue: 1)
-    let platformColor = UIColor(white: 0.5, alpha: 1)
+    let platformColor = UIColor.systemBackground
+    let macColor = NSColor.windowBackgroundColor
 
     var body: some View {
         VStack {

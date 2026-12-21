@@ -55,7 +55,7 @@ struct NoteListView: View {
     private var content: some View {
         HStack(spacing: 0) {
             noteList
-                .frame(width: 290)
+                .frame(width: NoteStyle.listColumnWidth)
             Divider()
             Group {
                 if let selectedNoteID {
@@ -183,7 +183,7 @@ struct NoteRow: View {
                     }
                     if !snippet.isEmpty {
                         Text(snippet)
-                            .font(Self.snippetFont)
+                            .font(Self.style.snippetFont.font)
                             .foregroundStyle(ColorRole.textSecondary.color)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -194,12 +194,5 @@ struct NoteRow: View {
         .padding(.vertical, Spacing.xSmall)
     }
 
-    /// The prototype's snippet: 12 pt on the Mac, 13 pt on the iPhone.
-    private static let snippetFont: Font = {
-        #if os(macOS)
-        TextRole.callout.font
-        #else
-        TextRole.footnote.font
-        #endif
-    }()
+    private static let style = NoteStyle.for(.current)
 }

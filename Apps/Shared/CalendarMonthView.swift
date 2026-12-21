@@ -171,6 +171,8 @@ private struct MonthDayCell: View {
     let model: CalendarMonthModel
     var isSelected = false
 
+    private let layout = CalendarLayout.for(.current)
+
     private var isToday: Bool { day.interval.contains(Date()) }
     private var isInMonth: Bool { model.month.contains(day) }
 
@@ -182,7 +184,8 @@ private struct MonthDayCell: View {
         #if os(macOS)
         VStack(alignment: .leading, spacing: Spacing.tiny) {
             CalendarDayNumber(
-                day.start.formatted(.dateTime.day()), style: numberStyle, diameter: 22, font: TextRole.callout.font
+                day.start.formatted(.dateTime.day()), style: numberStyle,
+                diameter: layout.monthDayNumberDiameter, font: TextRole.callout.font
             )
             GeometryReader { geometry in
                 let visible = visibleCount(fitting: geometry.size.height)
@@ -194,7 +197,7 @@ private struct MonthDayCell: View {
                     if events.count > visible {
                         Text("+\(events.count - visible) more")
                             .foregroundStyle(ColorRole.textSecondary.color)
-                            .frame(height: rowHeight)
+                            .frame(height: layout.monthEventRowHeight)
                     }
                 }
                 .font(TextRole.subheadline.font)
@@ -208,16 +211,17 @@ private struct MonthDayCell: View {
         #else
         VStack(spacing: Spacing.tiny) {
             CalendarDayNumber(
-                day.start.formatted(.dateTime.day()), style: numberStyle, diameter: 30, font: TextRole.body.font
+                day.start.formatted(.dateTime.day()), style: numberStyle,
+                diameter: layout.monthDayNumberDiameter, font: TextRole.body.font
             )
             HStack(spacing: Spacing.tiny) {
                 ForEach(events.prefix(3)) { event in
-                    CalendarDot(model.color(of: event), diameter: 5)
+                    CalendarDot(model.color(of: event), diameter: layout.monthDotDiameter)
                 }
             }
-            .frame(height: 5)
+            .frame(height: layout.monthDotDiameter)
         }
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: layout.monthCellMinHeight, alignment: .top)
         .padding(.top, Spacing.xSmall)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -229,18 +233,16 @@ private struct MonthDayCell: View {
     }
 
     #if os(macOS)
-    private let rowHeight: CGFloat = 15
-
     /// One Event in the cell (prototype `.mev`): its calendar's dot, start time and title on one line.
     private func eventRow(_ event: Event) -> some View {
         HStack(spacing: Spacing.xSmall) {
-            CalendarDot(model.color(of: event), diameter: 7)
+            CalendarDot(model.color(of: event), diameter: layout.monthDotDiameter)
             Text(rowText(event))
                 .foregroundStyle(ColorRole.text.color)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .frame(height: rowHeight)
+        .frame(height: layout.monthEventRowHeight)
         .contentShape(Rectangle())
         .help(event.title)
     }
@@ -252,7 +254,7 @@ private struct MonthDayCell: View {
 
     /// How many Event rows fit, keeping a line for "+N more" when not all of them do.
     private func visibleCount(fitting height: CGFloat) -> Int {
-        let fitting = max(Int((height + 2) / (rowHeight + 2)), 0)
+        let fitting = max(Int((height + Spacing.tiny) / (layout.monthEventRowHeight + Spacing.tiny)), 0)
         return events.count <= fitting ? events.count : max(fitting - 1, 0)
     }
     #endif
@@ -295,10 +297,10 @@ private struct DayEventList: View {
     }
 
     private func row(_ event: Event, on day: CalendarDay) -> some View {
-        HStack(alignment: .top, spacing: Spacing.medium + 2) {
-            RoundedRectangle(cornerRadius: Spacing.tiny)
+        HStack(alignment: .top, spacing: Spacing.mediumPlus) {
+            RoundedRectangle(cornerRadius: CalendarLayout.agendaBarWidth / 2)
                 .fill(Color.calendar(model.color(of: event)))
-                .frame(width: 4)
+                .frame(width: CalendarLayout.agendaBarWidth)
             VStack(alignment: .leading, spacing: Spacing.tiny) {
                 HStack(spacing: Spacing.xSmall) {
                     Text(event.shownTitle).fontWeight(.semibold)

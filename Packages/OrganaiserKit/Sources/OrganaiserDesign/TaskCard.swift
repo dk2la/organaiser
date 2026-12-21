@@ -75,7 +75,7 @@ public struct TaskCard: View {
 
 /// Pills that wrap onto more lines when the card is narrow (prototype `.meta`: wrap, 4 pt gaps).
 private struct PillRow: View {
-    let pills: [TaskPill]
+    let pills: [PillContent]
 
     var body: some View {
         WrappingLayout(spacing: Spacing.xSmall) {
