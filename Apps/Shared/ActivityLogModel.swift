@@ -46,21 +46,3 @@ final class ActivityLogModel {
         await refresh()
     }
 }
-
-extension Actor {
-    /// The Actor as the Activity log shows it.
-    var displayName: String {
-        switch self {
-        case .user: "You"
-        case .agent(let name?): "Agent (\(name))"
-        case .agent(nil): "Agent"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .user: "person"
-        case .agent: "sparkles"
-        }
-    }
-}

@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// The Activity log: every change, newest first, with its time, Actor and an Undo button.
@@ -57,8 +58,9 @@ private struct ActivityEntryRow: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.summary)
+                let marker = ActorMarker.marker(for: entry.actor)
                 HStack(spacing: 6) {
-                    Label(entry.actor.displayName, systemImage: entry.actor.systemImage)
+                    Label(marker.label, systemImage: marker.systemImage)
                     Text(entry.time, format: .dateTime.day().month().hour().minute())
                 }
                 .font(.caption)

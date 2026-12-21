@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Trash: deleted Tasks, Notes and Projects, most recently deleted first, each with Restore and Delete Permanently.
@@ -85,12 +86,14 @@ private struct TrashEntryRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Image(systemName: entry.systemImage)
+            let row = TrashRowContent(entry)
+            Image(systemName: row.systemImage)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
                 HStack(spacing: 6) {
-                    Text(entry.detailText)
+                    Text([row.key.map { "\(row.typeName) \($0)" } ?? row.typeName, row.context]
+                        .compactMap { $0 }.joined(separator: " · "))
                     Text("Deleted \(entry.deletedAt, format: .dateTime.day().month().hour().minute())")
                 }
                 .font(.caption)
