@@ -29,24 +29,11 @@ public enum DeadlineState: Hashable, Sendable {
     }
 }
 
-/// One pill on a Task card: its text, style and optional SF Symbol. Plain data.
-public struct TaskPill: Hashable, Sendable {
-    public var text: String
-    public var style: PillStyle
-    public var systemImage: String?
-    /// What VoiceOver reads when the text alone is too short; nil reads the text.
-    public var accessibilityLabel: String?
-
-    public init(text: String, style: PillStyle, systemImage: String? = nil, accessibilityLabel: String? = nil) {
-        self.text = text
-        self.style = style
-        self.systemImage = systemImage
-        self.accessibilityLabel = accessibilityLabel
-    }
-
+/// The pills on a Task card and the Task detail.
+public extension PillContent {
     /// The Deadline pill: red "Overdue · Sun, Dec 13", orange "Deadline Tomorrow", neutral "Deadline Thu,
     /// Dec 17"; nil without a Deadline.
-    public static func deadline(_ deadline: Day?, isDone: Bool, on days: RelativeDays) -> TaskPill? {
+    static func deadline(_ deadline: Day?, isDone: Bool, on days: RelativeDays) -> PillContent? {
         guard let deadline, let state = DeadlineState(deadline: deadline, today: days.today, isDone: isDone) else {
             return nil
         }
@@ -55,30 +42,30 @@ public struct TaskPill: Hashable, Sendable {
         case .dueSoon: "Deadline \(days.relative(deadline))"
         case .later: "Deadline \(days.date(deadline))"
         }
-        return TaskPill(text: text, style: state.pillStyle)
+        return PillContent(text: text, style: state.pillStyle)
     }
 
     /// The blue Planned date pill, e.g. "Planned Tomorrow"; nil when not planned or the Task is done.
-    public static func planned(_ plannedDate: Day?, isDone: Bool, on days: RelativeDays) -> TaskPill? {
+    static func planned(_ plannedDate: Day?, isDone: Bool, on days: RelativeDays) -> PillContent? {
         guard let plannedDate, !isDone else { return nil }
-        return TaskPill(text: "Planned \(days.relative(plannedDate))", style: .planned)
+        return PillContent(text: "Planned \(days.relative(plannedDate))", style: .planned)
     }
 
     /// The Status as a pill: neutral, green for the Done Status.
-    public static func status(_ status: Status) -> TaskPill {
-        TaskPill(text: status.name, style: status.role == .done ? .success : .neutral)
+    static func status(_ status: Status) -> PillContent {
+        PillContent(text: status.name, style: status.role == .done ? .success : .neutral)
     }
 
     /// The Project as a neutral pill with its name; "Untriaged" for a Task without a Project.
     /// Projects have no color of their own, so the pill is neutral either way.
-    public static func project(_ project: Project?) -> TaskPill {
-        guard let project else { return TaskPill(text: "Untriaged", style: .neutral) }
-        return TaskPill(text: project.name, style: .neutral, systemImage: "folder")
+    static func project(_ project: Project?) -> PillContent {
+        guard let project else { return PillContent(text: "Untriaged", style: .neutral) }
+        return PillContent(text: project.name, style: .neutral, systemImage: "folder")
     }
 
     /// Checklist progress, e.g. "2/3".
-    public static func checklist(_ progress: ChecklistProgress) -> TaskPill {
-        TaskPill(
+    static func checklist(_ progress: ChecklistProgress) -> PillContent {
+        PillContent(
             text: "\(progress.done)/\(progress.total)",
             style: .neutral,
             systemImage: "checklist",
@@ -87,5 +74,5 @@ public struct TaskPill: Hashable, Sendable {
     }
 
     /// The Task is scheduled in the Calendar.
-    public static let scheduled = TaskPill(text: "Scheduled", style: .neutral, systemImage: "calendar")
+    static let scheduled = PillContent(text: "Scheduled", style: .neutral, systemImage: "calendar")
 }

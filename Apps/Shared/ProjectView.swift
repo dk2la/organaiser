@@ -69,7 +69,7 @@ struct ProjectView: View {
                             Text(task.title)
                             Spacer(minLength: Spacing.xSmall)
                             if let status = details.status(of: task) {
-                                Pill(TaskPill.status(status))
+                                Pill(PillContent.status(status))
                             }
                         }
                     }

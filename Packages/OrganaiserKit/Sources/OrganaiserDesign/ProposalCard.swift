@@ -126,7 +126,7 @@ public struct ProposalCardLayout<Actions: View>: View {
             HStack(spacing: Spacing.medium) { actions }
             #endif
         } else if let badge = style.badge {
-            Pill(badge.title, style: badge.style)
+            Pill(badge)
         }
     }
 }

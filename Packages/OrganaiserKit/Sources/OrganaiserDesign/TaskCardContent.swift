@@ -10,8 +10,8 @@ public struct TaskCardContent: Hashable, Sendable {
     public var earlierKeys: String?
     public var title: String
     public var priority: PriorityMark?
-    public var project: TaskPill
-    public var pills: [TaskPill]
+    public var project: PillContent
+    public var pills: [PillContent]
 
     /// - Parameters:
     ///   - status: the Task's Status; a Task in the Done Status is never marked overdue or due soon.
@@ -22,12 +22,12 @@ public struct TaskCardContent: Hashable, Sendable {
         key = task.key.description
         title = task.title
         priority = PriorityMark(task.priority)
-        self.project = TaskPill.project(project)
+        self.project = PillContent.project(project)
 
-        var pills: [TaskPill] = []
+        var pills: [PillContent] = []
         if showsStatus, let status { pills.append(.status(status)) }
-        if let deadline = TaskPill.deadline(task.deadline, isDone: isDone, on: days) { pills.append(deadline) }
-        if let planned = TaskPill.planned(task.plannedDate, isDone: isDone, on: days) { pills.append(planned) }
+        if let deadline = PillContent.deadline(task.deadline, isDone: isDone, on: days) { pills.append(deadline) }
+        if let planned = PillContent.planned(task.plannedDate, isDone: isDone, on: days) { pills.append(planned) }
         if let progress = task.checklistProgress { pills.append(.checklist(progress)) }
         if !(task.eventLinks ?? []).isEmpty { pills.append(.scheduled) }
         self.pills = pills

@@ -16,7 +16,7 @@ struct CaptureListSection: View {
                         HStack(spacing: Spacing.xSmall) {
                             CaptureStatusLabel(status: capture.status)
                             if let pending = CaptureStatusStyle.pendingProposalsPill(count: pendingCount(of: capture)) {
-                                Pill(pending.title, style: pending.style)
+                                Pill(pending)
                             }
                             Spacer()
                             Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
@@ -52,8 +52,7 @@ struct CaptureStatusLabel: View {
     let status: CaptureStatus
 
     var body: some View {
-        let pill = CaptureStatusStyle.pill(for: status)
-        Pill(pill.title, style: pill.style, systemImage: pill.symbol)
+        Pill(CaptureStatusStyle.pill(for: status))
     }
 }
 

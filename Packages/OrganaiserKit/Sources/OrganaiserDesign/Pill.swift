@@ -2,23 +2,14 @@ import SwiftUI
 
 /// A small capsule label (prototype `.pill`): a Deadline, Planned date, Status, Project, Actor and so on.
 public struct Pill: View {
-    private let text: String
-    private let style: PillStyle
-    private let systemImage: String?
-    private let accessibilityText: String?
+    private let content: PillContent
 
-    public init(_ text: String, style: PillStyle, systemImage: String? = nil) {
-        self.text = text
-        self.style = style
-        self.systemImage = systemImage
-        accessibilityText = nil
+    public init(_ content: PillContent) {
+        self.content = content
     }
 
-    public init(_ pill: TaskPill) {
-        text = pill.text
-        style = pill.style
-        systemImage = pill.systemImage
-        accessibilityText = pill.accessibilityLabel
+    public init(_ text: String, style: PillStyle, systemImage: String? = nil) {
+        self.init(PillContent(text: text, style: style, systemImage: systemImage))
     }
 
     /// The prototype's 11 pt pill text: subheadline on the Mac, caption on the iPhone.
@@ -32,18 +23,18 @@ public struct Pill: View {
 
     public var body: some View {
         HStack(spacing: Spacing.tiny + 1) {
-            if let systemImage {
+            if let systemImage = content.systemImage {
                 Image(systemName: systemImage).imageScale(.small)
             }
-            Text(text)
+            Text(content.text)
         }
         .font(Self.font)
         .lineLimit(1)
-        .foregroundStyle(style.text.color)
+        .foregroundStyle(content.style.text.color)
         .padding(.horizontal, Spacing.small + 1)
         .padding(.vertical, 1)
-        .background(style.background.color, in: Capsule())
+        .background(content.style.background.color, in: Capsule())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText ?? text)
+        .accessibilityLabel(content.accessibilityLabel ?? content.text)
     }
 }

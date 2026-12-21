@@ -54,7 +54,7 @@ struct ActivityLogView: View {
             }
             .width(min: 90, ideal: 110, max: 140)
             TableColumn("Actor") { entry in
-                Pill(ActorMarker.marker(for: entry.actor))
+                Pill(ActorMarker.pill(for: entry.actor))
             }
             .width(min: 70, ideal: 130, max: 220)
             TableColumn("Change") { entry in
@@ -106,7 +106,7 @@ private struct ActivityEntryRow: View {
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
                 Text(entry.summary)
                 HStack(spacing: Spacing.small) {
-                    Pill(ActorMarker.marker(for: entry.actor))
+                    Pill(ActorMarker.pill(for: entry.actor))
                     Text(entry.time, format: .dateTime.day().month().hour().minute())
                         .font(TextRole.caption.font)
                         .monospacedDigit()
