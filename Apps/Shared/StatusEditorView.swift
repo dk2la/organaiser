@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Edits the board's Statuses: add, rename, reorder and delete. Backlog and Done can only be renamed.
@@ -15,23 +16,30 @@ struct StatusEditorView: View {
             Form {
                 if let message = model.errorMessage {
                     Section {
-                        Text(message).foregroundStyle(.red)
+                        Text(message).foregroundStyle(ColorRole.danger.color)
                     }
                 }
                 Section {
                     ForEach(model.statuses) { status in
                         StatusRow(status: status, model: model)
                     }
+                } header: {
+                    SectionHeader("Statuses")
                 } footer: {
-                    Text("Backlog and Done can be renamed but not deleted. Tasks of a deleted Status move to Backlog.")
+                    Text(
+                        "One set of Statuses for all Projects. Backlog stays first. Backlog and Done can be renamed "
+                            + "but not deleted. Deleting a Status moves its Tasks to Backlog."
+                    )
                 }
-                Section("New Status") {
+                Section {
                     HStack {
                         TextField("Name", text: $model.newStatusName)
                             .onSubmit { _Concurrency.Task { await model.createStatus() } }
                         Button("Add Status") { _Concurrency.Task { await model.createStatus() } }
                             .disabled(model.newStatusName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
+                } header: {
+                    SectionHeader("New Status")
                 }
             }
             .formStyle(.grouped)
@@ -63,9 +71,8 @@ private struct StatusRow: View {
                 .onAppear { name = status.name }
                 .onChange(of: status.name) { name = status.name }
             if let role = status.role {
-                Text(role == .backlog ? "Backlog" : "Done")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Pill(role == .backlog ? "Backlog" : "Done", style: role == .done ? .success : .neutral)
+                    .help("\(status.name) can be renamed but not deleted")
             }
             Button("Move Up", systemImage: "chevron.up") { _Concurrency.Task { await model.move(status, by: -1) } }
                 .disabled(!model.canMove(status, by: -1))
@@ -76,6 +83,7 @@ private struct StatusRow: View {
             Button("Delete", systemImage: "trash", role: .destructive) {
                 _Concurrency.Task { await model.delete(status) }
             }
+            .foregroundStyle(status.role == nil ? ColorRole.danger.color : ColorRole.textTertiary.color)
             .disabled(status.role != nil)
         }
         .labelStyle(.iconOnly)
