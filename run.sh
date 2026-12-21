@@ -23,8 +23,8 @@ usage() {
 Usage: ./run.sh <subcommand> [<subcommand> ...]
 
 Checks (run before every pull request; CI runs them on ubuntu-latest):
-  lint         SwiftLint in strict mode; first checks the design rules against
-               Tools/lint-fixtures
+  lint         The design guard rail (checked against Tools/lint-fixtures first), then
+               SwiftLint in strict mode
   actionlint   Lint the GitHub Actions workflows
   secrets      Scan the repository and its history for secrets (gitleaks)
   prechecks    lint + actionlint + secrets
@@ -83,69 +83,19 @@ sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)
 ' "$wanted"
 }
 
-# The design guard rail rules in .swiftlint.yml, checked against the fixtures in
-# Tools/lint-fixtures (outside the linted paths). A line that must trigger a rule
-# ends with "// lint-expect: <rule>"; every other fixture line must not trigger
-# one. Fails if the rules flag anything other than exactly the expected lines.
-LINT_FIXTURES="Tools/lint-fixtures"
-DESIGN_RULES="no_raw_color no_fixed_size_font"
-
-cmd_lint_fixtures() {
-    require swiftlint "brew install swiftlint"
-    python3 -c '
-import json, os, re, subprocess, sys, tempfile
-fixtures, rules = sys.argv[1], set(sys.argv[2].split())
-files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(fixtures)
-               for name in names if name.endswith(".swift"))
-expected = set()
-for path in files:
-    with open(path) as f:
-        for number, line in enumerate(f, 1):
-            for rule in re.findall(r"lint-expect: (\w+)", line):
-                expected.add((path, number, rule))
-if not expected:
-    sys.exit("error: no lint expectations found in " + fixtures)
-# The fixtures are deliberately outside the included paths, and SwiftLint (on Linux even for
-# files named on the command line) lints only included files. So lint them with a copy of the
-# config without its top-level included block: the same rules, applied to these files.
-with open(".swiftlint.yml") as f:
-    config, skipping = [], False
-    for line in f:
-        if re.match(r"\S", line):
-            skipping = line.startswith("included:")
-        if not skipping:
-            config.append(line)
-with tempfile.TemporaryDirectory() as temp:
-    config_path = os.path.join(temp, "swiftlint.yml")
-    with open(config_path, "w") as f:
-        f.writelines(config)
-    run = subprocess.run(["swiftlint", "lint", "--strict", "--no-cache", "--config", config_path,
-                          "--reporter", "json", *files], capture_output=True, text=True)
-# 0: no violations, 2: violations (strict). Anything else means SwiftLint did not lint.
-if run.returncode not in (0, 2):
-    sys.exit(f"error: swiftlint exited with {run.returncode}:\n" + run.stdout + run.stderr)
-try:
-    violations = json.loads(run.stdout or "[]")
-except json.JSONDecodeError:
-    sys.exit("error: swiftlint did not report JSON:\n" + run.stdout + run.stderr)
-actual = {(os.path.relpath(v["file"]), v["line"], v["rule_id"])
-          for v in violations if v["rule_id"] in rules}
-ok = True
-for path, line, rule in sorted(expected - actual):
-    print(f"error: {path}:{line}: expected {rule}, the rule did not fire", file=sys.stderr)
-    ok = False
-for path, line, rule in sorted(actual - expected):
-    print(f"error: {path}:{line}: {rule} fired where it must not", file=sys.stderr)
-    ok = False
-if not ok:
-    print(run.stderr, file=sys.stderr)
-    sys.exit("error: the design lint rules do not match the fixtures in " + fixtures)
-print(f"Design lint rules: {len(expected)} expected violations in {len(files)} fixtures, all as expected.")
-' "$LINT_FIXTURES" "$DESIGN_RULES"
+# The design guard rail (ADR 0004): no raw Color(...) initializer (no_raw_color) and no
+# .system(size:) font (no_fixed_size_font) in code outside Sources/OrganaiserDesign/.
+# Tools/design_lint.py checks it, not a SwiftLint custom rule: CI's Linux SwiftLint has no
+# SourceKit and skips custom rules. It first checks itself against Tools/lint-fixtures
+# (a line that must be flagged ends with "// lint-expect: <rule>"), then lints the paths
+# that .swiftlint.yml includes.
+cmd_design_lint() {
+    python3 Tools/design_lint.py fixtures Tools/lint-fixtures
+    python3 Tools/design_lint.py lint .swiftlint.yml
 }
 
 cmd_lint() {
-    cmd_lint_fixtures
+    cmd_design_lint
     require swiftlint "brew install swiftlint"
     swiftlint lint --strict --quiet
 }
