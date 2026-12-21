@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// One Project: its name and Project key (both editable), a field to create a Task in it,
@@ -18,24 +19,41 @@ struct ProjectView: View {
         List {
             if let message = model.errorMessage {
                 Text(message)
-                    .font(.callout)
-                    .foregroundStyle(.red)
+                    .font(TextRole.callout.font)
+                    .foregroundStyle(ColorRole.danger.color)
             }
-            Section("Project") {
-                HStack {
-                    TextField("Project key", text: $model.newKey)
-                        .onSubmit { _Concurrency.Task { await model.changeKey() } }
-                    Button("Change Key") { _Concurrency.Task { await model.changeKey() } }
-                        .disabled(model.newKey.uppercased() == model.projectKey)
+            Section {
+                FieldRow("Name") {
+                    HStack {
+                        TextField("Name", text: $model.newName)
+                            .labelsHidden()
+                            .onSubmit { _Concurrency.Task { await model.rename() } }
+                        Button("Rename") { _Concurrency.Task { await model.rename() } }
+                            .disabled(model.newName == model.details?.project.name)
+                    }
                 }
-                HStack {
-                    TextField("Name", text: $model.newName)
-                        .onSubmit { _Concurrency.Task { await model.rename() } }
-                    Button("Rename") { _Concurrency.Task { await model.rename() } }
-                        .disabled(model.newName == model.details?.project.name)
+                FieldRow(
+                    "Project key",
+                    hint: "Changing the key gives every Task of this Project a new Task key; "
+                        + "the old keys stay as aliases."
+                ) {
+                    HStack {
+                        TextField("Project key", text: $model.newKey)
+                            .labelsHidden()
+                            .font(TextRole.taskKey.font)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.characters)
+                            #endif
+                            .onSubmit { _Concurrency.Task { await model.changeKey() } }
+                        Button("Change Key") { _Concurrency.Task { await model.changeKey() } }
+                            .disabled(model.newKey.uppercased() == model.projectKey)
+                    }
                 }
+            } header: {
+                SectionHeader("Project")
             }
-            Section("Tasks") {
+            Section {
                 HStack {
                     TextField("New Task in \(model.projectKey)", text: $model.newTaskTitle)
                         .onSubmit { _Concurrency.Task { await model.createTask() } }
@@ -43,26 +61,26 @@ struct ProjectView: View {
                 }
                 if let details = model.details {
                     if details.tasks.isEmpty {
-                        Text("No Tasks in this Project yet.").foregroundStyle(.secondary)
+                        Text("No Tasks in this Project yet.").foregroundStyle(ColorRole.textSecondary.color)
                     }
                     ForEach(details.tasks) { task in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(task.key.description)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
+                        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+                            TaskKeyLabel(task.key.description)
                             Text(task.title)
-                            Spacer()
-                            Text(details.status(of: task)?.name ?? "")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Spacer(minLength: Spacing.xSmall)
+                            if let status = details.status(of: task) {
+                                Pill(PillContent.status(status))
+                            }
                         }
                     }
                 }
+            } header: {
+                SectionHeader("Tasks", trailing: model.details.map { "\($0.tasks.count)" })
             }
-            Section("Notes") {
+            Section {
                 if let details = model.details {
                     if details.notes.isEmpty {
-                        Text("No Notes in this Project yet.").foregroundStyle(.secondary)
+                        Text("No Notes in this Project yet.").foregroundStyle(ColorRole.textSecondary.color)
                     }
                     ForEach(details.notes) { note in
                         NavigationLink(value: NoteRoute(id: note.id)) {
@@ -70,6 +88,8 @@ struct ProjectView: View {
                         }
                     }
                 }
+            } header: {
+                SectionHeader("Notes")
             }
         }
         .navigationTitle(model.details?.project.name ?? model.projectKey)

@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// A Task to show in the Task detail sheet, e.g. one opened from its Event or from a Task link.
@@ -15,7 +16,7 @@ struct TaskEventsSection: View {
     @State private var isScheduling = false
 
     var body: some View {
-        Section("Calendar") {
+        Section {
             ForEach(Array(model.linkedEvents.enumerated()), id: \.offset) { _, linked in
                 if let event = linked.event {
                     Button {
@@ -41,10 +42,12 @@ struct TaskEventsSection: View {
                 }
             }
             if let message = model.calendarMessage {
-                Text(message).foregroundStyle(.secondary)
+                Text(message).foregroundStyle(ColorRole.textSecondary.color)
             }
             Button("Schedule…", systemImage: "calendar.badge.plus") { isScheduling = true }
                 .disabled(!model.canSchedule || model.details == nil)
+        } header: {
+            SectionHeader("Calendar")
         }
         .eventEditor($editing, commands: commands, calendars: model.calendars) {
             await model.loadEvents()
@@ -64,13 +67,13 @@ private struct LinkedEventRow: View {
     var isDeleted = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Spacing.tiny) {
             Text(title)
                 .strikethrough(isDeleted)
-                .foregroundStyle(isDeleted ? .secondary : .primary)
+                .foregroundStyle((isDeleted ? ColorRole.textSecondary : ColorRole.text).color)
             Text(isDeleted ? "Event deleted (was \(when))" : when)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(TextRole.caption.font)
+                .foregroundStyle(ColorRole.textSecondary.color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
@@ -97,13 +100,13 @@ struct ScheduleTaskView: View {
         NavigationStack {
             Form {
                 Text(model.details?.task.title ?? "")
-                    .font(.headline)
+                    .font(TextRole.headline.font)
                 Picker("Calendar", selection: $calendarID) {
                     ForEach(model.calendars.writableByTitle) { calendar in
                         Label {
                             Text(calendar.title)
                         } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(Color(calendar.color))
+                            Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
                         }
                         .tag(calendar.id)
                     }
@@ -114,7 +117,7 @@ struct ScheduleTaskView: View {
                     }
                 DatePicker("Ends", selection: $end, in: start...)
                 if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
+                    Text(errorMessage).foregroundStyle(ColorRole.danger.color)
                 }
             }
             .formStyle(.grouped)
@@ -153,9 +156,11 @@ struct EventTaskSection: View {
     @State private var openedTask: OpenedTask?
 
     var body: some View {
-        Section("Task") {
+        Section {
             Button("Open Task", systemImage: "checklist") { openedTask = OpenedTask(id: taskID) }
                 .help("Open the Task this Event was scheduled for")
+        } header: {
+            SectionHeader("Task")
         }
         .sheet(item: $openedTask) { opened in
             TaskDetailView(commands: commands, taskID: opened.id)

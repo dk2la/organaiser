@@ -1,7 +1,9 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// The Activity log: every change, newest first, with its time, Actor and an Undo button.
+/// Mac: a table (When | Actor | Change | Undo) as in the prototype; iPhone: a list of rows.
 struct ActivityLogView: View {
     @State private var model: ActivityLogModel
 
@@ -10,16 +12,11 @@ struct ActivityLogView: View {
     }
 
     var body: some View {
-        List {
+        VStack(spacing: 0) {
             if let message = model.errorMessage {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                ErrorBanner(message: message)
             }
-            ForEach(model.entries) { entry in
-                ActivityEntryRow(entry: entry) {
-                    _Concurrency.Task { await model.undo(entry) }
-                }
-            }
+            entries
         }
         .overlay {
             if model.entries.isEmpty {
@@ -46,28 +43,81 @@ struct ActivityLogView: View {
             await model.followUpdates()
         }
     }
+
+    @ViewBuilder private var entries: some View {
+        #if os(macOS)
+        Table(model.entries) {
+            TableColumn("When") { entry in
+                Text(entry.time, format: .dateTime.day().month().hour().minute())
+                    .monospacedDigit()
+                    .foregroundStyle(ColorRole.textSecondary.color)
+            }
+            .width(min: 90, ideal: 110, max: 140)
+            TableColumn("Actor") { entry in
+                Pill(ActorMarker.pill(for: entry.actor))
+            }
+            .width(min: 70, ideal: 130, max: 220)
+            TableColumn("Change") { entry in
+                Text(entry.summary).lineLimit(2)
+            }
+            TableColumn("") { entry in
+                Button("Undo") { undo(entry) }
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .width(64)
+        }
+        #else
+        List(model.entries) { entry in
+            ActivityEntryRow(entry: entry) { undo(entry) }
+                .swipeActions(edge: .trailing) {
+                    Button("Undo") { undo(entry) }
+                }
+        }
+        #endif
+    }
+
+    private func undo(_ entry: ActivityEntry) {
+        _Concurrency.Task { await model.undo(entry) }
+    }
 }
 
-/// One Activity log entry: what changed, who changed it and when.
+/// An error above a list, in the danger color.
+struct ErrorBanner: View {
+    let message: String
+
+    var body: some View {
+        Label(message, systemImage: "exclamationmark.triangle")
+            .foregroundStyle(ColorRole.danger.color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spacing.xLarge)
+            .padding(.vertical, Spacing.medium)
+    }
+}
+
+#if os(iOS)
+/// One Activity log entry on the iPhone: what changed, then who changed it and when.
 private struct ActivityEntryRow: View {
     let entry: ActivityEntry
     let undo: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.xSmall) {
                 Text(entry.summary)
-                HStack(spacing: 6) {
-                    Label(entry.actor.displayName, systemImage: entry.actor.systemImage)
+                HStack(spacing: Spacing.small) {
+                    Pill(ActorMarker.pill(for: entry.actor))
                     Text(entry.time, format: .dateTime.day().month().hour().minute())
+                        .font(TextRole.caption.font)
+                        .monospacedDigit()
+                        .foregroundStyle(ColorRole.textSecondary.color)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
             Spacer()
             Button("Undo", action: undo)
                 .buttonStyle(.borderless)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Spacing.tiny)
     }
 }
+#endif

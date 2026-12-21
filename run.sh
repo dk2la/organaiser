@@ -23,7 +23,8 @@ usage() {
 Usage: ./run.sh <subcommand> [<subcommand> ...]
 
 Checks (run before every pull request; CI runs them on ubuntu-latest):
-  lint         SwiftLint in strict mode
+  lint         The design guard rail (checked against Tools/lint-fixtures first), then
+               SwiftLint in strict mode
   actionlint   Lint the GitHub Actions workflows
   secrets      Scan the repository and its history for secrets (gitleaks)
   prechecks    lint + actionlint + secrets
@@ -82,7 +83,20 @@ sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)
 ' "$wanted"
 }
 
+# The design guard rail (ADR 0004): no raw Color(...), UIColor(...) or NSColor(...) initializer
+# (no_raw_color) and no .system(size:) font (no_fixed_size_font) in code outside
+# Sources/OrganaiserDesign/.
+# Tools/design_lint.py checks it, not a SwiftLint custom rule: CI's Linux SwiftLint has no
+# SourceKit and skips custom rules. It first checks itself against Tools/lint-fixtures
+# (a line that must be flagged ends with "// lint-expect: <rule>"), then lints the paths
+# that .swiftlint.yml includes.
+cmd_design_lint() {
+    python3 Tools/design_lint.py fixtures Tools/lint-fixtures
+    python3 Tools/design_lint.py lint .swiftlint.yml
+}
+
 cmd_lint() {
+    cmd_design_lint
     require swiftlint "brew install swiftlint"
     swiftlint lint --strict --quiet
 }

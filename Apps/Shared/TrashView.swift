@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Trash: deleted Tasks, Notes and Projects, most recently deleted first, each with Restore and Delete Permanently.
@@ -12,29 +13,11 @@ struct TrashView: View {
     }
 
     var body: some View {
-        List {
+        VStack(spacing: 0) {
             if let message = model.errorMessage {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                ErrorBanner(message: message)
             }
-            ForEach(model.entries) { entry in
-                TrashEntryRow(
-                    entry: entry,
-                    restore: { _Concurrency.Task { await model.restore(entry) } },
-                    delete: { confirmingDelete = entry }
-                )
-                .swipeActions(edge: .trailing) {
-                    Button("Delete Permanently", role: .destructive) { confirmingDelete = entry }
-                }
-                .swipeActions(edge: .leading) {
-                    Button("Restore") { _Concurrency.Task { await model.restore(entry) } }
-                        .tint(.blue)
-                }
-                .contextMenu {
-                    Button("Restore") { _Concurrency.Task { await model.restore(entry) } }
-                    Button("Delete Permanently", role: .destructive) { confirmingDelete = entry }
-                }
-            }
+            entries
         }
         .overlay {
             if model.entries.isEmpty {
@@ -77,34 +60,111 @@ struct TrashView: View {
     }
 }
 
-/// One item in Trash: its kind, title, key and when it was deleted.
-private struct TrashEntryRow: View {
-    let entry: TrashEntry
-    let restore: () -> Void
-    let delete: () -> Void
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Image(systemName: entry.systemImage)
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title)
-                HStack(spacing: 6) {
-                    Text(entry.detailText)
-                    Text("Deleted \(entry.deletedAt, format: .dateTime.day().month().hour().minute())")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+extension TrashView {
+    @ViewBuilder fileprivate var entries: some View {
+        #if os(macOS)
+        Table(model.entries) {
+            TableColumn("Type") { entry in
+                let row = TrashRowContent(entry)
+                Label(row.typeName, systemImage: row.systemImage)
+                    .foregroundStyle(ColorRole.textSecondary.color)
             }
-            Spacer()
-            #if os(macOS)
-            Button("Restore", action: restore)
-                .buttonStyle(.borderless)
-            Button("Delete Permanently", action: delete)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.red)
-            #endif
+            .width(min: 70, ideal: 90, max: 110)
+            TableColumn("Title") { entry in
+                TrashTitle(row: TrashRowContent(entry))
+            }
+            TableColumn("Deleted") { entry in
+                Text(entry.deletedAt, format: .dateTime.day().month().hour().minute())
+                    .monospacedDigit()
+                    .foregroundStyle(ColorRole.textSecondary.color)
+            }
+            .width(min: 90, ideal: 110, max: 140)
+            TableColumn("") { entry in
+                HStack(spacing: Spacing.small) {
+                    Button("Restore") { restore(entry) }
+                    Button("Delete Permanently") { confirmingDelete = entry }
+                        .foregroundStyle(ColorRole.danger.color)
+                }
+                .controlSize(.small)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .width(min: 200, ideal: 220)
         }
-        .padding(.vertical, 2)
+        .contextMenu(forSelectionType: TrashEntry.ID.self) { ids in
+            if let entry = model.entries.first(where: { ids.contains($0.id) }) {
+                Button("Restore") { restore(entry) }
+                Button("Delete Permanently", role: .destructive) { confirmingDelete = entry }
+            }
+        }
+        #else
+        List(model.entries) { entry in
+            TrashEntryRow(row: TrashRowContent(entry))
+                .swipeActions(edge: .trailing) {
+                    Button("Delete Permanently", role: .destructive) { confirmingDelete = entry }
+                }
+                .swipeActions(edge: .leading) {
+                    Button("Restore") { restore(entry) }
+                        .tint(.accentColor)
+                }
+                .contextMenu {
+                    Button("Restore") { restore(entry) }
+                    Button("Delete Permanently", role: .destructive) { confirmingDelete = entry }
+                }
+        }
+        #endif
+    }
+
+    fileprivate func restore(_ entry: TrashEntry) {
+        _Concurrency.Task { await model.restore(entry) }
     }
 }
+
+/// A Trash item's key (monospace) and title, then what it belonged to or came with.
+private struct TrashTitle: View {
+    let row: TrashRowContent
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+            if let key = row.key {
+                TaskKeyLabel(key)
+            }
+            Text(row.title).lineLimit(1)
+            if let context = row.context {
+                Text(context)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                    .lineLimit(1)
+            }
+        }
+    }
+}
+
+#if os(iOS)
+/// One item in Trash on the iPhone: its type symbol, key and title, then type, context and deletion time.
+private struct TrashEntryRow: View {
+    let row: TrashRowContent
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
+            Image(systemName: row.systemImage)
+                .foregroundStyle(ColorRole.textSecondary.color)
+            VStack(alignment: .leading, spacing: Spacing.tiny) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                    if let key = row.key {
+                        TaskKeyLabel(key)
+                    }
+                    Text(row.title).lineLimit(1)
+                }
+                Text(detail)
+                    .font(TextRole.caption.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+            }
+        }
+        .padding(.vertical, Spacing.tiny)
+    }
+
+    private var detail: String {
+        let deleted = "Deleted \(row.deletedAt.formatted(.dateTime.day().month().hour().minute()))"
+        return [row.typeName, row.context, deleted].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+#endif

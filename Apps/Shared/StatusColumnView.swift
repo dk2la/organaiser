@@ -1,0 +1,184 @@
+import OrganaiserCore
+import OrganaiserDesign
+import SwiftUI
+
+/// What the board's cards can do, shared by the Mac board and the iPhone board.
+struct BoardActions {
+    let projects: [Project]
+    /// The Task the detail shows; its card is outlined on the Mac.
+    let selectedTaskID: UUID?
+    let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
+    let open: (OrganaiserCore.Task) -> Void
+    let delete: (OrganaiserCore.Task) -> Void
+
+    /// What `task`'s card shows in `column`.
+    func cardContent(for task: OrganaiserCore.Task, in column: BoardColumn, today: Day) -> TaskCardContent {
+        TaskCardContent(
+            task: task,
+            status: column.status,
+            project: task.projectID.flatMap { id in projects.first { $0.id == id } },
+            on: RelativeDays(today: today, timeZone: .current, locale: .current)
+        )
+    }
+}
+
+/// The "+ New Task" field at the top of the Backlog column (prototype `.colb input`, `.pnew`): dashed, on
+/// the new-field color. Return creates the Task; an error shows under it.
+struct NewTaskField: View {
+    @Bindable var model: TrackerBoardModel
+    var isFocused: FocusState<Bool>.Binding
+
+    #if os(macOS)
+    private static let radius = Radius.control
+    private static let padding = Spacing.small
+    #else
+    private static let radius = Radius.large
+    private static let padding: CGFloat = 10
+    #endif
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            TextField(placeholder, text: $model.newTaskTitle)
+                .textFieldStyle(.plain)
+                .focused(isFocused)
+                .onSubmit { _Concurrency.Task { await model.createTask() } }
+                .onChange(of: model.newTaskTitle) { model.errorMessage = nil }
+                .padding(Self.padding)
+                .background(ColorRole.fieldNew.color, in: RoundedRectangle(cornerRadius: Self.radius))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Self.radius)
+                        .strokeBorder(ColorRole.fieldBorderDashed.color, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+            if let message = model.errorMessage {
+                Text(message)
+                    .font(TextRole.caption.font)
+                    .foregroundStyle(ColorRole.danger.color)
+            }
+        }
+    }
+
+    private var placeholder: String {
+        model.newTaskProjectKey.map { "+ New Task in \($0) (Return)" } ?? "+ New Task (Return)"
+    }
+}
+
+/// The card menu's "Move to" submenu: every Status other than the Task's own.
+struct MoveMenu: View {
+    let task: OrganaiserCore.Task
+    let statuses: [Status]
+    let move: (Status.ID) -> Void
+
+    var body: some View {
+        Menu("Move to") {
+            ForEach(statuses.filter { $0.id != task.statusID }) { status in
+                Button(status.name) { move(status.id) }
+            }
+        }
+    }
+}
+
+/// The note under the Done column about Tasks completed long ago, e.g. "3 Tasks completed more than 7
+/// days ago"; nil when there are none.
+func olderTasksNote(_ column: BoardColumn) -> String? {
+    let count = column.olderTaskCount
+    guard count > 0 else { return nil }
+    return "\(count) \(count == 1 ? "Task" : "Tasks") completed more than \(Board.recentlyDoneDays) days ago"
+}
+
+#if os(macOS)
+/// The Mac board (prototype `.board`): Status columns side by side on the soft surface.
+struct MacBoard: View {
+    let board: Board
+    let actions: BoardActions
+    let newTaskField: NewTaskField
+
+    var body: some View {
+        ScrollView([.horizontal, .vertical]) {
+            HStack(alignment: .top, spacing: BoardColumnStyle.columnSpacing) {
+                ForEach(board.columns) { column in
+                    StatusColumnView(
+                        column: column,
+                        board: board,
+                        actions: actions,
+                        newTaskField: column.status.role == .backlog ? newTaskField : nil
+                    )
+                }
+            }
+            .padding(BoardColumnStyle.boardPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .background(ColorRole.surface.color)
+    }
+}
+
+/// One board column (prototype `.colb`): the Status name and Task count, then its Task cards. Tasks
+/// dropped on it move to its Status.
+private struct StatusColumnView: View {
+    let column: BoardColumn
+    let board: Board
+    let actions: BoardActions
+    let newTaskField: NewTaskField?
+
+    @State private var isTargeted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BoardColumnStyle.cardSpacing) {
+            header
+            if let newTaskField { newTaskField }
+            ForEach(column.tasks) { task in
+                TaskCard(
+                    actions.cardContent(for: task, in: column, today: board.today),
+                    isSelected: task.id == actions.selectedTaskID
+                )
+                .onTapGesture { actions.open(task) }
+                .draggable(task.id.uuidString)
+                .contextMenu {
+                    Button("Open") { actions.open(task) }
+                    MoveMenu(task: task, statuses: board.columns.map(\.status)) { actions.move(task.id, $0) }
+                    Divider()
+                    Button("Delete", role: .destructive) { actions.delete(task) }
+                }
+            }
+            if let note = olderTasksNote(column) {
+                Text(note)
+                    .font(TextRole.caption.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                    .padding(.horizontal, Spacing.xSmall)
+            }
+        }
+        .padding(BoardColumnStyle.padding)
+        .frame(width: BoardColumnStyle.width, alignment: .topLeading)
+        .frame(minHeight: BoardColumnStyle.minHeight, alignment: .top)
+        .background(
+            BoardColumnStyle.background(isDropTarget: isTargeted).color,
+            in: RoundedRectangle(cornerRadius: Radius.large)
+        )
+        .dropDestination(for: String.self) { items, _ in
+            let taskIDs = items.compactMap(UUID.init(uuidString:))
+            for taskID in taskIDs { actions.move(taskID, column.status.id) }
+            return !taskIDs.isEmpty
+        } isTargeted: { isTargeted = $0 }
+    }
+
+    private var header: some View {
+        HStack(spacing: Spacing.small) {
+            Text(column.status.name).foregroundStyle(BoardColumnStyle.nameColor.color)
+            Text("\(column.tasks.count)")
+                .fontWeight(.regular)
+                .monospacedDigit()
+                .foregroundStyle(BoardColumnStyle.countColor.color)
+            Spacer(minLength: Spacing.xSmall)
+            if let subtitle = BoardColumnStyle.subtitle(for: column.status) {
+                Text(subtitle)
+                    .fontWeight(.regular)
+                    .foregroundStyle(BoardColumnStyle.countColor.color)
+            }
+        }
+        .font(BoardColumnStyle.headerFont.font)
+        .padding(.horizontal, Spacing.xSmall)
+        .padding(.top, Spacing.tiny)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+#endif

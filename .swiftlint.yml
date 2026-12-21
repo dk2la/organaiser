@@ -9,3 +9,7 @@ opt_in_rules:
   - empty_count
   - first_where
   - sorted_imports
+
+# The design guard rail (no raw Color(...), no .system(size:) outside OrganaiserDesign) is
+# Tools/design_lint.py, run by ./run.sh lint, not a custom rule: CI's Linux SwiftLint has no
+# SourceKit and skips custom_rules.

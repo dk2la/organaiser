@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// What the Event editor shows: a new Event or the values of an existing one.
@@ -138,43 +139,65 @@ struct EventEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Title", text: $form.title)
-                Picker("Calendar", selection: $form.calendarID) {
-                    if !isEditable, let event = form.event {
-                        Text(calendars.first { $0.id == event.calendarID }?.title ?? "Unknown").tag(event.calendarID)
-                    }
-                    ForEach(writableCalendars) { calendar in
-                        Label {
-                            Text(calendar.title)
-                        } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(Color(calendar.color))
+                FieldRow("Title") {
+                    HStack {
+                        TextField("Title", text: $form.title, prompt: Text("Event title"))
+                            .labelsHidden()
+                        if form.event?.isRecurring == true {
+                            Pill("Recurring", style: .agent, systemImage: "repeat")
                         }
-                        .tag(calendar.id)
                     }
                 }
-                Toggle("All day", isOn: $form.isAllDay)
-                DatePicker("Starts", selection: $form.start, displayedComponents: dateComponents)
-                    .onChange(of: form.start) { oldValue, newValue in
-                        // Moving the start keeps the duration, like in Calendar.
-                        form.end = form.end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
+                FieldRow("Calendar") {
+                    Picker("Calendar", selection: $form.calendarID) {
+                        if !isEditable, let event = form.event {
+                            Text(calendars.first { $0.id == event.calendarID }?.title ?? "Unknown")
+                                .tag(event.calendarID)
+                        }
+                        ForEach(writableCalendars) { calendar in
+                            Label {
+                                Text(calendar.title)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
+                            }
+                            .tag(calendar.id)
+                        }
                     }
-                DatePicker("Ends", selection: $form.end, in: form.start..., displayedComponents: dateComponents)
+                    .labelsHidden()
+                }
+                FieldRow("All day") {
+                    Toggle("All day", isOn: $form.isAllDay).labelsHidden()
+                }
+                FieldRow("Starts") {
+                    DatePicker("Starts", selection: $form.start, displayedComponents: dateComponents)
+                        .labelsHidden()
+                        .onChange(of: form.start) { oldValue, newValue in
+                            // Moving the start keeps the duration, like in Calendar.
+                            form.end = form.end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
+                        }
+                }
+                FieldRow("Ends") {
+                    DatePicker("Ends", selection: $form.end, in: form.start..., displayedComponents: dateComponents)
+                        .labelsHidden()
+                }
                 if isEditable {
                     RecurrenceSection(form: $form)
                 }
                 if let taskID = form.event?.linkedTaskID {
                     EventTaskSection(taskID: taskID, commands: commands)
                 }
-                Section("Notes") {
+                Section {
                     TextEditor(text: $form.notes)
                         .frame(minHeight: 80)
+                } header: {
+                    SectionHeader("Notes")
                 }
                 if !isEditable {
                     Text(CommandError.calendarReadOnly(calendarTitle).localizedDescription)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ColorRole.textSecondary.color)
                 }
                 if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
+                    Text(errorMessage).foregroundStyle(ColorRole.danger.color)
                 }
                 if let event = form.event, isEditable {
                     Button("Delete Event", role: .destructive) {
