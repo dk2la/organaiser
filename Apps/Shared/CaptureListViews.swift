@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Every Capture, from all devices, newest first: its status and transcript. Choosing one shows it above.
@@ -12,20 +13,24 @@ struct CaptureListSection: View {
                     model.select(capture)
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
+                        HStack(spacing: Spacing.xSmall) {
                             CaptureStatusLabel(status: capture.status)
+                            if let pending = CaptureStatusStyle.pendingProposalsPill(count: pendingCount(of: capture)) {
+                                Pill(pending.title, style: pending.style)
+                            }
                             Spacer()
                             Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(TextRole.caption.font)
+                                .foregroundStyle(ColorRole.textSecondary.color)
                         }
-                        Text(capture.transcript.isEmpty ? "Waiting to be transcribed" : capture.transcript)
+                        Text(capture.transcript.isEmpty
+                             ? "Audio queued on this device; waiting for the network." : capture.transcript)
                             .lineLimit(2)
-                            .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
+                            .foregroundStyle((capture.transcript.isEmpty ? ColorRole.textSecondary : .text).color)
                         if !capture.createdItems.isEmpty {
                             Text(capture.createdItems.map(\.label).joined(separator: ", "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(TextRole.caption.font)
+                                .foregroundStyle(ColorRole.textSecondary.color)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -36,43 +41,19 @@ struct CaptureListSection: View {
             }
         }
     }
+
+    private func pendingCount(of capture: Capture) -> Int {
+        capture.proposals.filter { $0.state == .pending }.count
+    }
 }
 
-/// A Capture's status as a short label: Queued, Transcribed, Processed or Failed.
+/// A Capture's status as a pill: Queued, Transcribed, Processed or Failed.
 struct CaptureStatusLabel: View {
     let status: CaptureStatus
 
     var body: some View {
-        Label(title, systemImage: symbol)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(color)
-    }
-
-    private var title: String {
-        switch status {
-        case .queued: "Queued"
-        case .transcriptionFailed: "Transcription failed"
-        case .transcribed: "Transcribed"
-        case .processed: "Processed"
-        case .failed: "Proposals failed"
-        }
-    }
-
-    private var symbol: String {
-        switch status {
-        case .queued: "tray.and.arrow.down"
-        case .transcriptionFailed, .failed: "exclamationmark.triangle"
-        case .transcribed: "text.quote"
-        case .processed: "checkmark.circle"
-        }
-    }
-
-    private var color: Color {
-        switch status {
-        case .queued, .transcribed: .secondary
-        case .transcriptionFailed, .failed: .red
-        case .processed: .green
-        }
+        let pill = CaptureStatusStyle.pill(for: status)
+        Pill(pill.title, style: pill.style, systemImage: pill.symbol)
     }
 }
 
@@ -83,7 +64,7 @@ struct CaptureSourceSection: View {
     var body: some View {
         Section("From Capture") {
             Text(source.transcript)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ColorRole.textTranscript.color)
                 .textSelection(.enabled)
             LabeledContent("Captured", value: source.createdAt.formatted(date: .abbreviated, time: .shortened))
         }
