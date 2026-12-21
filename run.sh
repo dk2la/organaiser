@@ -23,7 +23,8 @@ usage() {
 Usage: ./run.sh <subcommand> [<subcommand> ...]
 
 Checks (run before every pull request; CI runs them on ubuntu-latest):
-  lint         SwiftLint in strict mode
+  lint         SwiftLint in strict mode; first checks the design rules against
+               Tools/lint-fixtures
   actionlint   Lint the GitHub Actions workflows
   secrets      Scan the repository and its history for secrets (gitleaks)
   prechecks    lint + actionlint + secrets
@@ -82,7 +83,53 @@ sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)
 ' "$wanted"
 }
 
+# The design guard rail rules in .swiftlint.yml, checked against the fixtures in
+# Tools/lint-fixtures (outside the linted paths). A line that must trigger a rule
+# ends with "// lint-expect: <rule>"; every other fixture line must not trigger
+# one. Fails if the rules flag anything other than exactly the expected lines.
+LINT_FIXTURES="Tools/lint-fixtures"
+DESIGN_RULES="no_raw_color no_fixed_size_font"
+
+cmd_lint_fixtures() {
+    require swiftlint "brew install swiftlint"
+    python3 -c '
+import json, os, re, subprocess, sys
+fixtures, rules = sys.argv[1], set(sys.argv[2].split())
+files = sorted(os.path.join(folder, name) for folder, _, names in os.walk(fixtures)
+               for name in names if name.endswith(".swift"))
+expected = set()
+for path in files:
+    with open(path) as f:
+        for number, line in enumerate(f, 1):
+            for rule in re.findall(r"lint-expect: (\w+)", line):
+                expected.add((path, number, rule))
+if not expected:
+    sys.exit("error: no lint expectations found in " + fixtures)
+# Files are passed one by one: SwiftLint applies the config`s included paths to a
+# directory argument, and the fixtures are deliberately outside them.
+run = subprocess.run(["swiftlint", "lint", "--strict", "--quiet", "--no-cache",
+                      "--reporter", "json", *files], capture_output=True, text=True)
+try:
+    violations = json.loads(run.stdout or "[]")
+except json.JSONDecodeError:
+    sys.exit("error: swiftlint did not report JSON:\n" + run.stdout + run.stderr)
+actual = {(os.path.relpath(v["file"]), v["line"], v["rule_id"])
+          for v in violations if v["rule_id"] in rules}
+ok = True
+for path, line, rule in sorted(expected - actual):
+    print(f"error: {path}:{line}: expected {rule}, the rule did not fire", file=sys.stderr)
+    ok = False
+for path, line, rule in sorted(actual - expected):
+    print(f"error: {path}:{line}: {rule} fired where it must not", file=sys.stderr)
+    ok = False
+if not ok:
+    sys.exit("error: the design lint rules do not match the fixtures in " + fixtures)
+print(f"Design lint rules: {len(expected)} expected violations in {len(files)} fixtures, all as expected.")
+' "$LINT_FIXTURES" "$DESIGN_RULES"
+}
+
 cmd_lint() {
+    cmd_lint_fixtures
     require swiftlint "brew install swiftlint"
     swiftlint lint --strict --quiet
 }

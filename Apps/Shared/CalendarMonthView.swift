@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// The Calendar's month view: the Events of all the user's calendars per day, colored by calendar.
@@ -215,7 +216,7 @@ private struct MonthDayCell: View {
                 }
             HStack(spacing: 3) {
                 ForEach(events.prefix(3)) { event in
-                    Circle().fill(Color(model.color(of: event))).frame(width: 6, height: 6)
+                    Circle().fill(Color.calendar(model.color(of: event))).frame(width: 6, height: 6)
                 }
             }
             .frame(height: 6)
@@ -240,7 +241,7 @@ private struct MonthDayCell: View {
     }
     #else
     private var dayNumberStyle: Color {
-        if isSelected { return isToday ? .white : Color(uiColor: .systemBackground) }
+        if isSelected { return isToday ? .white : Color.systemBackground }
         if isToday { return .accentColor }
         return isInMonth ? .primary : .secondary
     }
@@ -265,7 +266,7 @@ private struct DayEventList: View {
                             model.edit(event)
                         } label: {
                             HStack(spacing: 10) {
-                                Circle().fill(Color(model.color(of: event))).frame(width: 10, height: 10)
+                                Circle().fill(Color.calendar(model.color(of: event))).frame(width: 10, height: 10)
                                 Text(time(of: event, on: entry.day))
                                     .font(.callout.monospacedDigit())
                                     .foregroundStyle(.secondary)
