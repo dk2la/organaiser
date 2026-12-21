@@ -124,6 +124,7 @@ struct TrackerBoardView: View {
                         StatusColumnView(
                             column: column,
                             board: board,
+                            projects: model.projects,
                             move: { taskID, statusID in
                                 _Concurrency.Task { await model.move(taskID, to: statusID) }
                             },
@@ -161,6 +162,7 @@ struct TrackerBoardView: View {
 private struct StatusColumnView: View {
     let column: BoardColumn
     let board: Board
+    let projects: [Project]
     let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
     let open: (OrganaiserCore.Task) -> Void
     let delete: (OrganaiserCore.Task) -> Void
@@ -178,7 +180,7 @@ private struct StatusColumnView: View {
                 Text("\(column.tasks.count)").foregroundStyle(.secondary)
             }
             ForEach(column.tasks) { task in
-                TaskCardView(task: task, deadlineMark: board.deadlineMark(for: task))
+                TaskCard(cardContent(for: task))
                     .onTapGesture { open(task) }
                     .draggable(task.id.uuidString)
                     .contextMenu {
@@ -209,6 +211,15 @@ private struct StatusColumnView: View {
         } isTargeted: { isTargeted = $0 }
     }
 
+    private func cardContent(for task: OrganaiserCore.Task) -> TaskCardContent {
+        TaskCardContent(
+            task: task,
+            status: column.status,
+            project: task.projectID.flatMap { id in projects.first { $0.id == id } },
+            on: RelativeDays(today: board.today, timeZone: .current, locale: .current)
+        )
+    }
+
     private var olderTasksNote: String {
         let count = column.olderTaskCount
         return "\(count) \(count == 1 ? "Task" : "Tasks") completed more than \(Board.recentlyDoneDays) days ago"
@@ -227,103 +238,4 @@ private struct StatusColumnView: View {
 /// Identifies the Task whose detail view is open.
 private struct TaskSelection: Identifiable {
     let id: UUID
-}
-
-/// A Task on the board: its Task key, priority, title, checklist progress, Deadline (marked when
-/// overdue or with its Deadline soon) and Planned date.
-struct TaskCardView: View {
-    let task: OrganaiserCore.Task
-    let deadlineMark: DeadlineMark?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(task.key.description)
-                    .font(TextRole.taskKey.font)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if let priority = task.priority {
-                    PriorityBadge(priority: priority)
-                }
-            }
-            Text(task.title)
-                .multilineTextAlignment(.leading)
-            if let progress = task.checklistProgress {
-                Label(progress.description, systemImage: "checklist")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(progress.done == progress.total ? Color.green : .secondary)
-                    .accessibilityLabel("Checklist \(progress.done) of \(progress.total) done")
-            }
-            if let deadline = task.deadline {
-                DeadlineLabel(deadline: deadline, mark: deadlineMark)
-            }
-            if let plannedDate = task.plannedDate {
-                Label {
-                    Text("Planned \(plannedDate.start(in: .current).formatted(.dateTime.day().month(.abbreviated)))")
-                } icon: {
-                    Image(systemName: "calendar")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Spacing.medium)
-        .background(.background, in: RoundedRectangle(cornerRadius: Radius.card))
-        .overlay {
-            if let deadlineMark {
-                RoundedRectangle(cornerRadius: Radius.card).strokeBorder(deadlineMark.color, lineWidth: 1.5)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: Radius.card))
-    }
-}
-
-/// The priority of a Task as a small colored label.
-private struct PriorityBadge: View {
-    let priority: Priority
-
-    var body: some View {
-        Text(priority.name)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1)
-            .foregroundStyle(color)
-            .background(color.opacity(0.15), in: Capsule())
-    }
-
-    private var color: Color {
-        switch priority {
-        case .low: .blue
-        case .medium: .orange
-        case .high: .red
-        }
-    }
-}
-
-/// The Deadline day; says "Overdue" or "Deadline soon" when it is marked.
-private struct DeadlineLabel: View {
-    let deadline: Day
-    let mark: DeadlineMark?
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: mark == .overdue ? "exclamationmark.circle.fill" : "flag")
-            Text(deadline.start(in: .current), format: .dateTime.day().month(.abbreviated))
-            if let mark {
-                Text(mark == .overdue ? "Overdue" : "Deadline soon").fontWeight(.semibold)
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(mark?.color ?? .secondary)
-    }
-}
-
-private extension DeadlineMark {
-    var color: Color {
-        switch self {
-        case .overdue: .red
-        case .deadlineSoon: .orange
-        }
-    }
 }
