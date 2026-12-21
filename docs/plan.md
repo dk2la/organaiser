@@ -38,7 +38,7 @@ A personal organizer for a single user on macOS and iOS (built in parallel). Two
 
 ### Design
 - See [ADR 0004](adr/0004-design-direction.md): the prototype is the design. Native macOS/iOS base; identity from the red Capture button, calendar-colored Events, Tracker cards with Task keys and pills, and Proposal cards. Light and dark, following the system.
-- One shared design layer, the `OrganaiserDesign` target in `Packages/OrganaiserKit`; SwiftLint flags raw colors and fonts outside it.
+- One shared design layer, the `OrganaiserDesign` target in `Packages/OrganaiserKit`; the design lint (`Tools/design_lint.py`, run by `./run.sh lint`) flags raw colors and fonts outside it. It is a plain scanner, not the SwiftLint custom rule ADR 0004 first named, because CI's Linux SwiftLint skips custom rules.
 - Every area pull request shows side-by-side screenshots (app next to prototype, Mac and iPhone, light and dark), checked by the owner.
 
 ### Deferred
