@@ -9,3 +9,24 @@ opt_in_rules:
   - empty_count
   - first_where
   - sorted_imports
+
+# Design guard rail (ADR 0004): colors and fonts come from the design layer
+# (OrganaiserDesign), so views cannot drift from the prototype. The rules are
+# checked against Tools/lint-fixtures by ./run.sh lint. The excluded path is a
+# regex on the file path: it matches Packages/OrganaiserKit/Sources/OrganaiserDesign/
+# and the fixture that stands in for it.
+custom_rules:
+  no_raw_color:
+    name: "No raw Color"
+    regex: '\bColor\s*(\.init\s*)?\('
+    message: "Build colors in OrganaiserDesign and use its tokens, not a raw Color(...) initializer."
+    excluded: '/Sources/OrganaiserDesign/'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error
+  no_fixed_size_font:
+    name: "No fixed-size system font"
+    regex: '\.system\s*\(\s*size\s*:'
+    message: "Use an OrganaiserDesign type style (Dynamic Type), not .system(size:)."
+    excluded: '/Sources/OrganaiserDesign/'
+    excluded_match_kinds: [comment, doccomment, string]
+    severity: error

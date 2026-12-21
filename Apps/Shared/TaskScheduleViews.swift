@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// A Task to show in the Task detail sheet, e.g. one opened from its Event or from a Task link.
@@ -103,7 +104,7 @@ struct ScheduleTaskView: View {
                         Label {
                             Text(calendar.title)
                         } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(Color(calendar.color))
+                            Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
                         }
                         .tag(calendar.id)
                     }
