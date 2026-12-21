@@ -6,7 +6,7 @@ The look stays native to macOS and iOS: the system font, the system accent and p
 
 ## Process
 
-1. **Prototype iteration 4** (issue #4). The owner has reviewed iteration 3 and keeps its look. Iteration 4 adds iPhone screens (tab bar, Calendar, Tracker, Notes, and a floating red Capture button above the tab bar), a dark theme with a toggle in the prototype, and an app icon for Mac and iPhone. The owner checks it by hand and signs off on #4. No SwiftUI design work starts before that.
+1. **Prototype iteration 4** (issue #45). The owner has reviewed iteration 3 and keeps its look. Iteration 4 adds iPhone screens (tab bar, Calendar, Tracker, Notes, and a floating red Capture button above the tab bar), a dark theme with a toggle in the prototype, and an app icon for Mac and iPhone. The owner checks it by hand and signs off on #45. No SwiftUI design work starts before that.
 2. **Design system.** A SwiftUI target `OrganaiserDesign` in `Packages/OrganaiserKit` holds the colors (light and dark), type, spacing and shared components (card, pill, Task key, Capture button, Proposal card). Both apps use it, and the app icon goes into the asset catalog. A SwiftLint rule flags raw `Color(...)` and `.font(.system(size:))` outside that target, so views take every color and font from the design layer.
 3. **One issue per area.** Calendar; Tracker; Notes; Capture; Settings, Trash and the Activity log. Each restyles that area on Mac and iPhone from `OrganaiserDesign`.
 
