@@ -139,41 +139,58 @@ struct EventEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                HStack {
-                    TextField("Title", text: $form.title)
-                    if form.event?.isRecurring == true {
-                        RecurringBadge()
-                    }
-                }
-                Picker("Calendar", selection: $form.calendarID) {
-                    if !isEditable, let event = form.event {
-                        Text(calendars.first { $0.id == event.calendarID }?.title ?? "Unknown").tag(event.calendarID)
-                    }
-                    ForEach(writableCalendars) { calendar in
-                        Label {
-                            Text(calendar.title)
-                        } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
+                FieldRow("Title") {
+                    HStack {
+                        TextField("Title", text: $form.title, prompt: Text("Event title"))
+                            .labelsHidden()
+                        if form.event?.isRecurring == true {
+                            Pill("Recurring", style: .agent, systemImage: "repeat")
                         }
-                        .tag(calendar.id)
                     }
                 }
-                Toggle("All day", isOn: $form.isAllDay)
-                DatePicker("Starts", selection: $form.start, displayedComponents: dateComponents)
-                    .onChange(of: form.start) { oldValue, newValue in
-                        // Moving the start keeps the duration, like in Calendar.
-                        form.end = form.end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
+                FieldRow("Calendar") {
+                    Picker("Calendar", selection: $form.calendarID) {
+                        if !isEditable, let event = form.event {
+                            Text(calendars.first { $0.id == event.calendarID }?.title ?? "Unknown")
+                                .tag(event.calendarID)
+                        }
+                        ForEach(writableCalendars) { calendar in
+                            Label {
+                                Text(calendar.title)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
+                            }
+                            .tag(calendar.id)
+                        }
                     }
-                DatePicker("Ends", selection: $form.end, in: form.start..., displayedComponents: dateComponents)
+                    .labelsHidden()
+                }
+                FieldRow("All day") {
+                    Toggle("All day", isOn: $form.isAllDay).labelsHidden()
+                }
+                FieldRow("Starts") {
+                    DatePicker("Starts", selection: $form.start, displayedComponents: dateComponents)
+                        .labelsHidden()
+                        .onChange(of: form.start) { oldValue, newValue in
+                            // Moving the start keeps the duration, like in Calendar.
+                            form.end = form.end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
+                        }
+                }
+                FieldRow("Ends") {
+                    DatePicker("Ends", selection: $form.end, in: form.start..., displayedComponents: dateComponents)
+                        .labelsHidden()
+                }
                 if isEditable {
                     RecurrenceSection(form: $form)
                 }
                 if let taskID = form.event?.linkedTaskID {
                     EventTaskSection(taskID: taskID, commands: commands)
                 }
-                Section("Notes") {
+                Section {
                     TextEditor(text: $form.notes)
                         .frame(minHeight: 80)
+                } header: {
+                    SectionHeader("Notes")
                 }
                 if !isEditable {
                     Text(CommandError.calendarReadOnly(calendarTitle).localizedDescription)
@@ -280,18 +297,6 @@ struct EventEditorView: View {
     private enum SpanQuestion {
         case save
         case delete
-    }
-}
-
-/// Marks a recurring Event in the editor (prototype: the "Recurring" pill, agent tint).
-private struct RecurringBadge: View {
-    var body: some View {
-        Label("Recurring", systemImage: "repeat")
-            .font(TextRole.caption.font)
-            .foregroundStyle(ColorRole.pillAgentText.color)
-            .padding(.horizontal, Spacing.small + 1)
-            .padding(.vertical, 1)
-            .background(ColorRole.pillAgentBackground.color, in: Capsule())
     }
 }
 

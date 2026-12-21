@@ -296,7 +296,7 @@ private struct DayEventList: View {
 
     private func row(_ event: Event, on day: CalendarDay) -> some View {
         HStack(alignment: .top, spacing: Spacing.medium + 2) {
-            RoundedRectangle(cornerRadius: 2)
+            RoundedRectangle(cornerRadius: Spacing.tiny)
                 .fill(Color.calendar(model.color(of: event)))
                 .frame(width: 4)
             VStack(alignment: .leading, spacing: Spacing.tiny) {
