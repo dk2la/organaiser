@@ -43,7 +43,7 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 
 - GitHub Actions is the source of truth: a pull request merges only on a green run, and releases are built only there.
 - CI runs on GitHub-hosted runners only: `ubuntu-latest` for lint and security, `macos-latest` for build, tests and release. Never set up the owner's Mac as a self-hosted runner.
-- Local builds and tests on the owner's Mac are allowed when they speed up the work, but only through the repo's `run.sh` script — the same build and test steps CI runs. Never build Release or signed builds locally.
+- Local builds and tests on the owner's Mac are allowed when they speed up the work, but only through the repo's `run.sh` script — the same build and test steps CI runs.
 - Before opening a pull request, run the local prechecks: SwiftLint, `actionlint` on workflows, `gitleaks` secret scan.
 - To see a CI result, read the workflow run (`gh run watch`, `gh run view --log-failed`).
 
