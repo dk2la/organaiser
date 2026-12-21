@@ -1,5 +1,6 @@
 import Foundation
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// The Tracker board: a field to create a Task and one column per Status,
@@ -199,7 +200,7 @@ private struct StatusColumnView: View {
         .frame(minHeight: 200, alignment: .top)
         .background(
             isTargeted ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.quaternary.opacity(0.5)),
-            in: RoundedRectangle(cornerRadius: 10)
+            in: RoundedRectangle(cornerRadius: Radius.large)
         )
         .dropDestination(for: String.self) { items, _ in
             let taskIDs = items.compactMap(UUID.init(uuidString:))
@@ -238,7 +239,7 @@ struct TaskCardView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(task.key.description)
-                    .font(.caption.monospaced())
+                    .font(TextRole.taskKey.font)
                     .foregroundStyle(.secondary)
                 Spacer()
                 if let priority = task.priority {
@@ -267,14 +268,14 @@ struct TaskCardView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(.background, in: RoundedRectangle(cornerRadius: 8))
+        .padding(Spacing.medium)
+        .background(.background, in: RoundedRectangle(cornerRadius: Radius.card))
         .overlay {
             if let deadlineMark {
-                RoundedRectangle(cornerRadius: 8).strokeBorder(deadlineMark.color, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: Radius.card).strokeBorder(deadlineMark.color, lineWidth: 1.5)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .contentShape(RoundedRectangle(cornerRadius: Radius.card))
     }
 }
 
