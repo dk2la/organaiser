@@ -139,7 +139,12 @@ struct EventEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Title", text: $form.title)
+                HStack {
+                    TextField("Title", text: $form.title)
+                    if form.event?.isRecurring == true {
+                        RecurringBadge()
+                    }
+                }
                 Picker("Calendar", selection: $form.calendarID) {
                     if !isEditable, let event = form.event {
                         Text(calendars.first { $0.id == event.calendarID }?.title ?? "Unknown").tag(event.calendarID)
@@ -172,10 +177,10 @@ struct EventEditorView: View {
                 }
                 if !isEditable {
                     Text(CommandError.calendarReadOnly(calendarTitle).localizedDescription)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ColorRole.textSecondary.color)
                 }
                 if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
+                    Text(errorMessage).foregroundStyle(ColorRole.danger.color)
                 }
                 if let event = form.event, isEditable {
                     Button("Delete Event", role: .destructive) {
@@ -275,6 +280,18 @@ struct EventEditorView: View {
     private enum SpanQuestion {
         case save
         case delete
+    }
+}
+
+/// Marks a recurring Event in the editor (prototype: the "Recurring" pill, agent tint).
+private struct RecurringBadge: View {
+    var body: some View {
+        Label("Recurring", systemImage: "repeat")
+            .font(TextRole.caption.font)
+            .foregroundStyle(ColorRole.pillAgentText.color)
+            .padding(.horizontal, Spacing.small + 1)
+            .padding(.vertical, 1)
+            .background(ColorRole.pillAgentBackground.color, in: Capsule())
     }
 }
 
