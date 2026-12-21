@@ -8,9 +8,14 @@ enum CalendarViewMode: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// The iPhone shows one day of the week at a time (the prototype's Day view), the Mac the whole week.
     var title: String {
         switch self {
+        #if os(iOS)
+        case .week: "Day"
+        #else
         case .week: "Week"
+        #endif
         case .month: "Month"
         }
     }

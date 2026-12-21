@@ -3,7 +3,7 @@ import OrganaiserDesign
 import SwiftUI
 
 /// The Calendar's week view: the Events of all the user's calendars, colored by calendar.
-/// The Mac shows a grid of seven days by hour; the iPhone a list of the seven days.
+/// The Mac shows a grid of seven days by hour; the iPhone one day of the week at a time.
 struct CalendarWeekView: View {
     @State private var model: CalendarWeekModel
     @Environment(AppNavigator.self) private var navigator: AppNavigator?
@@ -15,20 +15,20 @@ struct CalendarWeekView: View {
     var body: some View {
         VStack(spacing: 0) {
             WeekNavigationBar(model: model)
-            Divider()
+            ColorRole.separator.color.frame(height: 1)
             if let missingAccess = model.missingAccess {
                 CalendarAccessView(authorization: missingAccess) { _ = await model.requestAccess() }
             } else {
                 if let message = model.errorMessage {
                     Text(message)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .padding(8)
+                        .font(TextRole.callout.font)
+                        .foregroundStyle(ColorRole.danger.color)
+                        .padding(Spacing.medium)
                 }
                 #if os(macOS)
                 WeekGridView(model: model)
                 #else
-                WeekListView(model: model)
+                DayTimelineView(model: model)
                 #endif
             }
         }
@@ -67,139 +67,52 @@ extension CalendarWeekView {
     }
 }
 
-/// The week's dates with buttons to the previous, current and next week.
+/// The week's header: on the Mac the week's dates, on the iPhone its month (as the prototype's Day view).
 private struct WeekNavigationBar: View {
     let model: CalendarWeekModel
 
     var body: some View {
-        HStack {
-            Text(title).font(.headline)
-            Spacer()
-            Button {
-                _Concurrency.Task { await model.showPreviousWeek() }
-            } label: {
-                Label("Previous Week", systemImage: "chevron.left")
-            }
-            .screenShortcutOutsideTheMac(.showPrevious)
-            Button(AppAction.showToday.title) { _Concurrency.Task { await model.showThisWeek() } }
-                .screenShortcutOutsideTheMac(.showToday)
-            Button {
-                _Concurrency.Task { await model.showNextWeek() }
-            } label: {
-                Label("Next Week", systemImage: "chevron.right")
-            }
-            .screenShortcutOutsideTheMac(.showNext)
-            NewEventButton(isEnabled: model.canCreateEvents) { model.newEventOnShownDay() }
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.bordered)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        CalendarHeader(
+            title: title,
+            unit: "Week",
+            calendars: Array(model.calendarsByID.values),
+            canCreateEvents: model.canCreateEvents,
+            showPrevious: { _Concurrency.Task { await model.showPreviousWeek() } },
+            showToday: { _Concurrency.Task { await model.showThisWeek() } },
+            showNext: { _Concurrency.Task { await model.showNextWeek() } },
+            newEvent: { model.newEventOnShownDay() }
+        )
     }
 
     private var title: String {
+        #if os(macOS)
         let lastDay = model.week.days.last?.start ?? model.week.start
         return (model.week.start..<lastDay).formatted(.interval.day().month(.abbreviated).year())
-    }
-}
-
-/// Why the Calendar is empty and how to grant access. Shared by the week and month views.
-struct CalendarAccessView: View {
-    let authorization: CalendarAuthorization
-    /// Shows the system prompt (only offered while access is not determined).
-    let requestAccess: () async -> Void
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("No Access to Calendars", systemImage: "calendar.badge.exclamationmark")
-        } description: {
-            Text(CommandError.calendarAccess(authorization).localizedDescription)
-        } actions: {
-            switch authorization {
-            case .notDetermined:
-                Button("Allow Access") { _Concurrency.Task { await requestAccess() } }
-                    .buttonStyle(.borderedProminent)
-            case .denied:
-                Button("Open Settings") {
-                    if let url = Self.privacySettingsURL { openURL(url) }
-                }
-                .buttonStyle(.borderedProminent)
-            case .restricted, .granted:
-                EmptyView()
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private static var privacySettingsURL: URL? {
-        #if os(macOS)
-        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
         #else
-        URL(string: UIApplication.openSettingsURLString)
+        return model.week.start.formatted(.dateTime.month(.wide).year())
         #endif
     }
 }
 
-/// One Event as a small colored block or row.
-struct EventChip: View {
-    let event: Event
-    let color: CalendarColor
-    var showsTime = false
-
-    var body: some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color.calendar(color))
-                .frame(width: 3)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(event.title.isEmpty ? "New Event" : event.title)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(2)
-                if showsTime && !event.isAllDay {
-                    Text(event.start.formatted(date: .omitted, time: .shortened))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 2)
-        .padding(.trailing, 4)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.calendar(color).opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
-        .help(event.title)
-    }
-}
-
 #if os(macOS)
-/// The Mac week grid: day headers, an all-day row and seven columns of hours.
+/// The Mac week grid (prototype `weekView`): day headers with today in a red circle, an all-day row and
+/// seven columns of hours with today's column tinted and the now line across it.
 private struct WeekGridView: View {
     let model: CalendarWeekModel
-    private let hourHeight: CGFloat = 44
-    private let hourLabelWidth: CGFloat = 44
+    @State private var targetedDay: CalendarDay.ID?
+    private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.macHourHeight)
+    private let hourLabelWidth: CGFloat = 48
 
     var body: some View {
         let days = model.days
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Color.clear.frame(width: hourLabelWidth)
+            HStack(alignment: .top, spacing: 0) {
+                Color.clear.frame(width: hourLabelWidth, height: 1)
                 ForEach(days, id: \.day.id) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.day.start.formatted(.dateTime.weekday(.abbreviated).day()))
-                            .font(.subheadline.weight(isToday(entry.day) ? .bold : .regular))
-                            .foregroundStyle(isToday(entry.day) ? Color.accentColor : Color.primary)
-                        ForEach(entry.schedule.allDay) { event in
-                            EventChip(event: event, color: model.color(of: event))
-                                .frame(height: 20)
-                                .onTapGesture { model.edit(event) }
-                        }
-                    }
-                    .padding(4)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    dayHeader(entry.day, allDay: entry.schedule.allDay)
                 }
             }
-            Divider()
+            ColorRole.separator.color.frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     HStack(alignment: .top, spacing: 0) {
@@ -212,111 +125,125 @@ private struct WeekGridView: View {
                 .onAppear { proxy.scrollTo(8, anchor: .top) }
             }
         }
+        .background(ColorRole.background.color)
+    }
+
+    private func dayHeader(_ day: CalendarDay, allDay: [Event]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.tiny) {
+            HStack(spacing: Spacing.xSmall) {
+                Text(day.start.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(TextRole.callout.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                CalendarDayNumber(
+                    day.start.formatted(.dateTime.day()),
+                    style: CalendarDayNumberStyle(isToday: isToday(day), isInMonth: true, platform: .mac),
+                    diameter: 28,
+                    font: isToday(day) ? TextRole.body.font : TextRole.title3.font
+                )
+            }
+            ForEach(allDay) { event in
+                EventBlock(
+                    title: event.shownTitle, isRecurring: event.isRecurring, calendarColor: model.color(of: event)
+                )
+                    .frame(height: 20)
+                    .onTapGesture { model.edit(event) }
+                    .help(event.title)
+            }
+        }
+        .padding(.horizontal, Spacing.medium)
+        .padding(.vertical, Spacing.small)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var hourLabels: some View {
         VStack(spacing: 0) {
             ForEach(0..<24, id: \.self) { hour in
-                Text(String(format: "%02d:00", hour))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(width: hourLabelWidth, height: hourHeight, alignment: .topTrailing)
-                    .padding(.trailing, 4)
+                Text(hour == 0 ? "" : "\(hour):00")
+                    .font(TextRole.caption2.font.monospacedDigit())
+                    .foregroundStyle(ColorRole.textTertiary.color)
+                    .padding(.trailing, Spacing.small)
+                    .frame(width: hourLabelWidth, height: timeline.hourHeight, alignment: .topTrailing)
+                    .offset(y: -6)
                     .id(hour)
             }
         }
     }
 
     private func dayColumn(_ day: CalendarDay, _ schedule: DaySchedule) -> some View {
-        GeometryReader { geometry in
+        let today = isToday(day)
+        let surface: ColorRole = today ? .todayColumn : .background
+        return GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
-                VStack(spacing: 0) {
-                    ForEach(0..<24, id: \.self) { _ in
-                        Rectangle()
-                            .fill(.clear)
-                            .frame(height: hourHeight)
-                            .overlay(alignment: .top) { Divider() }
-                    }
-                }
-                .contentShape(Rectangle())
+                hourLines(line: today ? .todayColumnLine : .hourLine)
+                    .contentShape(Rectangle())
                 .onTapGesture(count: 2) { location in
                     if model.canCreateEvents { model.newEvent(at: time(at: location.y, on: day)) }
                 }
                 ForEach(schedule.timed) { timed in
-                    let width = geometry.size.width / CGFloat(timed.laneCount)
-                    EventChip(event: timed.event, color: model.color(of: timed.event), showsTime: true)
-                        .frame(width: max(width - 2, 0), height: height(of: timed))
-                        .onTapGesture { model.edit(timed.event) }
-                        .draggable(EventDragToken(timed.event.ref).text)
-                        .offset(x: width * CGFloat(timed.lane), y: CGFloat(timed.startMinute) * hourHeight / 60)
+                    let width = (geometry.size.width - 6) / CGFloat(timed.laneCount)
+                    EventBlock(
+                        title: timed.event.shownTitle,
+                        detail: timed.event.shownTimeSpan,
+                        isRecurring: timed.event.isRecurring,
+                        calendarColor: model.color(of: timed.event),
+                        surface: surface
+                    )
+                    .frame(width: max(width - 2, 0), height: height(of: timed))
+                    .onTapGesture { model.edit(timed.event) }
+                    .help(timed.event.title)
+                    .draggable(EventDragToken(timed.event.ref).text)
+                    .offset(
+                        x: 3 + width * CGFloat(timed.lane),
+                        y: CGFloat(timed.startMinute) * timeline.hourHeight / 60
+                    )
+                }
+                if today {
+                    TimelineView(.everyMinute) { context in
+                        if let offset = timeline.nowLineOffset(now: context.date, onDayStarting: day.start) {
+                            NowLine().offset(y: offset - 1)
+                        }
+                    }
                 }
             }
         }
-        .frame(height: hourHeight * 24)
+        .frame(height: timeline.dayHeight)
+        .background(targetedDay == day.id ? ColorRole.calendarDropTarget.color : surface.color)
         .dropDestination(for: String.self) { items, location in
             // The Event starts where it is dropped, on the 15-minute mark above the pointer.
             guard let ref = items.first.flatMap(EventDragToken.init(text:))?.ref,
                   let event = model.events.first(where: { $0.ref == ref }) else { return false }
             _Concurrency.Task { await model.move(event, to: time(at: location.y, on: day)) }
             return true
+        } isTargeted: { isTargeted in
+            if isTargeted { targetedDay = day.id } else if targetedDay == day.id { targetedDay = nil }
         }
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .leading) { Divider() }
+        .overlay(alignment: .leading) { ColorRole.hourLine.color.frame(width: 1) }
+    }
+
+    private func hourLines(line: ColorRole) -> some View {
+        VStack(spacing: 0) {
+            ForEach(0..<24, id: \.self) { _ in
+                Rectangle()
+                    .fill(.clear)
+                    .frame(height: timeline.hourHeight)
+                    .overlay(alignment: .bottom) { line.color.frame(height: 1) }
+            }
+        }
     }
 
     /// The time at `height` in a day column, rounded down to 15 minutes.
     private func time(at height: CGFloat, on day: CalendarDay) -> Date {
-        let minute = min(max(Int(height / hourHeight * 60) / 15 * 15, 0), 24 * 60 - 15)
+        let minute = min(max(Int(height / timeline.hourHeight * 60) / 15 * 15, 0), 24 * 60 - 15)
         return Calendar.current.date(byAdding: .minute, value: minute, to: day.start) ?? day.start
     }
 
     private func height(of timed: TimedEvent) -> CGFloat {
-        max(CGFloat(timed.endMinute - timed.startMinute) * hourHeight / 60, 18)
+        max(CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60 - 2, 18)
     }
 
     private func isToday(_ day: CalendarDay) -> Bool {
         day.interval.contains(Date())
-    }
-}
-#else
-/// The iPhone week: one section per day with its Events.
-private struct WeekListView: View {
-    let model: CalendarWeekModel
-
-    var body: some View {
-        List {
-            ForEach(model.days, id: \.day.id) { entry in
-                Section(entry.day.start.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))) {
-                    if entry.schedule.allDay.isEmpty && entry.schedule.timed.isEmpty {
-                        Text("No Events").foregroundStyle(.secondary)
-                    }
-                    ForEach(entry.schedule.allDay) { event in
-                        row(event, time: "All day")
-                    }
-                    ForEach(entry.schedule.timed) { timed in
-                        row(timed.event, time: timed.event.start.formatted(date: .omitted, time: .shortened))
-                    }
-                }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .refreshable { await model.refresh() }
-    }
-
-    private func row(_ event: Event, time: String) -> some View {
-        Button {
-            model.edit(event)
-        } label: {
-            HStack(spacing: 10) {
-                Circle().fill(Color.calendar(model.color(of: event))).frame(width: 10, height: 10)
-                Text(time)
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 72, alignment: .leading)
-                Text(event.title.isEmpty ? "New Event" : event.title)
-                    .foregroundStyle(Color.primary)
-            }
-        }
     }
 }
 #endif

@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// The "Repeat" choice of the Event editor.
@@ -61,7 +62,7 @@ struct RecurrenceSection: View {
     @Binding var form: EventForm
 
     var body: some View {
-        Section("Repeat") {
+        Section {
             Picker("Repeat", selection: $form.repeatChoice) {
                 Text("Never").tag(RepeatChoice.never)
                 if form.event?.isRecurring == true && form.event?.recurrence == nil {
@@ -83,6 +84,8 @@ struct RecurrenceSection: View {
                     DatePicker("End date", selection: $form.repeatEnd, in: form.start..., displayedComponents: .date)
                 }
             }
+        } header: {
+            SectionHeader("Repeat")
         }
     }
 }
@@ -104,8 +107,8 @@ private struct WeekdayPicker: View {
                 } label: {
                     Text(weekday.initial)
                         .frame(width: 28, height: 28)
-                        .background(isOn ? Color.accentColor : Color.secondary.opacity(0.15), in: Circle())
-                        .foregroundStyle(isOn ? Color.white : Color.primary)
+                        .background(isOn ? Color.accentColor : ColorRole.chip.color, in: Circle())
+                        .foregroundStyle(isOn ? ColorRole.onAccent.color : ColorRole.text.color)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(weekday.name)
