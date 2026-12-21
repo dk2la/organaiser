@@ -36,8 +36,13 @@ A personal organizer for a single user on macOS and iOS (built in parallel). Two
 - Agent scope: Tracker, Notes and Calendar.
 - Agent writes directly; safety nets are Trash (soft delete) and the Activity log (every change with its Actor, undoable).
 
+### Design
+- See [ADR 0004](adr/0004-design-direction.md): the prototype is the design. Native macOS/iOS base; identity from the red Capture button, calendar-colored Events, Tracker cards with Task keys and pills, and Proposal cards. Light and dark, following the system.
+- One shared design layer, the `OrganaiserDesign` target in `Packages/OrganaiserKit`; SwiftLint flags raw colors and fonts outside it.
+- Every area pull request shows side-by-side screenshots (app next to prototype, Mac and iPhone, light and dark), checked by the owner.
+
 ### Deferred
-Jira / Notion integration, Jev as a splitter stage before the LLM, editing existing items by voice, side-by-side tabs, own backend (Postgres) for cloud Agents.
+Automated snapshot tests of the design, Jira / Notion integration, Jev as a splitter stage before the LLM, editing existing items by voice, side-by-side tabs, own backend (Postgres) for cloud Agents.
 
 ## Milestones
 
@@ -49,6 +54,7 @@ Jira / Notion integration, Jev as a splitter stage before the LLM, editing exist
 5. **Agent access.** MCP server in the Mac app exposing the whole command layer.
 6. **Capture.** STT adapter, OpenRouter client, Proposals UI, offline queue, Mac hotkey and menu bar, iOS App Intents, Note → Tasks.
 7. **Release pipeline.** Mac: Developer ID signing + notarization → GitHub Release. iOS: TestFlight upload. Release notes for every release.
+8. **Design (0.2.0).** Prototype iteration 4 (iPhone screens, dark theme, app icon) signed off by the owner; then the `OrganaiserDesign` target; then each area restyled to match: Calendar, Tracker, Notes, Capture, and Settings / Trash / Activity log.
 
 ## GitHub secrets and variables (expected)
 
