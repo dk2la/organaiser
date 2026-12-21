@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Capture by voice (or from a typed or pasted transcript): one LLM call turns it into Proposals,
@@ -19,50 +20,13 @@ struct CaptureView: View {
 
     var body: some View {
         Form {
-            if model.canRecord {
-                RecordSection(model: model)
-            }
-
             Section {
-                TextEditor(text: $model.transcript)
-                    .frame(minHeight: 100)
-                    .accessibilityLabel("Transcript")
-                HStack {
-                    if model.isMakingProposals { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button(AppAction.makeProposals.title) {
-                        _Concurrency.Task { await model.submit() }
-                    }
-                    .keyboardShortcut(.makeProposals)
-                    .disabled(model.isMakingProposals
-                        || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            } header: {
-                Text("Or type it")
-            } footer: {
-                Text("Type or paste what you would say. Each thing in it becomes a Proposal.")
+                CaptureSheet(model: model)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(ColorRole.spotlight.color)
             }
 
-            if let message = model.noticeMessage {
-                Section {
-                    Label(message, systemImage: "tray.and.arrow.down")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let message = model.errorMessage {
-                Section {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
-                    if model.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
-                        Link("Open Privacy Settings", destination: url)
-                    }
-                }
-            }
-
-            if let capture = model.capture {
-                CaptureSection(capture: capture, model: model)
-            }
+            TypedCaptureSection(model: model)
 
             if !model.captures.isEmpty {
                 CaptureListSection(model: model)
@@ -97,207 +61,91 @@ extension CaptureView {
     }
 }
 
-/// The Capture button and, while the user speaks, the live transcript.
-private struct RecordSection: View {
-    let model: CaptureModel
+/// "Or type it": a typed or pasted transcript becomes Proposals like a spoken one.
+struct TypedCaptureSection: View {
+    @Bindable var model: CaptureModel
 
     var body: some View {
         Section {
-            VStack(spacing: 12) {
-                Button {
-                    _Concurrency.Task {
-                        if model.isRecording {
-                            await model.stopRecording()
-                        } else {
-                            await model.startRecording()
-                        }
-                    }
-                } label: {
-                    Label(model.isRecording ? "Stop" : "Capture",
-                          systemImage: model.isRecording ? "stop.circle.fill" : "mic.circle.fill")
-                        .font(.title2)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(model.isRecording ? .red : .accentColor)
-                .controlSize(.large)
-                .keyboardShortcut(.toggleRecording)
-                .disabled(model.isFinishingRecording || model.isMakingProposals)
-
-                if model.isRecording || model.isFinishingRecording {
-                    liveTranscript
-                } else if model.isMakingProposals {
-                    ProgressView("Making Proposals…")
-                }
-            }
-            .padding(.vertical, 4)
-        } footer: {
-            Text("Speak in Russian, English or both. Stop when you are done; each thing you said becomes a Proposal.")
-        }
-    }
-
-    /// The settled words, then a space before the partial guess.
-    private var settled: String {
-        let committed = model.liveTranscript.committed.joined(separator: " ")
-        return committed.isEmpty || model.liveTranscript.partial.isEmpty ? committed : committed + " "
-    }
-
-    private var liveTranscript: some View {
-        VStack(alignment: .leading, spacing: 6) {
+            TextEditor(text: $model.transcript)
+                .frame(minHeight: 100)
+                .accessibilityLabel("Transcript")
             HStack {
-                Image(systemName: "waveform")
-                    .symbolEffect(.variableColor.iterative, isActive: model.isRecording)
-                Text(model.isFinishingRecording ? "Finishing…" : "Listening…")
+                if model.isMakingProposals { ProcessingIndicator() }
                 Spacer()
-                if model.isFinishingRecording { ProgressView().controlSize(.small) }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            Text("\(settled)\(Text(model.liveTranscript.partial).foregroundStyle(.secondary))")
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
-                .accessibilityLabel("Live transcript")
-                .accessibilityValue(model.liveTranscript.text)
-        }
-    }
-}
-
-/// The shown Capture: its transcript and one card per Proposal.
-private struct CaptureSection: View {
-    let capture: Capture
-    let model: CaptureModel
-    @State private var editing: Proposal?
-
-    var body: some View {
-        Section {
-            CaptureStatusLabel(status: capture.status)
-            if capture.transcript.isEmpty {
-                Text("The Capture’s audio waits on the device that recorded it and is transcribed when it is online.")
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(capture.transcript)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-            }
-            if let reason = capture.status.failureReason {
-                Label(reason, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-            }
-            if model.canRetry {
-                HStack {
-                    Button(capture.status == .queued ? "Transcribe Now" : "Retry") {
-                        _Concurrency.Task { await model.retry() }
-                    }
-                    if model.isMakingProposals { ProgressView().controlSize(.small) }
+                Button(AppAction.makeProposals.title) {
+                    _Concurrency.Task { await model.submit() }
                 }
-            }
-            if capture.status == .processed, capture.proposals.isEmpty {
-                Text("Nothing to propose in this Capture.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(capture.proposals) { proposal in
-                ProposalCard(
-                    proposal: proposal,
-                    isBusy: model.busyProposals.contains(proposal.id),
-                    confirm: { _Concurrency.Task { await model.confirm(proposal) } },
-                    edit: { editing = proposal },
-                    discard: { _Concurrency.Task { await model.discard(proposal) } }
-                )
-            }
-            if !capture.rejectedCalls.isEmpty {
-                RejectedCallsView(calls: capture.rejectedCalls)
+                .keyboardShortcut(.makeProposals)
+                .disabled(model.isMakingProposals
+                    || model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         } header: {
-            Text("Capture of \(capture.createdAt.formatted(date: .abbreviated, time: .shortened))")
+            Text("Or type it")
         } footer: {
-            if !capture.createdItems.isEmpty {
-                Text("Created from this Capture: \(capture.createdItems.map(\.label).joined(separator: ", "))")
-            }
-        }
-        .sheet(item: $editing) { proposal in
-            ProposalEditor(proposal: proposal, model: model)
+            Text("Type or paste what you would say. Each thing in it becomes a Proposal.")
         }
     }
 }
 
-/// One Proposal: its type and fields, and Confirm / Edit / Discard while it is pending.
+/// One Proposal on the shared card: its type and fields, Confirm / Edit / Discard while it is pending,
+/// and the error of the user's last action on it.
 struct ProposalCard: View {
     let proposal: Proposal
     let isBusy: Bool
+    var errorMessage: String?
     let confirm: () -> Void
     let edit: () -> Void
     let discard: () -> Void
 
+    init(
+        proposal: Proposal, isBusy: Bool, errorMessage: String? = nil,
+        confirm: @escaping () -> Void, edit: @escaping () -> Void, discard: @escaping () -> Void
+    ) {
+        self.proposal = proposal
+        self.isBusy = isBusy
+        self.errorMessage = errorMessage
+        self.confirm = confirm
+        self.edit = edit
+        self.discard = discard
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(proposal.typeName, systemImage: proposal.command.systemImage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                stateBadge
-            }
-            Text(proposal.title)
-                .font(.headline)
-                .strikethrough(proposal.state == .discarded)
-            ForEach(fields, id: \.name) { field in
-                LabeledContent(field.name, value: field.value)
-                    .font(.callout)
-            }
-            if proposal.state == .pending {
-                HStack {
-                    Button("Confirm", action: confirm)
-                        .buttonStyle(.borderedProminent)
-                    Button("Edit", action: edit)
-                        .buttonStyle(.bordered)
-                    Button("Discard", role: .destructive, action: discard)
-                        .buttonStyle(.bordered)
-                    if isBusy { ProgressView().controlSize(.small) }
-                }
-                .disabled(isBusy)
-            }
+        ProposalCardLayout(
+            type: proposal.command.type,
+            title: proposal.title,
+            fields: fields + (proposal.createdItem.map { [ProposalField("Created", $0.label)] } ?? []),
+            state: proposal.state,
+            isEdited: proposal.isEdited,
+            errorMessage: errorMessage
+        ) {
+            Button("Confirm", action: confirm)
+                .buttonStyle(.borderedProminent)
+            Button("Edit", action: edit)
+            Button("Discard", role: .destructive, action: discard)
+            if isBusy { ProgressView().controlSize(.small) }
         }
-        .padding(.vertical, 4)
+        .controlSize(.small)
+        .disabled(isBusy)
     }
 
-    @ViewBuilder private var stateBadge: some View {
-        switch proposal.state {
-        case .pending:
-            if proposal.isEdited {
-                Label("Edited", systemImage: "pencil")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        case .confirmed, .editedAndConfirmed:
-            Label(
-                (proposal.createdItem?.confirmation ?? "Confirmed")
-                    + (proposal.state == .editedAndConfirmed ? " (edited)" : ""),
-                systemImage: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.green)
-        case .discarded:
-            Label("Discarded", systemImage: "xmark.circle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    /// The fields shown under the title.
-    private var fields: [(name: String, value: String)] {
+    /// The details under the title.
+    private var fields: [ProposalField] {
         switch proposal.command {
         case .createTask(let command):
-            [("Project", command.projectKey ?? "None")]
-                + (command.deadline.map { [("Deadline", $0.shownDay)] } ?? [])
-                + (command.plannedDate.map { [("Planned date", $0.shownDay)] } ?? [])
+            [ProposalField("Project", command.projectKey ?? "None")]
+                + (command.deadline.map { [ProposalField("Deadline", $0.shownDay)] } ?? [])
+                + (command.plannedDate.map { [ProposalField("Planned date", $0.shownDay)] } ?? [])
         case .createEvent(let command):
-            [("When", command.shownTime)]
-                + (command.calendarID == nil ? [("Calendar", "Default for new Events")] : [])
-                + (command.notes.map { [("Notes", $0)] } ?? [])
+            [ProposalField("When", command.shownTime)]
+                + (command.calendarID == nil ? [ProposalField("Calendar", "Default for new Events")] : [])
+                + (command.notes.map { [ProposalField("Notes", $0)] } ?? [])
         case .createNote(let command):
-            [("Project", command.projectKey ?? "None")] + (command.body.map { [("Text", $0)] } ?? [])
+            [ProposalField("Project", command.projectKey ?? "None")]
+                + (command.body.map { [ProposalField("Text", $0)] } ?? [])
         case .createProject(let command):
-            [("Project key", command.key)]
-                + (command.starterTasks.map { [("Starter Tasks", $0.joined(separator: "\n"))] } ?? [])
+            [ProposalField("Project key", command.key)]
+                + (command.starterTasks.map { [ProposalField("Starter Tasks", $0.joined(separator: ", "))] } ?? [])
         }
     }
 }
@@ -313,24 +161,12 @@ struct RejectedCallsView: View {
                     Text(call.reason)
                     Text("\(call.name) \(call.arguments)")
                         .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ColorRole.textSecondary.color)
                         .lineLimit(2)
                 }
             }
         }
         .font(.callout)
-    }
-}
-
-private extension ProposedCommand {
-    /// The symbol shown next to the Proposal's type.
-    var systemImage: String {
-        switch self {
-        case .createTask: "checklist"
-        case .createEvent: "calendar"
-        case .createNote: "note.text"
-        case .createProject: "folder"
-        }
     }
 }
 

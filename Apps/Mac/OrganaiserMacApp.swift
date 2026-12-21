@@ -1,5 +1,6 @@
 import KeyboardShortcuts
 import OrganaiserCore
+import OrganaiserDesign
 import OrganaiserMCP
 import SwiftUI
 
@@ -32,7 +33,7 @@ struct OrganaiserMacApp: App {
 
     var body: some Scene {
         WindowGroup(id: MacScene.main) {
-            MacShell(commands: commands)
+            MacShell(commands: commands) { captureWindow.open() }
                 .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
@@ -103,10 +104,13 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// The Mac window: a sidebar with one item per Area and the selected Area on the right.
-/// Its `AppNavigator` lets the menu commands switch Areas and create items.
+/// The Mac window: a sidebar with the red Capture button and one item per Area, and the selected Area
+/// on the right. Its `AppNavigator` lets the menu commands switch Areas and create items.
 struct MacShell: View {
     let commands: CommandLayer
+    /// Opens the Capture window and starts recording.
+    let startCapture: () -> Void
+    @State private var hotkey = CaptureHotkeyHint()
     @State private var navigator = AppNavigator(selectedArea: .calendar)
     @State private var path = NavigationPath()
 
@@ -115,6 +119,11 @@ struct MacShell: View {
             List(Area.allCases, selection: $navigator.selectedArea) { area in
                 Label(area.title, systemImage: area.systemImage)
                     .tag(area)
+            }
+            .safeAreaInset(edge: .top) {
+                CaptureButton(placement: .sidebar(hint: hotkey.text), action: startCapture)
+                    .padding(.horizontal, Spacing.medium + Spacing.tiny)
+                    .padding(.bottom, Spacing.medium)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 200)
         } detail: {

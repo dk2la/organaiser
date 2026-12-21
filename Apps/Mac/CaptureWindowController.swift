@@ -1,6 +1,7 @@
 import AppKit
 import KeyboardShortcuts
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 extension KeyboardShortcuts.Name {
@@ -50,7 +51,9 @@ final class CaptureWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makePanel() -> CapturePanel {
-        let panel = CapturePanel(content: CaptureWindowView(model: model.capture))
+        let panel = CapturePanel(content: CaptureWindowView(model: model.capture) { [weak self] in
+            self?.panel?.close()
+        })
         panel.delegate = self
         return panel
     }
@@ -61,7 +64,7 @@ final class CaptureWindowController: NSObject, NSWindowDelegate {
 final class CapturePanel: NSPanel {
     init(content: some View) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 460),
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 460),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false)
@@ -101,12 +104,29 @@ final class CapturePanel: NSPanel {
     }
 }
 
-/// The Capture window's content: the Capture screen's flow (record, live transcript, Proposals).
+/// The Capture window's content: the Capture sheet (record, live transcript, Proposals) and, when
+/// nothing is recording, a field to type a Capture instead.
 private struct CaptureWindowView: View {
     let model: CaptureModel
+    let close: () -> Void
 
     var body: some View {
-        CaptureView(model: model)
-            .frame(minWidth: 460, minHeight: 360)
+        ScrollView {
+            VStack(spacing: 0) {
+                CaptureSheet(model: model, done: close)
+                if !model.isRecording, !model.isFinishingRecording {
+                    Form { TypedCaptureSection(model: model) }
+                        .formStyle(.grouped)
+                        .scrollDisabled(true)
+                        .frame(height: 220)
+                }
+            }
+        }
+        .background(ColorRole.spotlight.color)
+        .frame(minWidth: 520, minHeight: 360)
+        .task {
+            await model.load()
+            await model.observeChanges()
+        }
     }
 }
