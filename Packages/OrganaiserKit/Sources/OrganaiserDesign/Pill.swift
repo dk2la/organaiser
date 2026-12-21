@@ -12,14 +12,7 @@ public struct Pill: View {
         self.init(PillContent(text: text, style: style, systemImage: systemImage))
     }
 
-    /// The prototype's 11 pt pill text: subheadline on the Mac, caption on the iPhone.
-    private static let font: Font = {
-        #if os(macOS)
-        TextRole.subheadline.font
-        #else
-        TextRole.caption.font
-        #endif
-    }()
+    private let textStyle = PillTextStyle.for(.current)
 
     public var body: some View {
         HStack(spacing: Spacing.tiny + 1) {
@@ -28,7 +21,7 @@ public struct Pill: View {
             }
             Text(content.text)
         }
-        .font(Self.font)
+        .font(textStyle.font.font)
         .lineLimit(1)
         .foregroundStyle(content.style.text.color)
         .padding(.horizontal, Spacing.small + 1)

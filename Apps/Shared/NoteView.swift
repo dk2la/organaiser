@@ -82,7 +82,7 @@ struct NoteView: View {
                 errorText
                 if let details = model.details {
                     Text(details.note.title)
-                        .font(Self.titleFont)
+                        .font(Self.style.titleFont.font)
                         .foregroundStyle(ColorRole.text.color)
                         .textSelection(.enabled)
                     if let project = details.project {
@@ -101,7 +101,7 @@ struct NoteView: View {
                 NoteTaskProposals(model: tasksModel)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Self.horizontalPadding)
+            .padding(.horizontal, Self.style.horizontalPadding)
             .padding(.vertical, Spacing.large)
         }
         .background(ColorRole.notePaper.color)
@@ -138,23 +138,7 @@ struct NoteView: View {
         }
     }
 
-    /// The prototype's 22 pt bold Note title.
-    private static let titleFont: Font = {
-        #if os(macOS)
-        TextRole.title.font.bold()
-        #else
-        TextRole.title2.font.bold()
-        #endif
-    }()
-
-    /// The prototype's paper margin: 26 pt on the Mac, 16 pt on the iPhone.
-    private static let horizontalPadding: CGFloat = {
-        #if os(macOS)
-        Spacing.xxLarge
-        #else
-        Spacing.xLarge
-        #endif
-    }()
+    private static let style = NoteStyle.for(.current)
 }
 
 /// The Tasks generated from the Note (prototype "Tasks from this Note"): Task key and title; each opens
