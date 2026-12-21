@@ -14,7 +14,8 @@ let package = Package(
     products: [
         .library(name: "OrganaiserCore", targets: ["OrganaiserCore"]),
         .library(name: "OrganaiserCloudKit", targets: ["OrganaiserCloudKit"]),
-        .library(name: "OrganaiserMCP", targets: ["OrganaiserMCP"])
+        .library(name: "OrganaiserMCP", targets: ["OrganaiserMCP"]),
+        .library(name: "OrganaiserDesign", targets: ["OrganaiserDesign"])
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk", .upToNextMajor(from: "1.0.0")),
@@ -44,6 +45,10 @@ let package = Package(
                 "OrganaiserMCP",
                 .product(name: "MCP", package: "swift-sdk")
             ]
-        )
+        ),
+        // The design layer (ADR 0004): tokens and shared styles for both apps and the widgets.
+        // Uses OrganaiserCore only for domain types; imports no CloudKit, MCP or EventKit.
+        .target(name: "OrganaiserDesign", dependencies: ["OrganaiserCore"]),
+        .testTarget(name: "OrganaiserDesignTests", dependencies: ["OrganaiserDesign"])
     ]
 )

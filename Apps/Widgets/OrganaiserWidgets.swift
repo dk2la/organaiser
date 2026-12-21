@@ -1,5 +1,6 @@
 import AppIntents
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 import WidgetKit
 
@@ -73,7 +74,7 @@ struct CaptureWidgetView: View {
         default:
             VStack(spacing: 8) {
                 Image(systemName: "mic.circle.fill")
-                    .font(.system(size: 48))
+                    .font(SymbolRole.widgetGlyph.font)
                     .foregroundStyle(.tint)
                 Text("Capture")
                     .font(.headline)
