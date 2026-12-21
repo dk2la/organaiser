@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Capture settings: API keys, the LLM model and the STT provider. Used by the Mac Settings
@@ -17,29 +18,39 @@ struct CaptureSettingsView<PlatformSection: View>: View {
                     APIKeyRow(settings: settings, secret: secret)
                 }
             } header: {
-                Text("API keys")
+                SectionHeader("API keys")
             } footer: {
                 Text("Stored in your Keychain and synced to your other devices through iCloud Keychain.")
             }
 
-            Section("Language model") {
-                Picker("Model", selection: $settings.llmModelID) {
-                    ForEach(settings.availableModels) { model in
-                        Text(model.name).tag(model.id)
+            Section {
+                FieldRow("Model") {
+                    Picker("Model", selection: $settings.llmModelID) {
+                        ForEach(settings.availableModels) { model in
+                            Text(model.name).tag(model.id)
+                        }
                     }
+                    .labelsHidden()
                 }
                 if let warning = settings.freeModelWarning {
                     Label(warning, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(ColorRole.pillDueSoonText.color)
                 }
+            } header: {
+                SectionHeader("Language model")
             }
 
-            Section("Speech to text") {
-                Picker("Provider", selection: $settings.sttProvider) {
-                    ForEach(STTProvider.allCases) { provider in
-                        Text(provider.title).tag(provider)
+            Section {
+                FieldRow("Provider") {
+                    Picker("Provider", selection: $settings.sttProvider) {
+                        ForEach(STTProvider.allCases) { provider in
+                            Text(provider.title).tag(provider)
+                        }
                     }
+                    .labelsHidden()
                 }
+            } header: {
+                SectionHeader("Speech to text")
             }
         }
         .formStyle(.grouped)
@@ -64,9 +75,11 @@ private struct APIKeyRow: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.small) {
             if let masked = settings.maskedKey(for: secret), !isEditing {
-                LabeledContent(secret.title, value: masked)
+                FieldRow(secret.title) {
+                    Text(masked).font(TextRole.code.font)
+                }
                 HStack {
                     Button("Replace") { isEditing = true }
                     Button("Remove", role: .destructive) { perform { try settings.removeKey(for: secret) } }
@@ -90,8 +103,8 @@ private struct APIKeyRow: View {
             }
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                    .font(TextRole.footnote.font)
+                    .foregroundStyle(ColorRole.danger.color)
             }
         }
     }

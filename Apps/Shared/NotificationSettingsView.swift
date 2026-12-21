@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 /// Notification settings: whether this device shows the morning Planned-date notification and when it
@@ -12,13 +13,16 @@ struct NotificationSettingsView: View {
                 Toggle(
                     "Morning notification on this device",
                     isOn: Binding(get: { settings.isEnabled }, set: { settings.setEnabled($0) }))
-                DatePicker(
-                    "Time",
-                    selection: Binding(get: { settings.time }, set: { settings.setTime($0) }),
-                    displayedComponents: .hourAndMinute)
-                    .disabled(!settings.isEnabled)
+                FieldRow("Time") {
+                    DatePicker(
+                        "Time",
+                        selection: Binding(get: { settings.time }, set: { settings.setTime($0) }),
+                        displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .disabled(!settings.isEnabled)
+                }
             } header: {
-                Text("Planned dates")
+                SectionHeader("Planned dates")
             } footer: {
                 Text("""
                     One notification on each day with planned Tasks, listing them. \

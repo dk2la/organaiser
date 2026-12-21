@@ -53,27 +53,3 @@ final class TrashModel {
         await refresh()
     }
 }
-
-extension TrashEntry {
-    /// What the row says below the title, e.g. "Project ORG · 3 Tasks, 1 Note".
-    var detailText: String {
-        var parts = [key.map { "\(kind.name) \($0)" } ?? kind.name]
-        if let projectKey, kind != .project { parts.append("in \(projectKey)") }
-        if kind == .project {
-            parts.append("with \(Self.count(taskCount, "Task")), \(Self.count(noteCount, "Note"))")
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    var systemImage: String {
-        switch kind {
-        case .task: "checklist"
-        case .note: "note.text"
-        case .project: "folder"
-        }
-    }
-
-    private static func count(_ number: Int, _ noun: String) -> String {
-        "\(number) \(noun)\(number == 1 ? "" : "s")"
-    }
-}
