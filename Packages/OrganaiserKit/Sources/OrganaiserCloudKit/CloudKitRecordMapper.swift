@@ -88,6 +88,10 @@ enum CloudKitRecordMapper {
                 .string("id"), .string("taskID"), .string("text"), .json("actor"), .date("createdAt"),
                 .date("editedAt")
             ])
+        case .relation:
+            Schema(recordType: "Relation", fields: [
+                .string("id"), .string("kind"), .string("taskID"), .string("otherTaskID"), .string("previousStatusID")
+            ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
         case .activityEntry:
@@ -121,6 +125,7 @@ enum CloudKitRecordMapper {
         case .project(let value): return try encoder.encode(value)
         case .note(let value): return try encoder.encode(value)
         case .comment(let value): return try encoder.encode(value)
+        case .relation(let value): return try encoder.encode(value)
         case .taskKeyCounter(let value): return try encoder.encode(value)
         case .activityEntry(let value): return try encoder.encode(value)
         case .capture(let value): return try encoder.encode(value)
@@ -136,6 +141,7 @@ enum CloudKitRecordMapper {
         case .project: return .project(try decoder.decode(Project.self, from: data))
         case .note: return .note(try decoder.decode(Note.self, from: data))
         case .comment: return .comment(try decoder.decode(Comment.self, from: data))
+        case .relation: return .relation(try decoder.decode(Relation.self, from: data))
         case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
         case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
         case .capture: return .capture(try decoder.decode(Capture.self, from: data))

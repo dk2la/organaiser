@@ -22,6 +22,7 @@ extension ActivityEntry {
 extension ActivityEntry {
     /// The change in words, with the Task that the record belongs to.
     private func summary(of change: RecordChange) -> String? {
+        if let text = relationSummary(of: change) { return text }
         guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
             return change.summary
         }
@@ -41,8 +42,8 @@ extension ActivityEntry {
             (change.after ?? change.before)?.task?.id
         })
         let shown = changes.filter { change in
-            if let taskID = (change.after ?? change.before)?.ownerTaskID {
-                return !tasksAddedOrRemoved.contains(taskID)
+            if let taskIDs = (change.after ?? change.before)?.taskIDs, !taskIDs.isEmpty {
+                return tasksAddedOrRemoved.isDisjoint(with: taskIDs)
             }
             guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
@@ -317,7 +318,7 @@ extension TrackerRecord {
         case .note(let note): "Note “\(note.title)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
-        case .taskKeyCounter, .activityEntry, .connectedAgent: nil
+        case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
 }
@@ -329,7 +330,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .connectedAgent: false
+        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
         }
     }
 
@@ -347,7 +348,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .connectedAgent:
+        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
             return self
         }
     }

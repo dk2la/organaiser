@@ -38,6 +38,13 @@ extension TrackerState {
             return "Task \(task.key) would be in “\(status?.name ?? "")”, which is a Status of \(owner), "
                 + "and each Project has its own Statuses now."
         }
+        let opposite = relations.values.filter { $0.kind == .blocks && relations[$0.reversed.id] != nil }
+        let clashes = opposite.compactMap { relation in
+            tasks[relation.taskID].flatMap { task in tasks[relation.otherTaskID].map { [task.key, $0.key] } }
+        }
+        if let keys = clashes.map({ $0.map(\.description).sorted() }).min(by: { $0[0] < $1[0] }) {
+            return "\(keys[0]) and \(keys[1]) would block each other."
+        }
         return nil
     }
 }

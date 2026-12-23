@@ -42,20 +42,26 @@ public struct EmptyTrash: Command {
 }
 
 extension TrackerState {
-    /// Removes the item for good, a Task with its Comments; a Project with all its Tasks, Notes and Statuses.
+    /// Removes the item for good, a Task with its Comments and Relations; a Project with all its Tasks, Notes and Statuses.
     mutating func deletePermanently(_ entry: TrashEntry) {
         switch entry.kind {
         case .task:
             tasks[entry.id] = nil
-            comments = comments.filter { $0.value.taskID != entry.id }
+            removeRecords(about: [entry.id])
         case .note: notes[entry.id] = nil
         case .project:
             let deleted = Set(tasks.values.filter { $0.projectID == entry.id }.map(\.id))
-            comments = comments.filter { !deleted.contains($0.value.taskID) }
+            removeRecords(about: deleted)
             tasks = tasks.filter { $0.value.projectID != entry.id }
             notes = notes.filter { $0.value.projectID != entry.id }
             statuses = statuses.filter { $0.value.projectID != entry.id }
             projects[entry.id] = nil
         }
+    }
+
+    /// Removes the Comments on these Tasks and their Relations.
+    private mutating func removeRecords(about deleted: Set<Task.ID>) {
+        comments = comments.filter { !deleted.contains($0.value.taskID) }
+        relations = relations.filter { deleted.isDisjoint(with: [$0.value.taskID, $0.value.otherTaskID]) }
     }
 }

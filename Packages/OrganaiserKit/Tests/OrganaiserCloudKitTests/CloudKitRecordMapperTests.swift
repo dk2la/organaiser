@@ -53,6 +53,8 @@ struct CloudKitRecordMapperTests {
             id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
             editedAt: created.addingTimeInterval(60))),
         .comment(Comment(id: UUID(), taskID: UUID(), text: "Thanks", actor: .user, createdAt: created)),
+        .relation(Relation(.duplicate, from: UUID(), to: UUID(), previousStatusID: UUID())),
+        .relation(Relation(.blocks, from: UUID(), to: UUID())),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .activityEntry(ActivityEntry(

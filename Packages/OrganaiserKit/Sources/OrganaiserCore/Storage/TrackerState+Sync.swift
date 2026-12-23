@@ -100,6 +100,8 @@ extension TrackerState {
             notes[note.id] = note
         case .comment(let comment):
             comments[comment.id] = comment
+        case .relation(let relation):
+            relations[relation.id] = relation
         case .capture(let capture):
             captures[capture.id] = capture
         case .connectedAgent(let agent):
@@ -125,6 +127,7 @@ extension TrackerState {
         case .project: projects = projects.filter { $0.key.uuidString != id.name }
         case .note: notes = notes.filter { $0.key.uuidString != id.name }
         case .comment: comments = comments.filter { $0.key.uuidString != id.name }
+        case .relation: relations = relations.filter { $0.key.uuidString != id.name }
         case .taskKeyCounter: taskKeyCounters[id.name] = nil
         case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
         case .connectedAgent: connectedAgents = connectedAgents.filter { $0.key.uuidString != id.name }
