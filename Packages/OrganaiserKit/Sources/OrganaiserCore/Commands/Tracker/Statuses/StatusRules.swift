@@ -20,15 +20,17 @@ extension TrackerState {
     }
 
     /// The Status with `id` for a Task of the Project (nil: without a Project): one of another set is an error.
-    func status(withID id: Status.ID, forTaskIn projectID: Project.ID?) throws(CommandError) -> Status {
-        let status = try status(withID: id, field: "statusID")
+    func status(
+        withID id: Status.ID, forTaskIn projectID: Project.ID?, field: String = "statusID"
+    ) throws(CommandError) -> Status {
+        let status = try status(withID: id, field: field)
         guard status.projectID != projectID else { return status }
         let list = if let key = projectID.flatMap({ projects[$0]?.key }) {
             "Project \(key) has its own Statuses: list them with list_statuses and projectKey \(key)."
         } else {
             "Tasks without a Project have their own Statuses: list them with list_statuses without a projectKey."
         }
-        throw .validation(field: "statusID", message: "“\(status.name)” belongs to another set of Statuses. \(list)")
+        throw .validation(field: field, message: "“\(status.name)” belongs to another set of Statuses. \(list)")
     }
 
     /// The id of the Project whose set a Status command acts on; nil for the set of Tasks without a Project.

@@ -1,0 +1,104 @@
+import Foundation
+
+/// The fields the bulk commands and the single-property commands set on a Task; nil leaves a field alone.
+/// This is the one place with the rules of each field.
+///
+/// A new Task property needs: a property here with its description, a line in `applyProperties`, and a
+/// `ClearableTaskField` when a Task can be without it.
+public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
+    public static let argumentDescriptions = [
+        "projectKey": """
+            The Project key of the Task's Project (any case). Moving a Task to another Project gives it a new Task \
+            key, and the Status with the same name and category there (otherwise the first one of the category) \
+            unless a Status is given too.
+            """,
+        "status": """
+            The Status: its name (any case) or its id, looked up in the set of the Task's Project; when projectKey \
+            is given too, in the set of that Project. list_statuses lists them.
+            """,
+        "category": """
+            Instead of status: the first Status of this category in the set of the Task's Project. \
+            A Task that already is in the category stays where it is.
+            """,
+        "description": "Free-form context for the Task; an empty string removes it.",
+        "priority": "How much the Task matters.",
+        "deadline": "The day by which the Task must be done, as YYYY-MM-DD.",
+        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD."
+    ]
+
+    /// The Project key of the Task's Project (any case).
+    public var projectKey: String?
+    /// The name (any case) or the id of a Status in the set of the Task's (new) Project.
+    public var status: String?
+    /// Instead of `status`: the first Status of this category in that set.
+    public var category: StatusCategory?
+    public var description: String?
+    public var priority: Priority?
+    public var deadline: Day?
+    public var plannedDate: Day?
+
+    public init(
+        projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
+        description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil
+    ) {
+        self.projectKey = projectKey
+        self.status = status
+        self.category = category
+        self.description = description
+        self.priority = priority
+        self.deadline = deadline
+        self.plannedDate = plannedDate
+    }
+}
+
+/// A field of a Task that can be cleared, named like the argument that sets it.
+public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterable, ArgumentSchemaProviding {
+    /// Takes the Task out of its Project.
+    case projectKey
+    case description
+    case priority
+    case deadline
+    case plannedDate
+}
+
+extension TaskFields {
+    /// Everything but the Project and the Status, which decide a Task's key and set (see `CommandContext`).
+    func applyProperties(to task: inout Task, clearing: Set<ClearableTaskField> = []) throws(CommandError) {
+        let text = description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        task.description = try clearing.value(of: .description, given: text, current: task.description)
+        if text == "" { task.description = nil }
+        task.priority = try clearing.value(of: .priority, given: priority, current: task.priority)
+        task.deadline = try clearing.value(
+            of: .deadline, given: Self.valid(deadline, "deadline"), current: task.deadline)
+        task.plannedDate = try clearing.value(
+            of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
+    }
+
+    /// The Status the fields ask for; nil when they leave it alone.
+    func statusChoice() throws(CommandError) -> StatusChoice? {
+        guard let status else { return category.map(StatusChoice.category) }
+        guard category == nil else {
+            throw .validation(field: "status", message: "Give either a status or a category, not both.")
+        }
+        return .nameOrID(status)
+    }
+
+    private static func valid(_ day: Day?, _ field: String) throws(CommandError) -> Day? {
+        if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
+        return day
+    }
+}
+
+extension Set<ClearableTaskField> {
+    /// The value `field` gets: none when it is cleared, else the given one, else the current one.
+    func value<Value>(
+        of field: ClearableTaskField, given: Value?, current: Value?
+    ) throws(CommandError) -> Value? {
+        guard contains(field) else { return given ?? current }
+        guard given == nil else {
+            throw .validation(
+                field: field.rawValue, message: "Give a \(field.rawValue) or clear it, not both.")
+        }
+        return nil
+    }
+}

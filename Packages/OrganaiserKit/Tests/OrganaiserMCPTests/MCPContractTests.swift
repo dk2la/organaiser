@@ -81,6 +81,24 @@ struct MCPContractTests {
         await server.stop()
     }
 
+    @Test func anAgentReadsADateInWords() async throws {
+        let (client, server) = try await connectAgent(to: makeCommandLayer())
+        let tool = try #require(try await client.listTools().tools.first { $0.name == "read_date" })
+        #expect(tool.inputSchema.objectValue?["required"] == ["text"])
+        #expect(tool.annotations.readOnlyHint == true)
+
+        let result = try await client.callTool(name: "read_date", arguments: ["text": "25 декабря 2028"])
+        let nothing = try await client.callTool(name: "read_date", arguments: ["text": "milk"])
+
+        #expect(!result.isError)
+        let matches = try JSONDecoder().decode([DateMatch].self, from: Data((result.text ?? "").utf8))
+        #expect(matches == [DateMatch(day: Day(year: 2028, month: 12, day: 25), label: "Mon, Dec 25, 2028")])
+        #expect(!nothing.isError)
+        #expect(try JSONDecoder().decode([DateMatch].self, from: Data((nothing.text ?? "").utf8)).isEmpty)
+        await client.disconnect()
+        await server.stop()
+    }
+
     @Test func anAgentWorksWithTheStatusesOfAProject() async throws {
         let commands = makeCommandLayer()
         let (client, server) = try await connectAgent(to: commands)
