@@ -60,25 +60,6 @@ extension TrackerModel {
 
     // MARK: Changing Tasks
 
-    /// Whether a dropped Task can get the group's value.
-    public func acceptsDrop(on group: TaskGroup) -> Bool {
-        acceptsDrop(on: GroupPart(group))
-    }
-
-    public func acceptsDrop(on part: GroupPart) -> Bool { part.values(projects: projects) != nil }
-
-    /// Gives the Tasks the value of the group they were dropped on, as one change. A group of a Status category
-    /// stands for the first Status each Task's own set has there.
-    public func drop(_ tasks: [Task.ID], on group: TaskGroup) async { await drop(tasks, on: GroupPart(group)) }
-
-    /// Dropped where a column and a swimlane meet, the Tasks get the values of both.
-    public func drop(_ tasks: [Task.ID], on part: GroupPart) async {
-        guard !tasks.isEmpty, let values = part.values(projects: projects) else { return }
-        await run(UpdateTasks(tasks.map {
-            TaskUpdate(task: $0.uuidString, fields: values.fields, clear: values.clear)
-        }))
-    }
-
     public func move(_ task: Task.ID, to status: Status.ID) async {
         await run(MoveTask(task: task.uuidString, statusID: status))
     }
@@ -100,7 +81,7 @@ extension TrackerModel {
             output = try await commands.execute(command, as: .user)
             errorMessage = nil
         } catch {
-            errorMessage = error.messageForOneTask
+            errorMessage = error.message(forOne: true)
         }
         await refresh()
         return output
@@ -122,10 +103,11 @@ extension TrackerModel {
     }
 }
 
-private extension CommandError {
+extension CommandError {
     /// The message without the place of the Task in a bulk command, which the user did not write.
-    var messageForOneTask: String {
-        guard case .item(_, _, let error) = self else { return localizedDescription }
-        return error.localizedDescription
+    /// - Parameter isOne: whether the command was for one Task, which then needs no name.
+    func message(forOne isOne: Bool) -> String {
+        guard case .item(_, let name, let error) = self else { return localizedDescription }
+        return isOne || name.isEmpty ? error.localizedDescription : "\(name): \(error.localizedDescription)"
     }
 }

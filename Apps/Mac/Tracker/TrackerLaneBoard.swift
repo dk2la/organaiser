@@ -60,7 +60,6 @@ private struct LaneRows: View {
     let columns: [TaskGroup]
     let place: TrackerPlace
     @State private var position: ScrollPosition
-    @State private var dropTarget: GroupPart.ID?
     @State private var appeared = AppearedLanes()
 
     init(context: TrackerItemContext, lanes: [TaskGroup], columns: [TaskGroup], place: TrackerPlace) {
@@ -104,7 +103,7 @@ private struct LaneRows: View {
     private func cells(of lane: TaskGroup) -> some View {
         HStack(alignment: .top, spacing: Spacing.medium) {
             ForEach(columns) { column in
-                LaneCell(part: column.part(in: lane), context: context, dropTarget: $dropTarget)
+                LaneCell(part: column.part(in: lane), context: context)
                     .frame(width: TrackerBoard.columnWidth)
             }
         }
@@ -114,9 +113,9 @@ private struct LaneRows: View {
                 ForEach(columns) { column in
                     let part = column.part(in: lane)
                     RoundedRectangle(cornerRadius: Radius.large)
-                        .fill(dropTarget == part.id ? ColorRole.dropTarget.color : .clear)
+                        .fill(context.actions.dropMark?.fills(part) == true ? ColorRole.dropTarget.color : .clear)
                         .contentShape(Rectangle())
-                        .dropsTasks(on: part, of: context.tracker, target: $dropTarget)
+                        .dropsTasks(on: DropArea(part, .rest), of: context.actions)
                 }
             }
         }
@@ -168,15 +167,11 @@ private struct LaneRevealer: ViewModifier {
 private struct LaneCell: View {
     let part: GroupPart
     let context: TrackerItemContext
-    @Binding var dropTarget: GroupPart.ID?
     @State private var isHovered = false
 
     var body: some View {
-        LazyVStack(spacing: Spacing.small) {
-            ForEach(context.rows(of: part)) { row in
-                TrackerItem(
-                    row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .board)
-            }
+        LazyVStack(spacing: 0) {
+            ForEach(context.rows(of: part)) { TrackerCard(row: $0, part: part, context: context) }
             if let add = context.addAction(for: part) {
                 // It keeps its room, so that nothing moves as the pointer comes.
                 Button("New Task in \(part.group.name), \(part.subgroup?.name ?? "")", systemImage: "plus", action: add)
@@ -184,10 +179,12 @@ private struct LaneCell: View {
                     .opacity(isHovered ? 1 : 0)
             }
         }
+        .showsFirstDropLine(in: part, of: context.actions)
+        .showsDropRefusal(in: part, of: context.actions)
         .padding(Spacing.xSmall)
         .frame(minHeight: TrackerMetrics.current.rowMinHeight, alignment: .top)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .dropsTasks(on: part, of: context.tracker, target: $dropTarget)
+        .dropsTasks(on: DropArea(part, .rest), of: context.actions)
     }
 }

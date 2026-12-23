@@ -46,7 +46,6 @@ private struct TrackerColumn: View {
     let context: TrackerItemContext
     let place: TrackerPlace
     @State private var position: ScrollPosition
-    @State private var dropTarget: GroupPart.ID?
 
     init(group: TaskGroup, context: TrackerItemContext, place: TrackerPlace) {
         self.group = group
@@ -56,25 +55,25 @@ private struct TrackerColumn: View {
     }
 
     private var tracker: TrackerModel { context.tracker }
+    private var part: GroupPart { GroupPart(group) }
 
     var body: some View {
         VStack(spacing: 0) {
-            TrackerGroupHeader(
-                context.header(of: group), placement: .column, onAdd: context.addAction(for: GroupPart(group))
-            )
-            .padding(.vertical, Spacing.xSmall)
+            TrackerGroupHeader(context.header(of: group), placement: .column, onAdd: context.addAction(for: part))
+                .padding(.vertical, Spacing.xSmall)
+                .contentShape(Rectangle())
+                .dropsTasks(on: DropArea(part, .header), of: context.actions)
             ScrollView {
-                LazyVStack(spacing: Spacing.small) {
-                    ForEach(context.rows(of: GroupPart(group))) { row in
-                        TrackerItem(
-                            row: row.id, content: context.content(of: row.task), actions: context.actions,
-                            layout: .board)
-                    }
+                LazyVStack(spacing: 0) {
+                    ForEach(context.rows(of: part)) { TrackerCard(row: $0, part: part, context: context) }
                     OlderTasksNote(group: group, context: context)
                         .padding(Spacing.medium)
                 }
+                .frame(minHeight: DropLine.thickness, alignment: .top)
+                .showsFirstDropLine(in: part, of: context.actions)
                 .padding(.bottom, Spacing.large)
             }
+            .showsDropRefusal(in: part, of: context.actions)
             .revealsHighlight(of: context.actions, column: group.id, position: $position)
             // A scroll bar per column would be louder than the cards, and with a mouse it takes their room.
             .scrollIndicators(.never)
@@ -84,11 +83,28 @@ private struct TrackerColumn: View {
         .padding(.horizontal, Spacing.xSmall)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
-            if dropTarget == group.id {
+            if context.actions.dropMark?.highlightsHeader(of: part) == true {
                 RoundedRectangle(cornerRadius: Radius.large).fill(ColorRole.dropTarget.color)
             }
         }
         .contentShape(Rectangle())
-        .dropsTasks(on: GroupPart(group), of: tracker, target: $dropTarget)
+        .dropsTasks(on: DropArea(part, .rest), of: context.actions)
+    }
+}
+
+/// A card with its share of the space between the cards, so that a Task can be dropped anywhere between two.
+struct TrackerCard: View {
+    private static let gap = Spacing.small
+
+    let row: TrackerItemRow
+    let part: GroupPart
+    let context: TrackerItemContext
+
+    var body: some View {
+        TrackerItem(row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .board)
+            .showsDropLine(at: row.task.id, in: part, of: context.actions, gap: Self.gap)
+            .padding(.vertical, Self.gap / 2)
+            .contentShape(Rectangle())
+            .dropsTasks(on: DropArea(part, .row(row.task.id)), of: context.actions)
     }
 }

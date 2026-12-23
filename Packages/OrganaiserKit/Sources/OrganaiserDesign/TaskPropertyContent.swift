@@ -25,6 +25,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .project: .symbol("folder")
         case .epic(nil): .symbol("xmark")
         case .epic: TaskPropertyIcon(.epic)
+        case .milestone: .symbol("diamond")
         case .day(nil): .symbol("xmark")
         case .day: .symbol("calendar")
         case .property(let property): TaskPropertyIcon(property)

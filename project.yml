@@ -45,6 +45,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.dk2la.organaiser.task-link
             CFBundleURLSchemes: [organaiser]
+        # Tasks dragged inside the Tracker (#100).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.dk2la.organaiser.task-drag
+            UTTypeDescription: Tasks
+            UTTypeConformsTo: [public.data]
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore

@@ -45,6 +45,8 @@ public final class TaskActionsModel {
     public var isShowingDisplayOptions = false
     /// Whether the highlighted Task shows over the list.
     var isPeeking = false
+    /// What the open list or board shows about the drop that would happen now; nil while nothing is dragged over it.
+    public internal(set) var dropMark: DropMark?
     /// Why an action did nothing, or what it did; it goes away by itself.
     public var notice: String?
     /// The dialog for a new Task over the whole window; nil while it is closed. While it is
@@ -66,6 +68,11 @@ public final class TaskActionsModel {
 
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
+    /// The Tasks dragged last. macOS does not say when a drag ends without a drop, so they may stay here.
+    @ObservationIgnored var drag: TaskDrag?
+    /// Where the pointer drags them now.
+    @ObservationIgnored var dropArea: DropArea?
+    @ObservationIgnored var isInLowerHalf = false
     @ObservationIgnored var matcher = ShortcutMatcher()
     @ObservationIgnored private let unfinishedTask: any UnfinishedTaskStore
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
