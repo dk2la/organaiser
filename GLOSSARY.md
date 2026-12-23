@@ -13,8 +13,8 @@ _Avoid_: event-task, meeting (as the general term), Routine, habit
 ### Tracker
 
 **Project**:
-A named group of Tasks and Notes. Exists only in the Tracker.
-_Avoid_: area, category, folder
+A named group of Tasks and Notes with its own Project key, Statuses and planning settings. Work and personal life differ only in how their Projects are set up. Exists only in the Tracker.
+_Avoid_: area, category, folder, space, team
 
 **Project key**:
 A short prefix of a Project (e.g. ORG, WORK) from which Task keys are built.
@@ -29,11 +29,19 @@ Human-readable identifier of a Task: Project key plus number (ORG-12); Tasks wit
 _Avoid_: ID, task number, ticket
 
 **Status**:
-The board column a Task is in (e.g. To Do, In Progress).
+The board column a Task is in (e.g. To Do, In Progress). Each Project has its own Statuses, and so do Tasks without a Project.
 _Avoid_: stage, phase, column (as a model term)
 
+**Status category**:
+The fixed meaning of a Status, whatever its name: Backlog, Unstarted, Started, Completed or Canceled. Several Statuses can share one; views across Projects group Tasks by it.
+_Avoid_: role, status type
+
+**Saved view**:
+A named set of filters over Tasks (e.g. "Work" for three Projects) that the user can open again.
+_Avoid_: board (as a synonym), custom filter
+
 **Backlog**:
-The initial Status: Tasks not yet taken into work. New Tasks land here by default, including those without a Project.
+The initial Status of a Project: Tasks not yet taken into work. New Tasks land here by default, including those without a Project.
 _Avoid_: Inbox
 
 **Checklist item**:
