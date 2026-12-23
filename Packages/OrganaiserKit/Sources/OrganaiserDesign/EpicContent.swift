@@ -70,7 +70,7 @@ public struct EpicRow: View {
             // The column stays when it is empty, so the values of the rows line up.
             HStack(spacing: Spacing.small) {
                 if let progress = content.progress {
-                    ProgressRing(progress)
+                    TaskPropertyIconView(.progress(progress.fraction))
                     Text(progress.short)
                         .font(metrics.valueFont.font)
                         .monospacedDigit()

@@ -46,7 +46,7 @@ private struct TrackerColumn: View {
     let context: TrackerItemContext
     let place: TrackerPlace
     @State private var position: ScrollPosition
-    @State private var dropTarget: TaskGroup.ID?
+    @State private var dropTarget: GroupPart.ID?
 
     init(group: TaskGroup, context: TrackerItemContext, place: TrackerPlace) {
         self.group = group
@@ -59,16 +59,18 @@ private struct TrackerColumn: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TrackerGroupHeader(context.header(of: group), placement: .column, onAdd: context.addAction(for: group))
-                .padding(.vertical, Spacing.xSmall)
+            TrackerGroupHeader(
+                context.header(of: group), placement: .column, onAdd: context.addAction(for: GroupPart(group))
+            )
+            .padding(.vertical, Spacing.xSmall)
             ScrollView {
                 LazyVStack(spacing: Spacing.small) {
-                    ForEach(context.rows(of: group)) { row in
+                    ForEach(context.rows(of: GroupPart(group))) { row in
                         TrackerItem(
                             row: row.id, content: context.content(of: row.task), actions: context.actions,
                             layout: .board)
                     }
-                    OlderTasksNote(group: group, result: context.result)
+                    OlderTasksNote(group: group, context: context)
                         .padding(Spacing.medium)
                 }
                 .padding(.bottom, Spacing.large)
@@ -87,6 +89,6 @@ private struct TrackerColumn: View {
             }
         }
         .contentShape(Rectangle())
-        .dropsTasks(on: group, of: tracker, target: $dropTarget)
+        .dropsTasks(on: GroupPart(group), of: tracker, target: $dropTarget)
     }
 }

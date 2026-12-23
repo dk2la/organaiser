@@ -6,6 +6,8 @@ public enum TaskPropertyIcon: Hashable, Sendable {
     case priority(PriorityGlyph)
     /// Dots in the colors of labels.
     case labels([LabelColor])
+    /// A ring filled clockwise from the top by a share between 0 and 1.
+    case progress(Double)
     /// An SF Symbol.
     case symbol(String)
 

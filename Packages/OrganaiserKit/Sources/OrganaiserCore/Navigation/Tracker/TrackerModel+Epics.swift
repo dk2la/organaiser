@@ -24,3 +24,12 @@ extension TrackerModel {
 
     private func project(ofEpic epic: Epic.ID) -> Project.ID? { epics.first { $0.id == epic }?.projectID }
 }
+
+extension ViewSettings {
+    /// How the Tasks of one epic show at first: without its name, which would be the same on every row.
+    public static var tasksOfEpic: ViewSettings {
+        var settings = ViewSettings(query: ViewQuery(grouping: .status))
+        if let epic = VisibleProperty(.epic) { settings.set(epic, isShown: false) }
+        return settings
+    }
+}

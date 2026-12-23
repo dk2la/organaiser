@@ -34,14 +34,14 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
 extension AppAction {
     public var group: ActionGroup {
         switch self {
-        case .commandPalette, .showShortcuts, .search, .switchLayout, .undo: .general
+        case .commandPalette, .showShortcuts, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
         case .newTask, .newNote, .newEvent: .create
         case .showArea, .goToToday: .goTo
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
         case .openTask, .peek, .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline,
-             .setPlannedDate, .moveToProject, .setEpic, .moveToTrash: .task
+             .setPlannedDate, .moveToProject, .setEpic, .copyBranchName, .moveToTrash: .task
         case .addSubtask, .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext: .calendar
@@ -59,7 +59,9 @@ extension AppAction {
         case .setDeadline: ["Due Date"]
         case .setAgent: ["Assign"]
         case .setEstimate: ["Points"]
+        case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
+        case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showShortcuts: ["Help"]
         case .search: ["Find", "Filter"]
         default: []

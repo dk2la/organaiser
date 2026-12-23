@@ -12,6 +12,7 @@ struct EpicStages: View {
     private var hasMilestones: Bool { model.details?.milestones.isEmpty == false }
 
     var body: some View {
+        let source = rows
         // The Tasks can be many.
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(model.stages.filter { $0.milestone != nil }) { stage in
@@ -20,7 +21,7 @@ struct EpicStages: View {
                         actions.newTask(model.newTaskFields(in: milestone.id))
                     }
                 }
-                tasks(stage.tasks)
+                tasks(stage.tasks, from: source)
             }
             addMilestone
             let rest = model.stages.first { $0.milestone == nil }?.tasks ?? []
@@ -31,26 +32,22 @@ struct EpicStages: View {
                     actions.newTask(model.newTaskFields())
                 }
                 .padding(.top, Spacing.large)
-                tasks(rest)
+                tasks(rest, from: source)
             }
         }
     }
 
-    private func tasks(_ tasks: [OrganaiserCore.Task]) -> some View {
-        let days = RelativeDays.current()
-        return ForEach(tasks) { task in
-            if let result = model.tasks {
-                EpicTaskRow(content: content(of: task, in: result, on: days)) { actions.openTask(task.id) }
+    private func tasks(_ tasks: [OrganaiserCore.Task], from source: TaskItemSource?) -> some View {
+        ForEach(tasks) { task in
+            if let source {
+                EpicTaskRow(content: source.content(of: task)) { actions.openTask(task.id) }
             }
         }
     }
 
-    private func content(
-        of task: OrganaiserCore.Task, in result: ViewResult, on days: RelativeDays
-    ) -> TaskItemContent {
-        var content = TaskItemContent(task: task, status: result.status(of: task), in: result.statuses, on: days)
-        content.add(.estimate(result.estimate(of: task)))
-        return content
+    /// The rows look like those of a view; which epic they are in needs no saying here.
+    private var rows: TaskItemSource? {
+        model.tasks.map { TaskItemSource($0, settings: .tasksOfEpic, projects: [], on: .current()) }
     }
 
     @ViewBuilder private var addMilestone: some View {
@@ -180,7 +177,7 @@ private struct MilestoneHeader: View {
             }
             if let progress = details.progress.map(ProgressContent.init) {
                 HStack(spacing: Spacing.small) {
-                    ProgressRing(progress)
+                    TaskPropertyIconView(.progress(progress.fraction))
                     Text(progress.short)
                         .font(metrics.keyFont.font)
                         .monospacedDigit()

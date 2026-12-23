@@ -31,31 +31,6 @@ public struct ProgressContent: Hashable, Sendable {
     }
 }
 
-/// Progress as a small ring, in the size of a Status icon.
-public struct ProgressRing: View {
-    private let content: ProgressContent
-    @ScaledMetric(relativeTo: .body) private var size = TrackerMetrics.current.iconSize
-
-    public init(_ content: ProgressContent) {
-        self.content = content
-    }
-
-    public var body: some View {
-        let line = size / 7
-        ZStack {
-            Circle().inset(by: line / 2)
-                .stroke(ColorRole.trackerTextSecondary.color.opacity(0.35), lineWidth: line)
-            Circle().inset(by: line / 2)
-                .trim(from: 0, to: content.fraction)
-                .stroke(ColorRole.trackerStatusCompleted.color, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-        .frame(width: size, height: size)
-        .accessibilityElement()
-        .accessibilityLabel(content.spoken)
-    }
-}
-
 /// Progress as a thin bar over the width it gets.
 public struct ProgressBar: View {
     private let content: ProgressContent
