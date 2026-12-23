@@ -75,6 +75,17 @@ struct EpicViewTests {
         #expect(dialog.values?.project?.key == "WORK")
     }
 
+    @Test func theColumnBelowThePageOfAnEpicDoesNotFillInANewTask() async throws {
+        let epic = try await setUp()
+        await screen.open(.project(epic.projectID))
+        let column = try #require(tracker.groups.first)
+        screen.navigator.open(.epic(epic.id))
+        screen.actions.startNewTask(in: column)
+        let dialog = try #require(screen.actions.newTask)
+        await dialog.fit()
+        #expect(dialog.values?.epic?.id == epic.id)
+    }
+
     @Test func thePaletteOpensThePageOfAnEpicThatIsNotOver() async throws {
         let epic = try await setUp()
         try await screen.bed.commands.epic("Launch pad", in: "WORK", state: .canceled)
