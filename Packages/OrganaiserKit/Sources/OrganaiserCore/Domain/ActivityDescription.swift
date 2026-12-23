@@ -44,7 +44,8 @@ extension ActivityEntry {
     }
 
     /// The record changes without what comes and goes with another record: the Statuses and labels of a Project,
-    /// what belongs to a Task. Projects come first, so deleting a Project reads "Moved Project … to Trash, …".
+    /// what belongs to a Task, the draft a Task was created from. Projects come first, so deleting a Project reads
+    /// "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
@@ -56,6 +57,8 @@ extension ActivityEntry {
             let record = change.after ?? change.before
             if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
             if isToldByDuplicate(change) { return false }
+            // A draft goes when its Task is created, and comes back when that is undone.
+            if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
@@ -187,39 +190,12 @@ extension RecordChange {
                 (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
                     ? "Scheduled \(name)" : "Unscheduled \(name)"
             }
+        case (.savedView(let before)?, .savedView(let after)?): before.changeSummary(to: after)
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
         }
     }
-}
-
-extension EventChange {
-    /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the Event's title, and for an occurrence of a
-    /// recurring Event which occurrences changed.
-    var summary: String? {
-        guard let text = action else { return nil }
-        guard before?.isRecurring == true else { return text }
-        switch span {
-        case .thisOccurrence: return text + " (this occurrence)"
-        case .futureOccurrences: return text + " (this and future occurrences)"
-        }
-    }
-
-    private var action: String? {
-        switch (before, after) {
-        case (nil, let after?): "Created \(after.readableName)"
-        case (let before?, let after?):
-            before.details.withTimes(of: after) == after.details
-                ? "Moved \(after.readableName)" : "Changed \(after.readableName)"
-        case (let before?, nil): "Removed \(before.readableName)"
-        case (nil, nil): nil
-        }
-    }
-}
-
-extension Event {
-    var readableName: String { "Event “\(title)”" }
 }
 
 private extension Task {
@@ -336,15 +312,6 @@ private extension Status {
     }
 }
 
-private extension EventDetails {
-    func withTimes(of event: Event) -> EventDetails {
-        var result = self
-        result.start = event.start
-        result.end = event.end
-        return result
-    }
-}
-
 extension TrackerRecord {
     /// How the record is named in the Activity log; nil for records the user never sees.
     var readableName: String? {
@@ -356,6 +323,8 @@ extension TrackerRecord {
         case .label(let label): "Label “\(label.name)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
+        case .savedView(let view): "Saved view “\(view.name)”"
+        case .taskDraft(let draft): "draft “\(draft.name)”"
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
@@ -368,7 +337,8 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
+             .savedView, .taskDraft: false
         }
     }
 
@@ -387,7 +357,8 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
+             .savedView, .taskDraft:
             return self
         }
     }
