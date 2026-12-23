@@ -12,12 +12,12 @@ struct AppNavigatorTests {
 
     @Test func aNewItemRequestOpensItsAreaAndWaitsForThatAreaToTakeIt() {
         let navigator = AppNavigator(selectedArea: .calendar)
-        navigator.perform(.goToTaskKey)
+        navigator.perform(.searchTasks)
         #expect(navigator.selectedArea == .tracker)
-        #expect(navigator.request == .goToTaskKey)
-        #expect(navigator.take(.goToTaskKey))
+        #expect(navigator.request == .searchTasks)
+        #expect(navigator.take(.searchTasks))
         #expect(navigator.request == nil)
-        #expect(!navigator.take(.goToTaskKey))
+        #expect(!navigator.take(.searchTasks))
     }
 
     @Test func eachRequestOpensTheRightArea() {
@@ -26,7 +26,7 @@ struct AppNavigatorTests {
         #expect(navigator.selectedArea == .notes)
         navigator.perform(.newEvent)
         #expect(navigator.selectedArea == .calendar)
-        navigator.perform(.goToTaskKey)
+        navigator.perform(.searchTasks)
         #expect(navigator.selectedArea == .tracker)
     }
 
@@ -85,7 +85,7 @@ struct AppNavigatorTests {
     @Test func aRequestStartsFromTheAreasOwnScreen() {
         let navigator = AppNavigator(selectedArea: .tracker)
         navigator.open(task: UUID())
-        navigator.perform(.goToTaskKey)
+        navigator.perform(.searchTasks)
         #expect(navigator.path.isEmpty)
     }
 
