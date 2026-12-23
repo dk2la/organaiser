@@ -49,11 +49,16 @@ struct CloudKitRecordMapperTests {
             id: UUID(), title: "Roadmap", body: "# Q1\n- **Ship**", projectID: UUID(), createdAt: created,
             updatedAt: created.addingTimeInterval(60))),
         .note(Note(id: UUID(), title: "Loose idea", createdAt: created)),
+        .comment(Comment(
+            id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
+            editedAt: created.addingTimeInterval(60))),
+        .comment(Comment(id: UUID(), taskID: UUID(), text: "Thanks", actor: .user, createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
-            changes: [RecordChange(before: nil, after: .task(task))])),
+            changes: [RecordChange(before: nil, after: .task(task))],
+            relatedTasks: [RelatedTask(id: UUID(), key: TaskKey(prefix: "ORG", number: 41))])),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .user, commandName: "move_event",
             arguments: #"{"start":"2026-12-15T07:00:00Z"}"#, changes: [],

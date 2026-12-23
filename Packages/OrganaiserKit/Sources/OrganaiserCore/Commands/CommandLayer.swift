@@ -71,7 +71,8 @@ public actor CommandLayer {
             commandName: C.name,
             arguments: Self.arguments(of: command),
             changes: changes,
-            eventChanges: context.eventChanges
+            eventChanges: context.eventChanges,
+            relatedTasks: context.state.relatedTasks(of: changes)
         )
         let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:

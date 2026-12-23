@@ -5,7 +5,7 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + shownChanges.compactMap(\.summary)
+            ?? movedStatusSummary + shownChanges.compactMap(summary(of:))
             + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
@@ -19,13 +19,30 @@ extension ActivityEntry {
 }
 
 extension ActivityEntry {
-    /// The record changes without the Statuses that come and go with their Project, Projects first, so deleting a
+    /// The change in words, with the Task that the record belongs to.
+    private func summary(of change: RecordChange) -> String? {
+        guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
+            return change.summary
+        }
+        let own = changes.lazy.compactMap { ($0.after ?? $0.before)?.task }.first { $0.id == taskID }?.key
+        guard let key = own ?? relatedTasks?.first(where: { $0.id == taskID })?.key else { return text }
+        return "\(text) on Task \(key)"
+    }
+
+    /// The record changes without what comes and goes with another record: the Statuses of a Project, what belongs
+    /// to a Task. Projects come first, so deleting a
     /// Project reads "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
         })
+        let tasksAddedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
+            (change.after ?? change.before)?.task?.id
+        })
         let shown = changes.filter { change in
+            if let taskID = (change.after ?? change.before)?.ownerTaskID {
+                return !tasksAddedOrRemoved.contains(taskID)
+            }
             guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
@@ -293,6 +310,7 @@ extension TrackerRecord {
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
         case .capture(let capture): capture.readableName
+        case .comment(let comment): "Comment “\(comment.excerpt)”"
         case .taskKeyCounter, .activityEntry: nil
         }
     }
@@ -305,7 +323,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture: false
+        case .status, .taskKeyCounter, .activityEntry, .capture, .comment: false
         }
     }
 
@@ -323,7 +341,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture:
+        case .status, .taskKeyCounter, .activityEntry, .capture, .comment:
             return self
         }
     }

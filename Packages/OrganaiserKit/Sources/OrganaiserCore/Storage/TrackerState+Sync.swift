@@ -98,6 +98,8 @@ extension TrackerState {
             projects[project.id] = project
         case .note(let note):
             notes[note.id] = note
+        case .comment(let comment):
+            comments[comment.id] = comment
         case .capture(let capture):
             captures[capture.id] = capture
         case .taskKeyCounter(let counter):
@@ -120,6 +122,7 @@ extension TrackerState {
         case .task: tasks = tasks.filter { $0.key.uuidString != id.name }
         case .project: projects = projects.filter { $0.key.uuidString != id.name }
         case .note: notes = notes.filter { $0.key.uuidString != id.name }
+        case .comment: comments = comments.filter { $0.key.uuidString != id.name }
         case .taskKeyCounter: taskKeyCounters[id.name] = nil
         case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
         case .capture: captures = captures.filter { $0.key.uuidString != id.name }

@@ -1,5 +1,5 @@
-/// `⌘Z` in the Tracker: undoes the user's own last change of a Task, a Project or a Status made on this
-/// device, the way `UndoChange` undoes it. Running it again goes one change further back.
+/// `⌘Z` in the Tracker: undoes the user's own last change of a Task, a Project, a Status or a Comment
+/// made on this device, the way `UndoChange` undoes it. Running it again goes one change further back.
 ///
 /// It never undoes what an Agent did, or what the user did on another device: those are undone from the
 /// Activity log. When the last change can no longer be undone, the error names it and says why, and that
