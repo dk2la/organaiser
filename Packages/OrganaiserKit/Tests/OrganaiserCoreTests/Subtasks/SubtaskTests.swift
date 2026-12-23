@@ -46,10 +46,10 @@ struct SubtaskTests {
     @Test func aMistakeInANestedSubtaskIsNamedAndCreatesNothing() async throws {
         let bed = try await SubtaskBed()
 
-        let empty = await bed.message {
+        let empty = await message {
             try await bed.create(.tree("Trip", in: "ORG", .tree("Book", .tree("Flights"), .tree(" "))))
         }
-        let twoParents = await bed.message {
+        let twoParents = await message {
             try await bed.create(NewTask(title: "Trip", subtasks: [
                 NewTask(title: "Book", fields: TaskFields(parent: "ORG-1"))
             ]))
@@ -87,10 +87,10 @@ struct SubtaskTests {
         let bed = try await SubtaskBed()
         try await bed.create(.tree("One", in: "ORG", .tree("Two", .tree("Three"))))
 
-        let itself = await bed.message {
+        let itself = await message {
             try await bed.update(TaskUpdate(task: "ORG-1", fields: TaskFields(parent: "ORG-1")))
         }
-        let below = await bed.message {
+        let below = await message {
             try await bed.update(TaskUpdate(task: "ORG-1", fields: TaskFields(parent: "ORG-3")))
         }
 

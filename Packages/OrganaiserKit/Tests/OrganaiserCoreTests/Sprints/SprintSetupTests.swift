@@ -18,7 +18,7 @@ struct SprintSetupTests {
         try await bed.run(CreateProject(name: "Organaiser", key: "ORG"))
 
         #expect(try await bed.outline().isEmpty)
-        #expect(await bed.message { try await set(bed, weeks: 3) }?.contains("does not use sprints") == true)
+        #expect(await message { try await set(bed, weeks: 3) }?.contains("does not use sprints") == true)
 
         try await set(bed, isOn: true)
         #expect(try await bed.outline() == [
@@ -83,7 +83,7 @@ struct SprintSetupTests {
     @Test func valuesOutOfRangeAreRefused() async throws {
         let bed = try await SprintBed.weekly()
         for (weeks, cooldown, upcoming) in [(0, 0, 2), (9, 0, 2), (1, -1, 2), (1, 9, 2), (1, 0, 0), (1, 0, 16)] {
-            #expect(await bed.message {
+            #expect(await message {
                 try await set(bed, weeks: weeks, cooldown: cooldown, upcoming: upcoming)
             } != nil)
         }
@@ -162,7 +162,7 @@ struct SprintSetupTests {
         let change = try await bed.commands.lastEntry()
         #expect(change.summary == "Changed the sprint settings of Project ORG")
         bed.clock.now = day(8)
-        #expect(await bed.message { try await bed.run(UndoChange(entryID: change.id)) }
+        #expect(await message { try await bed.run(UndoChange(entryID: change.id)) }
             == "This change can no longer be undone: Sprint 2 has started since.")
         #expect(try await bed.outline()[1] == "2 current 2026-12-21 – 2027-01-10")
     }
@@ -170,7 +170,7 @@ struct SprintSetupTests {
     @Test func aProjectIsNotTakenAwayFromItsSprints() async throws {
         let bed = try await SprintBed.weekly()
         let entry = try #require(try await bed.commands.execute(ListActivityLog(), as: .user).last)
-        #expect(await bed.message { try await bed.run(UndoChange(entryID: entry.id)) }?.contains("has sprints") == true)
+        #expect(await message { try await bed.run(UndoChange(entryID: entry.id)) }?.contains("has sprints") == true)
         // Deleting it for good takes them along, and creates no trace.
         let project = try await bed.run(DeleteProject(projectKey: "ORG"))
         try await bed.run(DeleteFromTrash(item: project.id))

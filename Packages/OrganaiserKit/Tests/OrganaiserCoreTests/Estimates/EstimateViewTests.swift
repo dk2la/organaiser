@@ -30,7 +30,7 @@ struct EstimateViewTests {
         #expect(try await bed.titles(where: TaskCondition(.estimate, .hasNone)) == ["Rest"])
         #expect(try await bed.titles(where: TaskCondition(.estimate, .hasAny)) == ["Plan", "Build", "Report"])
         #expect(try await bed.titles(where: TaskCondition(.estimate, .isOneOf, ["99"])).isEmpty)
-        #expect(await bed.message { _ = try await bed.titles(where: TaskCondition(.estimate, .isOneOf, ["huge"])) }
+        #expect(await message { _ = try await bed.titles(where: TaskCondition(.estimate, .isOneOf, ["huge"])) }
             == "There is no Estimate “huge”. Give points or a T-shirt size, e.g. 3 or M.")
     }
 

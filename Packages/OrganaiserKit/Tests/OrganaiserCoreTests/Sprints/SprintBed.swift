@@ -88,16 +88,6 @@ final class SprintBed {
     func rollovers() async throws -> [ActivityEntry] {
         try await commands.execute(ListActivityLog(actor: .automatic), as: .user)
     }
-
-    /// The message of the error that `body` throws.
-    func message(_ body: () async throws -> Void) async -> String? {
-        do {
-            try await body()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
 }
 
 // MARK: - Two devices

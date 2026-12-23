@@ -58,16 +58,6 @@ struct SubtaskBed {
     func openKeys() async throws -> [String] {
         try await commands.execute(ListTasks(), as: .user).groups.flatMap(\.tasks).map(\.key.description).sorted()
     }
-
-    /// The message of the error that `body` throws.
-    func message(_ body: () async throws -> Void) async -> String? {
-        do {
-            try await body()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
 }
 
 extension NewTask {

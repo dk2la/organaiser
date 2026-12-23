@@ -126,10 +126,6 @@ struct ScheduleTaskRulesTests {
 }
 
 struct ScheduleTaskActivityTests {
-    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
-        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
-    }
-
     private func scheduledTask() async throws -> (CommandLayer, ScheduledTask) {
         let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home]))
         _ = try await commands.execute(CreateTask(title: "Write the report"), as: .user)
@@ -143,7 +139,7 @@ struct ScheduleTaskActivityTests {
     @Test func schedulingWritesOneEntryWithItsActor() async throws {
         let (commands, _) = try await scheduledTask()
 
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.commandName == "schedule_task")
         #expect(entry.actor == .agent(name: "Claude"))
         #expect(entry.summary == "Scheduled Task T-1 “Write the report”")
@@ -152,16 +148,16 @@ struct ScheduleTaskActivityTests {
     @Test func undoingASchedulingDeletesTheEventAndTheLink() async throws {
         let (commands, _) = try await scheduledTask()
 
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
         #expect(try await commands.execute(ListEvents(start: day(0), end: day(7)), as: .user).isEmpty)
         #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.eventLinks == nil)
-        #expect(try await latestEntry(commands).summary == "Undo: unscheduled Task T-1 “Write the report”")
+        #expect(try await commands.lastEntry().summary == "Undo: unscheduled Task T-1 “Write the report”")
     }
 
     @Test func aSchedulingWhoseEventMovedSinceCannotBeUndone() async throws {
         let (commands, scheduled) = try await scheduledTask()
-        let scheduling = try await latestEntry(commands)
+        let scheduling = try await commands.lastEntry()
         _ = try await commands.execute(MoveEvent(event: scheduled.event.ref, start: day(2, hour: 9)), as: .user)
 
         let error = await #expect(throws: CommandError.self) {
