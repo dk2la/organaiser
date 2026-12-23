@@ -114,6 +114,35 @@ struct StatusEditorModelTests {
         #expect(model.unsavedCommands.isEmpty)
     }
 
+    @Test func aNewStatusBelongsToTheProjectItWasTypedFor() async throws {
+        let model = try await open()
+        let home = try await commands.execute(CreateProject(name: "Home", key: "HOME"), as: .user).id
+        await model.refresh()
+        func names(_ key: String?) async throws -> [String] {
+            try await commands.execute(ListStatuses(projectKey: key), as: .user).map(\.name)
+        }
+        model.newStatusName = "Review"
+        model.projectID = home
+        await model.saveTexts()  // Refused: ORG has one already.
+        await model.refresh()
+        #expect(model.newStatusName == "Review" && model.errorMessage != nil)
+        model.newStatusName = "Testing"
+        await model.saveTexts()
+        #expect(try await names("ORG").contains("Testing"))
+        #expect(try await !names("HOME").contains("Testing"))
+
+        model.newStatusName = "Packing"
+        await model.createStatus()
+        #expect(try await names("HOME").contains("Packing"))
+
+        // Its Project goes, and what was typed for it with it.
+        model.newStatusName = "Ha"
+        _ = try await commands.execute(DeleteProject(projectKey: "HOME"), as: .user)
+        await model.refresh()
+        await model.saveTexts()
+        #expect(try await !names(nil).contains("Ha"))
+    }
+
     @Test func aStatusAskedForTwiceAtOnceIsAddedOnce() async throws {
         let model = try await open()
         model.newStatusName = "Testing"

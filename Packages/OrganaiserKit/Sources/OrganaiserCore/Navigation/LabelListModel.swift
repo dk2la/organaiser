@@ -48,7 +48,11 @@ public final class LabelListModel: SavesTypedTexts, CommandRunning {
             projects = try await commands.execute(ListProjects(), as: .user)
             labels = try await commands.execute(ListLabels(), as: .user)
             names.receive(labels.map { ($0.id, $0.name) })
-            if !projects.contains(where: { $0.id == newProjectID }) { newProjectID = nil }
+            if newProjectID != nil, !projects.contains(where: { $0.id == newProjectID }) {
+                // A Project that is gone takes along what was typed for it, which must not become a shared label.
+                newName = ""
+                newProjectID = nil
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

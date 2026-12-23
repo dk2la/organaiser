@@ -114,6 +114,16 @@ struct LabelListModelTests {
         #expect(model.newName.isEmpty && model.unsavedCommands.isEmpty)
     }
 
+    @Test func aLabelTypedForAProjectThatIsGoneBecomesNoSharedOne() async throws {
+        let org = try await project("ORG")
+        let model = await model(from: org)
+        model.newName = "Bu"
+        _ = try await commands.execute(DeleteProject(projectKey: "ORG"), as: .user)
+        await model.refresh()
+        await model.saveTexts()
+        #expect(model.groups.isEmpty)
+    }
+
     @Test func aDeletedLabelCanBeBroughtBack() async throws {
         try await commands.label("Bug")
         _ = try await commands.execute(CreateTask(title: "One"), as: .user)
