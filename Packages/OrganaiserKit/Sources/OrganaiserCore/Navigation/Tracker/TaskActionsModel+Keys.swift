@@ -30,7 +30,7 @@ extension TaskActionsModel {
     public func press(
         _ key: PressedKey, isRepeat: Bool = false, target: KeyTarget = .screen, at time: Double
     ) -> Bool {
-        guard target == .screen else {
+        guard target == .screen, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
             return false
         }
