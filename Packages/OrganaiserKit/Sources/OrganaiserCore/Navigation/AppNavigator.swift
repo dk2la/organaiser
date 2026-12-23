@@ -6,11 +6,13 @@ public enum AreaRequest: Hashable, Sendable {
     case newNote
     case newEvent
     case goToTaskKey
+    /// Put the cursor into the Tracker's search field.
+    case searchTasks
 
     /// The Area that handles the request.
     public var area: Area {
         switch self {
-        case .newTask, .goToTaskKey: .tracker
+        case .newTask, .goToTaskKey, .searchTasks: .tracker
         case .newNote: .notes
         case .newEvent: .calendar
         }

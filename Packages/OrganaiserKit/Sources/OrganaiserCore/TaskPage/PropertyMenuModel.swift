@@ -4,6 +4,8 @@ import Observation
 /// What an entry of a property menu stands for. nil removes the value.
 public enum PropertyChoice: Hashable, Sendable {
     case status(Status)
+    /// For Tasks of several Projects, whose Statuses differ: each gets the first of its own in the category.
+    case category(StatusCategory)
     case priority(Priority?)
     case project(Project?)
     case day(Day?)
@@ -30,6 +32,7 @@ public final class PropertyMenuModel {
         public var id: String {
             switch choice {
             case .status(let status): "status:\(status.id)"
+            case .category(let category): "category:\(category.rawValue)"
             case .priority(let priority): "priority:\(priority?.rawValue ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
             case .day(let day): "day:\(day?.description ?? "")"
@@ -162,23 +165,41 @@ extension PropertyMenuModel {
             entries: statuses.map { Entry(choice: .status($0), name: $0.name, isCurrent: $0.id == current?.id) })
     }
 
+    /// - Parameter current: the category all the Tasks are in, if there is one.
+    static func category(current: StatusCategory?) -> PropertyMenuModel {
+        PropertyMenuModel(
+            prompt: AppAction.changeStatus.title,
+            entries: StatusCategory.allCases.map {
+                Entry(choice: .category($0), name: $0.name, isCurrent: $0 == current)
+            })
+    }
+
     public static func priority(current: Priority?) -> PropertyMenuModel {
+        priority(values: [current])
+    }
+
+    /// - Parameter values: those the Tasks have; one is marked only when all have it.
+    static func priority(values: Set<Priority?>) -> PropertyMenuModel {
         let choices: [Priority?] = [nil] + Priority.allCases.reversed()
         return PropertyMenuModel(
             prompt: AppAction.setPriority.title,
             entries: choices.map {
-                Entry(choice: .priority($0), name: $0?.name ?? "No priority", isCurrent: $0 == current)
+                Entry(choice: .priority($0), name: $0?.name ?? "No priority", isCurrent: values == [$0])
             })
     }
 
     public static func project(_ projects: [Project], current: Project?) -> PropertyMenuModel {
+        project(projects, values: [current?.id])
+    }
+
+    static func project(_ projects: [Project], values: Set<Project.ID?>) -> PropertyMenuModel {
         let choices: [Project?] = [nil] + projects
         return PropertyMenuModel(
             prompt: AppAction.moveToProject.title,
             entries: choices.map {
                 Entry(
                     choice: .project($0), name: $0?.name ?? "No Project", detail: $0?.key,
-                    isCurrent: $0?.id == current?.id)
+                    isCurrent: values == [$0?.id])
             })
     }
 
@@ -186,10 +207,16 @@ extension PropertyMenuModel {
     public static func day(
         _ property: EditableProperty, commands: CommandLayer, current: Day?
     ) -> PropertyMenuModel {
+        day(property, commands: commands, values: [current])
+    }
+
+    static func day(
+        _ property: EditableProperty, commands: CommandLayer, values: Set<Day?>
+    ) -> PropertyMenuModel {
         PropertyMenuModel(
             prompt: property.action.title,
-            entries: current == nil ? [] : [Entry(choice: .day(nil), name: "Remove \(property.name)")],
-            days: commands, currentDay: current)
+            entries: values == [nil] ? [] : [Entry(choice: .day(nil), name: "Remove \(property.name)")],
+            days: commands, currentDay: values.count == 1 ? values.first ?? nil : nil)
     }
 
     /// "Add": the properties that are not set yet, then scheduling.
