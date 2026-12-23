@@ -58,6 +58,8 @@ struct ViewFilterTests {
         #expect(try await bed.titles(where: TaskCondition(.priority, .isNot, ["low"]))
             == ["Sketch", "Buy milk", "Old plan"])
         #expect(try await bed.titles(where: TaskCondition(.priority, .hasNone)) == ["Buy milk", "Old plan"])
+        #expect(try await bed.titles(where: TaskCondition(.priority, .hasAny)) == ["Sketch", "Report"])
+        #expect(try await bed.titles(where: TaskCondition(.project, .hasAny)) == ["Sketch", "Report", "Old plan"])
     }
 
     @Test func textIsFoundInTheTitleAndDescriptionAndAsATaskKey() async throws {
@@ -116,7 +118,7 @@ struct ViewFilterTests {
         (TaskCondition(.priority, .isOneOf, ["huge"]),
          "There is no Priority “huge”. Use one of: urgent, high, medium, low."),
         (TaskCondition(.priority, .before, ["high"]),
-         "Priority cannot be compared with “before”. Use one of: is, isNot, hasNone."),
+         "Priority cannot be compared with “before”. Use one of: is, isNot, hasNone, hasAny."),
         (TaskCondition(.status, .hasNone), "Status cannot be compared with “hasNone”. Use one of: is, isNot."),
         (TaskCondition(.priority, .isOneOf, []), "The condition on Priority needs a value."),
         (TaskCondition(.deadline, .isOneOf, ["someday"]), """
@@ -160,6 +162,7 @@ struct ViewDateFilterTests {
         #expect(try await bed.titles(where: TaskCondition(.deadline, .before, ["2026-12-20"])) == ["Friday"])
         #expect(try await bed.titles(where: TaskCondition(.deadline, .after, ["2026-12-18"])) == ["Sunday"])
         #expect(try await bed.titles(where: TaskCondition(.deadline, .hasNone)) == ["Someday"])
+        #expect(try await bed.titles(where: TaskCondition(.deadline, .hasAny)) == ["Friday", "Sunday"])
     }
 
     @Test(arguments: [

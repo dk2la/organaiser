@@ -98,7 +98,7 @@ struct TaskPropertyDefinition {
         case .day: [.isOneOf, .isNot, .before, .after]
         case .text: [.includesAny, .includesAll, .includesNone]
         }
-        return nameOfNone == nil ? own : own + [.hasNone]
+        return nameOfNone == nil ? own : own + [.hasNone, .hasAny]
     }
 }
 

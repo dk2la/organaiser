@@ -52,12 +52,12 @@ extension TaskCondition: ArgumentsDescribing {
         "property": "The property of the Task to look at. text is its title, description and Task keys.",
         "operator": """
             project, status, statusCategory and priority take is (one of the values), isNot (none of them) and, \
-            except the two Statuses, hasNone (not set). deadline, plannedDate, created and completed take is, isNot, \
-            before and after (with one value) and, except created, hasNone. \
+            except the two Statuses, hasNone (not set) and hasAny (set). deadline, plannedDate, created and completed take is, isNot, \
+            before and after (with one value) and, except created, hasNone and hasAny. \
             text takes includesAny, includesAll and includesNone.
             """,
         "values": """
-            What to compare with; omit for hasNone. project: Project keys or ids. status: Status names or ids (a name \
+            What to compare with; omit for hasNone and hasAny. project: Project keys or ids. status: Status names or ids (a name \
             means that Status in every Project). statusCategory and priority: their names, e.g. started or urgent. \
             Days: YYYY-MM-DD, or today, yesterday, tomorrow, thisWeek, lastWeek, nextWeek, thisMonth, lastMonth or \
             nextMonth, which move with the day (overdue is before today). text: words or phrases, ignoring case.
@@ -78,6 +78,21 @@ public enum FilterOperator: String, Hashable, Codable, Sendable, CaseIterable {
     case after
     /// The property is not set.
     case hasNone
+    /// The property is set, to whatever value.
+    case hasAny
+
+    /// How many values a condition with the operator has.
+    enum ValueCount {
+        case none, one, any
+    }
+
+    var valueCount: ValueCount {
+        switch self {
+        case .hasNone, .hasAny: .none
+        case .before, .after: .one
+        case .isOneOf, .isNot, .includesAny, .includesAll, .includesNone: .any
+        }
+    }
 }
 
 /// A day or a range of days that moves with today.
