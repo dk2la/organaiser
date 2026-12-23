@@ -8,6 +8,7 @@ struct ShortcutSheet: View {
 
     private static let left: [ActionGroup] = [.task, .order, .select, .highlight, .newTaskDialog]
     private static var right: [ActionGroup] { ActionGroup.allCases.filter { !left.contains($0) } }
+    private static var exampleWhileTyping: String? { NewTaskModel.readableKeys(of: .status, isEditingText: true) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,6 +43,11 @@ struct ShortcutSheet: View {
                         .font(TextRole.body.font.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     ForEach(group.actions, id: \.self) { row($0) }
+                    if group == .newTaskDialog, let keys = Self.exampleWhileTyping {
+                        Text("While you type, the keys that set a property need Control: \(keys) for the Status.")
+                            .font(TextRole.callout.font)
+                            .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                    }
                 }
             }
         }

@@ -183,6 +183,7 @@ private struct CommandPaletteRow: View {
     var body: some View {
         HStack(spacing: Spacing.mediumPlus) {
             TaskPropertyIconView(icon)
+                .frame(width: Spacing.xLarge)  // The symbols differ in width, the titles start in one line.
             if case .task(let found) = entry.target {
                 secondary(found.task.key.description)
             }
