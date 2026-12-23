@@ -18,12 +18,14 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 - `hotfix/<version>`: branch from `master` for an urgent fix to released code, open a pull request into `master`.
 - Do branch work in a separate git worktree, not by switching branches in the owner's checkout.
 - No force push.
-- GitHub branch protection enforces this on `master` and `develop`, for admins too: changes only through a pull request, no force push, no deletion. When CI exists, its checks become required status checks on both branches.
+- GitHub branch protection enforces this on `master` and `develop`, for admins too: changes only through a pull request, no force push, no deletion. Required status checks: all of CI on `master`; only SwiftLint, actionlint and gitleaks on `develop`.
 
 ## Pull requests
 
 - Before opening one, run the local prechecks (below); they must pass.
-- Merge only when GitHub Actions is green.
+- Into `develop`: merge as soon as SwiftLint, actionlint and gitleaks pass. Do not wait for the macOS and iOS builds; they are not required there while the app is being rebuilt.
+- Into `master`: merge only when every check is green.
+- Never make the owner wait for CI: do not block the session watching a run.
 - Merge with a merge commit (`gh pr merge --merge --delete-branch`), not squash or rebase, so the branch history stays visible.
 - Claude merges its own pull requests, including into `master`, without waiting for the owner.
 - A pull request into `master` lists `Closes #N` for every issue it finishes.
@@ -41,7 +43,7 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 
 ## Builds and tests
 
-- GitHub Actions is the source of truth: a pull request merges only on a green run, and releases are built only there.
+- GitHub Actions is the source of truth: releases are built only there, and a pull request merges once the checks its target branch requires are green.
 - CI runs on GitHub-hosted runners only: `ubuntu-latest` for lint and security, `macos-latest` for build, tests and release. Never set up the owner's Mac as a self-hosted runner.
 - Local builds and tests on the owner's Mac are allowed when they speed up the work, but only through the repo's `run.sh` script — the same build and test steps CI runs.
 - Before opening a pull request, run the local prechecks: SwiftLint, `actionlint` on workflows, `gitleaks` secret scan.
