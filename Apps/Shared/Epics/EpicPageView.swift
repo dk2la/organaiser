@@ -9,6 +9,7 @@ struct EpicPageView: View {
     @State private var width: CGFloat = 1000
     @State private var isDeleting = false
     @FocusState private var focus: EpicPageField?
+    @Environment(\.scenePhase) private var scenePhase
     private let actions: Actions
 
     /// What the page asks the app for.
@@ -40,14 +41,19 @@ struct EpicPageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
-        .navigationTitle(model.details?.epic.name ?? "Epic")
+        .navigationTitle(barTitle)
         .toolbar { toolbar }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in save(old) }
         .onDisappear { _Concurrency.Task { await model.saveTexts() } }
         #if os(macOS)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            saveBeforeQuitting()
+        .savesBeforeQuitting(with: model.commands) { model.unsavedCommands }
+        #else
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: scenePhase) {
+            guard scenePhase == .background else { return }  // The app may end there without another word.
+            focus = nil
+            _Concurrency.Task { await model.saveTexts() }
         }
         #endif
         .task { await model.follow() }
@@ -62,7 +68,30 @@ struct EpicPageView: View {
         }
     }
 
+    /// On the iPhone the name stands right below the bar.
+    private var barTitle: String {
+        #if os(macOS)
+        model.details?.epic.name ?? "Epic"
+        #else
+        "Epic"
+        #endif
+    }
+
+    private var textInset: CGFloat {
+        #if os(macOS)
+        showsSidebar ? TaskPageMetrics.textInset : TaskPageMetrics.narrowTextInset
+        #else
+        Spacing.xLarge
+        #endif
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("Done") { focus = nil }
+        }
+        #endif
         ToolbarItem {
             Button("Show as View", systemImage: "list.bullet") {
                 if let project = model.project { actions.showTasks(project.id) }
@@ -100,9 +129,12 @@ struct EpicPageView: View {
                         .padding(.top, Spacing.large)
                     EpicStages(model: model, focus: $focus, actions: actions)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
+                        #if os(iOS)
+                        .padding(.horizontal, -textInset)  // From edge to edge, like the lists of the Tracker.
+                        #endif
                 }
                 .frame(maxWidth: TaskPageMetrics.textWidth, alignment: .leading)
-                .padding(.horizontal, showsSidebar ? TaskPageMetrics.textInset : TaskPageMetrics.narrowTextInset)
+                .padding(.horizontal, textInset)
                 .padding(.vertical, TaskPageMetrics.sectionSpacing)
                 .frame(maxWidth: .infinity)
             }
@@ -126,24 +158,12 @@ struct EpicPageView: View {
             .foregroundStyle(ColorRole.text.color)
             .focused($focus, equals: .name)
             .onSubmit { focus = nil }
+            .endsOnReturn($model.name.text) { focus = nil }
             .onKeyPress(.escape) {
                 focus = nil
                 return .handled
             }
     }
-
-    #if os(macOS)
-    /// The app quits without closing its pages, so what was typed last is saved here, as on the page of a Task.
-    private func saveBeforeQuitting() {
-        guard let change = model.unsavedChange else { return }
-        let saved = DispatchSemaphore(value: 0)
-        _Concurrency.Task.detached { [commands = model.commands] in
-            _ = try? await commands.execute(change, as: .user)
-            saved.signal()
-        }
-        _ = saved.wait(timeout: .now() + 2)
-    }
-    #endif
 
     /// Saves the field the user has just left. The fields of milestones save themselves.
     private func save(_ field: EpicPageField?) {

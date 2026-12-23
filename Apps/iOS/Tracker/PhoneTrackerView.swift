@@ -50,7 +50,9 @@ struct PhoneTrackerView: View {
     }
 
     private var title: String {
-        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+        TrackerSidebarContent.view(
+            tracker.view, projects: tracker.projects, epics: tracker.epics, savedViews: tracker.savedViews
+        ).title
     }
 
     @ViewBuilder
@@ -95,6 +97,7 @@ struct PhoneTrackerView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
                 PhoneSavedViewActions(actions: actions)
+                PhoneEpicLinks(tracker: tracker)
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }

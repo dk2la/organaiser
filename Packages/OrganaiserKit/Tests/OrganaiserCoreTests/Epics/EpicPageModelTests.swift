@@ -80,14 +80,24 @@ struct EpicPageModelTests {
 
     @Test func whatIsTypedIsNotLostWhenTheAppQuitsOrAnAgentEdits() async throws {
         let model = try await open()
-        #expect(model.unsavedChange == nil)
+        #expect(model.unsavedCommands.isEmpty)
         model.description.text = "Half a sen"
+        model.newMilestone = "Gam"
         _ = try await commands.execute(
             EditEpic(epic: "Launch", description: "From the Agent"), as: .agent(name: "Claude"))
         await model.refresh()
         #expect(model.description.text == "Half a sen")
-        _ = try await commands.execute(try #require(model.unsavedChange), as: .user)
-        #expect(try await commands.epicDetails("Launch").epic.description == "Half a sen")
+        for command in model.unsavedCommands { _ = try await commands.execute(command, as: .user) }
+        let saved = try await commands.epicDetails("Launch")
+        #expect(saved.epic.description == "Half a sen")
+        #expect(saved.milestones.last?.milestone.name == "Gam")
+    }
+
+    @Test func leavingThePageAddsTheMilestoneThatWasTyped() async throws {
+        let model = try await open()
+        model.newMilestone = "Gamma"
+        await model.saveTexts()
+        #expect(try await commands.epicDetails("Launch").milestones.last?.milestone.name == "Gamma")
     }
 
     @Test func goingInProgressGivesItAStartDayAndDaysCanBeRemoved() async throws {

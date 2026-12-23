@@ -9,6 +9,8 @@ struct EpicStages: View {
     let actions: EpicPageView.Actions
     @State private var isAdding = false
 
+    private let metrics = TrackerMetrics.current
+
     private var hasMilestones: Bool { model.details?.milestones.isEmpty == false }
 
     var body: some View {
@@ -86,6 +88,7 @@ struct EpicStages: View {
                 TrackerActionLabel("Add milestone", icon: .symbol("plus"), color: .trackerTextSecondary)
             }
             .buttonStyle(TrackerButtonStyle())
+            .padding(.leading, metrics.horizontalPadding - Spacing.medium)
             .padding(.top, Spacing.medium)
         }
     }
@@ -104,8 +107,12 @@ private struct EpicTaskRow: View {
 
     var body: some View {
         Button(action: open) { TaskRow(content, state: isHovered ? .hovered : []) }
+            #if os(macOS)
             .buttonStyle(.plain)
             .onHover { isHovered = $0 }
+            #else
+            .buttonStyle(TrackerRowButtonStyle())
+            #endif
     }
 }
 
@@ -129,6 +136,7 @@ private struct MilestoneHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            if DesignPlatform.current == .iPhone { day.padding(.leading, metrics.horizontalPadding) }
             if isDescribing || milestone.description != nil { descriptionField }
         }
         .padding(.top, Spacing.medium)
@@ -167,14 +175,7 @@ private struct MilestoneHeader: View {
                     return .handled
                 }
             Spacer(minLength: Spacing.medium)
-            if milestone.day != nil {
-                DayButton(
-                    name: "day", icon: "calendar", day: milestone.day, isClosed: isReached, commands: model.commands
-                ) {
-                    await model.set(day: $0, of: milestone.id)
-                }
-                .font(metrics.valueFont.font)
-            }
+            if DesignPlatform.current == .mac { day }
             if let progress = details.progress.map(ProgressContent.init) {
                 HStack(spacing: Spacing.small) {
                     TaskPropertyIconView(.progress(progress.fraction))
@@ -198,8 +199,24 @@ private struct MilestoneHeader: View {
         }
         .padding(.leading, metrics.horizontalPadding)
         .frame(minHeight: max(metrics.minimumTarget, 32))
+        #if os(macOS)
         .background(ColorRole.trackerGroupHeader.color, in: RoundedRectangle(cornerRadius: Radius.control))
+        #else
+        .background(ColorRole.trackerGroupHeader.color)
+        #endif
         .choosesDay(menu: $dayMenu) { await model.set(day: $0, of: milestone.id) }
+    }
+
+    /// In the header, or on the iPhone below it, where the header has no room.
+    @ViewBuilder private var day: some View {
+        if milestone.day != nil {
+            DayButton(
+                name: "day", icon: "calendar", day: milestone.day, isClosed: isReached, commands: model.commands
+            ) {
+                await model.set(day: $0, of: milestone.id)
+            }
+            .font(metrics.valueFont.font)
+        }
     }
 
     /// Whether every Task of the milestone is completed: then a day in the past is no warning.
@@ -238,6 +255,7 @@ private struct MilestoneHeader: View {
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
             .focused(focus, equals: .milestoneDescription(milestone.id))
             .onSubmit { focus.wrappedValue = nil }
+            .endsOnReturn($description) { focus.wrappedValue = nil }
             .padding(.horizontal, metrics.horizontalPadding)
             .padding(.vertical, Spacing.small)
     }
