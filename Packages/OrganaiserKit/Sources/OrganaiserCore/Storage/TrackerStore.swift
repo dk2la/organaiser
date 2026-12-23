@@ -8,6 +8,12 @@ public protocol TrackerStore: Sendable {
     /// Changes that arrive from elsewhere (another device through iCloud), already stored.
     /// The command layer subscribes once, before its first `load()`, and merges them into its data.
     func remoteChanges() async -> AsyncStream<RemoteChanges>
+    /// Whether the app may change data by a rule now: not before a syncing store knows once what the server has.
+    func canRunAutomaticRules() async -> Bool
+}
+
+extension TrackerStore {
+    public func canRunAutomaticRules() async -> Bool { true }
 }
 
 /// Changes that arrived from elsewhere, as the store reports them.

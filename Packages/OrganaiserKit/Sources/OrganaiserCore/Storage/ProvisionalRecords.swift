@@ -16,6 +16,12 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
 
     public init() {}
 
+    /// Whether this device has yet to find out what the server has. The end of a sprint is provisional too, to let that
+    /// of another device win, but it is worked out from data that was synced.
+    public var awaitsFirstFetch: Bool {
+        awaitsFetch && ids.contains { $0.kind != .sprintResult && $0.kind != .activityEntry }
+    }
+
     public func contains(_ id: TrackerRecordID) -> Bool { ids.contains(id) }
 
     /// The device added the record by itself.

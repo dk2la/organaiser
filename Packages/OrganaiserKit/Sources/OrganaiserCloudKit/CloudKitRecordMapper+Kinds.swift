@@ -19,7 +19,8 @@ extension TrackerRecordID.Kind {
                 .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
                 .string("manualOrder"), .json("labelIDs"), .string("agent"), .string("parentID"),
-                .string("deletedWithTask"), .string("epicID"), .string("milestoneID"), .int("estimate")
+                .string("deletedWithTask"), .string("epicID"), .string("milestoneID"), .int("estimate"),
+                .string("sprintID")
             ])
         case .project:
             CloudKitRecordMapper.Schema(recordType: "Project", fields: [
@@ -47,6 +48,16 @@ extension TrackerRecordID.Kind {
             CloudKitRecordMapper.Schema(recordType: "Milestone", fields: [
                 .string("id"), .string("name"), .string("epicID"), .string("description"), .string("day"),
                 .string("manualOrder"), .date("createdAt")
+            ])
+        case .sprintPlan:
+            CloudKitRecordMapper.Schema(recordType: "SprintPlan", fields: [
+                .string("id"), .string("projectID"), .json("rhythms"), .int("upcomingSprints"), .bool("addsStarted"),
+                .bool("addsCompleted")
+            ])
+        case .sprintResult:
+            CloudKitRecordMapper.Schema(recordType: "SprintResult", fields: [
+                .string("id"), .string("projectID"), .int("number"), .string("startDay"), .string("endDay"),
+                .date("recordedAt"), .bool("isInPoints"), .json("tasks")
             ])
         case .comment:
             CloudKitRecordMapper.Schema(recordType: "Comment", fields: [
@@ -101,6 +112,8 @@ extension TrackerRecordID.Kind {
         case .label: { .label(try value($0)) }
         case .epic: { .epic(try value($0)) }
         case .milestone: { .milestone(try value($0)) }
+        case .sprintPlan: { .sprintPlan(try value($0)) }
+        case .sprintResult: { .sprintResult(try value($0)) }
         case .comment: { .comment(try value($0)) }
         case .relation: { .relation(try value($0)) }
         case .taskKeyCounter: { .taskKeyCounter(try value($0)) }
@@ -124,6 +137,8 @@ extension TrackerRecord {
         case .label(let value): value
         case .epic(let value): value
         case .milestone(let value): value
+        case .sprintPlan(let value): value
+        case .sprintResult(let value): value
         case .comment(let value): value
         case .relation(let value): value
         case .taskKeyCounter(let value): value

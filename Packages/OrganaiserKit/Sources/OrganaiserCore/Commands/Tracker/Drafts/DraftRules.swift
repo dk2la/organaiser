@@ -28,11 +28,11 @@ extension CommandContext {
     /// `task` as a draft stores it: with ids, so renaming the Project, the Status or a label later changes nothing.
     /// A reference to nothing is kept as it is written; it must not cost the user the text.
     func draftContent(_ task: NewTask) -> TaskDraftContent {
-        TaskDraftContent(task: withIDs(task, inheriting: nil))
+        TaskDraftContent(task: withIDs(task, inheriting: nil, SprintIndex(state, now: now)))
     }
 
     /// `inherited` is the Project of the Task this one is a subtask of.
-    private func withIDs(_ task: NewTask, inheriting inherited: Project.ID?) -> NewTask {
+    private func withIDs(_ task: NewTask, inheriting inherited: Project.ID?, _ sprints: SprintIndex) -> NewTask {
         var result = task
         let project = task.fields.projectKey.flatMap(state.project(withKey:))
         let parent = task.fields.parent.flatMap { try? state.task(referencedBy: $0) }
@@ -52,10 +52,11 @@ extension CommandContext {
         }
         result.fields.addLabels = nil
         result.fields.removeLabels = nil
+        result.fields.useSprintID(in: home.flatMap { state.projects[$0] }, sprints)
         if task.fields.description == "" { result.fields.description = nil }
         if task.fields.agent == "" { result.fields.agent = nil }
         let subtasks = task.subtasks ?? []
-        result.subtasks = subtasks.isEmpty ? nil : subtasks.map { withIDs($0, inheriting: home) }
+        result.subtasks = subtasks.isEmpty ? nil : subtasks.map { withIDs($0, inheriting: home, sprints) }
         return result
     }
 

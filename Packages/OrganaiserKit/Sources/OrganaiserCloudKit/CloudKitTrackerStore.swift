@@ -86,6 +86,11 @@ public actor CloudKitTrackerStore: TrackerStore {
         return stream
     }
 
+    public func canRunAutomaticRules() async -> Bool {
+        guard let current = try? loadedData() else { return false }
+        return !current.needsRefetch && !current.provisional.awaitsFirstFetch
+    }
+
     /// The sync problem the user should know about, now and whenever it changes; nil when there is none.
     public func syncProblems() -> AsyncStream<SyncProblem?> {
         let id = UUID()
