@@ -54,6 +54,7 @@ struct TaskPageDescription: View {
                 }
             }
             .background { editor.accessibilityHidden(!isEditing) }
+            .clipped()
             if model.description.changedElsewhere {
                 ChangedElsewhereNote { model.description.takeStored() }
             }
@@ -72,6 +73,8 @@ struct TaskPageDescription: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Every line in full, so that nothing of the editor is left uncovered.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var editor: some View {

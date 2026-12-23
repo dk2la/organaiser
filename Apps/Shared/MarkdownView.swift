@@ -20,6 +20,7 @@ struct MarkdownView: View {
         VStack(alignment: .leading, spacing: MarkdownStyle.blockSpacing) {
             ForEach(Array(MarkdownBlock.parse(markdown).enumerated()), id: \.offset) { _, block in
                 view(for: block)
+                    .fixedSize(horizontal: false, vertical: true)  // Never cut off with "…".
                     .allowsHitTesting(!letsClicksThrough || hasLink(block))
             }
         }
