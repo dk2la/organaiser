@@ -22,6 +22,15 @@ struct SavedViewActionsTests {
 
     private var pinnedNames: [String] { tracker.pinnedViews.map(\.name) }
 
+    /// Notices name keys on the Mac only. These tests also run for the iPhone.
+    private func hint(_ onMac: String, onPhone: String = "") -> String {
+        #if os(macOS)
+        onMac
+        #else
+        onPhone
+        #endif
+    }
+
     // MARK: Keys
 
     @Test func oneKeySavesTheOpenViewAndAnotherPinsIt() async throws {
@@ -30,7 +39,7 @@ struct SavedViewActionsTests {
         #expect(await screen.press(Self.saveKeys))
         #expect(tracker.savedView?.name == "All Tasks")
         #expect(tracker.place.layout == .board)
-        #expect(actions.notice == "Saved as “All Tasks”. ⌥F pins it to the sidebar.")
+        #expect(actions.notice == "Saved as “All Tasks”." + hint(" ⌥F pins it to the sidebar."))
         #expect(pinnedNames.isEmpty)
 
         await screen.press(Self.pinKeys)
@@ -49,7 +58,7 @@ struct SavedViewActionsTests {
     @Test func aViewThatIsNotSavedCannotBePinned() async throws {
         await screen.open(.today)
         #expect(await screen.press(Self.pinKeys))
-        #expect(actions.notice == "This view is not saved yet. ⌥V saves it.")
+        #expect(actions.notice == "This view is not saved yet." + hint(" ⌥V saves it."))
         #expect(tracker.savedViews.isEmpty)
     }
 
@@ -125,7 +134,8 @@ struct SavedViewActionsTests {
         actions.perform(.deleteView, onSavedView: views[0].id)
         await actions.settle()
         #expect(pinnedNames == ["B"])
-        #expect(actions.notice == "Deleted “A”. ⌘Z brings it back.")
+        #expect(actions.notice == "Deleted “A”."
+            + hint(" ⌘Z brings it back.", onPhone: " The Activity log can bring it back."))
         await screen.press(.us("z", [.command]))
         #expect(pinnedNames == ["A", "B"])
     }
