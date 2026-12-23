@@ -1,12 +1,12 @@
 import Foundation
 
-/// Turns a Checklist item that grew big into its own Task: a new Task in Backlog, in the same Project
-/// as the item's Task (with that Project's next Task key), titled like the item. The item is removed.
+/// Turns a Checklist item that grew big into a subtask of its Task: a new Task in Backlog, titled like the item. The
+/// item is removed.
 public struct PromoteChecklistItem: Command {
     public static let name = "promote_checklist_item"
     public static let summary = """
-        Promote a Checklist item to its own Task: creates a Task in Backlog in the same Project as the item's Task \
-        (with a new Task key), titled like the item, and removes the item from the checklist. Returns the new Task.
+        Promote a Checklist item to a subtask of its Task: creates a Task in Backlog with the Project, the priority and the \
+        epic of the item's Task, titled like the item, and removes the item from the checklist. Returns the new Task.
         """
     public static let argumentDescriptions = [
         "task": ChecklistItemArguments.task,
@@ -25,19 +25,9 @@ public struct PromoteChecklistItem: Command {
         var parent: Task
         let index: Int
         (parent, index) = try context.state.checklistItem(item, ofTaskReferencedBy: task)
-        let backlog = try context.state.backlog(of: parent.projectID)
         let promotedItem = parent.checklistItems.remove(at: index)
-        let prefix = parent.projectID.flatMap { context.state.projects[$0]?.key } ?? TaskKey.noProjectPrefix
-
-        let promoted = Task(
-            id: context.newID(),
-            key: context.state.nextTaskKey(prefix: prefix),
-            title: promotedItem.title,
-            statusID: backlog.id,
-            createdAt: context.now,
-            projectID: parent.projectID
-        )
         context.state.tasks[parent.id] = parent
-        return context.state.add(promoted)
+        return try context.createTask(
+            title: promotedItem.title, status: nil, note: nil, properties: TaskFields(), parent: parent)
     }
 }

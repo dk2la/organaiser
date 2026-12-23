@@ -53,7 +53,7 @@ struct ViewQueryCodingTests {
             == ["Task key", "Status", "Priority", "Label", "Epic", "Milestone", "Deadline", "Planned date", "Agent",
                 "Relation"])
         #expect(VisibleProperty.allCases.filter { !settings.shows($0) }.map(\.name)
-            == ["Project", "Created", "Completed"])
+            == ["Project", "Parent", "Created", "Completed"])
 
         settings.set(.taskKey, isShown: false)
         #expect(!settings.shows(.taskKey))

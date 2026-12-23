@@ -10,7 +10,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "projectKey": """
             The Project key of the Task's Project (any case). Moving a Task to another Project gives it a new Task \
             key, and the Status with the same name and category there (otherwise the first one of the category) \
-            unless a Status is given too.
+            unless a Status is given too. Its subtasks from the same Project move along, at every depth.
             """,
         "status": """
             The Status: its name (any case) or its id, looked up in the set of the Task's Project; when projectKey \
@@ -45,6 +45,11 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "milestone": """
             The milestone, by name (any case) or id: one of the given epic, otherwise of the epic the Task has. A Task \
             without an epic gets the epic of the milestone.
+            """,
+        "parent": """
+            The Task key or id of the Task this one is a subtask of. A new subtask takes the Project, the priority \
+            and, in the same Project, the epic of its parent unless they are given; an existing Task keeps its own. \
+            Subtasks can have subtasks, but a Task cannot be below itself.
             """
     ]
 
@@ -68,12 +73,14 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     /// The name or id of an epic of the Task's (new) Project, and of a milestone in it.
     public var epic: String?
     public var milestone: String?
+    /// The Task key or id of the Task this one is a subtask of.
+    public var parent: String?
 
     public init(
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
         description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
         labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil,
-        epic: String? = nil, milestone: String? = nil
+        epic: String? = nil, milestone: String? = nil, parent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -88,6 +95,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.agent = agent
         self.epic = epic
         self.milestone = milestone
+        self.parent = parent
     }
 }
 
@@ -104,6 +112,8 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     /// Takes the milestone away too.
     case epic
     case milestone
+    /// Makes the Task no subtask any more.
+    case parent
 }
 
 extension TaskFields {
@@ -124,6 +134,7 @@ extension TaskFields {
         try applyEpic(to: &task, clearing: clearing, in: state)
         task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
             .flatMap(TrackerState.validAgentName)
+        task.parentID = try parentID(for: task, clearing: clearing, in: state)
     }
 
     /// Whether the fields ask for a Status.

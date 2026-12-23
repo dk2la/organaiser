@@ -8,6 +8,8 @@ struct TaskChangeWords {
     let namesBefore: RecordNames
     let namesAfter: RecordNames
     let isUndo: Bool
+    /// The Task key of another Task at that time, if it is known.
+    let key: (Task.ID) -> TaskKey?
     /// The day of the change.
     let today: Day
 
@@ -26,7 +28,7 @@ struct TaskChangeWords {
                   epic(after.epicID, \.epics, namesAfter, namesBefore)),
             value("milestone", epic(before.milestoneID, \.milestones, namesBefore, namesAfter),
                   epic(after.milestoneID, \.milestones, namesAfter, namesBefore)),
-            value("Agent", before.agent, after.agent),
+            value("Agent", before.agent, after.agent), parent(before, after),
             checklist(before, after), events(before, after)
         ].compactMap(\.self)
         return parts.isEmpty && Self.withToldFields(of: after, before) != after ? ["Changed the Task"] : parts
@@ -38,6 +40,7 @@ struct TaskChangeWords {
         var result = task
         result.deletedAt = other.deletedAt
         result.deletedWithProject = other.deletedWithProject
+        result.deletedWithTask = other.deletedWithTask
         result.title = other.title
         result.projectID = other.projectID
         result.key = other.key
@@ -53,6 +56,7 @@ struct TaskChangeWords {
         result.agent = other.agent
         result.epicID = other.epicID
         result.milestoneID = other.milestoneID
+        result.parentID = other.parentID
         result.checklist = other.checklist
         result.eventLinks = other.eventLinks
         result.manualOrder = other.manualOrder
@@ -62,7 +66,16 @@ struct TaskChangeWords {
     private func trash(_ before: Task, _ after: Task) -> String? {
         guard before.isInTrash != after.isInTrash else { return nil }
         guard after.isInTrash else { return "Restored from Trash" }
+        if after.deletedWithTask != nil { return "Moved to Trash with its parent" }
         return after.deletedWithProject == true ? "Moved to Trash with its Project" : "Moved to Trash"
+    }
+
+    private func parent(_ before: Task, _ after: Task) -> String? {
+        guard before.parentID != after.parentID else { return nil }
+        let name = { (id: Task.ID) in key(id)?.description ?? "a deleted Task" }
+        guard let new = after.parentID else { return before.parentID.map { "Detached from parent \(name($0))" } }
+        return before.parentID.map { "Moved from parent \(name($0)) to \(name(new))" }
+            ?? "Made a subtask of \(name(new))"
     }
 
     private func title(_ before: Task, _ after: Task) -> String? {

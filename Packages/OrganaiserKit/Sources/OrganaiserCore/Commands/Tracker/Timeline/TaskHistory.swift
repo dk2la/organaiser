@@ -78,6 +78,7 @@ struct TaskHistory {
             case .task(let task) where task.id == taskID:
                 let words = TaskChangeWords(
                     namesBefore: before, namesAfter: after, isUndo: entry.isUndo,
+                    key: { entry.key(of: $0) ?? state.tasks[$0]?.key },
                     today: Day(containing: entry.time, in: timeZone))
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
             case .comment(let comment) where comment.taskID == taskID:
@@ -87,9 +88,25 @@ struct TaskHistory {
             default: break
             }
         }
+        parts += subtaskParts(of: entry)
         guard let first = parts.first else { return nil }
         let text = ([first] + parts.dropFirst().map(\.lowercasedFirstLetter)).joined(separator: ", ")
         return entry.isUndo ? "Undo: " + text.lowercasedFirstLetter : text
+    }
+
+    /// The subtasks the Task got and lost, e.g. "Added the subtasks T-2, T-3".
+    private func subtaskParts(of entry: ActivityEntry) -> [String] {
+        var added: [TaskKey] = [], removed: [TaskKey] = []
+        for change in entry.changes {
+            let before = change.before?.task, after = change.after?.task
+            if let after, after.parentID == taskID, before?.parentID != taskID { added.append(after.key) }
+            if let before, before.parentID == taskID, after?.parentID != taskID { removed.append(before.key) }
+        }
+        return [("Added", added), ("Removed", removed)].compactMap { verb, keys in
+            guard !keys.isEmpty else { return nil }
+            let names = keys.sorted { ($0.prefix, $0.number) < ($1.prefix, $1.number) }.map(\.description)
+            return "\(verb) the subtask\(names.count == 1 ? "" : "s") \(names.joined(separator: ", "))"
+        }
     }
 
     /// E.g. "Added the Relation “blocked by T-2”".

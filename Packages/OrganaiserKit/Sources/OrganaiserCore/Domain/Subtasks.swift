@@ -1,4 +1,21 @@
-/// How much of some Tasks is done: those of an epic, of a milestone, or the subtasks of a Task.
+import Foundation
+
+/// A Task as others name it: the parent or a subtask of a Task.
+public struct TaskSummary: Identifiable, Hashable, Codable, Sendable {
+    public var id: Task.ID
+    public var key: TaskKey
+    public var title: String
+    public var status: Status
+
+    public init(id: Task.ID, key: TaskKey, title: String, status: Status) {
+        self.id = id
+        self.key = key
+        self.title = title
+        self.status = status
+    }
+}
+
+/// How much of a Task's subtasks, of an epic or of a milestone is done.
 public struct TaskProgress: Hashable, Codable, Sendable {
     public var completed: Int
     public var total: Int
@@ -18,12 +35,5 @@ public struct TaskProgress: Hashable, Codable, Sendable {
         }
         guard total > 0 else { return nil }
         self.init(completed: completed, total: total)
-    }
-}
-
-extension TrackerState {
-    /// How much of these Tasks is done; nil when none counts.
-    func progress(of tasks: some Sequence<Task>) -> TaskProgress? {
-        TaskProgress(of: tasks.lazy.compactMap { status(of: $0)?.category })
     }
 }

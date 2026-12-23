@@ -12,14 +12,17 @@ struct BulkCommandToolTests {
         #expect(tool.inputSchema.objectValue?["required"] == [.string(argument)])
         let list = tool.inputSchema.objectValue?["properties"]?.objectValue?[argument]?.objectValue
         #expect(list?["type"] == "array")
-        return try #require(list?["items"]?.objectValue)
+        let item = try #require(list?["items"]?.objectValue)
+        // A Task to create can hold others like it, so it is a definition.
+        guard let name = item["$ref"]?.stringValue?.split(separator: "/").last else { return item }
+        return try #require(tool.inputSchema.objectValue?["$defs"]?.objectValue?[String(name)]?.objectValue)
     }
 
     @Test func bothToolsDescribeEveryFieldOfAnItem() async throws {
         let (client, server) = try await connectAgent(to: makeCommandLayer())
         let fields: Set = [
             "projectKey", "status", "category", "description", "priority", "deadline", "plannedDate", "labels",
-            "addLabels", "removeLabels", "agent", "epic", "milestone"
+            "addLabels", "removeLabels", "agent", "epic", "milestone", "parent"
         ]
 
         let newTask = try await itemSchema(of: "create_tasks", "tasks", on: client)
@@ -29,15 +32,16 @@ struct BulkCommandToolTests {
         #expect(update["required"] == ["task"])
         let newTaskFields = try #require(newTask["properties"]?.objectValue)
         let updateFields = try #require(update["properties"]?.objectValue)
-        #expect(Set(newTaskFields.keys) == fields.union(["title", "note"]))
+        #expect(Set(newTaskFields.keys) == fields.union(["title", "note", "subtasks"]))
         #expect(Set(updateFields.keys) == fields.union(["task", "title", "clear"]))
         for (name, schema) in Array(newTaskFields) + Array(updateFields) {
             #expect(schema.objectValue?["description"]?.stringValue?.isEmpty == false, "\(name)")
         }
+        #expect(newTaskFields["subtasks"]?.objectValue?["items"] == ["$ref": "#/$defs/NewTask"])
         #expect(updateFields["deadline"]?.objectValue?["format"] == "date")
         #expect(updateFields["clear"]?.objectValue?["items"]?.objectValue?["enum"]
             == ["projectKey", "description", "priority", "deadline", "plannedDate", "labels", "agent", "epic",
-                "milestone"])
+                "milestone", "parent"])
         await client.disconnect()
         await server.stop()
     }
@@ -86,7 +90,7 @@ struct BulkCommandToolTests {
         #expect(mistyped.text == """
             Invalid arguments for update_tasks: “updates[0].clear[0]” must be one of: \
             projectKey, description, priority, deadline, plannedDate, labels, agent, epic, \
-            milestone.
+            milestone, parent.
             """)
         #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.title == "Buy milk")
         await client.disconnect()

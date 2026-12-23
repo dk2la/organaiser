@@ -31,9 +31,9 @@ extension TrackerState {
         return milestone
     }
 
-    /// `task` with the references to show only, for results: its labels, its epic and its milestone.
-    func withVisibleReferences(_ task: Task) -> Task {
-        var task = withVisibleLabels(task)
+    /// `task` with the epic and the milestone to show only, for results.
+    func withVisibleEpic(_ task: Task) -> Task {
+        var task = task
         if task.milestoneID != nil { task.milestoneID = milestone(of: task)?.id }
         if task.epicID != nil { task.epicID = epic(of: task)?.id }
         return task

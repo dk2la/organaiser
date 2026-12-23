@@ -13,7 +13,6 @@ extension RecordChange {
         default: return nil
         }
     }
-
 }
 
 extension [RecordChange] {

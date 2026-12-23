@@ -14,7 +14,7 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID())
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID(), parentID: UUID())
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -34,12 +34,17 @@ struct CloudKitRecordMapperTests {
             createdAt: created, projectID: UUID(), deletedAt: created.addingTimeInterval(120),
             deletedWithProject: true)),
         .task(Task(
+            id: UUID(), key: TaskKey(prefix: "T", number: 9), title: "In Trash with its parent",
+            statusID: Status.defaults[0].id, createdAt: created, deletedAt: created.addingTimeInterval(120),
+            parentID: UUID(), deletedWithTask: UUID())),
+        .task(Task(
             id: UUID(), key: TaskKey(prefix: "T", number: 3), title: "Write the report",
             statusID: Status.defaults[0].id, createdAt: created,
             eventLinks: [EventLink(
                 externalID: "8C1E-EXT", eventID: "local-1", title: "Write the report", start: created,
                 end: created.addingTimeInterval(3600))])),
-        .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
+        .project(Project(
+            id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true)),
         .project(Project(
             id: UUID(), name: "Old", key: "OLD", createdAt: created, deletedAt: created.addingTimeInterval(120))),
         .note(Note(
