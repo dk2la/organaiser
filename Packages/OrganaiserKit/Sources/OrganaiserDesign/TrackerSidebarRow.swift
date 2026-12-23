@@ -9,6 +9,8 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     public var count: Int?
     /// A few words at the end of the row, such as when a sprint ends.
     public var detail: String?
+    /// How VoiceOver reads the count when it is not of Tasks.
+    private var spokenCount: String?
 
     public init(title: String, systemImage: String, count: Int? = nil, detail: String? = nil) {
         self.title = title
@@ -32,6 +34,14 @@ public struct TrackerSidebarContent: Hashable, Sendable {
 
     public static func project(_ project: Project, count: Int? = nil) -> TrackerSidebarContent {
         TrackerSidebarContent(title: project.name, systemImage: "folder", count: count)
+    }
+
+    /// The Tasks written down but not created. Shown only while there are some.
+    public static func drafts(count: Int) -> TrackerSidebarContent {
+        var content = TrackerSidebarContent(
+            title: "Drafts", systemImage: "square.and.pencil", count: count == 0 ? nil : count)
+        content.spokenCount = String(count)
+        return content
     }
 
     /// A view of the Tracker as the sidebar and the title of its screen name it.
@@ -65,7 +75,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
 
     /// What VoiceOver reads: "Today, 5 Tasks" or "Sprint 4, until Dec 27".
     public var sentence: String {
-        [title, count.map(TaskCount.text), detail].compactMap(\.self).joined(separator: ", ")
+        [title, count.map { spokenCount ?? TaskCount.text($0) }, detail].compactMap(\.self).joined(separator: ", ")
     }
 }
 

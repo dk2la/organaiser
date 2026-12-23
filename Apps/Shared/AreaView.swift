@@ -1,7 +1,8 @@
 import OrganaiserCore
 import SwiftUI
 
-/// The screen of one Area, used by the Mac sidebar and the iPhone tab bar alike.
+/// The screen of one Area, used by the Mac sidebar and the iPhone tab bar alike. The iPhone's Tracker is not here:
+/// `PhoneTracker` brings its own navigation.
 struct AreaView: View {
     let area: Area
     let commands: CommandLayer
@@ -18,8 +19,6 @@ struct AreaView: View {
         case .tracker:
             #if os(macOS)
             if let actions { TrackerView(actions: actions) }
-            #else
-            TrackerBoardView(commands: commands)
             #endif
         case .calendar:
             CalendarView(commands: commands)

@@ -122,13 +122,6 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var newTaskGroupID: TaskGroup.ID? {
         groups.first { category(of: $0) == .backlog }?.id
     }
-
-    /// Whether `task` is overdue or its Deadline is soon (see `DeadlineMark`); closed Tasks
-    /// are never marked.
-    public func deadlineMark(for task: Task) -> DeadlineMark? {
-        let isClosed = status(of: task)?.category.isClosed ?? false
-        return DeadlineMark.mark(deadline: task.deadline, today: today, isClosed: isClosed)
-    }
 }
 
 /// The Tasks of a view that have the same value for a property.

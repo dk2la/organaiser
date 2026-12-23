@@ -12,6 +12,13 @@ extension TrackerModel {
             && !isShowingPastSprint
     }
 
+    /// The column of a board that shows one at a time, if a new Task can start in it: pass it to
+    /// `TaskActionsModel.startNewTask(in:)`.
+    public var shownColumnForNewTask: TaskGroup? {
+        guard place.layout == .board, let column = groups.first(where: { $0.id == shownColumn }) else { return nil }
+        return canCreateTask(in: column) ? column : nil
+    }
+
     /// What a new Task gets from the open view, and from the group whose `+` was used: the values the dialog for it
     /// starts with (`NewTaskModel`).
     public func newTaskFields(in group: TaskGroup? = nil) -> TaskFields {
