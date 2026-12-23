@@ -75,7 +75,7 @@ struct PhoneTrackerView: View {
 
     @ViewBuilder
     private func shown(_ result: ViewResult) -> some View {
-        let items = PhoneTrackerItems(actions: actions, result: result)
+        let items = TrackerItemContext(actions: actions, result: result)
         if tracker.showsEmptyState {
             emptyState(result)
         } else if tracker.place.layout == .board {

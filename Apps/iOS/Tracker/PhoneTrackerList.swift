@@ -6,7 +6,7 @@ import SwiftUI
 /// Planned date and Trash, and in the Manual order a row can be dragged to another place in its group or, when
 /// the groups are divided again, in its part.
 struct PhoneTrackerList: View {
-    let items: PhoneTrackerItems
+    let items: TrackerItemContext
 
     var body: some View {
         List {

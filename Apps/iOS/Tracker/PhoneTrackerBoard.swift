@@ -6,7 +6,7 @@ import SwiftUI
 /// to another one. Cards have no swipes of their own, which would take the gesture from the board; what the rows
 /// of the list do by swiping is in the menu of a long press.
 struct PhoneTrackerBoard: View {
-    let items: PhoneTrackerItems
+    let items: TrackerItemContext
 
     private var tracker: TrackerModel { items.tracker }
 
@@ -61,7 +61,7 @@ struct PhoneTrackerBoard: View {
 /// One column of the board. Swimlanes are parts of it, one under the other.
 private struct PhoneTrackerColumn: View {
     let group: TaskGroup
-    let items: PhoneTrackerItems
+    let items: TrackerItemContext
 
     var body: some View {
         List {

@@ -2,41 +2,10 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// What the rows and cards of a view need besides their Task.
-@MainActor
-struct PhoneTrackerItems {
-    let actions: TaskActionsModel
-    let result: ViewResult
-    private let days: RelativeDays
-    private let items: TaskItemSource
-
-    var tracker: TrackerModel { actions.tracker }
-
-    init(actions: TaskActionsModel, result: ViewResult) {
-        self.actions = actions
-        self.result = result
-        days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
-        items = TaskItemSource(
-            result, of: actions.tracker.view, settings: actions.tracker.options.settings,
-            projects: actions.tracker.projects, on: days)
-    }
-
-    func content(of task: OrganaiserCore.Task) -> TaskItemContent {
-        items.content(of: task)
-    }
-
-    func header(of group: TaskGroup) -> TrackerGroupHeaderContent {
-        TrackerGroupHeaderContent(group, in: result, on: days)
-    }
-
+extension TrackerItemContext {
     /// What dragging rows of `part` does; nil where the order cannot be changed.
     func onMove(in part: GroupPart) -> ((IndexSet, Int) -> Void)? {
         actions.canReorder ? { actions.moveRows($0, to: $1, in: part) } : nil
-    }
-
-    /// What the `+` of a group or of a part of one does; nil when it takes no new Task.
-    func addAction(for part: GroupPart) -> (() -> Void)? {
-        tracker.canCreateTask(in: part) ? { actions.startNewTask(in: part) } : nil
     }
 
     func isClosed(_ task: OrganaiserCore.Task) -> Bool {
@@ -48,7 +17,7 @@ struct PhoneTrackerItems {
 struct PhoneTrackerItem: View {
     let task: OrganaiserCore.Task
     let row: TaskActionsModel.Row
-    let items: PhoneTrackerItems
+    let items: TrackerItemContext
     let layout: ViewLayout
 
     var body: some View {
@@ -121,7 +90,7 @@ struct PhoneTaskActions: View {
 /// The header of a part of a group, which scrolls with its rows.
 struct PhonePartHeader: View {
     let part: GroupPart
-    let items: PhoneTrackerItems
+    let items: TrackerItemContext
 
     var body: some View {
         if let subgroup = part.subgroup {
@@ -136,7 +105,7 @@ struct PhonePartHeader: View {
 /// The note under a group of closed Tasks about those closed too long ago to show.
 struct PhoneOlderTasksNote: View {
     let group: TaskGroup
-    let items: PhoneTrackerItems
+    let items: TrackerItemContext
 
     var body: some View {
         let closed = items.tracker.options.closedTasksShown
