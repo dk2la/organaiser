@@ -1,0 +1,64 @@
+import CloudKit
+import Foundation
+
+/// A sync error that does not go away by itself, in words for the user.
+public struct SyncProblem: Hashable, Sendable {
+    public let message: String
+
+    init(message: String) {
+        self.message = message
+    }
+
+    /// nil for errors the engine retries by itself.
+    init?(uploadError error: any Error) {
+        guard !Self.isTemporary(error) else { return nil }
+        switch (error as? CKError)?.code {
+        case .quotaExceeded:
+            message = "Your iCloud storage is full. New changes stay on this device until you free up space."
+        case .limitExceeded, .assetFileNotFound:
+            message = "An item is too large for iCloud and stays on this device only."
+        case .permissionFailure, .managedAccountRestricted:
+            message = "Your iCloud account does not allow Organaiser to save. New changes stay on this device."
+        case .incompatibleVersion:
+            message = "Update Organaiser to keep syncing. New changes stay on this device until then."
+        default:
+            message = "iCloud did not accept some changes. They stay on this device and are sent again later. "
+                + "(\(error.localizedDescription))"
+        }
+    }
+
+    /// nil for errors the engine retries by itself.
+    init?(fetchError error: any Error) {
+        guard !Self.isTemporary(error) else { return nil }
+        switch (error as? CKError)?.code {
+        case .zoneNotFound, .userDeletedZone, .changeTokenExpired, .partialFailure:
+            // Handled by the engine and its events.
+            return nil
+        case .incompatibleVersion:
+            message = "Update Organaiser to keep syncing."
+        default:
+            message = "Changes from your other devices could not be fetched. (\(error.localizedDescription))"
+        }
+    }
+
+    static func localFile(_ error: any Error) -> SyncProblem {
+        SyncProblem(message: "Synced changes could not be saved on this device. (\(error.localizedDescription))")
+    }
+
+    static let unsupportedRecord = SyncProblem(
+        message: "Some changes could not be prepared for iCloud. They stay on this device and are sent again later.")
+
+    static let unreadableRecord = SyncProblem(
+        message: "Some changes from your other devices need a newer version of Organaiser. Update it on this device.")
+
+    /// Network, service and account states that pass; signed out of iCloud is a choice, not a problem.
+    private static func isTemporary(_ error: any Error) -> Bool {
+        if error is CancellationError { return true }
+        guard let error = error as? CKError else { return false }
+        return switch error.code {
+        case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
+             .notAuthenticated, .accountTemporarilyUnavailable, .operationCancelled, .serverResponseLost: true
+        default: false
+        }
+    }
+}

@@ -7,5 +7,18 @@ public protocol TrackerStore: Sendable {
     func apply(_ changes: [TrackerChange]) async throws
     /// Changes that arrive from elsewhere (another device through iCloud), already stored.
     /// The command layer subscribes once, before its first `load()`, and merges them into its data.
-    func remoteChanges() async -> AsyncStream<[TrackerChange]>
+    func remoteChanges() async -> AsyncStream<RemoteChanges>
+}
+
+/// Changes that arrived from elsewhere, as the store reports them.
+public struct RemoteChanges: Hashable, Sendable {
+    public var changes: [TrackerChange]
+    /// Whether this device now has everything the server has. While it is false more changes follow, so a
+    /// reference to a missing record (a Task's Status) does not mean that the record was deleted.
+    public var isComplete: Bool
+
+    public init(_ changes: [TrackerChange], isComplete: Bool) {
+        self.changes = changes
+        self.isComplete = isComplete
+    }
 }

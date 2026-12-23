@@ -13,20 +13,20 @@ struct ConflictResolutionTests {
         var theirs = mine
         theirs.title = "Theirs"
 
-        #expect(CloudKitTrackerStore.resolve(local: .task(mine), server: .task(theirs)) == .task(mine))
+        #expect(SyncFile.resolve(local: .task(mine), server: .task(theirs)) == .task(mine))
     }
 
     @Test func theHigherTaskKeyCounterWins() {
         let lower = TrackerRecord.taskKeyCounter(TaskKeyCounter(prefix: "T", lastNumber: 12))
         let higher = TrackerRecord.taskKeyCounter(TaskKeyCounter(prefix: "T", lastNumber: 13))
 
-        #expect(CloudKitTrackerStore.resolve(local: lower, server: higher) == higher)
-        #expect(CloudKitTrackerStore.resolve(local: higher, server: lower) == higher)
+        #expect(SyncFile.resolve(local: lower, server: higher) == higher)
+        #expect(SyncFile.resolve(local: higher, server: lower) == higher)
     }
 
     @Test func aRecordThatIsNotHereAnyMoreTakesTheServerCopy() {
         let server = TrackerRecord.taskKeyCounter(TaskKeyCounter(prefix: "T", lastNumber: 3))
 
-        #expect(CloudKitTrackerStore.resolve(local: nil, server: server) == server)
+        #expect(SyncFile.resolve(local: nil, server: server) == server)
     }
 }

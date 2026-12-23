@@ -1,29 +1,47 @@
 extension TrackerState {
     /// Applies changes that another device made and the store has already saved.
-    /// Returns the records this device has to save back: where merging kept or produced
-    /// a value different from the remote one (see `repairTaskKeys()`).
-    mutating func merge(remote changes: [TrackerChange]) -> [TrackerRecord] {
+    /// Returns what this device has to save back: where merging kept or produced
+    /// a value different from the remote one (see `repairTaskKeys()`), and the default Statuses.
+    mutating func merge(remote: RemoteChanges) -> [TrackerChange] {
         var writeBack: [TrackerRecordID: TrackerRecord] = [:]
-        for change in changes {
+        for change in remote.changes {
             switch change {
-            case .save(let record):
+            case .save(let record), .saveProvisional(let record):
                 if let kept = merge(remote: record) { writeBack[kept.id] = kept }
             case .delete(let id):
                 remove(id)
             }
         }
-        for record in repairProjectKeys() + repairTaskKeys() + addDefaultStatusesIfNone() {
-            writeBack[record.id] = record
-        }
-        return writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
+        let defaults = addDefaultStatusesIfNone()
+        var repaired = repairProjectKeys() + repairTaskKeys()
+        if remote.isComplete { repaired += moveTasksWithoutStatusToBacklog() }
+        for record in repaired { writeBack[record.id] = record }
+        let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
+        return defaults.map { .saveProvisional($0) } + saves.map { .save($0) }
     }
 
     /// An organizer always has Statuses: a new one (or one whose data sync removed, e.g. after
-    /// signing out of iCloud) starts with the defaults. Returns the added records.
+    /// signing out of iCloud) starts with the defaults. Returns the added records. They are provisional:
+    /// the user may have changed or deleted them on another device.
     mutating func addDefaultStatusesIfNone() -> [TrackerRecord] {
         guard statuses.isEmpty else { return [] }
         for status in Status.defaults { statuses[status.id] = status }
         return Status.defaults.map { .status($0) }
+    }
+
+    /// Tasks whose Status another device deleted (or that were in a default Status this device dropped)
+    /// move to Backlog, as `DeleteStatus` does. Only once everything has arrived: before that the Status
+    /// may just not be here yet. Returns the changed records.
+    mutating func moveTasksWithoutStatusToBacklog() -> [TrackerRecord] {
+        guard let backlog else { return [] }
+        var changed: [TrackerRecord] = []
+        for var task in tasks.values where statuses[task.statusID] == nil {
+            task.statusID = backlog.id
+            task.doneAt = nil
+            tasks[task.id] = task
+            changed.append(.task(task))
+        }
+        return changed
     }
 
     /// Two Projects with the same Project key (both devices created one offline): the earlier Project
@@ -55,7 +73,8 @@ extension TrackerState {
     /// Restores the Task key rules after data from two devices met:
     /// - a counter is never below the highest number handed out for its prefix;
     /// - two Tasks with the same key (both devices created one offline) keep the key on the
-    ///   earlier Task; the later one gets the next free number.
+    ///   earlier Task; the later one gets the next free number and keeps the old key as an alias
+    ///   (it finds the later Task only when no other Task holds the key, see TaskReference.swift).
     /// The rule is deterministic, so both devices renumber the same Task the same way.
     /// Returns the changed records.
     mutating func repairTaskKeys() -> [TrackerRecord] {
@@ -71,7 +90,7 @@ extension TrackerState {
         for group in sameKey.sorted(by: { $0[0].key.description < $1[0].key.description }) {
             let later = group.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }.dropFirst()
             for var task in later {
-                task.key = nextTaskKey(prefix: task.key.prefix)
+                task.rekey(to: nextTaskKey(prefix: task.key.prefix))
                 tasks[task.id] = task
                 changed[TrackerRecord.task(task).id] = .task(task)
                 // swiftlint:disable:next force_unwrapping

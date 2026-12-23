@@ -31,9 +31,19 @@ public struct TrackerState: Sendable, Equatable {
         activityLog.sort { $0.time < $1.time }
     }
 
-    /// Statuses in board order.
+    /// Statuses in board order. Backlog is first and Done last, also when sync brought together
+    /// positions from two devices.
     public var orderedStatuses: [Status] {
-        statuses.values.sorted { ($0.position, $0.name) < ($1.position, $1.name) }
+        func rank(_ status: Status) -> Int {
+            switch status.role {
+            case .backlog: 0
+            case nil: 1
+            case .done: 2
+            }
+        }
+        return statuses.values.sorted {
+            (rank($0), $0.position, $0.name, $0.id.uuidString) < (rank($1), $1.position, $1.name, $1.id.uuidString)
+        }
     }
 
     /// Projects not in Trash, sorted by name, then key.

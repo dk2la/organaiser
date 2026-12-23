@@ -1,0 +1,205 @@
+import CloudKit
+import Foundation
+import OrganaiserCore
+
+/// What the adapter keeps on disk, and the rules for changing it: the records, the CloudKit system fields
+/// of each record on the server (by record name, so saves carry the server's change tag), the engine's
+/// state, the provisional records and the records CloudKit refused.
+struct SyncFile: Codable {
+    var records: [TrackerRecordID: TrackerRecord] = [:]
+    var systemFields: [String: Data] = [:]
+    var engineState: CKSyncEngine.State.Serialization?
+    var provisional = ProvisionalRecords()
+    /// Names of the records whose save or deletion CloudKit refused. The engine forgets them, so they are
+    /// queued again on the next sync or launch.
+    var refused: Set<String> = []
+    /// Records the server has and this version of the app cannot read.
+    var unreadable: Set<TrackerRecordID> = []
+
+    init() {}
+
+    /// Files written by an older version have only the first three.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        records = try container.decode([TrackerRecordID: TrackerRecord].self, forKey: .records)
+        systemFields = try container.decode([String: Data].self, forKey: .systemFields)
+        engineState = try container.decodeIfPresent(CKSyncEngine.State.Serialization.self, forKey: .engineState)
+        provisional = try container.decodeIfPresent(ProvisionalRecords.self, forKey: .provisional)
+            ?? ProvisionalRecords()
+        refused = try container.decodeIfPresent(Set<String>.self, forKey: .refused) ?? []
+        unreadable = try container.decodeIfPresent(Set<TrackerRecordID>.self, forKey: .unreadable) ?? []
+    }
+
+    func record(for recordID: CKRecord.ID) -> TrackerRecord? {
+        CloudKitRecordMapper.trackerRecordID(for: recordID).flatMap { records[$0] }
+    }
+
+    // MARK: Changes on this device
+
+    /// Stores the changes and returns what to upload.
+    mutating func store(_ changes: [TrackerChange]) -> [CKSyncEngine.PendingRecordZoneChange] {
+        var pending: [CKSyncEngine.PendingRecordZoneChange] = []
+        for change in changes {
+            switch change {
+            case .save(let record):
+                records[record.id] = record
+                provisional.saved(record.id)
+                if !isHeld(record.id) { pending.append(.saveRecord(CloudKitRecordMapper.recordID(for: record.id))) }
+            case .saveProvisional(let record):
+                guard records[record.id] == nil else { continue }
+                records[record.id] = record
+                provisional.add(record.id)
+            case .delete(let id):
+                records[id] = nil
+                if !isHeld(id) { pending.append(.deleteRecord(CloudKitRecordMapper.recordID(for: id))) }
+            }
+        }
+        return pending
+    }
+
+    /// Whether the record is provisional and the server's records are not known yet.
+    func isHeld(_ id: TrackerRecordID) -> Bool {
+        provisional.awaitsFetch && provisional.contains(id)
+    }
+
+    // MARK: Changes from the server
+
+    /// Stores a record from the server and returns the copy that was kept.
+    /// `hasPendingSave`: a local edit is waiting to be sent, so it is newer than what the server has.
+    mutating func receive(_ ckRecord: CKRecord, hasPendingSave: Bool) throws -> TrackerRecord {
+        let server: TrackerRecord
+        do {
+            server = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        } catch {
+            if let id = CloudKitRecordMapper.trackerRecordID(for: ckRecord.recordID) {
+                unreadable.insert(id)
+                provisional.serverHas(id)
+            }
+            throw error
+        }
+        unreadable.remove(server.id)
+        systemFields[ckRecord.recordID.recordName] = Self.systemFields(of: ckRecord)
+        let localWins = hasPendingSave && !provisional.contains(server.id)
+        let kept = Self.resolve(local: localWins ? records[server.id] : nil, server: server)
+        records[server.id] = kept
+        provisional.serverHas(server.id)
+        return kept
+    }
+
+    /// Returns the id of the removed record.
+    mutating func receiveDeletion(of recordID: CKRecord.ID) -> TrackerRecordID? {
+        guard let id = CloudKitRecordMapper.trackerRecordID(for: recordID) else { return nil }
+        records[id] = nil
+        systemFields[recordID.recordName] = nil
+        unreadable.remove(id)
+        provisional.serverHas(id)
+        return id
+    }
+
+    /// Whether a Task in an unknown Status means that the Status was deleted.
+    var hasEveryStatus: Bool { !unreadable.contains { $0.kind == .status } }
+
+    /// Settles the provisional records once everything the server has was fetched.
+    mutating func finishFetch() -> (dropped: [TrackerRecordID], pending: [CKSyncEngine.PendingRecordZoneChange]) {
+        let onServer = Set(records.keys.filter {
+            systemFields[CloudKitRecordMapper.recordID(for: $0).recordName] != nil
+        }).union(unreadable)
+        let settled = provisional.settle(records: records, onServer: onServer)
+        for id in settled.dropped { records[id] = nil }
+        return (settled.dropped, settled.toUpload.map { .saveRecord(CloudKitRecordMapper.recordID(for: $0)) })
+    }
+
+    /// Which copy of a record to keep when this device and the server disagree.
+    static func resolve(local: TrackerRecord?, server: TrackerRecord) -> TrackerRecord {
+        guard let local else { return server }
+        if case .taskKeyCounter(let mine) = local, case .taskKeyCounter(let theirs) = server {
+            // Numbers are never reused: keep the higher counter.
+            return mine.lastNumber >= theirs.lastNumber ? local : server
+        }
+        return local
+    }
+
+    static func systemFields(of record: CKRecord) -> Data {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+        record.encodeSystemFields(with: archiver)
+        archiver.finishEncoding()
+        return archiver.encodedData
+    }
+
+    // MARK: Uploads
+
+    /// CloudKit took the save or the deletion.
+    mutating func uploaded(_ recordID: CKRecord.ID) {
+        refused.remove(recordID.recordName)
+        if let id = CloudKitRecordMapper.trackerRecordID(for: recordID) { provisional.serverHas(id) }
+    }
+
+    struct FailedUpload {
+        var sendAgain: [CKRecord.ID] = []
+        /// The most records the next batches may hold; nil = unchanged.
+        var batchLimit: Int?
+        /// Whether the Tracker zone has to be created first.
+        var needsZone = false
+        /// Records that now have the server's values.
+        var reported: [TrackerChange] = []
+        var problem: SyncProblem?
+    }
+
+    /// Decides what happens to records CloudKit did not take: a conflict is merged, a batch that was too large
+    /// is sent again in smaller parts, and what CloudKit refuses for good is remembered in `refused` and reported.
+    mutating func uploadFailed(
+        _ failures: [(recordID: CKRecord.ID, error: CKError)], batchSize: Int
+    ) -> FailedUpload {
+        var outcome = FailedUpload()
+        let smallerLimit = UploadBatch.limit(afterRejecting: batchSize)
+        for (recordID, error) in failures {
+            switch error.code {
+            case .serverRecordChanged:
+                // Another device saved this record first: merge, then send again on top of its version.
+                mergeConflict(recordID, with: error.serverRecord, outcome: &outcome)
+            case .zoneNotFound, .unknownItem:
+                // Deleted on the server, still here: send it again as a new record.
+                systemFields[recordID.recordName] = nil
+                outcome.needsZone = outcome.needsZone || error.code == .zoneNotFound
+                outcome.sendAgain.append(recordID)
+            case .batchRequestFailed:
+                // Another record made the batch fail.
+                outcome.sendAgain.append(recordID)
+            case .limitExceeded where smallerLimit != nil:
+                outcome.sendAgain.append(recordID)
+                outcome.batchLimit = smallerLimit
+            default:
+                guard let problem = SyncProblem(uploadError: error) else { continue }
+                refused.insert(recordID.recordName)
+                outcome.problem = problem
+            }
+        }
+        return outcome
+    }
+
+    /// Keeps the server's change tag and the resolved value of a record both sides changed.
+    private mutating func mergeConflict(
+        _ recordID: CKRecord.ID, with serverRecord: CKRecord?, outcome: inout FailedUpload
+    ) {
+        // Deleted here meanwhile: the queued deletion follows.
+        guard let local = record(for: recordID) else { return }
+        guard let serverRecord, let server = try? CloudKitRecordMapper.trackerRecord(from: serverRecord),
+              let kept = try? receive(serverRecord, hasPendingSave: true) else {
+            // Written by a newer version: sending ours again would only conflict again.
+            refused.insert(recordID.recordName)
+            outcome.problem = .unreadableRecord
+            return
+        }
+        if kept != local { outcome.reported.append(.save(kept)) }
+        if kept != server { outcome.sendAgain.append(recordID) }
+    }
+
+    func pendingChange(for recordID: CKRecord.ID) -> CKSyncEngine.PendingRecordZoneChange {
+        record(for: recordID) == nil ? .deleteRecord(recordID) : .saveRecord(recordID)
+    }
+
+    /// The refused changes, to queue them again.
+    var refusedChanges: [CKSyncEngine.PendingRecordZoneChange] {
+        refused.map { pendingChange(for: CKRecord.ID(recordName: $0, zoneID: CloudKitRecordMapper.zoneID)) }
+    }
+}
