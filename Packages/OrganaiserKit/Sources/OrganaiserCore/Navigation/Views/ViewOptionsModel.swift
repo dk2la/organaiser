@@ -178,6 +178,20 @@ public final class ViewOptionsModel {
         }
     }
 
+    /// "No priority" in the menu of values: Tasks without a value, or, when the condition leaves out its values,
+    /// Tasks with one. Again, it goes back to the values.
+    func toggleNoValue(for id: FilterSentence.ID) {
+        change(id) { condition in
+            guard let info = info(of: condition), let current = condition.operator.known else { return }
+            let new = switch current {
+            case .hasNone: info.operators.first
+            case .hasAny: info.operators.first(where: \.isNegative)
+            default: current.isNegative ? FilterOperator.hasAny : .hasNone
+            }
+            if let new, info.operators.contains(new) { condition.operator = Choice(new) }
+        }
+    }
+
     public func removeCondition(_ id: FilterSentence.ID) {
         edited.removeAll { $0.id == id }
         writeFilter()
@@ -208,6 +222,16 @@ public final class ViewOptionsModel {
 
     func condition(_ id: FilterSentence.ID) -> Condition? {
         edited.first { $0.id == id }
+    }
+
+    func sentence(_ id: FilterSentence.ID) -> FilterSentence? {
+        conditions.first { $0.id == id }
+    }
+
+    /// Whether the condition compares with the value already.
+    func selected(_ value: String, in id: FilterSentence.ID) -> Bool {
+        guard let condition = condition(id), let info = info(of: condition) else { return false }
+        return Self.values(condition.values, without: value, in: info) != nil
     }
 
     /// What is known about the property of a condition.

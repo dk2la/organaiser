@@ -1,0 +1,251 @@
+import Foundation
+import OrganaiserCore
+import Testing
+
+/// Adding and editing filters in the menu, with the keyboard alone.
+@MainActor
+struct FilterMenuModelTests {
+    private let bed = ViewTestbed()
+
+    private func open(
+        _ conditions: [TaskCondition] = [], base: TaskFilter? = nil
+    ) async -> (ViewOptionsModel, FilterMenuModel) {
+        let filter = conditions.isEmpty ? nil : TaskFilter(conditions: conditions)
+        let options = ViewOptionsModel(
+            commands: bed.commands, base: base, settings: ViewSettings(query: ViewQuery(filter: filter)))
+        await options.load()
+        return (options, FilterMenuModel(options: options))
+    }
+
+    private func names(_ menu: FilterMenuModel) -> [String] { menu.entries.map(\.name) }
+    private func selected(_ menu: FilterMenuModel) -> [String] { menu.entries.filter(\.isSelected).map(\.name) }
+    private func highlighted(_ menu: FilterMenuModel) -> String? {
+        menu.entries.first { $0.id == menu.highlightedID }?.name
+    }
+
+    // MARK: Adding
+
+    @Test func aFilterIsAddedWithTheKeyboardAlone() async {
+        let (options, menu) = await open()
+        menu.open(.add)
+        await menu.type("prio")
+        #expect(names(menu).first == "Priority")
+        menu.chooseHighlighted()
+        #expect(names(menu) == ["Urgent", "High", "Medium", "Low", "No priority"])
+
+        menu.moveHighlight(by: 1)
+        menu.chooseHighlighted()
+        // The menu stays open for more values, and the highlight stays where it was.
+        #expect(selected(menu) == ["High"])
+        #expect(highlighted(menu) == "High")
+        await menu.type("low")
+        menu.chooseHighlighted()
+        menu.close()
+
+        #expect(options.conditions.map(\.text) == ["Priority is any of High, Low"])
+        #expect(menu.step == nil)
+        #expect(menu.entries.isEmpty)
+    }
+
+    @Test func typingAValueFindsItWithoutItsProperty() async throws {
+        _ = try await bed.project("Highway", "ROAD")
+        let (options, menu) = await open([TaskCondition(.priority, .isOneOf, ["low"])])
+        menu.open(.add)
+        await menu.type("high")
+        #expect(names(menu) == ["High", "Highway", "“high”"])
+        #expect(menu.entries.map(\.detail) == ["Priority", "Project", "Text"])
+
+        menu.chooseHighlighted()
+
+        #expect(menu.step == nil)
+        #expect(options.conditions.map(\.text) == ["Priority is any of Low, High"])
+
+        // Choosing it again does not take it out.
+        menu.open(.add)
+        await menu.type("high")
+        menu.chooseHighlighted()
+        #expect(options.conditions.map(\.text) == ["Priority is any of Low, High"])
+    }
+
+    @Test func aProjectIsFoundByItsKeyAndAStatusByItsProject() async throws {
+        _ = try await bed.project("Organaiser", "ORG")
+        _ = try await bed.project("Work", "WRK")
+        let (options, menu) = await open()
+
+        menu.open(.values(try #require(options.addCondition(on: .project))))
+        #expect(options.conditions.isEmpty, "opening a menu ends what was edited before")
+
+        menu.open(.add)
+        await menu.type("project")
+        menu.chooseHighlighted()
+        await menu.type("wrk")
+        #expect(names(menu) == ["Work"])
+        menu.close()
+
+        menu.open(.add)
+        await menu.type("backlog")
+        #expect(menu.entries.compactMap(\.detail) == [
+            "Status, No Project", "Status, Organaiser", "Status, Work", "Status category", "Text"
+        ])
+    }
+
+    @Test func aPropertyThatCannotDifferIsNotOffered() async throws {
+        _ = try await bed.project("Organaiser", "ORG")
+        let (_, all) = await open()
+        let (_, own) = await open(base: .project("ORG"))
+        all.open(.add)
+        own.open(.add)
+
+        #expect(names(all) == [
+            "Project", "Status", "Status category", "Priority", "Deadline", "Planned date", "Created", "Completed",
+            "Text"
+        ])
+        #expect(!names(own).contains("Project"))
+    }
+
+    @Test func goingBackFromTheValuesLeadsToTheProperties() async {
+        let (options, menu) = await open()
+        menu.open(.add)
+        await menu.type("priority")
+        menu.chooseHighlighted()
+
+        #expect(menu.back())
+        #expect(menu.step == .add)
+        #expect(options.conditions.isEmpty)
+        #expect(!menu.back())
+    }
+
+    @Test func aMenuClosedWithoutAValueLeavesNothing() async {
+        let (options, menu) = await open()
+        menu.open(.add)
+        await menu.type("priority")
+        menu.chooseHighlighted()
+        menu.close()
+
+        #expect(options.conditions.isEmpty)
+        #expect(options.settings == ViewSettings())
+    }
+
+    // MARK: Moving
+
+    @Test func theHighlightStopsAtTheEndsAndStartsAgainWhenTyping() async {
+        let (_, menu) = await open([TaskCondition(.priority, .isOneOf, ["high"])])
+        menu.open(.values(1))
+        #expect(highlighted(menu) == "Urgent")
+
+        menu.moveHighlight(by: -1)
+        #expect(highlighted(menu) == "Urgent")
+        menu.moveHighlight(by: 10)
+        #expect(highlighted(menu) == "No priority")
+
+        await menu.type("m")
+        #expect(names(menu) == ["Medium"])
+        #expect(highlighted(menu) == "Medium")
+        await menu.type("nothing like it")
+        #expect(menu.highlightedID == nil)
+        menu.chooseHighlighted()
+        #expect(menu.step == .values(1))
+    }
+
+    // MARK: Editing a part
+
+    @Test func eachPartHasItsOwnMenu() async throws {
+        let (options, menu) = await open([TaskCondition(.deadline, .isOneOf, ["today"])])
+        let id = try #require(options.conditions.first).id
+
+        menu.open(.filterOperator(id))
+        #expect(names(menu) == ["is", "is not", "is before", "is after", "is not set", "is set"])
+        #expect(selected(menu) == ["is"])
+        await menu.type("before")
+        menu.chooseHighlighted()
+        #expect(menu.step == nil)
+
+        menu.open(.property(id))
+        #expect(selected(menu) == ["Deadline"])
+        await menu.type("planned")
+        menu.chooseHighlighted()
+        #expect(menu.step == nil)
+
+        menu.open(.values(id))
+        #expect(selected(menu) == ["Today"])
+        await menu.type("tomorrow")
+        menu.chooseHighlighted()
+        // "is before" takes one value, so the menu is done.
+        #expect(menu.step == nil)
+        #expect(options.conditions.map(\.text) == ["Planned date is before Tomorrow"])
+
+        // A property with other values asks for them.
+        menu.open(.property(id))
+        await menu.type("priority")
+        menu.chooseHighlighted()
+        #expect(menu.step == .values(id))
+    }
+
+    @Test func noValueIsAValueOfItsOwn() async throws {
+        let (options, menu) = await open([TaskCondition(.priority, .isOneOf, ["low"])])
+        let id = try #require(options.conditions.first).id
+        menu.open(.values(id))
+        await menu.type("no")
+        menu.chooseHighlighted()
+        #expect(options.conditions.map(\.text) == ["Priority is not set"])
+
+        menu.open(.values(id))
+        #expect(selected(menu) == ["No priority"])
+        menu.chooseHighlighted()
+        #expect(options.conditions.map(\.text) == ["Priority is Urgent"])
+    }
+
+    @Test func aValueThatIsGoneCanBeTakenOut() async throws {
+        let gone = UUID().uuidString
+        _ = try await bed.project("Work", "WORK")
+        let (options, menu) = await open([TaskCondition(.project, .isOneOf, [gone, "WORK"])])
+        menu.open(.values(try #require(options.conditions.first).id))
+        #expect(names(menu) == ["Work", "Unknown Project", "No Project"])
+        #expect(selected(menu) == ["Work", "Unknown Project"])
+
+        menu.choose(menu.entries[1])
+
+        #expect(options.conditions.map(\.text) == ["Project is Work"])
+    }
+
+    // MARK: Days and text
+
+    @Test func daysAreReadInWordsAndNumbers() async throws {
+        let (options, menu) = await open([TaskCondition(.deadline, .isOneOf, ["2026-12-31"])])
+        let id = try #require(options.conditions.first).id
+        menu.open(.values(id))
+        #expect(names(menu) == [
+            "Today", "Yesterday", "Tomorrow", "This week", "Last week", "Next week", "This month", "Last month",
+            "Next month", "Thu, Dec 31", "No Deadline"
+        ])
+        #expect(selected(menu) == ["Thu, Dec 31"])
+
+        // In words the relative day comes first, in numbers the fixed one.
+        await menu.type("завтра")
+        #expect(names(menu) == ["Tomorrow", "Tue, Dec 15"])
+        await menu.type("15.12")
+        #expect(names(menu) == ["Tue, Dec 15", "Tomorrow"])
+        await menu.type("25 dec")
+        #expect(names(menu) == ["Fri, Dec 25"])
+        menu.chooseHighlighted()
+
+        #expect(options.settings.query.filter?.conditions?.first?.values == ["2026-12-31", "2026-12-25"])
+    }
+
+    @Test func textIsWhateverTheUserTypes() async throws {
+        let (options, menu) = await open()
+        menu.open(.add)
+        await menu.type("text")
+        menu.chooseHighlighted()
+        #expect(menu.entries.isEmpty)
+
+        await menu.type(" milk ")
+        menu.chooseHighlighted()
+        await menu.type("Milk")
+        #expect(names(menu) == ["“milk”"])
+        await menu.type("eggs")
+        menu.chooseHighlighted()
+
+        #expect(options.conditions.map(\.text) == ["Text includes any of “milk”, “eggs”"])
+    }
+}

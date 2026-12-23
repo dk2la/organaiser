@@ -96,7 +96,8 @@ struct ViewOptionsModelTests {
     }
 
     @Test func addingAPropertyAgainGoesOnWithItsCondition() async throws {
-        let model = await model(TaskCondition(.priority, .isOneOf, ["urgent"]), TaskCondition(.text, .includesAny, ["a"]))
+        let model = await model(
+            TaskCondition(.priority, .isOneOf, ["urgent"]), TaskCondition(.text, .includesAny, ["a"]))
         let ids = model.conditions.map(\.id)
 
         #expect(model.addCondition(on: .priority) == ids[0])
@@ -131,7 +132,7 @@ struct ViewOptionsModelTests {
         try await bed.task("Due", deadline: .december(14))
         let model = await model(
             TaskCondition(.priority, .isOneOf, ["urgent"]), TaskCondition(.deadline, .isOneOf, ["today"]))
-        #expect(try await bed.view(model.query).count == 0)
+        #expect(try await bed.view(model.query).groups.allSatisfy(\.tasks.isEmpty))
 
         model.setMatch(.any)
         #expect(model.match == .any)
@@ -147,8 +148,10 @@ struct ViewOptionsModelTests {
             == ["is any of", "is not any of"])
         #expect(try operators(await model(TaskCondition(.created, .before, ["today"])))
             == ["is", "is not", "is before", "is after"])
-        #expect(try operators(await model(TaskCondition(.text, .includesAny, ["a"]))) == ["includes", "does not include"])
-        #expect(try operators(await model(TaskCondition(.text, .includesAll, ["a"]))) == ["includes", "does not include"])
+        #expect(try operators(await model(TaskCondition(.text, .includesAny, ["a"])))
+            == ["includes", "does not include"])
+        #expect(try operators(await model(TaskCondition(.text, .includesAll, ["a"])))
+            == ["includes", "does not include"])
         #expect(try operators(await model(TaskCondition(.text, .includesAny, ["a", "b"])))
             == ["includes any of", "includes all of", "includes none of"])
     }
@@ -159,7 +162,7 @@ struct ViewOptionsModelTests {
 
         model.setOperator(.before, for: id)
         #expect(texts(model) == ["Deadline is before Today"])
-        #expect(try await bed.view(model.query).count == 0)
+        #expect(try await bed.view(model.query).groups.allSatisfy(\.tasks.isEmpty))
         // Going back while still editing brings the other values back.
         model.setOperator(.isNot, for: id)
         #expect(texts(model) == ["Deadline is not any of Today, Tomorrow"])
