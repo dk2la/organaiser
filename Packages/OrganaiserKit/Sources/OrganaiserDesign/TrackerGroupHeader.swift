@@ -77,6 +77,7 @@ public struct TrackerGroupHeader: View {
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
                     .fixedSize()
             }
+            .padding(.vertical, Spacing.xSmall)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(content.sentence)
             .accessibilityAddTraits(.isHeader)
@@ -89,7 +90,6 @@ public struct TrackerGroupHeader: View {
         // The icon stands over the priorities or Status icons of the rows, or the text of the cards.
         .padding(.leading, placement == .list ? metrics.horizontalPadding : TaskBoardCard.horizontalPadding)
         .padding(.trailing, onAdd == nil ? metrics.horizontalPadding : Spacing.xSmall)
-        .padding(.vertical, Spacing.xSmall)
         .frame(minHeight: max(metrics.minimumTarget, 32))
         .background {
             if placement == .list {
