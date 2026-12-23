@@ -39,7 +39,7 @@ public struct SyncGitHubIssues: PreparedCommand {
 
     public func prepared(in context: PreparationContext) async throws(CommandError) -> Self {
         guard let gitHub = context.gitHub else { throw .gitHub(.onlyOnMac) }
-        guard context.isDataComplete else { throw .gitHub(.waitingForICloud) }
+        guard context.canRunAutomaticRules else { throw .gitHub(.waitingForICloud) }
         let state = context.state
         let sources = state.issueSources
         var result = self
