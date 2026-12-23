@@ -5,8 +5,8 @@ import Foundation
 public struct CreateTask: Command, Hashable {
     public static let name = "create_task"
     public static let summary = """
-        Create a Task. It lands in Backlog unless a Status is given, and gets the next Task key: from its \
-        Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter (e.g. T-12).
+        Create a Task. It lands in the first Backlog Status unless a Status is given, and gets the next Task key: \
+        from its Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter (e.g. T-12).
         """
     public static let argumentDescriptions = [
         "title": "The Task's title.",
@@ -55,18 +55,18 @@ public struct CreateTask: Command, Hashable {
         let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
         let source = try note.map { id throws(CommandError) in try context.state.requireNote(id) }
 
-        let task = Task(
+        var task = Task(
             id: context.newID(),
             key: context.state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix),
             title: title,
             statusID: status.id,
             createdAt: context.now,
-            doneAt: status.role == .done ? context.now : nil,
             projectID: project?.id,
             deadline: deadline,
             plannedDate: plannedDate,
             noteID: source?.id
         )
+        task.enter(status, at: context.now)
         context.state.tasks[task.id] = task
         return task
     }

@@ -9,17 +9,17 @@ struct TaskPillTests {
         (0, "Planned Today"), (1, "Planned Tomorrow"), (-1, "Planned Yesterday"), (4, "Planned Fri, Dec 18")
     ])
     func plannedDateIsTheBluePill(offset: Int, text: String) throws {
-        let pill = try #require(PillContent.planned(Fixtures.day(offset), isDone: false, on: Fixtures.calendarDay))
+        let pill = try #require(PillContent.planned(Fixtures.day(offset), isClosed: false, on: Fixtures.calendarDay))
 
         #expect(pill == PillContent(text: text, style: .planned))
     }
 
     @Test func noPlannedDateOrADoneTaskShowsNoPlannedPill() {
-        #expect(PillContent.planned(nil, isDone: false, on: Fixtures.calendarDay) == nil)
-        #expect(PillContent.planned(Fixtures.today, isDone: true, on: Fixtures.calendarDay) == nil)
+        #expect(PillContent.planned(nil, isClosed: false, on: Fixtures.calendarDay) == nil)
+        #expect(PillContent.planned(Fixtures.today, isClosed: true, on: Fixtures.calendarDay) == nil)
     }
 
-    @Test(arguments: [Fixtures.backlog, Fixtures.toDo])
+    @Test(arguments: [Fixtures.backlog, Fixtures.toDo, Fixtures.canceled])
     func aStatusIsANeutralPill(status: Status) {
         #expect(PillContent.status(status) == PillContent(text: status.name, style: .neutral))
     }

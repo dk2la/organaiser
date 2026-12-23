@@ -1,19 +1,16 @@
 import Foundation
 
-/// Moves a Status to another place on the board. Backlog stays first and Done stays last.
+/// Moves a Status to another place within its category.
 public struct MoveStatus: Command {
     public static let name = "move_status"
     public static let summary = """
-        Moves a Status (a board column) to another place in the board order. \
-        Backlog always stays first and Done always stays last, so they cannot be moved \
-        and other Statuses can only move between them.
+        Moves a Status (a board column) to another place among the Statuses of its category. The categories keep \
+        a fixed order: backlog, unstarted, started, completed, canceled. To move a Status to another category, \
+        use set_status_category. Returns all Statuses in board order.
         """
     public static let argumentDescriptions = [
         "statusID": "The id of the Status to move (from list_statuses).",
-        "position": """
-            The 0-based place the Status takes in the board order (Backlog is 0). \
-            Must be from 1 to the number of Statuses minus 2.
-            """
+        "position": "The 0-based place the Status takes among the Statuses of its category (0 is first)."
     ]
 
     public var statusID: Status.ID
@@ -26,25 +23,10 @@ public struct MoveStatus: Command {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> [Status] {
         let status = try context.state.status(withID: statusID)
-        if let role = status.role {
-            throw .validation(
-                field: "statusID",
-                message: "“\(status.name)” always stays \(role == .backlog ? "first" : "last") on the board. "
-                    + "Move the other Statuses instead."
-            )
-        }
-        var ordered = context.state.orderedStatuses
-        let allowed = TrackerState.movablePositions(count: ordered.count)
-        guard allowed.contains(position) else {
-            throw .validation(
-                field: "position",
-                message: "A Status stays between Backlog and Done: use a position from "
-                    + "\(allowed.lowerBound) to \(allowed.upperBound)."
-            )
-        }
-        ordered.removeAll { $0.id == status.id }
-        ordered.insert(status, at: position)
-        context.state.setStatusOrder(ordered)
+        var siblings = context.state.statuses(in: status.category).filter { $0.id != status.id }
+        try TrackerState.checkStatusPosition(position, in: 0...siblings.count)
+        siblings.insert(status, at: position)
+        context.state.setStatusOrder(siblings)
         return context.state.orderedStatuses
     }
 }

@@ -3,7 +3,7 @@ import OrganaiserDesign
 import Testing
 
 /// The prototype's Status columns (`.colb`): a column color, the drop-target color under a dragged Task,
-/// the name with the Task count, and "last 7 days" on the Done column only.
+/// the name with the Task count, and "last 7 days" on the Done and Canceled columns only.
 struct BoardColumnStyleTests {
     @Test func aColumnUsesTheColumnColor() {
         #expect(BoardColumnStyle.background(isDropTarget: false) == .column)
@@ -18,8 +18,9 @@ struct BoardColumnStyleTests {
         #expect(BoardColumnStyle.nameColor == .text)
     }
 
-    @Test func onlyTheDoneColumnSaysItShowsTheLastSevenDays() {
+    @Test func onlyTheDoneAndCanceledColumnsSayTheyShowTheLastSevenDays() {
         #expect(BoardColumnStyle.subtitle(for: Fixtures.done) == "last 7 days")
+        #expect(BoardColumnStyle.subtitle(for: Fixtures.canceled) == "last 7 days")
         #expect(BoardColumnStyle.subtitle(for: Fixtures.backlog) == nil)
         #expect(BoardColumnStyle.subtitle(for: Fixtures.toDo) == nil)
     }

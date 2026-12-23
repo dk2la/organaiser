@@ -112,24 +112,24 @@ struct ImportMeetsICloudTests {
     @Test func theStatusesInICloudWinOverTheImportedDefaultStatuses() async throws {
         defer { folder.remove() }
         let old = folder.appWithoutSync()
-        let toDo = Status.defaults[1], onHold = Status.defaults[3]
+        let toDo = Status.defaults[1], inProgress = Status.defaults[2]
         _ = try await old.execute(RenameStatus(statusID: toDo.id, name: "Mac To Do"), as: .user)
-        let review = try await old.execute(CreateStatus(name: "Review"), as: .user)
-        _ = try await old.execute(CreateTask(title: "Waiting", statusID: onHold.id), as: .user)
+        let review = try await old.execute(CreateStatus(name: "Review", category: .started), as: .user)
+        _ = try await old.execute(CreateTask(title: "Waiting", statusID: inProgress.id), as: .user)
         _ = try await old.execute(CreateTask(title: "Reviewed", statusID: review.id), as: .user)
         let iPhone = CommandLayer(store: InMemoryTrackerStore(), clock: FixedWallClock(now: start))
         _ = try await iPhone.execute(RenameStatus(statusID: toDo.id, name: "Next"), as: .user)
-        _ = try await iPhone.execute(DeleteStatus(statusID: onHold.id), as: .user)
+        _ = try await iPhone.execute(CreateStatus(name: "Doing", category: .started), as: .user)
+        _ = try await iPhone.execute(DeleteStatus(statusID: inProgress.id), as: .user)
         let (mac, store) = folder.appWithSync()
         _ = try await mac.execute(ListBoard(), as: .user)
 
         try await fetch(try await iPhone.execute(ListStatuses(), as: .user).map { .status($0) }, to: store, of: mac)
 
-        let columns = try await mac.execute(ListBoard(), as: .user).columns
-        #expect(Set(columns.map(\.status.name)) == ["Backlog", "Next", "In Progress", "Review", "Done"])
-        #expect(columns.first { $0.status.name == "Review" }?.tasks.map(\.title) == ["Reviewed"])
-        // Its Status was deleted on the iPhone.
-        #expect(columns.first { $0.status.name == "Backlog" }?.tasks.map(\.title) == ["Waiting"])
+        // In Progress was replaced on the iPhone: its Task moves to Backlog.
+        #expect(try await tasksByStatus(in: mac) == [
+            "Backlog": ["Waiting"], "Next": [], "Doing": [], "Review": ["Reviewed"], "Done": [], "Canceled": []
+        ])
     }
 
     @Test func importedStatusesKeepTheirNamesWhenICloudIsEmpty() async throws {
@@ -141,8 +141,87 @@ struct ImportMeetsICloudTests {
 
         try await fetch([], to: store, of: mac)
 
-        #expect(before.map(\.name) == ["Backlog", "Next", "In Progress", "On Hold", "Done"])
+        #expect(before.map(\.name) == ["Backlog", "Next", "In Progress", "Done", "Canceled"])
         #expect(try await mac.execute(ListStatuses(), as: .user) == before)
+    }
+
+    /// The local file is from before Status categories; the iPhone was updated earlier and changed its Statuses.
+    @Test func aFileFromBeforeStatusCategoriesMeetsMigratedDataInICloud() async throws {
+        defer { folder.remove() }
+        let review = UUID()
+        try writeFileFromBeforeStatusCategories(review: review)
+        let iPhoneStore = InMemoryTrackerStore(
+            records: try #require(try FileTrackerStore.records(in: folder.localFile))
+                .filter { $0.id.kind == .status && $0.id.name != review.uuidString })
+        let iPhone = CommandLayer(store: iPhoneStore, clock: FixedWallClock(now: start))
+        _ = try await iPhone.execute(RenameStatus(statusID: Status.defaults[1].id, name: "Next"), as: .user)
+        _ = try await iPhone.execute(DeleteStatus(statusID: Self.onHold), as: .user)
+        _ = try await iPhone.execute(CreateStatus(name: "Dropped", category: .canceled), as: .user)
+        _ = try await iPhone.execute(DeleteStatus(statusID: Status.defaults[4].id), as: .user)
+        let iCloud = try await iPhoneStore.load()
+        let (mac, store) = folder.appWithSync()
+        #expect(try await tasksByStatus(in: mac) == [
+            "Backlog": [], "To Do": [], "In Progress": [], "On Hold": ["Paused"], "Review": ["Reviewed"],
+            "Done": ["Finished"], "Canceled": []
+        ])
+
+        try await fetch(iCloud, to: store, of: mac)
+
+        let expected = [
+            "Backlog": ["Paused"], "Next": [], "In Progress": [], "Review": ["Reviewed"], "Done": ["Finished"],
+            "Dropped": []
+        ]
+        #expect(try await tasksByStatus(in: mac) == expected)
+        #expect(try await tasksByStatus(in: folder.appWithSync().commands) == expected)
+        let uploads = try await store.recordsToUpload().map(\.id).filter { $0.kind == .status }
+        #expect(uploads == [TrackerRecordID(kind: .status, name: review.uuidString)])
+    }
+
+    @Test func aFileFromBeforeStatusCategoriesIsUploadedToAnEmptyICloud() async throws {
+        defer { folder.remove() }
+        try writeFileFromBeforeStatusCategories(review: UUID())
+        let (mac, store) = folder.appWithSync()
+        let before = try await tasksByStatus(in: mac)
+
+        try await fetch([], to: store, of: mac)
+
+        #expect(try await tasksByStatus(in: mac) == before)
+        #expect(Set(try await store.recordsToUpload()) == Set(try await store.load()))
+    }
+
+    private static let onHold = fixedID(4)
+
+    private static func fixedID(_ number: Int) -> UUID {
+        // swiftlint:disable:next force_unwrapping
+        UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", number))!
+    }
+
+    /// The five default Statuses of that version and `review`, with a role instead of a category (written as
+    /// JSON, because this version cannot write it any more), and a Task in On Hold, in Done and in `review`.
+    private func writeFileFromBeforeStatusCategories(review: UUID) throws {
+        let statuses = [
+            (Self.fixedID(1), "Backlog", #","role":"backlog""#), (Self.fixedID(2), "To Do", ""),
+            (Self.fixedID(3), "In Progress", ""), (Self.onHold, "On Hold", ""), (review, "Review", ""),
+            (Self.fixedID(5), "Done", #","role":"done""#)
+        ].enumerated().map { position, status in
+            #"{"status":{"_0":{"id":"\#(status.0)","name":"\#(status.1)","position":\#(position)\#(status.2)}}}"#
+        }
+        let tasks = [
+            Task(id: UUID(), key: TaskKey(prefix: "T", number: 1), title: "Paused", statusID: Self.onHold,
+                 createdAt: start),
+            Task(id: UUID(), key: TaskKey(prefix: "T", number: 2), title: "Reviewed", statusID: review,
+                 createdAt: start),
+            Task(id: UUID(), key: TaskKey(prefix: "T", number: 3), title: "Finished", statusID: Self.fixedID(5),
+                 createdAt: start, doneAt: start)
+        ].map { TrackerRecord.task($0) }
+        let taskJSON = try tasks.map { String(bytes: try JSONEncoder().encode($0), encoding: .utf8) ?? "" }
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        try Data("[\((statuses + taskJSON).joined(separator: ","))]".utf8).write(to: folder.localFile)
+    }
+
+    private func tasksByStatus(in app: CommandLayer) async throws -> [String: [String]] {
+        let columns = try await app.execute(ListBoard(), as: .user).columns
+        return Dictionary(uniqueKeysWithValues: columns.map { ($0.status.name, $0.tasks.map(\.title)) })
     }
 
     /// The earlier Task keeps the key, wherever it was made; the later one is found by its new key.
@@ -198,7 +277,7 @@ struct ImportMeetsICloudTests {
     ) async throws {
         defer { folder.remove() }
         let old = folder.appWithoutSync()
-        let review = try await old.execute(CreateStatus(name: "Review"), as: .user)
+        let review = try await old.execute(CreateStatus(name: "Review", category: .started), as: .user)
         let project = try await old.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
         let task = try await old.execute(
             CreateTask(title: "Mac", projectKey: "WORK", statusID: review.id), as: .user)
@@ -285,7 +364,7 @@ struct ImportMeetsICloudTests {
     @Test func anImportedRecordIsNotSentOverACopyThisVersionCannotRead() async throws {
         defer { folder.remove() }
         let toDo = Status.defaults[1]
-        let review = try await folder.appWithoutSync().execute(CreateStatus(name: "Review"), as: .user)
+        let review = try await folder.appWithoutSync().execute(CreateStatus(name: "Review", category: .started), as: .user)
         var file = try folder.syncFileOnDisk.load().file
         for status in [toDo, review] {
             let unreadable = try CloudKitRecordMapper.makeCKRecord(for: .status(status))
@@ -307,8 +386,8 @@ struct ImportMeetsICloudTests {
         let store = InMemoryTrackerStore()
         let iPhone = CommandLayer(store: store, clock: FixedWallClock(now: start.addingTimeInterval(60)))
         _ = try await iPhone.execute(RenameStatus(statusID: Status.defaults[1].id, name: "Next"), as: .user)
-        _ = try await iPhone.execute(DeleteStatus(statusID: Status.defaults[3].id), as: .user)
-        let own = try await iPhone.execute(CreateStatus(name: "Waiting"), as: .user)
+        let own = try await iPhone.execute(CreateStatus(name: "Waiting", category: .started), as: .user)
+        _ = try await iPhone.execute(DeleteStatus(statusID: Status.defaults[2].id), as: .user)
         _ = try await iPhone.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
         _ = try await iPhone.execute(CreateTask(title: "iPhone", projectKey: "HOME", statusID: own.id), as: .user)
         _ = try await iPhone.execute(CreateTask(title: "iPhone 2"), as: .user)

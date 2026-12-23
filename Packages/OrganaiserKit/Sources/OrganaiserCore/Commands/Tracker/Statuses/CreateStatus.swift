@@ -1,44 +1,44 @@
 import Foundation
 
-/// Adds a Status to the board. By default it goes just before Done.
+/// Adds a Status to a category, by default as its last one.
 public struct CreateStatus: Command {
     public static let name = "create_status"
     public static let summary = """
-        Adds a Status (a board column). Statuses are one global ordered set for all Projects. \
-        Backlog always stays first and Done always stays last, so a new Status goes between them; \
-        by default just before Done. Status names are unique (case-insensitive).
+        Adds a Status (a board column) to a Status category. The category says what the Status means: backlog, \
+        unstarted, started, completed or canceled; the categories always keep this order on the board. \
+        Statuses are one set for all Projects, and their names are unique (case-insensitive).
         """
     public static let argumentDescriptions = [
         "name": "The Status name, e.g. “Review”.",
+        "category": "The Status category, e.g. started for “Review”.",
         "position": """
-            Optional 0-based place on the board, counted in the current order with Backlog at 0. \
-            Must be at least 1 and at most the index of Done (the new Status goes before Done). \
-            Omit to add it just before Done.
+            Optional 0-based place among the Statuses of the category (0 is first). \
+            Omit to add it as the last one.
             """
     ]
 
     public var name: String
+    public var category: StatusCategory
     public var position: Int?
 
-    public init(name: String, position: Int? = nil) {
+    public init(name: String, category: StatusCategory, position: Int? = nil) {
         self.name = name
+        self.category = category
         self.position = position
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Status {
         let name = try context.state.validatedStatusName(name)
-        var ordered = context.state.orderedStatuses
-        let doneIndex = ordered.count - 1
-        let index = position ?? doneIndex
-        guard (1...max(1, doneIndex)).contains(index) else {
-            throw .validation(
-                field: "position",
-                message: "A new Status goes between Backlog and Done: use a position from 1 to \(max(1, doneIndex))."
-            )
+        var siblings = context.state.statuses(in: category)
+        let index = position ?? siblings.count
+        try TrackerState.checkStatusPosition(index, in: 0...siblings.count)
+        let status = Status(
+            id: context.newID(), name: name, position: (siblings.last?.position ?? -1) + 1, category: category)
+        context.state.statuses[status.id] = status
+        if index < siblings.count {
+            siblings.insert(status, at: index)
+            context.state.setStatusOrder(siblings)
         }
-        let status = Status(id: context.newID(), name: name, position: index)
-        ordered.insert(status, at: index)
-        context.state.setStatusOrder(ordered)
-        return status
+        return context.state.statuses[status.id] ?? status
     }
 }

@@ -13,8 +13,10 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var title: String
     public var statusID: Status.ID
     public var createdAt: Date
-    /// When the Task entered the Done-role Status; nil while it is in any other Status.
+    /// When the Task was completed; nil while its Status is not in the category Completed.
     public var doneAt: Date?
+    /// When the Task was canceled; nil while its Status is not in the category Canceled.
+    public var canceledAt: Date?
     /// The Project the Task belongs to; nil for an untriaged Task (key prefix `T`).
     public var projectID: Project.ID?
     /// Free-form context for the Task; nil when there is none.
@@ -45,6 +47,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         statusID: Status.ID,
         createdAt: Date,
         doneAt: Date? = nil,
+        canceledAt: Date? = nil,
         projectID: Project.ID? = nil,
         description: String? = nil,
         priority: Priority? = nil,
@@ -63,6 +66,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.statusID = statusID
         self.createdAt = createdAt
         self.doneAt = doneAt
+        self.canceledAt = canceledAt
         self.projectID = projectID
         self.description = description
         self.priority = priority
@@ -78,6 +82,17 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
 
     /// Whether the Task is in Trash.
     public var isInTrash: Bool { deletedAt != nil }
+
+    /// When the Task was completed or canceled; nil while it is open.
+    public var closedAt: Date? { doneAt ?? canceledAt }
+
+    /// Puts the Task in `status` at `time`: records when it was completed or canceled, or clears that.
+    /// Between two Statuses of the same category the time stays.
+    mutating func enter(_ status: Status, at time: Date) {
+        statusID = status.id
+        doneAt = status.category == .completed ? doneAt ?? time : nil
+        canceledAt = status.category == .canceled ? canceledAt ?? time : nil
+    }
 
     /// The current Task key followed by every alias.
     public var allKeys: [TaskKey] { [key] + (aliases ?? []) }

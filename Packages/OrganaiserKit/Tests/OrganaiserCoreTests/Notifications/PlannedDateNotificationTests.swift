@@ -51,6 +51,18 @@ struct PlannedDateNotificationTests {
         #expect(notification.body == "T-1 Write the report\nT-2 Call Anna")
     }
 
+    @Test(arguments: [Status.done, Status.canceled])
+    func aCompletedOrCanceledTaskIsNotInTheNotification(closed: Status) async throws {
+        let setup = makeSetup()
+        _ = try await setup.commands.execute(CreateTask(title: "Write the report"), as: .user)
+        try await setup.commands.execute(SetTaskPlannedDate(task: "T-1", plannedDate: today.adding(days: 1)), as: .user)
+        _ = try await setup.commands.execute(MoveTask(task: "T-1", statusID: closed.id), as: .user)
+
+        await setup.notifier.reschedule()
+
+        #expect(await setup.scheduler.pending.isEmpty)
+    }
+
     @Test func aDeviceWithTheNotificationOffSchedulesNothingAndAsksForNoPermission() async throws {
         let setup = makeSetup(isEnabled: false)
         _ = try await setup.commands.execute(CreateTask(title: "Write the report"), as: .user)

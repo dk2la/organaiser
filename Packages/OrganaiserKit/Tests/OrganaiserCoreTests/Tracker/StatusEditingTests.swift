@@ -3,37 +3,34 @@ import OrganaiserCore
 import Testing
 
 struct StatusEditingTests {
-    static let backlog = Status.defaults[0].id
-    static let toDo = Status.defaults[1].id
-    static let inProgress = Status.defaults[2].id
-    static let onHold = Status.defaults[3].id
-    static let done = Status.defaults[4].id
-
-    @Test func aNewStatusIsAddedBeforeDone() async throws {
+    @Test func aNewStatusIsAddedAtTheEndOfItsCategory() async throws {
         let commands = makeCommandLayer()
 
-        let review = try await commands.execute(CreateStatus(name: " Review "), as: .user)
+        let review = try await commands.execute(CreateStatus(name: " Review ", category: .started), as: .user)
+        _ = try await commands.execute(CreateStatus(name: "Ideas", category: .backlog), as: .user)
 
         #expect(review.name == "Review")
+        #expect(review.category == .started)
         let names = try await commands.execute(ListStatuses(), as: .user).map(\.name)
-        #expect(names == ["Backlog", "To Do", "In Progress", "On Hold", "Review", "Done"])
+        #expect(names == ["Backlog", "Ideas", "To Do", "In Progress", "Review", "Done", "Canceled"])
     }
 
-    @Test func aNewStatusCanGoToAChosenPlace() async throws {
+    @Test func aNewStatusCanGoToAChosenPlaceInItsCategory() async throws {
         let commands = makeCommandLayer()
 
-        _ = try await commands.execute(CreateStatus(name: "Ideas", position: 1), as: .user)
+        _ = try await commands.execute(CreateStatus(name: "Design", category: .started, position: 0), as: .user)
 
         let names = try await commands.execute(ListStatuses(), as: .user).map(\.name)
-        #expect(names == ["Backlog", "Ideas", "To Do", "In Progress", "On Hold", "Done"])
+        #expect(names == ["Backlog", "To Do", "Design", "In Progress", "Done", "Canceled"])
     }
 
-    @Test(arguments: [0, 5, -1])
-    func aNewStatusCannotGoBeforeBacklogOrAfterDone(position: Int) async throws {
+    @Test(arguments: [2, -1])
+    func aNewStatusStaysWithinItsCategory(position: Int) async throws {
         let commands = makeCommandLayer()
 
         let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(CreateStatus(name: "Ideas", position: position), as: .user)
+            try await commands.execute(
+                CreateStatus(name: "Ideas", category: .started, position: position), as: .user)
         }
 
         #expect(error?.field == "position")
@@ -44,7 +41,7 @@ struct StatusEditingTests {
         let commands = makeCommandLayer()
 
         let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(CreateStatus(name: name), as: .user)
+            try await commands.execute(CreateStatus(name: name, category: .started), as: .user)
         }
 
         #expect(error?.field == "name")
@@ -53,7 +50,7 @@ struct StatusEditingTests {
 
     @Test func addingAStatusIsLoggedWithItsActorAndCanBeUndone() async throws {
         let commands = makeCommandLayer()
-        _ = try await commands.execute(CreateStatus(name: "Review"), as: .agent(name: "Claude"))
+        _ = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .agent(name: "Claude"))
         let entry = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
         #expect(entry.commandName == "create_status")
         #expect(entry.actor == .agent(name: "Claude"))
@@ -63,6 +60,19 @@ struct StatusEditingTests {
 
         let statuses = try await commands.execute(ListStatuses(), as: .user)
         #expect(statuses == Status.defaults)
+    }
+
+    @Test func theCreationOfAStatusThatNowHasTasksIsNotUndone() async throws {
+        let commands = makeCommandLayer()
+        let review = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
+        let entry = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
+        _ = try await commands.execute(CreateTask(title: "Check it", statusID: review.id), as: .user)
+
+        let error = await #expect(throws: CommandError.self) {
+            try await commands.execute(UndoChange(entryID: entry.id), as: .user)
+        }
+
+        #expect(error?.localizedDescription.contains("T-1 would be in a Status that does not exist") == true)
     }
 }
 

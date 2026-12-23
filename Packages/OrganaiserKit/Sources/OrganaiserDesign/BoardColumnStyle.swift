@@ -2,8 +2,8 @@ import CoreGraphics
 import OrganaiserCore
 
 /// How a Status column on the board looks (prototype `.colb`): the column color, the drop-target color
-/// while a Task is dragged over it, its name with the Task count in secondary text, and on the Done column
-/// a note that it shows only recently completed Tasks. Plain data, testable without rendering.
+/// while a Task is dragged over it, its name with the Task count in secondary text, and on closed columns
+/// a note that they show only recently completed or canceled Tasks. Plain data, testable without rendering.
 public enum BoardColumnStyle {
     /// The column's fill: the drop-target color under a dragged Task, the column color otherwise.
     public static func background(isDropTarget: Bool) -> ColorRole {
@@ -15,9 +15,9 @@ public enum BoardColumnStyle {
     /// The header text: the prototype's 12 pt semibold name.
     public static let headerFont = FontSpec(textStyle: .subheadline, weight: .semibold)
 
-    /// "last 7 days" on the Done column, which shows only Tasks completed that recently; nil elsewhere.
+    /// "last 7 days" on Completed and Canceled columns, which show only Tasks closed that recently; nil elsewhere.
     public static func subtitle(for status: Status) -> String? {
-        status.role == .done ? "last \(Board.recentlyDoneDays) days" : nil
+        status.category.isClosed ? "last \(Board.recentlyClosedDays) days" : nil
     }
 
     /// Column width on the Mac board.

@@ -353,18 +353,18 @@ private struct PhoneTaskDetail: View {
         .formStyle(.grouped)
     }
 
-    private var isDone: Bool {
+    private var isClosed: Bool {
         guard let task = model.details?.task else { return false }
-        return model.statuses.first { $0.id == task.statusID }?.role == .done
+        return model.statuses.first { $0.id == task.statusID }?.category.isClosed ?? false
     }
 
     /// The saved Deadline as its pill (red when overdue, orange when due soon).
     private var deadlinePill: PillContent? {
-        PillContent.deadline(model.details?.task.deadline, isDone: isDone, on: .current())
+        PillContent.deadline(model.details?.task.deadline, isClosed: isClosed, on: .current())
     }
 
     private var plannedPill: PillContent? {
-        PillContent.planned(model.details?.task.plannedDate, isDone: isDone, on: .current())
+        PillContent.planned(model.details?.task.plannedDate, isClosed: isClosed, on: .current())
     }
 
     private func pillLabel(_ title: String, pill: PillContent?) -> some View {

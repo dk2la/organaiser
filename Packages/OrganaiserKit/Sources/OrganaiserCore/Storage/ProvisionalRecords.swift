@@ -4,8 +4,9 @@
 /// - A provisional record never overwrites the server's, also when the user changed it here meanwhile.
 /// - Until the first complete fetch nothing is known about the server, so a store uploads nothing
 ///   while `awaitsFetch` is true.
-/// - The first complete fetch settles them (`settle`): a default Status the server does not have is dropped
-///   if the server has any Statuses, because the user deleted it there. The rest is uploaded.
+/// - The first complete fetch settles them (`settle`): if the server has Statuses, a default one it does
+///   not have is dropped when its category has another Status, because the user replaced it there. The rest is
+///   uploaded.
 public struct ProvisionalRecords: Hashable, Codable, Sendable {
     private var ids: Set<TrackerRecordID> = []
     /// Whether the store has to fetch everything from the server before it uploads anything.
@@ -42,13 +43,13 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
         ids = ids.filter { records[$0] != nil }
         guard onServer.contains(where: { $0.kind == .status }) else { return ([], Array(ids)) }
 
-        // Backlog and Done cannot be deleted, so a server without them is only missing them: keep ours.
+        // Every category keeps at least one Status, so a server without any is only missing it: keep ours.
         let others = records.values.compactMap(\.status).filter { !ids.contains(TrackerRecord.status($0).id) }
-        let rolesOfOthers = Set(others.compactMap(\.role))
-        let defaults = Set(Status.defaults.map(\.id))
+        let categoriesOfOthers = Set(others.map(\.category))
         let dropped = ids.filter { id in
-            guard let status = records[id]?.status, defaults.contains(status.id) else { return false }
-            return status.role.map(rolesOfOthers.contains) ?? true
+            // Only defaults: a Status the user made and this device imported is new to the server, not deleted.
+            guard let status = records[id]?.status, status.isDefault else { return false }
+            return categoriesOfOthers.contains(status.category)
         }
         ids.subtract(dropped)
         return (Array(dropped), Array(ids))

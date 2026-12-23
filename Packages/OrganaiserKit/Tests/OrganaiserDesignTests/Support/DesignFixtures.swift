@@ -12,7 +12,8 @@ enum Fixtures {
 
     static let backlog = Status.defaults[0]
     static let toDo = Status.defaults[1]
-    static let done = Status.defaults[4]
+    static let done = Status.defaults[3]
+    static let canceled = Status.defaults[4]
 
     static let project = Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: Date(timeIntervalSince1970: 0))
 
