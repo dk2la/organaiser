@@ -255,8 +255,11 @@ private struct MilestoneHeader: View {
             .font(TextRole.callout.font)
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
             .focused(focus, equals: .milestoneDescription(milestone.id))
-            .onSubmit { focus.wrappedValue = nil }
-            .endsOnReturn($model.milestoneDescriptions[milestone.id]) { focus.wrappedValue = nil }
+            .startsNewLineOnReturn()
+            .onKeyPress(.escape) {
+                focus.wrappedValue = nil
+                return .handled
+            }
             .padding(.horizontal, metrics.horizontalPadding)
             .padding(.vertical, Spacing.small)
     }
