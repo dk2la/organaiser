@@ -3,8 +3,10 @@ extension ActivityEntry {
     /// else.
     func gitHubSummary(of change: RecordChange) -> String? {
         if let repository = (change.after ?? change.before)?.repository {
+            if let words = change.issueSyncWords { return words }
             return "\(change.after == nil ? "Disconnected" : "Connected") the repository “\(repository.repository)”"
         }
+        if (change.after ?? change.before)?.gitHubIssue != nil { return issueSummary(of: change) }
         guard let link = (change.after ?? change.before)?.gitHubLink, let words = change.gitHubWords else { return nil }
         guard let key = key(of: link.taskID) else { return words }
         return switch (change.before, change.after) {

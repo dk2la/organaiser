@@ -331,7 +331,7 @@ private extension TrackerRecord {
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
         case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
-             .gitHubLink, .gitHubLinkRemoval, .repository, .connectedAgent, .savedView, .taskDraft: false
+             .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .connectedAgent, .savedView, .taskDraft: false
         }
     }
 
@@ -351,7 +351,7 @@ private extension TrackerRecord {
             project.deletedAt = nil
             return .project(project)
         case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
-             .gitHubLink, .gitHubLinkRemoval, .repository, .connectedAgent, .savedView, .taskDraft:
+             .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .connectedAgent, .savedView, .taskDraft:
             return self
         }
     }

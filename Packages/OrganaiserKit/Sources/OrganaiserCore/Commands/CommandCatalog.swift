@@ -62,6 +62,8 @@ public enum CommandCatalog {
         ConnectRepository.self,
         DisconnectRepository.self,
         RefreshGitHub.self,
+        SetIssueSync.self,
+        SyncGitHubIssues.self,
         ListTaskTimeline.self,
         SearchTasks.self,
         EditTask.self,

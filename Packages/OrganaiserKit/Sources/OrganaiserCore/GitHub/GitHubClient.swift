@@ -31,6 +31,9 @@ public protocol GitHubClient: Sendable {
         in repository: GitHubRepository, updatedSince date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubIssue]>
 
+    /// The issues that are open now, however old they are, the latest update first.
+    func openIssues(in repository: GitHubRepository) async throws -> [GitHubIssue]
+
     /// The sub-issues of an issue in GitHub's order. They can belong to other repositories, so
     /// compare them by `id`, not by `number`.
     func subIssues(
@@ -41,6 +44,14 @@ public protocol GitHubClient: Sendable {
     func comments(
         on number: Int, in repository: GitHubRepository, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubComment]>
+}
+
+extension GitHubClient {
+    public func openIssues(in repository: GitHubRepository) async throws -> [GitHubIssue] {
+        guard case .changed(let issues, _) = try await issues(in: repository, updatedSince: nil, validator: nil)
+        else { return [] }
+        return issues.filter { $0.state == .open }
+    }
 }
 
 /// An answer to a request that may have named the version the caller already has.

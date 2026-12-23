@@ -88,8 +88,8 @@ struct TaskHistory {
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
             case .comment(let comment) where comment.taskID == taskID:
                 if let part = Self.part(for: change, in: entry) { parts.append(part) }
-            case .gitHubLink(let link) where link.taskID == taskID:
-                if let part = change.gitHubWords { parts.append(part) }
+            case .gitHubLink, .gitHubIssue:
+                parts += [gitHubPart(for: change)].compactMap(\.self)
             case .relation(let relation):
                 if let part = part(for: relation, change, in: entry) { parts.append(part) }
             default: break
@@ -99,6 +99,12 @@ struct TaskHistory {
         guard let first = parts.first else { return nil }
         let text = ([first] + parts.dropFirst().map(\.lowercasedFirstLetter)).joined(separator: ", ")
         return entry.isUndo ? "Undo: " + text.lowercasedFirstLetter : text
+    }
+
+    /// What happened to a pull request or the issue on GitHub.
+    private func gitHubPart(for change: RecordChange) -> String? {
+        guard (change.after ?? change.before)?.ownerTaskID == taskID else { return nil }
+        return change.gitHubWords ?? change.gitHubIssueWords
     }
 
     /// The subtasks the Task got and lost, e.g. "Added the subtasks T-2, T-3".

@@ -123,6 +123,8 @@ public actor GitHubReader {
 
     /// Where the token of `client` is kept, for the settings.
     nonisolated let tokens: any GitHubTokenStore
+    /// Reads issues, in the same rounds as the pull requests.
+    nonisolated let issues: GitHubIssueReader
     private let client: any GitHubClient
     private let progress: any GitHubProgressStore
     private let clock: any WallClock
@@ -139,6 +141,7 @@ public actor GitHubReader {
         self.client = client
         self.tokens = tokens
         self.progress = progress
+        issues = GitHubIssueReader(client: client, progress: progress)
         self.clock = clock
     }
 
@@ -146,9 +149,13 @@ public actor GitHubReader {
 
     /// Reads those of `names` that are due, or with `isAsked` all that no rate limit forbids, and returns the recent
     /// pull requests of all of them, the latest update first. A repository that cannot be read keeps what is known.
-    func read(_ names: [GitHubRepository], isAsked: Bool) async -> [GitHubPullRequestReading] {
+    /// Of `sources` it also reads the issues, for `issues`.
+    func read(
+        _ names: [GitHubRepository], issues sources: [GitHubIssueSource], isAsked: Bool
+    ) async -> [GitHubPullRequestReading] {
         // One at a time: a second reader waits, and then finds little left to read.
         while let running { await running.value }
+        await issues.want(sources)
         for name in names where repositories[name.identity] == nil {
             repositories[name.identity] = Repository(name: name)
         }
@@ -169,6 +176,7 @@ public actor GitHubReader {
         for (index, name) in names.enumerated() {
             do {
                 try await readPullRequests(of: name)
+                try await issues.read(name)
             } catch is CancellationError {
                 return
             } catch {
@@ -179,6 +187,20 @@ public actor GitHubReader {
                 }
                 for failed in concernsAll ? names[index...] : [name] { fail(failed, with: error) }
                 if concernsAll { return }
+            }
+        }
+    }
+
+    /// Reads the Comments on these issues, unless their repository could not be read. It stops at the first error.
+    func readComments(on readings: [GitHubIssueReading]) async {
+        for reading in readings where repositories[reading.repository.identity]?.problem == nil {
+            do {
+                try await issues.readComments(on: reading)
+            } catch is CancellationError {
+                return
+            } catch {
+                fail(reading.repository, with: error)
+                return
             }
         }
     }

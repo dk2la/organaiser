@@ -136,6 +136,31 @@ struct GitHubRESTClientTests {
         #expect(found?.map(\.state) == [.open, .completed, .notPlanned, .completed])
     }
 
+    @Test func anIssueSaysWhereItsParentIsAndWhenItWasClosed() async throws {
+        await http.reply(json: "[" + [
+            Canned.issue(number: 2, state: "closed", extra: #"""
+                "parent_issue_url": "https://api.github.com/repos/Acme/site/issues/7",
+                "closed_at": "2027-01-09T10:00:00Z"
+                """#),
+            Canned.issue(number: 1, extra: #""closed_at": null"#)
+        ].joined(separator: ",") + "]")
+
+        let found = try await client.issues(in: repository, updatedSince: nil, validator: nil).value
+
+        #expect(found?.map(\.parent?.description) == ["Acme/site#7", nil])
+        #expect(found?.map(\.closedAt) == [try date("2027-01-09T10:00:00Z"), nil])
+    }
+
+    @Test func openIssuesAreReadHoweverOldWithoutPullRequests() async throws {
+        await http.reply(json: "[" + [
+            Canned.issue(number: 2, extra: #""pull_request": {"url": "https://api.github.com/x"}"#),
+            Canned.issue(number: 1, updated: "2001-01-10T10:00:00Z")
+        ].joined(separator: ",") + "]")
+
+        #expect(try await client.openIssues(in: repository).map(\.number) == [1])
+        #expect(await http.requests.first?.url?.query()?.contains("state=open") == true)
+    }
+
     @Test func subIssuesAndCommentsAreRead() async throws {
         await http.reply(json: "[" + Canned.issue(number: 9) + "]")
         await http.reply(json: """

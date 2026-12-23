@@ -80,6 +80,11 @@ struct CloudKitRecordMapperTests {
         .gitHubLinkRemoval(GitHubLinkRemoval(id: UUID(), taskID: UUID(), removedAt: created)),
         .repository(ConnectedRepository(
             GitHubRepository(owner: "dk2la", name: "organaiser"), to: UUID(), at: created)),
+        .repository(repository),
+        .gitHubIssue(gitHubIssue),
+        .comment(Comment(
+            id: UUID(), taskID: UUID(), text: "Me too", actor: .automatic(rule: .gitHub), createdAt: created,
+            editedAt: created, gitHubAuthor: "octocat")),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .savedView(SavedView(

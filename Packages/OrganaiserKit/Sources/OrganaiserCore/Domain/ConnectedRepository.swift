@@ -1,6 +1,7 @@
 import Foundation
 
-/// A repository on GitHub that a Project is connected to: a Mac with a GitHub token reads its pull requests.
+/// A repository on GitHub that a Project is connected to: a Mac with a GitHub token reads its pull requests, and
+/// its issues when that is switched on.
 ///
 /// It is a record of its own, so two devices can each connect one. Its id is worked out from the Project and the
 /// repository, so the same one connected twice is one record.
@@ -11,6 +12,11 @@ public struct ConnectedRepository: Identifiable, Hashable, Codable, Sendable {
     public let repository: String
     /// When it was connected. What happened on GitHub before is linked, but is no news.
     public var connectedAt: Date
+    /// When it was switched on that new issues become Tasks of the Project (see `GitHubIssueLink`); nil while that is
+    /// off.
+    public var issuesSince: Date?
+    /// Whether issues from before that become Tasks too while they are open; nil means no.
+    public var includesOlderIssues: Bool?
 
     public init(_ repository: GitHubRepository, to project: Project.ID, at date: Date) {
         id = Self.id(of: repository, in: project)

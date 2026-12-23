@@ -39,7 +39,8 @@ public struct RefreshGitHub: PreparedCommand {
         guard context.isDataComplete else { throw .gitHub(.waitingForICloud) }
         let names = context.state.repositoriesToRead
         var result = self
-        result.pullRequests = await gitHub.read(names, isAsked: !isScheduled)
+        result.pullRequests = await gitHub.read(
+            names, issues: context.state.issueSources, isAsked: !isScheduled)
         result.status = await gitHub.status(of: names)
         return result
     }

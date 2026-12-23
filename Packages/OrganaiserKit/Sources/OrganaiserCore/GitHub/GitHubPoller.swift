@@ -41,7 +41,8 @@ public struct GitHubPoller: Sendable {
         if last.map({ clock.now.timeIntervalSince($0) > Self.longPause }) ?? true { await sync() }
         while !_Concurrency.Task.isCancelled {
             let refresh = try? await commands.execute(RefreshGitHub.scheduled, as: .automatic(rule: .gitHub))
-            guard refresh?.hasMore == true else { return }
+            guard refresh?.hasMore == true else { break }
         }
+        await commands.followGitHubIssues(as: .automatic(rule: .gitHub))
     }
 }

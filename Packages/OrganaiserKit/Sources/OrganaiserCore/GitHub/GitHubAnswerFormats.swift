@@ -128,8 +128,11 @@ struct IssueAnswer: GitHubListItem {
     let comments: Int?
     let subIssuesSummary: SubIssues?
     let pullRequest: PullRequest?
+    /// Left out for an issue without a parent.
+    let parentIssueUrl: URL?
     let createdAt: Date
     let updatedAt: Date
+    let closedAt: Date?
     let authorAssociation: String?
 
     enum CodingKeys: String, CodingKey {
@@ -138,8 +141,10 @@ struct IssueAnswer: GitHubListItem {
         case stateReason = "state_reason"
         case subIssuesSummary = "sub_issues_summary"
         case pullRequest = "pull_request"
+        case parentIssueUrl = "parent_issue_url"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case closedAt = "closed_at"
         case authorAssociation = "author_association"
     }
 
@@ -151,8 +156,8 @@ struct IssueAnswer: GitHubListItem {
         GitHubIssue(
             id: id, number: number, title: title, body: body ?? "", address: htmlUrl, state: issueState,
             labels: labels.compactMap { label in label.name.map { GitHubLabel(name: $0, color: label.color) } },
-            subIssueCount: subIssuesSummary?.total ?? 0, commentCount: comments ?? 0,
-            createdAt: createdAt, updatedAt: updatedAt,
+            parent: parentIssueUrl.flatMap(GitHubIssuePlace.init), subIssueCount: subIssuesSummary?.total ?? 0,
+            commentCount: comments ?? 0, createdAt: createdAt, updatedAt: updatedAt, closedAt: closedAt,
             authorAssociation: GitHubAuthorAssociation(authorAssociation))
     }
 
