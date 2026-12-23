@@ -147,19 +147,27 @@ extension TaskFilter {
         guard needsAll || conditions.count + (groups ?? []).count < 2 else { return fields }
         for condition in conditions {
             guard [.isOneOf, .includesAny, .includesAll].contains(condition.operator.known),
-                  let values = condition.values, let value = values.first,
+                  let values = condition.values, !values.isEmpty,
                   values.count == 1 || condition.operator.known == .includesAll else { continue }
-            switch condition.property.known {
-            case .project: fields.projectKey = projects.first { $0.id.uuidString == value }?.key
-            case .priority: fields.priority = Priority(rawValue: value)
-            case .label: fields.addLabels = (fields.addLabels ?? []) + values
-            case .agent: fields.agent = value
-            case .epic: fields.epic = value
-            case .milestone: fields.milestone = value
-            case .sprint: fields.sprint = value
-            default: break
-            }
+            fields.take(values, of: condition.property.known, projects: projects)
         }
         return fields
+    }
+}
+
+private extension TaskFields {
+    /// Takes what a condition on `property` asks for; most properties are left to the user.
+    mutating func take(_ values: [String], of property: TaskProperty?, projects: [Project]) {
+        guard let value = values.first else { return }
+        switch property {
+        case .project: projectKey = projects.first { $0.id.uuidString == value }?.key
+        case .priority: priority = Priority(rawValue: value)
+        case .label: addLabels = (addLabels ?? []) + values
+        case .agent: agent = value
+        case .epic: epic = value
+        case .milestone: milestone = value
+        case .sprint: sprint = value
+        default: break
+        }
     }
 }

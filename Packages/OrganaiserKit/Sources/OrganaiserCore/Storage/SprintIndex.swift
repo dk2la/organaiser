@@ -100,7 +100,7 @@ struct SprintTimeline {
         current ?? previous.flatMap { now < $0.countsUntil ? $0 : nil }
     }
 
-    /// The sprints to show: those that have started, as many upcoming ones as the Project plans, and any with Tasks.
+    /// The sprints to show: those that have started, as many upcoming ones as are planned, and any with Tasks.
     func shown(with used: Set<Sprint.ID>) -> [Sprint] {
         let last = lastPlannedNumber
         return entries.map(\.sprint).filter { $0.number <= last || used.contains($0.id) }
@@ -129,8 +129,8 @@ struct SprintIndex {
         places[id].flatMap { timelines[$0.project]?.entries[$0.index] }
     }
 
-    /// The sprint to show for `task`: the one it was put in, or where the rollovers took it from there. nil when it is in
-    /// none or its Project does not use sprints.
+    /// The sprint to show for `task`: the one it was put in, or where the rollovers took it from there. nil when it is
+    /// in none or its Project does not use sprints.
     func sprint(of task: Task) -> Sprint? {
         guard let project = task.projectID, timelines[project]?.isOn == true else { return nil }
         return entry(of: task)?.sprint

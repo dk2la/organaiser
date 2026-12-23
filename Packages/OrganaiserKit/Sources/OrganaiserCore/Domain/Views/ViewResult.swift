@@ -19,8 +19,8 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// The epics Tasks of the view can be in, and their milestones, both in the user's order.
     public var epics: [EpicSummary]
     public var milestones: [MilestoneSummary]
-    /// The sprints Tasks of the view can be in, by Project and number, without past ones that no Task shown is in; nil when
-    /// no Project of the view uses sprints.
+    /// The sprints Tasks of the view can be in, by Project and number, without past ones that no Task shown is in; nil
+    /// when no Project of the view uses sprints.
     public var sprints: [Sprint]?
     /// The Tasks shown that an open Task blocks.
     public var blockedTaskIDs: Set<Task.ID>

@@ -29,7 +29,8 @@ public struct GetTask: Query {
         let subtasks = context.state.subtasks(of: task.id)
         let sprints = context.sprints()
         return TaskDetails(
-            task: context.state.withVisibleReferences(task, sprints: sprints), status: status, labels: context.state.labels(of: task),
+            task: context.state.withVisibleReferences(task, sprints: sprints), status: status,
+            labels: context.state.labels(of: task),
             epic: context.state.epic(of: task), milestone: context.state.milestone(of: task),
             sprint: sprints.sprint(of: task), sprintSettings: sprints.settings(for: task),
             estimate: context.state.estimate(of: task), estimateSettings: context.state.estimateSettings(for: task),

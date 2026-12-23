@@ -13,7 +13,9 @@ struct SprintToolTests {
             #expect(!result.isError, "\(name): \(result.text ?? "")")
             return result.text ?? ""
         }
-        for key in ["WORK", "HOME"] { _ = try await call("create_project", ["name": .string(key), "key": .string(key)]) }
+        for key in ["WORK", "HOME"] {
+            _ = try await call("create_project", ["name": .string(key), "key": .string(key)])
+        }
         _ = try await call("create_tasks", ["tasks": [
             ["title": "Plan", "projectKey": "WORK"], ["title": "Build", "projectKey": "WORK"],
             ["title": "Paint", "projectKey": "HOME"]
@@ -24,7 +26,7 @@ struct SprintToolTests {
         ])
         #expect(sprints.contains(#""name":"Sprint 1""#))
         _ = try await call("update_tasks", ["updates": [
-            ["task": "WORK-1", "sprint": "next"], ["task": "WORK-2", "sprint": "Sprint 2"]
+            ["task": "WORK-1", "sprint": "next"], ["task": "WORK-2", "sprint": "next"]
         ]])
 
         #expect(try await call("list_sprints", ["projectKey": "work"]).contains(#""scope":2"#))

@@ -1,12 +1,14 @@
 import Foundation
 import OrganaiserCore
 
-/// Sprints of the Project ORG on one device, whose clock and time zone a test sets. It starts on Monday, 14 December 2026.
+/// Sprints of the Project ORG on one device, whose clock and time zone a test sets. It starts on Monday,
+/// 14 December 2026.
 /// Several beds sync through `SprintBed.meet`.
 final class SprintBed {
     let clock: MovableWallClock
     let store: InMemoryTrackerStore
     let commands: CommandLayer
+    private var isFetching = false
     /// What the other device knows already, for `changedRecords`.
     private var shared: [TrackerRecordID: TrackerRecord] = [:]
 
@@ -138,7 +140,9 @@ extension SprintBed {
     func receive(_ records: [TrackerRecord], isComplete: Bool = true) async throws {
         let updates = await commands.updates()
         await store.receiveRemote(records.map { .save($0) }, isComplete: isComplete)
-        guard !records.isEmpty else { return }
+        // The end of a fetch is told too.
+        defer { isFetching = !isComplete }
+        guard !records.isEmpty || isFetching && isComplete else { return }
         var iterator = updates.makeAsyncIterator()
         _ = await iterator.next()
     }

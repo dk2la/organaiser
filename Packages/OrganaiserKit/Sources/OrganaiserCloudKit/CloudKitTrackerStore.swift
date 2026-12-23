@@ -86,10 +86,7 @@ public actor CloudKitTrackerStore: TrackerStore {
         return stream
     }
 
-    public func canRunAutomaticRules() async -> Bool {
-        guard let current = try? loadedData() else { return false }
-        return !current.needsRefetch && !current.provisional.awaitsFirstFetch
-    }
+    public func canRunAutomaticRules() async -> Bool { (try? loadedData())?.canRunAutomaticRules ?? false }
 
     /// The sync problem the user should know about, now and whenever it changes; nil when there is none.
     public func syncProblems() -> AsyncStream<SyncProblem?> {
@@ -135,8 +132,7 @@ public actor CloudKitTrackerStore: TrackerStore {
     private func fetchEverything(engine: CKSyncEngine) async -> Bool {
         if (try? loadedData())?.holdsUploads == true {
             // Without an account nothing is known about the server, so provisional records stay provisional.
-            let status = try? await container.accountStatus()
-            guard status == .available else { return false }
+            guard (try? await container.accountStatus()) == .available else { return false }
         }
         zoneFetchFailed = false
         do {

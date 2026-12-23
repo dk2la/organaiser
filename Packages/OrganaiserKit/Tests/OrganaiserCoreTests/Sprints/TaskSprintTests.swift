@@ -29,7 +29,8 @@ struct TaskSprintTests {
             title: "Other", fields: TaskFields(projectKey: "OTH"))]))
         bed.clock.now = day(8)
         for (task, sprint, words) in [
-            ("ORG-1", "9", "plans up to Sprint 4"), ("ORG-1", "soon", "no sprint “soon”"), ("ORG-1", "previous", "is over"),
+            ("ORG-1", "9", "plans up to Sprint 4"), ("ORG-1", "soon", "no sprint “soon”"),
+            ("ORG-1", "previous", "is over"),
             ("OTH-1", "current", "does not use sprints"), ("T-1", "current", "Only Tasks of a Project")
         ] {
             let message = await bed.message { try await bed.update(task, TaskFields(sprint: sprint)) }
@@ -136,7 +137,7 @@ struct TaskSprintTests {
         #expect(try await bed.sprint(of: "ORG-1") == 1)
 
         try await bed.update("ORG-1", TaskFields(projectKey: "OTH", sprint: "next"))
-        #expect(try await bed.sprint(of: "OTH-1") == 2)
+        #expect(try await bed.sprint(of: "OTH-2") == 2)
     }
 
     @Test func aDraftKeepsItsSprint() async throws {

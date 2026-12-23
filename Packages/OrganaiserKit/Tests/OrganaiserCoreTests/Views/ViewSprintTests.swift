@@ -106,4 +106,16 @@ struct ViewSprintTests {
         #expect(!home.usesSprints)
         #expect(try await bed.commands.execute(GetTask(task: "HOME-1"), as: .user).sprintSettings == nil)
     }
+
+    @MainActor
+    @Test func theDisplayOptionsOfferSprintsOnlyWhereTheyAreUsed() async throws {
+        try await fill()
+        func groupings(_ project: String) async -> [String] {
+            let model = ViewOptionsModel(commands: bed.commands, base: .project(project))
+            await model.load()
+            return model.groupings.map(\.name)
+        }
+        #expect(await groupings("ORG").contains("Sprint"))
+        #expect(await !groupings("HOME").contains("Sprint"))
+    }
 }

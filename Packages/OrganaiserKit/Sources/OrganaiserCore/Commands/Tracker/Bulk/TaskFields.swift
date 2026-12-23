@@ -52,9 +52,9 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
             without an epic gets the epic of the milestone.
             """,
         "sprint": """
-            The sprint of the Task's Project, which has to use sprints (list_sprints shows them, set_up_sprints switches \
-            them on): current, next or previous, or its name, number or id. Upcoming sprints can be given as far ahead \
-            as the Project plans; one that is over only takes Tasks that were finished in time.
+            The sprint of the Task's Project, which has to use sprints (list_sprints shows them, set_up_sprints \
+            switches them on): current, next or previous, or its name, number or id. Upcoming sprints can be given as \
+            far ahead as the Project plans; one that is over only takes Tasks that were finished in time.
             """,
         "parent": """
             The Task key or id of the Task this one is a subtask of. A new subtask takes the Project, the priority \

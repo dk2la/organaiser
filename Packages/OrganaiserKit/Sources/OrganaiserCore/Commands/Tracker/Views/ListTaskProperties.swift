@@ -85,8 +85,8 @@ public struct TaskPropertyInfo: Hashable, Sendable {
     /// Values that Tasks of this view cannot have, e.g. of Projects in Trash. They are not offered; a stored
     /// filter can still refer to them.
     public var otherOptions: [PropertyOption] = []
-    /// Values to offer before the others that move with the time, such as the current sprint. No Task or group has one of
-    /// them; a filter takes them.
+    /// Values to offer before the others that move with the time, such as the current sprint. No Task or group has
+    /// one of them; a filter takes them.
     public var relativeOptions: [PropertyOption] = []
     /// Whether a Task of the view can be without a value.
     public var canBeUnset = false

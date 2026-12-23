@@ -194,7 +194,9 @@ struct SprintSyncTests {
         #expect(try await one.sprint(of: "ORG-1") == 1)
         try await one.move("ORG-1", to: .completed)
 
-        try await meet(one, other, isInOrder)
+        // The sprint goes on for the first device, which leaves the early result alone.
+        try await SprintBed.meet(isInOrder ? one : other, isInOrder ? other : one)
+        #expect(try await one.sprint(of: "ORG-1") == 1)
         one.clock.now = day(7, hour: 2)
         try await meet(one, other, isInOrder)
 

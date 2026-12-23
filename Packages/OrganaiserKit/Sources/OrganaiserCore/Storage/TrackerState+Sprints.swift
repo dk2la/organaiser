@@ -10,8 +10,8 @@ extension TrackerState {
     /// corrected. It follows from the data alone, so two devices with the same data get the same results, and on data
     /// that is rolled over it changes nothing.
     ///
-    /// A result from another device can be incomplete: it did not have a Task yet, or did not know that one was finished
-    /// in time. Only what is certain corrects it (`outcome`); what became of the Tasks later does not.
+    /// A result from another device can be incomplete: it did not have a Task yet, or did not know that one was
+    /// finished in time. Only what is certain corrects it (`outcome`); what became of the Tasks later does not.
     mutating func rollOverSprints(at now: Date) -> [SprintResult] {
         guard !sprintPlans.isEmpty else { return [] }
         let index = SprintIndex(self, now: now)
@@ -24,7 +24,9 @@ extension TrackerState {
             var arriving: [Task] = []
             for entry in index.timelines[project.id]?.entries ?? [] where entry.sprint.phase == .past {
                 let members = (chosen[entry.sprint.id] ?? []) + arriving
-                let result = result(of: entry, with: members, at: now)
+                // In the Activity log sprints that end together are in their order.
+                let time = now.addingTimeInterval(Double(changed.count) / 1000)
+                let result = result(of: entry, with: members, at: time)
                 let goingOn = Set(result.tasks.filter { $0.outcome.known == .rolledOver }.map(\.id))
                 arriving = members.filter { goingOn.contains($0.id) }
                 guard result != sprintResults[result.id], !result.tasks.isEmpty else { continue }
@@ -56,8 +58,8 @@ extension TrackerState {
             tasks: tasks.values.sorted { $0.id.uuidString < $1.id.uuidString })
     }
 
-    /// What became of a Task that is now in `category`. A Task that is reopened after its sprint gets another sprint, so
-    /// an open one here was never finished in it.
+    /// What became of a Task that is now in `category`. A Task that is reopened after its sprint gets another one, so an
+    /// open one here was never finished in it.
     private static func outcome(
         of task: Task, in category: StatusCategory, at entry: SprintTimeline.Entry, recorded: SprintOutcome?
     ) -> SprintOutcome {
@@ -66,8 +68,8 @@ extension TrackerState {
             if let recorded, !wasFinished { return recorded }
             return category == .backlog ? .left : .rolledOver
         }
-        if (task.closedAt ?? .distantPast) < entry.countsUntil { return category == .completed ? .completed : .canceled }
-        return recorded ?? .rolledOver
+        guard (task.closedAt ?? .distantPast) < entry.countsUntil else { return recorded ?? .rolledOver }
+        return category == .completed ? .completed : .canceled
     }
 
     /// The Activity log entry that tells the end of a sprint.
@@ -83,8 +85,7 @@ extension TrackerState {
 
     // MARK: Sums
 
-    /// What the sprint adds up to; nil when it has no Tasks that count. A sprint that is over adds up what it had at its
-    /// end.
+    /// What the sprint adds up to; nil when it has no Tasks that count. One that is over adds up what it had at its end.
     func numbers(of sprint: Sprint, with members: [Task]) -> SprintNumbers? {
         if sprint.phase == .past {
             guard let result = sprintResults[sprint.id] else { return nil }

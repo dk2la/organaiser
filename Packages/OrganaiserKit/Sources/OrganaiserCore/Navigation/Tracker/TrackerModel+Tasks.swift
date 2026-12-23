@@ -40,7 +40,7 @@ extension TrackerModel {
         return fields
     }
 
-    /// The Project whose Tasks can have the epic, the milestone, the sprint and the labels of `fields`; nil when any can.
+    /// The Project whose Tasks can have the epic, milestone, sprint and labels of `fields`; nil when any can.
     private func owner(of fields: TaskFields) -> Project? {
         guard let result else { return nil }
         let milestone = result.milestones.first { $0.id.uuidString == fields.milestone }

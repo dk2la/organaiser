@@ -185,7 +185,9 @@ public final class FilterMenuModel {
 
     /// Values of every property that fit the text, for a new filter. The detail says which property it is.
     private var foundValues: [Entry] {
-        let known = properties.flatMap { info in (info.relativeOptions + info.options).map { (info: info, option: $0) } }
+        let known = properties.flatMap { info in
+            (info.relativeOptions + info.options).map { (info: info, option: $0) }
+        }
         let found = MenuSearch(text).matches(known, name: \.option.name, others: { [$0.option.key] }).map { found in
             var entry = Entry(found.option, of: found.info.property)
             entry.detail = [found.info.name, found.option.detail].compactMap(\.self).joined(separator: ", ")

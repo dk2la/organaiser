@@ -1,5 +1,4 @@
-/// Switches the sprints of a Project on or off and sets their rhythm. Each setting that is given is set; the others stay
-/// as they are.
+/// Switches the sprints of a Project on or off and sets their rhythm. What is not given stays as it is.
 public struct SetUpSprints: Command {
     public static let name = "set_up_sprints"
     public static let summary = """

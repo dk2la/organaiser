@@ -1,7 +1,7 @@
 import Foundation
 
-/// What a sprint contained when it ended and what became of it. The sprint rollover writes it, and corrects it only when
-/// it learns more about that time, such as a Task finished on a device that was offline. What happens to the Tasks later
+/// What a sprint contained when it ended and what became of it. The rollover writes it, and corrects it only when it
+/// learns more about that time, such as a Task finished on a device that was offline. What happens to the Tasks later
 /// does not change it.
 ///
 /// The Tasks themselves are not written: which sprint a Task is in now follows from `Task.sprintID` and the results

@@ -68,7 +68,7 @@ public struct SprintSettings: Hashable, Codable, Sendable {
     /// Whether a Task without a sprint joins the current one when it is started, or when it is completed.
     public var addsStarted: Bool
     public var addsCompleted: Bool
-    /// The time zone in which the days of the sprints to come begin, so that a sprint ends at one moment on every device.
+    /// The time zone in which the days of the sprints to come begin, so that one ends at the same moment everywhere.
     public var timeZone: String
 
     public init(
