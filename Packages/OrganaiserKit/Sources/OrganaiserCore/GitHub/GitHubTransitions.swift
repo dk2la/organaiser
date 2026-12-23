@@ -140,8 +140,9 @@ struct GitHubTransitions {
 
     private func move(_ task: Task, after event: Event) -> GitHubTransition.Move? {
         guard let status = status(of: task, after: event), status.id != state.status(of: task)?.id,
-              !state.isInDuplicate(task), !isDecided(task, since: event.cause.newsDate, isCompleted: event.kind == .merged && status.category.isClosed)
-        else { return nil }
+              !state.isInDuplicate(task) else { return nil }
+        let isCompleted = event.kind == .merged && status.category.isClosed
+        guard !isDecided(task, since: event.cause.newsDate, isCompleted: isCompleted) else { return nil }
         let entryID = event.cause.transitionID
         guard !state.activityLog.contains(where: { $0.id == entryID }) else { return nil }
         return GitHubTransition.Move(status: status.id, entryID: entryID)
