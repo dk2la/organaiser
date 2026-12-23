@@ -109,6 +109,7 @@ extension TaskActionsModel {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func has(_ choice: PropertyChoice, _ task: Task, _ property: EditableProperty) -> Bool {
         switch choice {
         case .status(let status): task.statusID == status.id
@@ -118,7 +119,8 @@ extension TaskActionsModel {
         // The menu stayed open, so the Tasks may have changed since.
         case .label: false
         case .agent(let agent): task.agent == agent
-        case .epic(let epic): task.epicID == epic?.id
+        case .epic(let epic): task.epicID == epic?.id && task.milestoneID == nil
+        case .milestone(let milestone): task.milestoneID == milestone.id
         case .sprint(let sprint): task.sprintID == sprint?.id
         case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
         case .property, .schedule: true
@@ -187,9 +189,14 @@ extension TaskActionsModel {
         return await menu(for: .epic) { () async throws(CommandError) in
             let epics = try await tracker.commands.epics(of: project)
             // A Task that moved here can still name an epic of its old Project, which does not count.
-            let values = Set(tasks.map { task in epics.first { $0.id == task.epicID }?.id })
-            return epics.contains { !$0.state.isClosed || values.contains($0.id) }
-                ? .epic(epics, values: values) : nil
+            let milestones = try await tracker.commands.milestones(of: project)
+            let values = Set(tasks.map { task in
+                let epic = epics.first { $0.id == task.epicID }?.id
+                return PropertyMenuModel.EpicPlace(
+                    epic: epic, milestone: milestones.first { $0.id == task.milestoneID && $0.epicID == epic }?.id)
+            })
+            return epics.contains { epic in !epic.state.isClosed || values.contains { $0.epic == epic.id } }
+                ? .epic(epics, milestones: milestones, values: values) : nil
         }
     }
 
@@ -201,7 +208,8 @@ extension TaskActionsModel {
         }
         return await menu(for: .sprint) { () async throws(CommandError) in
             let sprints = try await tracker.commands.sprints(of: project)
-            return sprints.isEmpty ? nil : .sprint(sprints, values: Set(tasks.map(\.sprintID)))
+            return sprints.isEmpty
+                ? nil : .sprint(sprints, values: Set(tasks.map(\.sprintID)), in: tracker.commands.locale)
         }
     }
 
@@ -245,7 +253,7 @@ extension TaskActionsModel {
 
 extension PropertyChoice {
     /// What sets the property to the choice; nil for one that is not a value.
-    func change(of property: EditableProperty) -> GroupValues? {
+    func change(of property: EditableProperty) -> GroupValues? { // swiftlint:disable:this cyclomatic_complexity
         switch self {
         case .status(let status): GroupValues(fields: TaskFields(status: status.id.uuidString))
         case .category(let category): GroupValues(fields: TaskFields(category: category))
@@ -255,7 +263,9 @@ extension PropertyChoice {
                 ? TaskFields(addLabels: [label.id.uuidString]) : TaskFields(removeLabels: [label.id.uuidString]))
         case .agent(let agent): Self.values(agent.map { TaskFields(agent: $0) }, or: .agent)
         case .project(let project): Self.values(project.map { TaskFields(projectKey: $0.key) }, or: .projectKey)
-        case .epic(let epic): Self.values(epic.map { TaskFields(epic: $0.id.uuidString) }, or: .epic)
+        case .epic(let epic?): GroupValues(fields: TaskFields(epic: epic.id.uuidString), clear: [.milestone])
+        case .epic(nil): GroupValues(clear: [.epic])
+        case .milestone(let milestone): GroupValues(fields: TaskFields(milestone: milestone.id.uuidString))
         case .sprint(let sprint): Self.values(sprint.map { TaskFields(sprint: $0.id.uuidString) }, or: .sprint)
         case .day(let day):
             Self.values(

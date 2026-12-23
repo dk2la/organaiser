@@ -46,7 +46,8 @@ public struct GitHubPoller: Sendable {
             if refresh.hasMore { continue }
             // Right after the first fetch another one would bring nothing new.
             try? await commands.applyStatusRules { if !isAfterPause { await sync() } }
-            return
+            break
         }
+        await commands.followGitHubIssues(as: .automatic(rule: .gitHub))
     }
 }

@@ -12,12 +12,12 @@ struct SprintContentTests {
     }
 
     @Test func theSidebarSaysWhenTheSprintEndsOrStarts() {
-        let content = TrackerSidebarContent.sprint(sprint(.current))
+        let content = TrackerSidebarContent.sprint(sprint(.current), in: Fixtures.locale)
         #expect(content.title == "Sprint 4")
         #expect(content.detail == "until Dec 27")
         #expect(content.sentence == "Sprint 4, until Dec 27")
-        #expect(TrackerSidebarContent.sprint(sprint(.upcoming)).detail == "from Dec 14")
-        #expect(content.systemImage != TrackerSidebarContent.sprint(sprint(.upcoming)).systemImage)
+        #expect(TrackerSidebarContent.sprint(sprint(.upcoming), in: Fixtures.locale).detail == "from Dec 14")
+        #expect(content.systemImage != TrackerSidebarContent.sprint(sprint(.upcoming), in: Fixtures.locale).systemImage)
     }
 
     @Test func aTaskNamesItsSprintAndVoiceOverReadsItsDays() throws {
@@ -27,5 +27,12 @@ struct SprintContentTests {
         #expect(content.text == "Sprint 4")
         #expect(content.spoken == "Sprint: Sprint 4, Dec 14 – 27")
         #expect(content.icon == .symbol("forward.circle"))
+    }
+
+    @Test func aRowAFilterAndAGroupShowTheStateOfTheSprintToo() {
+        #expect(TaskPropertyIcon(PropertyIcon.sprint(.past)) == .symbol("backward.end.circle"))
+        #expect(TaskPropertyIcon(PropertyIcon.sprint(.upcoming)) == .symbol("forward.circle"))
+        // Where no sprint is known, the property has the icon of the current one.
+        #expect(TaskPropertyIcon(PropertyIcon.property(.sprint)) == .symbol("play.circle"))
     }
 }

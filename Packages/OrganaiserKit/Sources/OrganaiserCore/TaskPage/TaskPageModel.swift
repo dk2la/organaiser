@@ -32,6 +32,7 @@ public final class TaskPageModel {
     public private(set) var agents: [String] = []
     public private(set) var epics: [EpicSummary] = []
     public private(set) var sprints: [Sprint] = []
+    private(set) var milestones: [MilestoneSummary] = []
     public var title = TextDraft()
     public var description = TextDraft()
     /// The text of the Checklist item being added.
@@ -104,9 +105,11 @@ public final class TaskPageModel {
             let agents = try await commands.agents()
             let epics = try await commands.epics(of: project)
             let sprints = try await commands.sprints(of: project)
+            let milestones = try await commands.milestones(of: project)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
-            (self.labels, self.agents, self.epics, self.sprints) = (labels, agents, epics, sprints)
+            (self.labels, self.agents) = (labels, agents)
+            (self.epics, self.milestones, self.sprints) = (epics, milestones, sprints)
             let isFirst = self.details == nil
             show(details)
             if isFirst { await findCaptureSource() }

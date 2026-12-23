@@ -50,9 +50,9 @@ struct ProjectSettingsView: View {
         ProjectStatusSection(project: project, model: model)
         ProjectEstimateSection(project: project, model: model)
         #if os(macOS)
-        ProjectSprintSection(project: project, model: model)
+        ProjectSprintSection(project: project, model: model)  // The iPhone does not set up sprints.
+        ProjectGitHubSection(project: project, model: model)  // Set up on the Mac only, which reads GitHub.
         #endif
-        ProjectGitHubSection(project: project, model: model)
         ProjectTrashSection(project: project, model: model, close: close)
     }
 

@@ -83,9 +83,9 @@ public final class NewTaskModel {
     @ObservationIgnored private let store: any UnfinishedTaskStore
     @ObservationIgnored private let start: Start
     /// The content that needs no keeping: it is empty or saved as a draft.
-    @ObservationIgnored private var saved: Content?
+    private var saved: Content?
     /// Other text left in the dialog earlier, until it is a draft.
-    @ObservationIgnored private var displaced: UnfinishedTask?
+    private var displaced: UnfinishedTask?
     @ObservationIgnored private var fitting: _Concurrency.Task<Void, Never>?
 
     /// - Parameter unfinished: where this device keeps text the user left in the dialog.
@@ -184,6 +184,9 @@ public final class NewTaskModel {
         guard !isClosed, displaced == nil else { return }
         store.save(hasUnsavedText ? unfinished : nil)
     }
+
+    /// Whether `leave()` closes the dialog at once: the text is safe on this device and nothing is being saved.
+    public var canLeave: Bool { !isCreating && (displaced == nil || !hasUnsavedText) }
 
     /// The user clicked away: closes the dialog. The text stays on this device.
     public func leave() {

@@ -230,7 +230,7 @@ public final class CommandPaletteModel {
                 tracker.sprints(of: project.id).map {
                     Entry(
                         id: "sprint:\($0.id)", target: .view(.sprint($0.number, project: project.id)), title: $0.name,
-                        detail: "\(project.name), \($0.dates)", sprintPhase: $0.phase)
+                        detail: "\(project.name), \($0.dates(in: tracker.commands.locale))", sprintPhase: $0.phase)
                 }
             }),
             Section(id: "views", title: "Views", entries: [

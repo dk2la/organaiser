@@ -153,6 +153,7 @@ final class MovableWallClock: WallClock, @unchecked Sendable {
     var now: Date
     var timeZone: TimeZone
     let firstWeekday = 2
+    let locale = Locale(identifier: "en_US")
 
     init(now: Date, timeZone: TimeZone) {
         self.now = now

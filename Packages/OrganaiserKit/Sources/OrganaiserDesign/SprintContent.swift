@@ -147,7 +147,7 @@ public struct SprintGraphContent: Hashable, Sendable {
         labels = stride(from: 0, to: report.days.count, by: step).map { place in
             let day = report.days[place].day
             let isNewMonth = place == 0 || step == 7 || day.day <= step
-            return Label(id: place, text: isNewMonth ? day.monthAndDay : String(day.day))
+            return Label(id: place, text: isNewMonth ? day.monthAndDay(in: days.locale) : String(day.day))
         }
         top = max(numbers.map(\.scope).max() ?? 0, 1)
         scale = Self.scale(to: top)

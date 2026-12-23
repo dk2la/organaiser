@@ -24,7 +24,10 @@ struct ProjectGitHubSection: View {
 
     private var repositories: some View {
         Section {
-            ForEach(model.rows) { GitHubRepositoryRow(row: $0, model: model) }
+            ForEach(model.rows) { row in
+                GitHubRepositoryRow(row: row, model: model)
+                ProjectIssueSwitches(row: row, model: model)
+            }
             HStack {
                 TextField("Repository", text: $model.newRepository, prompt: Text("owner/name"))
                     .autocorrectionDisabled()

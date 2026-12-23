@@ -79,9 +79,10 @@ struct SprintHeader: View {
 
     /// When the sprint is, as far as there is room.
     private func time(_ content: SprintContent, of sprint: Sprint) -> some View {
-        ViewThatFits(in: .horizontal) {
-            Text([sprint.phase.name, sprint.dates, content.time].compactMap(\.self).joined(separator: " · "))
-            Text(content.time ?? sprint.dates)
+        let dates = sprint.dates(in: .current)
+        return ViewThatFits(in: .horizontal) {
+            Text([sprint.phase.name, dates, content.time].compactMap(\.self).joined(separator: " · "))
+            Text(content.time ?? dates)
         }
         .font(TextRole.callout.font)
         .foregroundStyle(ColorRole.trackerTextSecondary.color)

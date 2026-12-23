@@ -18,6 +18,7 @@ extension TaskActionsModel {
     /// The pointer moved to a row: the highlight follows it, so the keys act on the Task the user points at. Not
     /// while a menu or a peek belongs to another row, or while the palette acts on the highlighted one.
     public func point(at row: Row) {
+        if dropMark != nil { dropMark = nil }  // A drag that ended without saying so.
         guard menu == nil, !isOpeningMenu, !isPeeking, !palette.isOpen, selection.highlight != row else { return }
         update()
         selection.highlight(row.task, in: row.group)
