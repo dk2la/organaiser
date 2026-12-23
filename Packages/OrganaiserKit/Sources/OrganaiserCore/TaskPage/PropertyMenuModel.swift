@@ -20,7 +20,7 @@ public enum PropertyChoice: Hashable, Sendable {
 /// applies the choice, to one Task, to several or to a Task that is still being written.
 @MainActor
 @Observable
-public final class PropertyMenuModel {
+public final class PropertyMenuModel: Identifiable {
     public struct Entry: Hashable, Sendable, Identifiable {
         public let choice: PropertyChoice
         public var name: String

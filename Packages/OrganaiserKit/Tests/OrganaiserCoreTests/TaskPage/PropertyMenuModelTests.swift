@@ -103,7 +103,9 @@ struct PropertyMenuModelTests {
     }
 
     @Test func aSheetOffersAFieldOnlyForDaysAndManyValues() {
-        let projects = (1...8).map { Project(id: UUID(), name: "Project \($0)", key: "P\($0)", createdAt: .distantPast) }
+        let projects = (1...8).map {
+            Project(id: UUID(), name: "Project \($0)", key: "P\($0)", createdAt: .distantPast)
+        }
         #expect(PropertyMenuModel.day(.deadline, commands: commands, current: nil).offersSearch)
         #expect(!PropertyMenuModel.priority(current: nil).offersSearch)
         #expect(!PropertyMenuModel.project(Array(projects.prefix(7)), current: nil).offersSearch)

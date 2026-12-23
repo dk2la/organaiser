@@ -232,3 +232,23 @@ extension ActionShortcut {
         on([.list, .board, .openTask, .dialog], key, modifiers)
     }
 }
+
+extension AppAction {
+    /// The SF Symbol in the menu of a Task; nil for an action that is not in it.
+    public var systemImage: String? {
+        switch self {
+        case .openTask: "arrow.up.forward"
+        case .changeStatus: "circle.dashed"
+        case .setPriority: "cellularbars"
+        case .moveToProject: "folder"
+        case .setPlannedDate: "sun.max"
+        case .setDeadline: "calendar"
+        case .moveUp: "arrow.up"
+        case .moveDown: "arrow.down"
+        case .moveToTop: "arrow.up.to.line"
+        case .moveToBottom: "arrow.down.to.line"
+        case .moveToTrash: "trash"
+        default: nil
+        }
+    }
+}
