@@ -1,4 +1,3 @@
-#if os(iOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
@@ -154,4 +153,3 @@ private struct PhoneColumn: View {
         .padding(.top, Spacing.xSmall)
     }
 }
-#endif

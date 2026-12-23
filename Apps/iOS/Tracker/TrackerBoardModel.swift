@@ -77,15 +77,6 @@ final class TrackerBoardModel {
         await run(MoveTask(task: taskID.uuidString, statusID: statusID))
     }
 
-    /// Moves a Task into a column (drag and drop). A column of a category stands for the first Status the
-    /// Task's own set has there.
-    func move(_ taskID: OrganaiserCore.Task.ID, to column: TaskGroup) async {
-        guard let board, let category = board.category(of: column) else { return }
-        let task = taskID.uuidString
-        await run(board.status(of: column).map { MoveTask(task: task, statusID: $0.id) }
-            ?? MoveTask(task: task, category: category))
-    }
-
     private func run(_ move: MoveTask) async {
         do {
             _ = try await commands.execute(move, as: .user)

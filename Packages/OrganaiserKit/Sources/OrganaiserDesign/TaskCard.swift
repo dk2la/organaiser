@@ -1,26 +1,17 @@
 import SwiftUI
 
 /// The Task card (prototype `.card`): Task key, priority glyph and Project on top, the title, then the
-/// pills. Used on the board and in search results, on Mac and iPhone.
+/// pills. Used on the iPhone's board and in its search results.
 public struct TaskCard: View {
     private let content: TaskCardContent
-    private let isSelected: Bool
 
-    /// - Parameter isSelected: outlines the card in the accent color (the Task the detail shows).
-    public init(_ content: TaskCardContent, isSelected: Bool = false) {
+    public init(_ content: TaskCardContent) {
         self.content = content
-        self.isSelected = isSelected
     }
 
-    #if os(macOS)
-    private static let padding = EdgeInsets(top: Spacing.medium, leading: 10, bottom: Spacing.medium, trailing: 10)
-    private static let radius = Radius.card
-    private static let titleFont = TextRole.body.font
-    #else
     private static let padding = EdgeInsets(top: 10, leading: Spacing.large, bottom: 10, trailing: Spacing.large)
     private static let radius = Radius.large
     private static let titleFont = TextRole.subheadline.font
-    #endif
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small - 1) {
@@ -52,11 +43,6 @@ public struct TaskCard: View {
         .padding(Self.padding)
         .background(ColorRole.card.color, in: RoundedRectangle(cornerRadius: Self.radius))
         .shadow(color: ColorRole.shadowCard.color, radius: 1, y: 1)
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: Self.radius).strokeBorder(.tint, lineWidth: 2)
-            }
-        }
         .contentShape(RoundedRectangle(cornerRadius: Self.radius))
         .accessibilityElement(children: .combine)
     }

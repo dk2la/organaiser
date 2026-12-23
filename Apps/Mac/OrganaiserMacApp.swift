@@ -9,7 +9,10 @@ struct OrganaiserMacApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: MacAppDelegate
     @Environment(\.scenePhase) private var scenePhase
     private let commands: CommandLayer
-    @State private var captureSettings = CaptureSettingsModel.live()
+    /// Where the user is. Kept here, not in the window, so closing and reopening the window keeps the place.
+    @State private var navigator = AppNavigator(selectedArea: .calendar)
+    @State private var tracker: TrackerModel
+    @State private var captureSettings = AppDependencies.makeCaptureSettings()
     @State private var agentAccess: AgentAccessModel
     @State private var notificationSettings: NotificationSettingsModel
     /// The Spotlight-style Capture window, opened by the global hotkey and the menu bar icon.
@@ -18,11 +21,12 @@ struct OrganaiserMacApp: App {
     init() {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
+        _tracker = State(initialValue: TrackerModel(commands: commands))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)
         // The MCP server runs while the app runs, if the user left Agent access on.
-        _Concurrency.Task { await agentAccess.restore() }
+        if AppAdapters.isLive { _Concurrency.Task { await agentAccess.restore() } }
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
@@ -33,7 +37,10 @@ struct OrganaiserMacApp: App {
 
     var body: some Scene {
         WindowGroup(id: MacScene.main) {
-            MacShell(commands: commands) { captureWindow.open() }
+            MacShell(commands: commands, navigator: navigator, tracker: tracker) { captureWindow.open() }
+                #if DEBUG
+                .task { await Demo.current?.show(navigator, tracker) }
+                #endif
                 .opensTaskLinks(commands: commands)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
@@ -42,7 +49,7 @@ struct OrganaiserMacApp: App {
                     }
                 }
         }
-        .commands { OrganaiserCommands() }
+        .commands { OrganaiserCommands(tracker: tracker) }
         Settings {
             TabView {
                 CaptureSettingsView(settings: captureSettings) {
@@ -100,53 +107,13 @@ private struct CaptureMenu: View {
 /// Registers for the pushes CloudKit sends when another device changed Tracker data.
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if AppDependencies.syncsWithICloud { NSApplication.shared.registerForRemoteNotifications() }
-    }
-}
-
-/// The Mac window: a sidebar with the red Capture button and one item per Area, and the selected Area
-/// on the right. Its `AppNavigator` lets the menu commands switch Areas and create items.
-struct MacShell: View {
-    let commands: CommandLayer
-    /// Opens the Capture window and starts recording.
-    let startCapture: () -> Void
-    @State private var hotkey = CaptureHotkeyHint()
-    @State private var navigator = AppNavigator(selectedArea: .calendar)
-    @State private var path = NavigationPath()
-
-    var body: some View {
-        NavigationSplitView {
-            List(Area.allCases, selection: $navigator.selectedArea) { area in
-                Label(area.title, systemImage: area.systemImage)
-                    .tag(area)
-            }
-            .safeAreaInset(edge: .top) {
-                CaptureButton(placement: .sidebar(hint: hotkey.text), action: startCapture)
-                    .padding(.horizontal, Spacing.mediumPlus)
-                    .padding(.bottom, Spacing.medium)
-            }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 200)
-        } detail: {
-            if let selection = navigator.selectedArea {
-                // A stack per Area, so screens such as Projects can open further screens.
-                NavigationStack(path: $path) {
-                    AreaView(area: selection, commands: commands)
-                }
-                .id(selection)
-            }
-        }
-        .environment(navigator)
-        .focusedSceneValue(\.appNavigator, navigator)
-        .onChange(of: navigator.selectedArea) { path = NavigationPath() }
-        .onChange(of: navigator.request) {
-            // A new item or Go to Task Key starts from the Area's own screen.
-            if navigator.request != nil { path = NavigationPath() }
-        }
+        if AppDependencies.syncsWithICloud, AppAdapters.isLive { NSApplication.shared.registerForRemoteNotifications() }
     }
 }
 
 /// The menu bar commands. Every shortcut comes from `AppAction`, the app's one list of shortcuts.
 struct OrganaiserCommands: Commands {
+    let tracker: TrackerModel
     @FocusedValue(\.appNavigator) private var navigator
     @FocusedValue(\.calendarNavigation) private var calendar
 
@@ -164,6 +131,10 @@ struct OrganaiserCommands: Commands {
                     .keyboardShortcut(.showArea(area))
                     .disabled(navigator == nil)
             }
+            Divider()
+            Button(AppAction.switchLayout.title) { tracker.switchLayout() }
+                .keyboardShortcut(.switchLayout)
+                .disabled(navigator?.selectedArea != .tracker)
             Divider()
         }
         CommandMenu("Go") {

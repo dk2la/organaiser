@@ -49,7 +49,7 @@ public struct TaskValue: Hashable, Sendable {
     /// The properties in the order rows and cards show them. A property gets its value with a factory
     /// next to `deadline`; labels, epics, subtasks and estimates have none yet.
     public enum Kind: Int, Hashable, Sendable, Comparable {
-        case label, epic, subtasks, estimate, planned, deadline
+        case earlierKeys, label, epic, subtasks, estimate, planned, deadline
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
     }
@@ -69,6 +69,14 @@ public struct TaskValue: Hashable, Sendable {
         self.systemImage = systemImage
         self.color = color
         self.spoken = spoken
+    }
+
+    /// The Task keys the Task had before, "was T-3", which tell why a search for one of them found it; nil when
+    /// it had none.
+    public static func earlierKeys(_ keys: [TaskKey]) -> TaskValue? {
+        guard !keys.isEmpty else { return nil }
+        let text = "was " + keys.map(\.description).joined(separator: ", ")
+        return TaskValue(kind: .earlierKeys, text: text, systemImage: "number", spoken: text)
     }
 
     /// The Deadline, colored by its urgency; nil when it is not set.
