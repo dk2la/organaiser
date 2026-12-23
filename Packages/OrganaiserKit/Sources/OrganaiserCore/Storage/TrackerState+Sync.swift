@@ -13,7 +13,9 @@ extension TrackerState {
             }
         }
         let defaults = addDefaultStatusesIfNone()
-        var repaired = repairProjectKeys() + repairTaskKeys()
+        var repaired = raiseTaskKeyCounters()
+        // While more changes follow, a free key may turn out to be taken by a record that is not here yet.
+        if remote.isComplete || remote.changes.isEmpty { repaired += repairProjectKeys() + repairTaskKeys() }
         if remote.isComplete { repaired += moveTasksWithoutStatusToBacklog() }
         for record in repaired { writeBack[record.id] = record }
         let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
@@ -70,22 +72,26 @@ extension TrackerState {
         } ?? candidates.first { project(withKey: $0) == nil } ?? key
     }
 
-    /// Restores the Task key rules after data from two devices met:
-    /// - a counter is never below the highest number handed out for its prefix;
-    /// - two Tasks with the same key (both devices created one offline) keep the key on the
-    ///   earlier Task; the later one gets the next free number and keeps the old key as an alias
-    ///   (it finds the later Task only when no other Task holds the key, see TaskReference.swift).
-    /// The rule is deterministic, so both devices renumber the same Task the same way.
-    /// Returns the changed records.
-    mutating func repairTaskKeys() -> [TrackerRecord] {
-        var changed: [TrackerRecordID: TrackerRecord] = [:]
+    /// A counter is never below the highest number handed out for its prefix, also when Tasks arrived
+    /// without it. Returns the changed records.
+    mutating func raiseTaskKeyCounters() -> [TrackerRecord] {
+        var changed: [TrackerRecord] = []
         let highest = Dictionary(tasks.values.map { ($0.key.prefix, $0.key.number) }, uniquingKeysWith: max)
         for (prefix, number) in highest where (taskKeyCounters[prefix]?.lastNumber ?? 0) < number {
             let counter = TaskKeyCounter(prefix: prefix, lastNumber: number)
             taskKeyCounters[prefix] = counter
-            changed[TrackerRecord.taskKeyCounter(counter).id] = .taskKeyCounter(counter)
+            changed.append(.taskKeyCounter(counter))
         }
+        return changed
+    }
 
+    /// Two Tasks with the same key (both devices created one offline) keep the key on the earlier Task;
+    /// the later one gets the next free number and keeps the old key as an alias
+    /// (it finds the later Task only when no other Task holds the key, see TaskReference.swift).
+    /// The rule is deterministic, so both devices renumber the same Task the same way. The counters must
+    /// be raised first. Returns the changed records.
+    mutating func repairTaskKeys() -> [TrackerRecord] {
+        var changed: [TrackerRecordID: TrackerRecord] = [:]
         let sameKey = Dictionary(grouping: tasks.values, by: \.key).values.filter { $0.count > 1 }
         for group in sameKey.sorted(by: { $0[0].key.description < $1[0].key.description }) {
             let later = group.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }.dropFirst()
