@@ -103,9 +103,9 @@ struct StatusCategoryTests {
         clock.advance(by: 7 * 24 * 3600 + 1)
         _ = try await commands.execute(CreateTask(title: "New idea", statusID: Status.canceled.id), as: .user)
 
-        let column = try #require(try await commands.execute(ListBoard(), as: .user).column(Status.canceled.id))
+        let column = try #require(try await commands.execute(ListTasks(.board()), as: .user).column(Status.canceled.id))
 
         #expect(column.tasks.map(\.title) == ["New idea"])
-        #expect(column.olderTaskCount == 1)
+        #expect(column.hiddenClosedCount == 1)
     }
 }

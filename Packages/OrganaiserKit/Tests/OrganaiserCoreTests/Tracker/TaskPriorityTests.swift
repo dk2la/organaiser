@@ -10,15 +10,15 @@ struct TaskPriorityTests {
         #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.priority == nil)
     }
 
-    @Test(arguments: [Priority.low, .medium, .high])
+    @Test(arguments: [Priority.low, .medium, .high, .urgent])
     func theUserSetsAPriorityAndTheBoardShowsIt(priority: Priority) async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
 
         try await commands.execute(SetTaskPriority(task: "T-1", priority: priority), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns[0].tasks.first?.priority == priority)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups[0].tasks.first?.priority == priority)
     }
 
     @Test func settingNoPriorityRemovesIt() async throws {

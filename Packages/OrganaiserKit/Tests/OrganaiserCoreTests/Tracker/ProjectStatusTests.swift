@@ -251,17 +251,17 @@ struct ProjectStatusTests {
         _ = try await commands.execute(MoveTask(task: "WORK-1", category: .started), as: .user)
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
 
-        let one = try await commands.execute(ListBoard(projectKey: "ORG"), as: .user)
-        let all = try await commands.execute(ListBoard(), as: .user)
+        let one = try await commands.execute(ListTasks(.board(.project("ORG"))), as: .user)
+        let all = try await commands.execute(ListTasks(.board()), as: .user)
 
-        #expect(one.columns.map(\.name) == ["Backlog", "To Do", "In Progress", "Review", "Done", "Canceled"])
-        #expect(one.columns[3].tasks.map(\.title) == ["Sketch"])
-        #expect(all.columns.map(\.name) == ["Backlog", "Unstarted", "Started", "Completed", "Canceled"])
-        #expect(all.columns.allSatisfy { $0.status == nil })
-        #expect(all.columns.map { $0.tasks.map(\.title) } == [["Buy milk"], [], ["Sketch", "Report"], [], []])
-        let sketch = try #require(all.columns[2].tasks.first)
+        #expect(one.groups.map(\.name) == ["Backlog", "To Do", "In Progress", "Review", "Done", "Canceled"])
+        #expect(one.groups[3].tasks.map(\.title) == ["Sketch"])
+        #expect(all.groups.map(\.name) == ["Backlog", "Unstarted", "Started", "Completed", "Canceled"])
+        #expect(all.groups.allSatisfy { all.status(of: $0) == nil })
+        #expect(all.groups.map { $0.tasks.map(\.title) } == [["Buy milk"], [], ["Sketch", "Report"], [], []])
+        let sketch = try #require(all.groups[2].tasks.first)
         #expect(all.status(of: sketch) == review)
         #expect(all.statuses(for: sketch) == (try await commands.statuses("ORG")))
-        #expect(all.newTaskColumnID == all.columns[0].id)
+        #expect(all.newTaskGroupID == all.groups[0].id)
     }
 }

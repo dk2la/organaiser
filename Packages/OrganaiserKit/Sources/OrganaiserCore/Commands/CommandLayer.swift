@@ -49,7 +49,8 @@ public actor CommandLayer {
         let current = try await loadedState()
         let now = clock.now
         var context = CommandContext(
-            state: current, now: now, timeZone: clock.timeZone, actor: actor, calendar: calendar
+            state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday, actor: actor,
+            calendar: calendar
         )
         let output = try await command.execute(in: &context)
         if command is any Query { return output }

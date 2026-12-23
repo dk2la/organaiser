@@ -36,6 +36,8 @@ public struct CommandContext: Sendable {
     public let now: Date
     /// The user's time zone, for resolving days.
     public let timeZone: TimeZone
+    /// The day the user's weeks start on: 1 = Sunday, 2 = Monday, …
+    public let firstWeekday: Int
     /// Who runs the command.
     public let actor: Actor
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).

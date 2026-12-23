@@ -14,7 +14,7 @@ A personal organizer for macOS and iOS: plan your time, track what needs doing a
 
 ## Connect an Agent (Claude) over MCP
 
-The Mac app hosts an MCP server, so an Agent such as Claude can read and change your organizer with the same commands you use by hand. Every command is a tool (`create_task`, `list_board`, `list_activity_log`, `undo_change`, …); new commands appear as tools automatically. Agent changes apply directly and show up in the Activity log as made by the Agent, where you can undo them.
+The Mac app hosts an MCP server, so an Agent such as Claude can read and change your organizer with the same commands you use by hand. Every command is a tool (`create_task`, `list_tasks`, `list_activity_log`, `undo_change`, …); new commands appear as tools automatically. Agent changes apply directly and show up in the Activity log as made by the Agent, where you can undo them.
 
 1. In Organaiser on the Mac, open **Settings → Agent access** and turn on **Allow Agents to use Organaiser**. It is off until you turn it on.
 2. Connect your client to `http://127.0.0.1:47821/mcp`:

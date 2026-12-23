@@ -10,8 +10,8 @@ struct UndoTests {
 
         try await commands.execute(UndoChange(entryID: created.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.flatMap(\.tasks).isEmpty)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.flatMap(\.tasks).isEmpty)
     }
 
     @Test func theUndoIsItsOwnActivityLogEntry() async throws {

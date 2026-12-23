@@ -3,8 +3,9 @@ public enum Priority: String, Hashable, Codable, Sendable, CaseIterable, Compara
     case low
     case medium
     case high
+    case urgent
 
-    /// The name shown to the user: "Low", "Medium", "High".
+    /// The name shown to the user: "Low", "Medium", "High", "Urgent".
     public var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 
     public static func < (lhs: Priority, rhs: Priority) -> Bool {

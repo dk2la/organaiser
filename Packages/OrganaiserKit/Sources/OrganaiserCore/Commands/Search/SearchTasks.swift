@@ -1,12 +1,12 @@
 import Foundation
 
-/// Finds any Task, including Tasks closed long ago that the board no longer shows,
+/// Finds any Task, including Tasks closed long ago that views no longer show,
 /// by text in its title or description or by any of its Task keys. Tasks in Trash are not found.
 public struct SearchTasks: Query {
     public static let name = "search_tasks"
     public static let summary = """
-        Search all Tasks (not those in Trash), including ones completed long ago that the board no longer \
-        shows. Every word of the text must occur in the Task's title or description (ignoring case and \
+        Search all Tasks (not those in Trash), including ones completed long ago that list_tasks \
+        leaves out. Every word of the text must occur in the Task's title or description (ignoring case and \
         accents) or be one of its Task keys, current or earlier (e.g. T-3, any case). Tasks with a matching \
         key come first, then the newest Tasks. Each result has the Task, its Status and its Project (if any).
         """

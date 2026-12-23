@@ -9,9 +9,9 @@ struct CreateTaskTests {
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
 
         #expect(task.key.description == "T-1")
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first?.name == "Backlog")
-        #expect(board.columns.first?.tasks.map(\.title) == ["Buy milk"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.first?.name == "Backlog")
+        #expect(board.groups.first?.tasks.map(\.title) == ["Buy milk"])
     }
 
     @Test func aTaskCanBeCreatedInAnotherStatus() async throws {
@@ -21,8 +21,8 @@ struct CreateTaskTests {
 
         _ = try await commands.execute(CreateTask(title: "Already started", statusID: inProgress.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        let column = try #require(board.columns.first { $0.status?.id == inProgress.id })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        let column = try #require(board.column(inProgress.id))
         #expect(column.tasks.map(\.title) == ["Already started"])
     }
 
@@ -54,7 +54,7 @@ struct CreateTaskTests {
         let third = try await commands.execute(CreateTask(title: "Three"), as: .user)
 
         #expect(third.key.description == "T-3")
-        let backlog = try await commands.execute(ListBoard(), as: .user).columns[0]
+        let backlog = try await commands.execute(ListTasks(.board()), as: .user).groups[0]
         #expect(backlog.tasks.map(\.key.description) == ["T-1", "T-2", "T-3"])
     }
 
@@ -84,8 +84,8 @@ struct CreateTaskTests {
             try await commands.execute(CreateTask(title: title), as: .user)
         }
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)
         let next = try await commands.execute(CreateTask(title: "Real"), as: .user)
         #expect(next.key.description == "T-1")
