@@ -192,7 +192,7 @@ private extension Device {
     }
 
     func taskTitles(in status: String) async throws -> [String] {
-        try await board().columns.filter { $0.status.name == status }.flatMap(\.tasks).map(\.title)
+        try await board().columns.filter { $0.name == status }.flatMap(\.tasks).map(\.title)
     }
 }
 

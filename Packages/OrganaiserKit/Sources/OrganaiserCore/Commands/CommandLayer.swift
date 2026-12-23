@@ -66,6 +66,7 @@ public actor CommandLayer {
             changes: changes,
             eventChanges: context.eventChanges
         )
+        let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:
         // apply this command's changes on top of them instead of replacing them. If the data was
         // dropped meanwhile (saving a sync repair failed), it stays dropped: the next command
@@ -76,12 +77,15 @@ public actor CommandLayer {
                 guard let id = (change.after ?? change.before)?.id else { continue }
                 updated.setRecord(change.after, for: id)
             }
+            updated.unsavedStatuses.subtract(unsavedStatuses.map(\.id))
             updated.activityLog.append(entry)
             // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
             state = updated
         }
         do {
-            try await store.apply(changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
+            try await store.apply(
+                unsavedStatuses.map { .saveProvisional(.status($0)) }
+                    + changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
         } catch {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)

@@ -5,7 +5,7 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + changesProjectsFirst.compactMap(\.summary)
+            ?? movedStatusSummary + shownChanges.compactMap(\.summary)
             + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
@@ -19,9 +19,16 @@ extension ActivityEntry {
 }
 
 extension ActivityEntry {
-    /// The record changes with Projects first, so deleting a Project reads "Moved Project … to Trash, …".
-    private var changesProjectsFirst: [RecordChange] {
-        changes.enumerated().sorted { lhs, rhs in
+    /// The record changes without the Statuses that come and go with their Project, Projects first, so deleting a Project reads "Moved Project … to Trash, …".
+    private var shownChanges: [RecordChange] {
+        let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
+            (change.after ?? change.before)?.project?.id
+        })
+        let shown = changes.filter { change in
+            guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
+            return !addedOrRemoved.contains(projectID)
+        }
+        return shown.enumerated().sorted { lhs, rhs in
             let isProject = { (change: RecordChange) in (change.after ?? change.before)?.id.kind == .project }
             return (isProject(lhs.element) ? 0 : 1, lhs.offset) < (isProject(rhs.element) ? 0 : 1, rhs.offset)
         }.map(\.element)

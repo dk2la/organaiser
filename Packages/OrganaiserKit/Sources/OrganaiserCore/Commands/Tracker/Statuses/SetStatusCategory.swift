@@ -23,10 +23,11 @@ public struct SetStatusCategory: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Status {
-        var status = try context.state.status(withID: statusID)
+        var status = try context.state.statusToChange(withID: statusID)
         guard status.category != category else { return status }
         _ = try context.state.otherStatus(inCategoryOf: status)
-        status.position = (context.state.statuses(in: category).last?.position ?? -1) + 1
+        let siblings = context.state.statuses(in: category, of: status.projectID)
+        status.position = (siblings.last?.position ?? -1) + 1
         status.category = category
         context.state.statuses[status.id] = status
         for var task in context.state.tasks.values where task.statusID == status.id {

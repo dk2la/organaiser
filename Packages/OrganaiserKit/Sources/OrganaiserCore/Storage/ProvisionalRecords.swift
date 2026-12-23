@@ -4,11 +4,13 @@
 /// - A provisional record never overwrites the server's, also when the user changed it here meanwhile.
 /// - Until the first complete fetch nothing is known about the server, so a store uploads nothing
 ///   while `awaitsFetch` is true.
-/// - The first complete fetch settles them (`settle`): if the server has Statuses, a default one it does
-///   not have is dropped when its category has another Status, because the user replaced it there. The rest is
-///   uploaded.
+/// - The first complete fetch settles them (`settle`), each set of Statuses on its own: if the server has the
+///   set, a Status the app added and the server does not have is dropped when its category has another Status,
+///   because the user replaced it there. In the set of a Project it stays while it is in use. The rest is uploaded.
 public struct ProvisionalRecords: Hashable, Codable, Sendable {
     private var ids: Set<TrackerRecordID> = []
+    /// Those an Actor changed on this device since; nil when there are none.
+    private var changed: Set<TrackerRecordID>?
     /// Whether the store has to fetch everything from the server before it uploads anything.
     public private(set) var awaitsFetch = false
 
@@ -24,12 +26,14 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
 
     /// An Actor changed the record. Before the first complete fetch it stays provisional.
     public mutating func saved(_ id: TrackerRecordID) {
-        if !awaitsFetch { ids.remove(id) }
+        guard ids.contains(id) else { return }
+        if awaitsFetch { changed = (changed ?? []).union([id]) } else { serverHas(id) }
     }
 
     /// The server has the record, or had it and deleted it: from now on it is an ordinary record.
     public mutating func serverHas(_ id: TrackerRecordID) {
         ids.remove(id)
+        changed?.remove(id)
     }
 
     /// Call after a complete fetch. `records` are all records of the device and `onServer` the ids of those
@@ -41,17 +45,38 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
         guard awaitsFetch else { return ([], []) }
         awaitsFetch = false
         ids = ids.filter { records[$0] != nil }
-        guard onServer.contains(where: { $0.kind == .status }) else { return ([], Array(ids)) }
+        defer { changed = nil }
 
         // Every category keeps at least one Status, so a server without any is only missing it: keep ours.
-        let others = records.values.compactMap(\.status).filter { !ids.contains(TrackerRecord.status($0).id) }
-        let categoriesOfOthers = Set(others.map(\.category))
+        let statuses = records.values.compactMap(\.status)
+        let onServerSets = Set(statuses.filter { onServer.contains(TrackerRecord.status($0).id) }.map(\.projectID))
+        let others = statuses.filter { !ids.contains(TrackerRecord.status($0).id) }
+        let categories = Set(others.map { StatusSetCategory(projectID: $0.projectID, category: $0.category) })
         let dropped = ids.filter { id in
-            // Only defaults: a Status the user made and this device imported is new to the server, not deleted.
-            guard let status = records[id]?.status, status.isDefault else { return false }
-            return categoriesOfOthers.contains(status.category)
+            // Only Statuses the app added: one the user made and this device imported is new to the server.
+            guard let status = records[id]?.status, status.isDefault, onServerSets.contains(status.projectID)
+            else { return false }
+            return categories.contains(StatusSetCategory(projectID: status.projectID, category: status.category))
+                && !isInUse(status, records: records)
         }
         ids.subtract(dropped)
         return (Array(dropped), Array(ids))
+    }
+
+    /// Whether a Status in the set of a Project that the server does not have stays, although the user may have
+    /// deleted it on another device: Tasks are in it, or the user changed it here (say, renamed it).
+    private func isInUse(_ status: Status, records: [TrackerRecordID: TrackerRecord]) -> Bool {
+        guard let projectID = status.projectID else { return false }
+        if changed?.contains(TrackerRecord.status(status).id) == true { return true }
+        return records.values.lazy.compactMap(\.task).contains { task in
+            // A Task from before Projects had their own Statuses points to the original.
+            task.projectID == projectID
+                && [task.statusID, Status.copyID(of: task.statusID, in: projectID)].contains(status.id)
+        }
+    }
+
+    private struct StatusSetCategory: Hashable {
+        let projectID: Project.ID?
+        let category: StatusCategory
     }
 }

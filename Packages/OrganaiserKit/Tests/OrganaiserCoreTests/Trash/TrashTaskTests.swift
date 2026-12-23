@@ -56,7 +56,7 @@ struct TrashTaskTests {
 
         #expect(restored.readableName == "Task T-1 “Buy milk”")
         let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first { $0.status.id == toDo.id }?.tasks.map(\.key.description) == ["T-1"])
+        #expect(board.columns.first { $0.status?.id == toDo.id }?.tasks.map(\.key.description) == ["T-1"])
         #expect(try await commands.execute(ListTrash(), as: .user).isEmpty)
     }
 

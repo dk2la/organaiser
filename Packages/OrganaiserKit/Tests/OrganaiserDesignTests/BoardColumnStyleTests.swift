@@ -19,9 +19,9 @@ struct BoardColumnStyleTests {
     }
 
     @Test func onlyTheDoneAndCanceledColumnsSayTheyShowTheLastSevenDays() {
-        #expect(BoardColumnStyle.subtitle(for: Fixtures.done) == "last 7 days")
-        #expect(BoardColumnStyle.subtitle(for: Fixtures.canceled) == "last 7 days")
-        #expect(BoardColumnStyle.subtitle(for: Fixtures.backlog) == nil)
-        #expect(BoardColumnStyle.subtitle(for: Fixtures.toDo) == nil)
+        #expect(BoardColumnStyle.subtitle(for: Fixtures.done.category) == "last 7 days")
+        #expect(BoardColumnStyle.subtitle(for: Fixtures.canceled.category) == "last 7 days")
+        #expect(BoardColumnStyle.subtitle(for: Fixtures.backlog.category) == nil)
+        #expect(BoardColumnStyle.subtitle(for: Fixtures.toDo.category) == nil)
     }
 }

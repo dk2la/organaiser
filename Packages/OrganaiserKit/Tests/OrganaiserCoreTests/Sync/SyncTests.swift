@@ -121,7 +121,7 @@ struct SyncTests {
         try await iPhone.waitForUpdate { await iPhone.store.receiveRemote(everything) }
 
         let board = try await iPhone.board()
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
+        #expect(board.columns.map(\.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
         #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
         #expect(try await iPhone.commands.execute(CreateTask(title: "New"), as: .user).key.description == "T-1")
     }

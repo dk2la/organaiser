@@ -7,7 +7,7 @@ struct ChecklistPromotionTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship the MVP", projectKey: "ORG"), as: .user)
-        let statuses = try await commands.execute(ListStatuses(), as: .user)
+        let statuses = try await commands.execute(ListStatuses(projectKey: "ORG"), as: .user)
         _ = try await commands.execute(MoveTask(task: "ORG-1", statusID: statuses[1].id), as: .user)
         let parent = try await commands.execute(AddChecklistItem(task: "ORG-1", title: "Write tests"), as: .user)
         _ = try await commands.execute(AddChecklistItem(task: "ORG-1", title: "Write the release notes"), as: .user)
@@ -20,7 +20,7 @@ struct ChecklistPromotionTests {
         #expect(promoted.title == "Write tests")
         #expect(promoted.projectID == parent.projectID)
         let board = try await commands.execute(ListBoard(projectKey: "ORG"), as: .user)
-        #expect(board.columns[0].status.category == .backlog)
+        #expect(board.columns[0].category == .backlog)
         #expect(board.columns[0].tasks.map(\.key.description) == ["ORG-2"])
         let items = try await commands.execute(GetTask(task: "ORG-1"), as: .user).task.checklistItems
         #expect(items.map(\.title) == ["Write the release notes"])
