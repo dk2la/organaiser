@@ -105,16 +105,17 @@ struct OldBuildWorld {
     /// The Tasks in each column, by title.
     func board(_ app: CommandLayer, _ projectKey: String?) async throws -> [String: [String]] {
         let board = if let projectKey {
-            try await app.execute(ListBoard(projectKey: projectKey), as: .user)
+            try await app.execute(ListTasks(.board(.project(projectKey))), as: .user)
         } else {
-            try await app.execute(ListBoard(), as: .user)
+            try await app.execute(ListTasks(.board()), as: .user)
         }
-        return Dictionary(uniqueKeysWithValues: board.columns.map { ($0.name, $0.tasks.map(\.title).sorted()) })
+        return Dictionary(uniqueKeysWithValues: board.groups.map { ($0.name, $0.tasks.map(\.title).sorted()) })
     }
 
     func titles(_ app: CommandLayer, _ projectKey: String? = nil) async throws -> [String] {
-        let board = try await app.execute(ListBoard(projectKey: projectKey), as: .user)
-        return board.columns.flatMap(\.tasks).map(\.title).sorted()
+        let filter = projectKey.map { TaskFilter.project($0) }
+        let board = try await app.execute(ListTasks(.board(filter)), as: .user)
+        return board.groups.flatMap(\.tasks).map(\.title).sorted()
     }
 
     func task(_ key: String, _ app: CommandLayer) async throws -> Task {

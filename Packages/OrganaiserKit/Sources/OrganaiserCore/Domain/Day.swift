@@ -47,11 +47,6 @@ public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
         return Day(containing: calendar.date(byAdding: .day, value: days, to: startDate) ?? startDate, in: .gmt)
     }
 
-    /// 1 = Sunday, 2 = Monday, … (as `Calendar.firstWeekday`).
-    var weekday: Int {
-        Self.calendar(in: .gmt).component(.weekday, from: start(in: .gmt))
-    }
-
     public var description: String {
         String(format: "%04d-%02d-%02d", year, month, day)
     }

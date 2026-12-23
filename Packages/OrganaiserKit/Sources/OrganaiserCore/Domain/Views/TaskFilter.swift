@@ -108,7 +108,8 @@ enum RelativeDay: String, CaseIterable {
     }
 
     private static func week(of day: Day, firstWeekday: Int) -> ClosedRange<Day> {
-        let start = day.adding(days: -((day.weekday - firstWeekday + 7) % 7))
+        // Monday is 2 in `firstWeekday`.
+        let start = day.adding(days: -((day.daysAfterMonday + 2 - firstWeekday + 7) % 7))
         return start...start.adding(days: 6)
     }
 
