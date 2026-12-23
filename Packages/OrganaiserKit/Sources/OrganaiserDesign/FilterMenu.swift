@@ -7,13 +7,10 @@ public struct FilterMenu: View {
     private let model: FilterMenuModel
     /// What the menu showed last: it keeps that while it fades out.
     @State private var last: FilterMenuContent?
-    /// Where the pointer was last seen: entries that move under a resting pointer are not highlighted.
-    @State private var pointer: CGPoint?
     @FocusState private var isFieldFocused: Bool
     @ScaledMetric(relativeTo: .body) private var rowHeight = max(TrackerMetrics.current.minimumTarget, 28)
 
     private static let width: CGFloat = 272
-    private static let mostRows = 10
 
     public init(_ model: FilterMenuModel) {
         self.model = model
@@ -23,19 +20,19 @@ public struct FilterMenu: View {
         let now = model.step == nil ? nil : FilterMenuContent(model)
         let shown = now ?? last ?? FilterMenuContent(model)
         VStack(spacing: 0) {
-            field(shown)
+            MenuField(
+                prompt: shown.prompt, text: Binding { model.text } set: { model.edit($0) }, rowHeight: rowHeight,
+                moveHighlight: { model.moveHighlight(by: $0) }, choose: chooseHighlighted
+            )
+            .focused($isFieldFocused)
+            .onKeyPress(.leftArrow) { movePart(by: -1) }
+            .onKeyPress(.rightArrow) { movePart(by: 1) }
+            .onKeyPress(.delete) { model.text.isEmpty && model.back() ? .handled : .ignored }
             Divider()
-            if shown.entries.isEmpty {
-                Text(shown.emptyText)
-                    .font(TrackerMetrics.current.titleFont.font)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    .frame(maxWidth: .infinity, minHeight: rowHeight + 2 * Spacing.xSmall)
-            } else {
-                list(shown)
-            }
+            list(shown)
             if shown.asksForDay && shown.text.isEmpty {
                 Divider()
-                FilterCalendar(model: model)
+                MenuCalendar(day: model.chosenDay) { model.choose($0) }.padding(Spacing.medium)
             }
         }
         .frame(width: Self.width)
@@ -48,63 +45,21 @@ public struct FilterMenu: View {
         .task(id: model.text) { await model.readDays() }
     }
 
-    private func field(_ shown: FilterMenuContent) -> some View {
-        TextField(shown.prompt, text: Binding { model.text } set: { model.edit($0) })
-            .textFieldStyle(.plain)
-            .font(TrackerMetrics.current.titleFont.font)
-            .padding(.horizontal, Spacing.large)
-            .frame(minHeight: rowHeight + Spacing.medium)
-            .focused($isFieldFocused)
-            .onKeyPress(.upArrow) { moveHighlight(by: -1) }
-            .onKeyPress(.downArrow) { moveHighlight(by: 1) }
-            .onKeyPress(.leftArrow) { movePart(by: -1) }
-            .onKeyPress(.rightArrow) { movePart(by: 1) }
-            .onKeyPress(.delete) { model.text.isEmpty && model.back() ? .handled : .ignored }
-            .onSubmit { chooseHighlighted() }
-    }
-
     private func list(_ shown: FilterMenuContent) -> some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    let hasIcons = shown.entries.contains { $0.icon != nil }
-                    ForEach(shown.entries) { entry in
-                        row(entry, isHighlighted: entry.id == shown.highlightedID, keepsIconRoom: hasIcons)
-                    }
-                }
-                .padding(Spacing.xSmall)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: rowHeight * CGFloat(min(shown.entries.count, Self.mostRows)) + 2 * Spacing.xSmall)
-            .onChange(of: shown.highlightedID, initial: true) { _, id in
-                if let id { scroll.scrollTo(id) }
-            }
-        }
-    }
-
-    private func row(_ entry: FilterMenuModel.Entry, isHighlighted: Bool, keepsIconRoom: Bool) -> some View {
-        Button {
-            model.choose(entry)
-            isFieldFocused = true  // A click takes the focus from the field, which the next value needs.
-        } label: {
-            MenuEntryLabel(
-                icon: entry.icon.map { TaskPropertyIcon($0) }, keepsIconRoom: keepsIconRoom, name: entry.name,
-                detail: entry.detail, isCurrent: entry.isSelected, isHighlighted: isHighlighted, height: rowHeight)
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .onContinuousHover(coordinateSpace: .global) { phase in
-            guard case .active(let location) = phase else { return }
-            if let pointer, pointer != location { model.highlight(entry.id) }
-            pointer = location
-        }
-        .accessibilityAddTraits(entry.isSelected ? .isSelected : [])
-        .id(entry.id)
-    }
-
-    private func moveHighlight(by step: Int) -> KeyPress.Result {
-        model.moveHighlight(by: step)
-        return .handled
+        let hasIcons = shown.entries.contains { $0.icon != nil }
+        return MenuList(
+            shown.entries, highlightedID: shown.highlightedID, emptyText: shown.emptyText, rowHeight: rowHeight,
+            isCurrent: \.isSelected, highlight: { model.highlight($0) },
+            choose: { entry in
+                model.choose(entry)
+                isFieldFocused = true  // A click takes the focus from the field, which the next value needs.
+            },
+            label: { entry in
+                MenuEntryLabel(
+                    icon: entry.icon.map { TaskPropertyIcon($0) }, keepsIconRoom: hasIcons, name: entry.name,
+                    detail: entry.detail, isCurrent: entry.isSelected, isHighlighted: entry.id == shown.highlightedID,
+                    height: rowHeight)
+            })
     }
 
     /// Only in the empty field: otherwise the keys move the cursor.

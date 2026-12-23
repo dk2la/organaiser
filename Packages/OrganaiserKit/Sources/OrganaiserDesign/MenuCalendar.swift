@@ -1,22 +1,23 @@
 import OrganaiserCore
 import SwiftUI
 
-/// Chooses a day for a filter.
-struct FilterCalendar: View {
-    let model: FilterMenuModel
+/// The calendar below the days of a menu.
+struct MenuCalendar: View {
+    /// The day that is marked; today without one.
+    let day: Day?
+    let choose: (Day) -> Void
 
     var body: some View {
         DatePicker(
             "Day",
             selection: Binding {
-                (model.chosenDay ?? Day(containing: .now, in: .current)).start(in: .current)
+                (day ?? Day(containing: .now, in: .current)).start(in: .current)
             } set: { date in
-                model.choose(Day(containing: date, in: .current))
+                choose(Day(containing: date, in: .current))
             },
             displayedComponents: .date
         )
         .datePickerStyle(.graphical)
         .labelsHidden()
-        .padding(Spacing.medium)
     }
 }

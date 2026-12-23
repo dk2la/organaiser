@@ -6,7 +6,7 @@ struct MenuSheet<Content: View>: View {
     private let title: String
     private let keepsHeight: Bool
     private let back: (() -> Void)?
-    private let done: () -> Void
+    private let done: (() -> Void)?
     private let content: Content
     @State private var height: CGFloat
 
@@ -14,9 +14,10 @@ struct MenuSheet<Content: View>: View {
     ///   - height: close to what will be measured, so that the sheet hardly changes while it comes up.
     ///   - keepsHeight: the sheet stays as it is, such as while the user types.
     ///   - back: nil when there is no way back.
+    ///   - done: nil when a choice closes the sheet.
     init(
         _ title: String, height: CGFloat, keepsHeight: Bool = false, back: (() -> Void)? = nil,
-        done: @escaping () -> Void, @ViewBuilder content: () -> Content
+        done: (() -> Void)?, @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.keepsHeight = keepsHeight
@@ -55,7 +56,9 @@ struct MenuSheet<Content: View>: View {
                         .modifier(HeaderButton())
                 }
             }
-            .overlay(alignment: .trailing) { Button("Done", action: done).modifier(HeaderButton()) }
+            .overlay(alignment: .trailing) {
+                if let done { Button("Done", action: done).modifier(HeaderButton()) }
+            }
             .font(TextRole.headline.font)
             .padding(.top, Spacing.xxLarge)
             .padding(.bottom, Spacing.large)
