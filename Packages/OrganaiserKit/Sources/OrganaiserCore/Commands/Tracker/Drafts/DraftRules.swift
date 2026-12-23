@@ -79,7 +79,9 @@ extension CommandContext {
         }
         var (task, dropped) = canCreate(stored, below: parent) ? (stored, []) : fieldsThatFit(stored, below: parent)
         guard !subtasks.isEmpty else { return (task, dropped) }
-        guard let created = try? createTask(task.titled("-"), below: parent) else { return (task, dropped + ["subtasks"]) }
+        guard let created = try? createTask(task.titled("-"), below: parent) else {
+            return (task, dropped + ["subtasks"])
+        }
         var kept: [NewTask] = []
         var losesSome = false
         for subtask in subtasks {
