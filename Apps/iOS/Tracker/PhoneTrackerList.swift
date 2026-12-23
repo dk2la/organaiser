@@ -61,11 +61,14 @@ private struct RowSwipes: ViewModifier {
                 ) { actions.toggleCompleted(on: row) }
                     .tint(ColorRole.trackerSwipeComplete.color)
             }
-            // A long swipe does nothing by itself: it should not throw a Task away.
+            // A long swipe does nothing by itself: it should not throw a Task away. The words are short to fit;
+            // VoiceOver reads the names of the actions.
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button("Trash", systemImage: "trash") { actions.perform(.moveToTrash, on: row) }
+                    .accessibilityLabel(AppAction.moveToTrash.title)
                     .tint(ColorRole.trackerSwipeTrash.color)
                 Button("Planned date", systemImage: "sun.max") { actions.perform(.setPlannedDate, on: row) }
+                    .accessibilityLabel(AppAction.setPlannedDate.title)
                     .tint(ColorRole.trackerSwipePlan.color)
             }
     }
