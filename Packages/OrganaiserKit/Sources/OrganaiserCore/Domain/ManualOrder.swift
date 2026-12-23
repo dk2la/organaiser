@@ -115,7 +115,7 @@ enum OrderText {
     private static func idDigits(_ id: Task.ID) -> String {
         let bytes = id.uuid
         let start = [bytes.0, bytes.1, bytes.2, bytes.3].reduce(0) { $0 << 8 | Int($1) }
-        return text(start * power(idLength) >> 32, length: idLength)
+        return text((start * power(idLength)) >> 32, length: idLength)
     }
 
     private static func digits(of text: String) -> [Int] {

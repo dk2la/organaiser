@@ -164,6 +164,47 @@ struct ReorderTasksTests {
         #expect(tasks.map(\.title) == ["A"] + expected + ["B"])
         #expect(tasks.compactMap(\.manualOrder).map(\.count).max() ?? 0 <= 24)
     }
+
+    /// Hundreds of moves of one to three Tasks to random places, against the same moves in a plain list.
+    @Test func anyMovesInARowGiveTheExpectedOrder() async throws {
+        let bed = ViewTestbed()
+        var expected = (1...12).map { "T-\($0)" }
+        for key in expected { try await bed.task(key) }
+        var random = SeededGenerator(state: 97)
+
+        for _ in 0..<300 {
+            let count = Int.random(in: 1...3, using: &random)
+            let moved = Set(expected.shuffled(using: &random).prefix(count))
+            let block = expected.filter(moved.contains)
+            expected.removeAll(where: moved.contains)
+            let index = Int.random(in: 0...expected.count, using: &random)
+            let after = index > 0 ? expected[index - 1] : nil
+            let before = index < expected.count ? expected[index] : nil
+            let command = switch (after, before, Int.random(in: 0...2, using: &random)) {
+            case (nil, _, 0): ReorderTasks(Array(moved), to: .top)
+            case (_, nil, 0): ReorderTasks(Array(moved), to: .bottom)
+            case (_?, _?, 1): ReorderTasks(Array(moved), after: after)
+            case (_?, _?, 2): ReorderTasks(Array(moved), before: before)
+            default: ReorderTasks(Array(moved), after: after, before: before)
+            }
+            try await bed.reorder(command)
+            expected.insert(contentsOf: block, at: index)
+            try #require(try await bed.order() == expected)
+        }
+
+        let tasks = try await bed.view().groups[0].tasks
+        #expect(tasks.compactMap(\.manualOrder).map(\.count).max() ?? 0 <= 40)
+    }
+}
+
+/// The same random numbers on every run.
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state ^ (state >> 29)
+    }
 }
 
 extension ViewTestbed {
