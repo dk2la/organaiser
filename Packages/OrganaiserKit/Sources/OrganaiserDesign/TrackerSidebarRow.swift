@@ -35,7 +35,8 @@ public struct TrackerSidebarContent: Hashable, Sendable {
 
     /// The Tasks written down but not created. Shown only while there are some.
     public static func drafts(count: Int) -> TrackerSidebarContent {
-        var content = TrackerSidebarContent(title: "Drafts", systemImage: "square.and.pencil", count: count == 0 ? nil : count)
+        var content = TrackerSidebarContent(
+            title: "Drafts", systemImage: "square.and.pencil", count: count == 0 ? nil : count)
         content.spokenCount = String(count)
         return content
     }

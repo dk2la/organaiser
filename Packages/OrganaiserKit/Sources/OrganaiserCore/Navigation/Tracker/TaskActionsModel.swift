@@ -309,9 +309,11 @@ public final class TaskActionsModel {
 
     /// Closes the peek, e.g. by a click beside it.
     public func stopPeeking() { isPeeking = false }
+}
 
-    // MARK: Changes
+// MARK: Changes
 
+extension TaskActionsModel {
     /// Runs `change` after the ones before it, on what they left.
     func enqueue(_ change: @escaping @MainActor () async -> Void) {
         let last = lastChange

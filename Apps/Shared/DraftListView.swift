@@ -36,7 +36,8 @@ struct DraftListView: View {
             if model.drafts.isEmpty {
                 ContentUnavailableView(
                     "No drafts", systemImage: "square.and.pencil",
-                    description: Text("A Task you save as a draft waits here, on all your devices, until you create it."))
+                    description: Text(
+                        "A Task you save as a draft waits here, on all your devices, until you create it."))
             }
         }
         .navigationTitle("Drafts")

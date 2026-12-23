@@ -15,7 +15,8 @@ public final class HotkeysModel {
             case .sameAs(let other):
                 "This is also the hotkey for \(other.title), which keeps it. Choose another one."
             case .usedElsewhere:
-                "macOS or another app uses this hotkey too, so it may not open Organaiser. Choose another one, or change it there."
+                "macOS or another app uses this hotkey too, so it may not open Organaiser. Choose another one, or "
+                    + "change it there."
             }
         }
     }
