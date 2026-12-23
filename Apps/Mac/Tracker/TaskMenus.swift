@@ -10,12 +10,20 @@ struct TaskContextMenu: View {
     var body: some View {
         let groups = actions.taskActions(on: row)
         ForEach(groups, id: \.self) { group in
-            ForEach(group, id: \.self) { action in
-                ActionMenuItem(action: action, role: action == .moveToTrash ? .destructive : nil) {
-                    actions.perform(action, on: row)
-                }
+            if group.first?.group == .connections {
+                Menu(ActionGroup.connections.title) { items(group) }
+            } else {
+                items(group)
             }
             if group != groups.last { Divider() }
+        }
+    }
+
+    private func items(_ group: [AppAction]) -> some View {
+        ForEach(group, id: \.self) { action in
+            ActionMenuItem(action: action, role: action == .moveToTrash ? .destructive : nil) {
+                actions.perform(action, on: row)
+            }
         }
     }
 }
@@ -29,6 +37,8 @@ struct TaskCommands: Commands {
     var body: some Commands {
         CommandMenu("Task") {
             items(of: .task)
+            Divider()
+            items(of: .connections)
             Divider()
             items(of: .order)
         }

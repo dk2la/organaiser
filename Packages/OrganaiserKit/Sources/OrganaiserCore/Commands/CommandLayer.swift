@@ -10,6 +10,8 @@ public actor CommandLayer {
     /// Reads GitHub for `RefreshGitHub`; nil on a device that does not.
     public nonisolated let gitHub: GitHubReader?
     let clock: any WallClock
+    /// How the user writes dates.
+    public nonisolated var locale: Locale { clock.locale }
     let ownChangeStore: any OwnChangeStore
     /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
     var ownChanges: [ActivityEntry.ID]
@@ -62,8 +64,8 @@ public actor CommandLayer {
         let now = clock.now
         let current = try await rolledOverState(at: now, saving: !(command is any Query))
         var context = CommandContext(
-            state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday, actor: actor,
-            calendar: calendar, ownChanges: ownChanges)
+            state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday,
+            locale: clock.locale, actor: actor, calendar: calendar, ownChanges: ownChanges)
         var output = try await output(of: command, in: &context)
         // Undoing brings back what was, whatever follows from it otherwise.
         if !(command is any Query), ![UndoChange.name, UndoLastChange.name].contains(C.name) {

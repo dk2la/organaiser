@@ -8,7 +8,7 @@ public struct TaskLabel: Identifiable, Hashable, Codable, Sendable {
     public var name: String
     private var colorName: String
     /// The Project whose Tasks can have the label; nil for a shared one.
-    public let projectID: Project.ID?
+    public internal(set) var projectID: Project.ID?
     public let createdAt: Date
     /// The label that took this one over, because two devices made the same one while offline. Such a label is not
     /// shown; Tasks that have it show the other one. nil for every other label.
@@ -53,4 +53,11 @@ public enum LabelColor: String, Hashable, Codable, Sendable, CaseIterable, Argum
 
     /// The name shown to the user, e.g. "Red".
     public var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    /// The color for a new label: the first of those that the fewest of `labels` have. Gray comes last, it says least.
+    public static func leastUsed(in labels: [TaskLabel]) -> LabelColor {
+        let colors = allCases.filter { $0 != .gray } + [.gray]
+        let uses = Dictionary(grouping: labels, by: \.color).mapValues(\.count)
+        return colors.min { uses[$0, default: 0] < uses[$1, default: 0] } ?? .gray
+    }
 }

@@ -14,6 +14,8 @@ struct TaskChangeWords {
     let sprint: (Task) -> String?
     /// The day of the change.
     let today: Day
+    /// How the user writes dates.
+    let locale: Locale
 
     /// What changed, each starting with a capital letter; empty when nothing did that is worth telling.
     func parts(from before: Task?, to after: Task?) -> [String] {
@@ -174,7 +176,7 @@ struct TaskChangeWords {
         return value("estimate", name(before, namesBefore), name(after, namesAfter))
     }
 
-    private func name(_ day: Day?) -> String? { day?.name(today: today) }
+    private func name(_ day: Day?) -> String? { day?.name(today: today, in: locale) }
 
     private func checklist(_ before: Task, _ after: Task) -> String? {
         guard before.checklistItems != after.checklistItems else { return nil }

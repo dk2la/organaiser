@@ -7,6 +7,7 @@ extension TaskPropertyIcon {
         case .status(let category): .status(StatusMark(category))
         case .priority(let priority): .priority(PriorityGlyph(priority))
         case .label(let color): .labels([color])
+        case .sprint(let phase): .symbol(phase.systemImage)
         case .property(let property): TaskPropertyIcon(property)
         }
     }
@@ -23,7 +24,7 @@ extension TaskPropertyIcon {
         case .plannedDate: TaskPropertyIcon(EditableProperty.plannedDate)
         case .deadline: TaskPropertyIcon(EditableProperty.deadline)
         case .milestone: .symbol("diamond")
-        case .sprint: .symbol("arrow.triangle.2.circlepath")
+        case .sprint: TaskPropertyIcon(EditableProperty.sprint)
         case .estimate: .symbol("triangle")
         case .relation: .symbol("arrow.left.arrow.right")
         case .link: .symbol("arrow.triangle.pull")

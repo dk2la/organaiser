@@ -14,13 +14,14 @@ struct TaskActionsRowTests {
         await screen.open(.allTasks)
         #expect(try menu("Second") == [
             [.openTask],
-            [.changeStatus, .setPriority, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
+            [.changeStatus, .setPriority, .setLabels, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
+            [.setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask],
             [.moveUp, .moveDown, .moveToTop, .moveToBottom],
             [.copyBranchName], [.moveToTrash]
         ])
         // The ends of the group offer only the ways that lead somewhere.
-        #expect(try menu("First")[2] == [.moveDown, .moveToBottom])
-        #expect(try menu("Third")[2] == [.moveUp, .moveToTop])
+        #expect(try menu("First")[3] == [.moveDown, .moveToBottom])
+        #expect(try menu("Third")[3] == [.moveUp, .moveToTop])
     }
 
     @Test func everyActionOfTheMenuCanBeCarriedOutOnItsRow() async throws {

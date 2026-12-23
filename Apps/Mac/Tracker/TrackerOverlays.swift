@@ -43,7 +43,7 @@ private struct TaskPeek: ViewModifier {
                     commands: actions.tracker.commands, taskID: task,
                     presentation: .peek(
                         close: { actions.stopPeeking() }, open: { actions.perform(.openTask) }),
-                    openNote: { navigator.open(note: $0) }
+                    commentDrafts: actions.commentDrafts, openNote: { navigator.open(note: $0) }
                 )
                 .id(task)
                 .frame(maxWidth: TaskPageMetrics.peekWidth)

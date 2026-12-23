@@ -2,6 +2,13 @@ import Foundation
 
 /// What a row or card offers by itself: its menu, completing it with one gesture, and dragging it.
 extension TaskActionsModel {
+    /// The Tasks an action is for: the selected ones, or else the highlighted one. A row the user pointed at counts
+    /// alone unless it is selected.
+    func target(on row: Row?) -> [Task.ID] {
+        guard let row, !selection.isSelected(row.task) else { return selection.target }
+        return [row.task]
+    }
+
     // MARK: The menu of a row
 
     /// The menu of a long press: `taskActions(on:)` without what does nothing on a touch screen, which is peeking

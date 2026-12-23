@@ -4,6 +4,10 @@ extension TaskPageModel {
         case property(EditableProperty)
         /// The one control that reaches everything that is not set.
         case add
+        /// The kinds of Relations.
+        case relations
+        /// The Tasks to link this one to.
+        case connection(TaskConnection)
     }
 
     /// The properties to list: those with a value.
@@ -29,13 +33,12 @@ extension TaskPageModel {
         hasChoices(for: property) || setProperties.contains(property)
     }
 
-    /// Without any label, Agent or epic there is nothing to set.
-    private func hasChoices(for property: EditableProperty) -> Bool {
+    /// Without any epic there is nothing to set. Labels are made, and Agents named, in their menus.
+    func hasChoices(for property: EditableProperty) -> Bool {
         switch property {
-        case .labels: !labels.isEmpty
-        case .agent: !agents.isEmpty
         case .epic: epics.contains { !$0.state.isClosed }
-        case .status, .priority, .project, .plannedDate, .deadline: true
+        case .sprint: !sprints.isEmpty
+        case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
         }
     }
 
@@ -56,24 +59,32 @@ extension TaskPageModel {
     public func isAtAddControl(_ menu: Menu) -> Bool {
         guard menu != openMenu else { return openedAtAddControl }
         return switch menu {
-        case .add: true
+        case .add, .relations, .connection: true
         case .property(let property): !setProperties.contains(property)
         }
     }
 
     func menu(_ menu: Menu) -> PropertyMenuModel {
+        switch menu {
+        case .add: .add(addableProperties, hasParent: parent != nil)
+        case .relations: .relations()
+        case .connection(let connection): self.menu(connection)
+        case .property(let property): self.menu(property)
+        }
+    }
+
+    private func menu(_ property: EditableProperty) -> PropertyMenuModel {
         let task = details?.task
-        return switch menu {
-        case .add: .add(addableProperties)
-        case .property(.status): .status(statuses, withCurrent: details?.status)
-        case .property(.priority): .priority(current: task?.priority)
-        case .property(.labels): .labels(labels, current: details?.labels ?? [])
-        case .property(.agent): .agent(agents, current: task?.agent)
-        case .property(.project): .project(projects, current: project)
-        case .property(.epic):
-            .epic(epics, milestones: milestones, current: values?.epic, milestone: values?.milestone)
-        case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
-        case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
+        return switch property {
+        case .status: .status(statuses, withCurrent: details?.status)
+        case .priority: .priority(current: task?.priority)
+        case .labels: .labels(labels, current: details?.labels ?? [], project: project)
+        case .agent: .agent(agents, current: task?.agent)
+        case .project: .project(projects, current: project)
+        case .epic: .epic(epics, milestones: milestones, current: values?.epic, milestone: values?.milestone)
+        case .sprint: .sprint(sprints, current: details?.sprint, in: commands.locale)
+        case .plannedDate: .day(.plannedDate, commands: commands, current: task?.plannedDate)
+        case .deadline: .day(.deadline, commands: commands, current: task?.deadline)
         }
     }
 
@@ -81,19 +92,40 @@ extension TaskPageModel {
     public func choose(_ choice: PropertyChoice) async {
         guard let openMenu else { return }
         switch (openMenu, choice) {
-        case (.add, .property(let property)):
-            self.openMenu = .property(property)
-        case (.add, .schedule):
+        case (.add, _), (.relations, _):
+            goOn(with: choice)
+        case (.connection(let connection), .task(let other)):
             self.openMenu = nil
-            isScheduling = true
+            await connect(connection, to: other?.id)
+        case (.property, .newLabel(let new)):
+            await makeLabel(new, in: menuContent)
         case (.property(let property), .label):
             await set(property, to: choice)
         case (.property(let property), _):
             self.openMenu = nil
             await set(property, to: choice)
-        case (.add, _):
+        case (.connection, _):
             self.openMenu = nil
         }
+    }
+
+    /// Makes the label and puts it on the Task. The menu stays open and lists it.
+    func makeLabel(_ new: NewLabel, in menu: PropertyMenuModel?) async {
+        guard let label = await run(new.command) else { return }
+        menu?.add(label)
+        await set(.labels, to: .label(label, isOn: true))
+    }
+
+    /// From "Add" and the kinds of Relations to what was chosen there.
+    private func goOn(with choice: PropertyChoice) {
+        openMenu = switch choice {
+        case .property(let property): .property(property)
+        case .relations: .relations
+        case .connection(let connection): .connection(connection)
+        default: nil
+        }
+        if case .subtask = choice { isAddingSubtask = true }
+        if case .schedule = choice { isScheduling = true }
     }
 
     /// Gives a property a value, or removes it. Does nothing when the Task has that value.
@@ -111,6 +143,8 @@ extension TaskPageModel {
         case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id || details?.milestone != nil:
             await update(property, to: choice)
         case (.epic, .milestone(let milestone)) where milestone.id != details?.milestone?.id:
+            await update(property, to: choice)
+        case (.sprint, .sprint(let sprint)) where sprint?.id != details?.sprint?.id:
             await update(property, to: choice)
         case (.project, .project(let project)) where project?.id != task.projectID:
             await run(MoveTaskToProject(task: reference, projectKey: project?.key))

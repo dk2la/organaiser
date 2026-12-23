@@ -162,11 +162,13 @@ extension FilterMenuModel {
     /// The relative days, the fixed days already chosen, and what the text means as a date. A date in words such
     /// as "завтра" offers the relative day and the fixed one; a date in numbers means the fixed one first.
     private func dayEntries(_ info: TaskPropertyInfo, chosen: [String]) -> [Entry] {
-        let today = options.properties?.today
+        let list = options.properties
+        let today = list?.today
         func entry(_ day: Day) -> Entry {
             let value = day.description
             return Entry(
-                choice: .value(value, info.property), name: today.map { day.name(today: $0) } ?? value,
+                choice: .value(value, info.property),
+                name: list.map { day.name(today: $0.today, in: $0.locale) } ?? value,
                 icon: .property(info.property), isSelected: chosen.contains(value))
         }
         let search = MenuSearch(text)

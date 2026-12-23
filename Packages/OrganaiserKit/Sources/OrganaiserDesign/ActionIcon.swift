@@ -5,6 +5,8 @@ extension TaskPropertyIcon {
     public init(_ action: AppAction) {
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             self.init(property)
+        } else if let connection = TaskConnection.allCases.first(where: { $0.action == action }) {
+            self.init(.connection(connection))
         } else {
             self = .symbol(action.systemImage)
         }
@@ -27,6 +29,7 @@ private extension AppAction {
         case .displayOptions: "slider.horizontal.3"
         case .undo: "arrow.uturn.backward"
         case .selectAll: "checkmark.circle"
+        case .addSubtask: "arrow.turn.down.right"
         case .saveView: "plus.rectangle.on.rectangle"
         case .saveViewChanges: "checkmark"
         case .resetView: "arrow.counterclockwise"

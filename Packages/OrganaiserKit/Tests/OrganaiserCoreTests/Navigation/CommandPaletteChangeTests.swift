@@ -63,12 +63,15 @@ struct CommandPaletteChangeTests {
     }
 
     @Test func anActionWithNothingToChooseSaysSo() async throws {
-        try await screen.tasks("One")
-        await screen.press(.us(.downArrow))
+        let project = try await screen.bed.project("Work", "WORK")
+        try await screen.bed.commands.execute(CreateEpic(name: "Launch", projectKey: project.key), as: .user)
+        try await screen.bed.task("One", in: "WORK")
+        try await screen.tasks("Two")
+        try screen.select("Two", "One")
         await screen.openPalette()
-        try await screen.chooseEntry("Set Agent…")
+        try await screen.chooseEntry("Set Epic…")
         #expect(!palette.isOpen)
-        #expect(actions.notice == "No Agent has worked in Organaiser yet.")
+        #expect(actions.notice == "Only Tasks of the same Project can be in an epic.")
     }
 
     @Test func theDialogForANewTaskKeepsThePaletteAway() async throws {
@@ -111,8 +114,9 @@ struct CommandPaletteChangeTests {
         await screen.openPalette()
         #expect(palette.context == "T-2 Two")
         #expect(palette.sections[0].entries.map(\.title) == [
-            "Change Status…", "Set Priority…", "Move to Project…", "Set Planned Date…", "Set Deadline…",
-            "Copy Branch Name", "Move to Trash"
+            "Change Status…", "Set Priority…", "Set Labels…", "Set Agent…", "Move to Project…", "Set Planned Date…",
+            "Set Deadline…", "Set Parent Task…", "Mark as Blocked by…", "Mark as Blocking…", "Mark as Related to…",
+            "Mark as Duplicate of…", "Add Subtask", "Copy Branch Name", "Move to Trash"
         ])
         try await screen.chooseEntry("Set Priority…")
         try await screen.chooseEntry("High")

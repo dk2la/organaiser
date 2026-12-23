@@ -22,6 +22,8 @@ public final class TrackerModel {
     public var showsViewList = false
     /// Every Project, for the sidebar.
     public private(set) var projects: [Project] = []
+    /// The current and the upcoming sprints of all Projects that use them, by Project and number.
+    public private(set) var sprints: [Sprint] = []
     /// The Saved views, the pinned ones first (see TrackerModel+SavedViews.swift).
     public internal(set) var savedViews: [SavedView] = []
     /// What the user changed in Saved views and has not saved.
@@ -65,12 +67,17 @@ public final class TrackerModel {
 
     /// Opens a view, with the options and at the scroll position it was left in. Closes the open Task and the search.
     public func open(_ view: TrackerViewID) {
+        show(view)
+        navigator.closeScreens(over: .tracker)
+        search.text = ""
+    }
+
+    /// Shows a view below whatever is open over it.
+    func show(_ view: TrackerViewID) {
         let options = optionsOfViews[view] ?? newOptions(of: view)
         optionsOfViews[view] = options
         self.view = view
         self.options = options
-        navigator.closeScreens(over: .tracker)
-        search.text = ""
     }
 
     /// Shows the same Tasks as a board instead of a list, or the other way round.
@@ -192,8 +199,12 @@ public final class TrackerModel {
             if place.layout == .board, shownColumn(of: place) == nil {
                 shownColumns[place.view] = result.columnToStartWith
             }
-            let count = try await commands.execute(ListTasks(.today()), as: .user).count
-            if count != todayCount { todayCount = count }
+            let today = try await commands.execute(ListTasks(.today()), as: .user)
+            if today.count != todayCount { todayCount = today.count }
+            // Today looks at every Project, so it knows the sprints of all.
+            let sprints = (today.sprints ?? []).filter { $0.phase != .past }
+            if sprints != self.sprints { self.sprints = sprints }
+            if leaveProjectWithoutSprints() { await refresh() }
         } catch {
             errorMessage = error.localizedDescription
         }

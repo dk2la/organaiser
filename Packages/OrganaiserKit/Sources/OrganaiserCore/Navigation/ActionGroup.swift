@@ -6,6 +6,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case highlight
     case select
     case task
+    case connections
     case order
     case savedView
     case newTaskDialog
@@ -21,6 +22,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .highlight: "Move Around"
         case .select: "Select"
         case .task: "Selected or Highlighted Tasks"
+        case .connections: "Subtasks and Relations"
         case .order: "Manual Order"
         case .savedView: "Saved Views"
         case .newTaskDialog: "New Task Dialog"
@@ -46,10 +48,11 @@ extension AppAction {
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
         case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-             .moveToProject, .setEpic, .copyBranchName, .moveToTrash: .task
+             .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash: .task
+        case .addSubtask, .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: .connections
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: .savedView
-        case .addSubtask, .createTask: .newTaskDialog
+        case .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext: .calendar
         case .editNote, .saveNote: .notes
@@ -65,6 +68,9 @@ extension AppAction {
         case .moveToTrash: ["Delete", "Remove"]
         case .setDeadline: ["Due Date"]
         case .setAgent: ["Assign"]
+        case .setParent: ["Make a Subtask of"]
+        case .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: ["Add Relation"]
+        case .setSprint: ["Cycle"]
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]

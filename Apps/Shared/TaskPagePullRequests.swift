@@ -15,11 +15,7 @@ struct TaskPagePullRequests: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(heading)
-                .font(TrackerMetrics.current.headerFont.font)
-                .foregroundStyle(ColorRole.text.color)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, Spacing.small)
+            TaskPageSectionTitle(heading)
             ForEach(links) { link in
                 PullRequestRow(link: link) {
                     _Concurrency.Task { await remove(link) }

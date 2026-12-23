@@ -6,7 +6,7 @@ import SwiftUI
 struct ShortcutSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    private static let left: [ActionGroup] = [.task, .order, .select, .highlight, .newTaskDialog]
+    private static let left: [ActionGroup] = [.task, .connections, .order, .select, .highlight, .newTaskDialog]
     private static var right: [ActionGroup] { ActionGroup.allCases.filter { !left.contains($0) } }
     private static var exampleWhileTyping: String? { NewTaskModel.readableKeys(of: .status, isEditingText: true) }
 

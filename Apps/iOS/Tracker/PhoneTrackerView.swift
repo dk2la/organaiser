@@ -6,6 +6,7 @@ import SwiftUI
 struct PhoneTrackerView: View {
     let actions: TaskActionsModel
     @State private var showsProjectSettings = false
+    @State private var showsLabels = false
 
     private var tracker: TrackerModel { actions.tracker }
 
@@ -26,6 +27,9 @@ struct PhoneTrackerView: View {
         .toolbar { toolbar }
         .sheet(item: filterMenu) { menu in FilterSheet(menu) { actions.closeFilterMenu() } }
         .sheet(isPresented: Bindable(actions).isShowingDisplayOptions) { DisplayOptionsSheet(tracker.options) }
+        .sheet(isPresented: $showsLabels) {
+            LabelEditorView(commands: tracker.commands, projectID: project?.id)
+        }
         .sheet(isPresented: $showsProjectSettings) {
             if let project {
                 NavigationStack {
@@ -76,7 +80,8 @@ struct PhoneTrackerView: View {
 
     private func emptyState(_ result: ViewResult) -> some View {
         let content = TrackerEmptyContent(
-            view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: result.hiddenClosedCount)
+            view: tracker.view, sprint: tracker.openSprint?.phase, hasFilter: tracker.options.hasFilter,
+            hiddenClosedCount: result.hiddenClosedCount)
         return ContentUnavailableView {
             Label(content.title, systemImage: content.systemImage)
         } description: {
@@ -115,6 +120,7 @@ struct PhoneTrackerView: View {
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
+                Button("Edit Labels…", systemImage: "tag") { showsLabels = true }
             }
         }
     }
