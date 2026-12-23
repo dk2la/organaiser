@@ -20,6 +20,17 @@ struct SprintContentTests {
         #expect(content.systemImage != TrackerSidebarContent.sprint(sprint(.upcoming), in: Fixtures.locale).systemImage)
     }
 
+    /// The Mac's sidebar has no room for the words; the icon and the dash tell an end from a start.
+    @Test func whereThereIsLittleRoomTheDateStaysAndTheWordsGo() {
+        let current = TrackerSidebarContent.sprint(sprint(.current), in: Fixtures.locale)
+        #expect(current.labels(on: .iPhone).map(\.detail) == ["until Dec 27", "– Dec 27", "Dec 27", "Dec 27"])
+        #expect(current.labels(on: .mac).map(\.detail) == ["– Dec 27", "Dec 27", "Dec 27"])
+        #expect(current.labels(on: .mac).map(\.title) == ["Sprint 4", "Sprint 4", "4"])
+        let upcoming = TrackerSidebarContent.sprint(sprint(.upcoming), in: Locale(identifier: "en_GB"))
+        #expect(upcoming.labels(on: .mac).first?.detail == "14 Dec –")
+        #expect(TrackerSidebarContent.allTasks().labels(on: .mac).map(\.title) == ["All Tasks"])
+    }
+
     @Test func aTaskNamesItsSprintAndVoiceOverReadsItsDays() throws {
         let content = try #require(TaskPropertyContent(
             .sprint, of: TaskPropertyValues(status: Status.defaults[0], sprint: sprint(.upcoming)),

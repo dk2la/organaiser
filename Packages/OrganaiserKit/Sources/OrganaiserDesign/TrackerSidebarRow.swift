@@ -9,6 +9,8 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     public var count: Int?
     /// A few words at the end of the row, such as when a sprint ends.
     public var detail: String?
+    /// What to say where the title and the detail do not fit, the longest first.
+    private var shorterLabels: [Label] = []
     /// How VoiceOver reads the count when it is not of Tasks.
     private var spokenCount: String?
 
@@ -78,13 +80,34 @@ public struct TrackerSidebarContent: Hashable, Sendable {
 
     /// A sprint below its Project, with the day it ends or starts.
     public static func sprint(_ sprint: Sprint, in locale: Locale) -> TrackerSidebarContent {
-        TrackerSidebarContent(
+        var content = TrackerSidebarContent(
             title: sprint.name, systemImage: sprint.phase.systemImage, detail: sprint.nextDate(in: locale))
+        let isUpcoming = sprint.phase == .upcoming
+        let date = (isUpcoming ? sprint.startDay : sprint.endDay).monthAndDay(in: locale)
+        content.shorterLabels = [
+            Label(title: sprint.name, detail: isUpcoming ? "\(date) –" : "– \(date)"),
+            Label(title: sprint.name, detail: date),
+            Label(title: String(sprint.number), detail: date)
+        ]
+        return content
     }
 
     /// Another part of the app, in the same sidebar.
     public static func area(_ area: Area) -> TrackerSidebarContent {
         TrackerSidebarContent(title: area.title, systemImage: area.systemImage)
+    }
+
+    /// The words of a row.
+    struct Label: Hashable, Sendable {
+        var title: String
+        var detail: String?
+    }
+
+    /// What the row may say, the first that fits. The sidebar of the Mac is too narrow for the longest one in many
+    /// languages, so it leaves that out in every row and the rows look alike.
+    func labels(on platform: DesignPlatform) -> [Label] {
+        let longest = Label(title: title, detail: detail)
+        return platform == .mac && !shorterLabels.isEmpty ? shorterLabels : [longest] + shorterLabels
     }
 
     /// What VoiceOver reads: "Today, 5 Tasks" or "Sprint 4, until Dec 27".
@@ -119,17 +142,8 @@ public struct TrackerSidebarRow: View {
             Image(systemName: content.systemImage)
                 .foregroundStyle((isSelected ? ColorRole.text : .trackerTextSecondary).color)
                 .frame(width: iconWidth)
-            Text(content.title)
-                .fontWeight(isSelected ? .medium : .regular)
-                .foregroundStyle(ColorRole.text.color)
-                .lineLimit(1)
-            Spacer(minLength: Spacing.xSmall)
-            if let detail = content.detail {
-                Text(detail)
-                    .font(metrics.keyFont.font)
-                    .monospacedDigit()
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                ForEach(content.labels(on: .current), id: \.self) { text($0) }
             }
             if let count = content.count {
                 Text(count, format: .number)
@@ -154,5 +168,21 @@ public struct TrackerSidebarRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(content.sentence)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func text(_ label: TrackerSidebarContent.Label) -> some View {
+        HStack(spacing: 0) {
+            Text(label.title)
+                .fontWeight(isSelected ? .medium : .regular)
+                .foregroundStyle(ColorRole.text.color)
+            Spacer(minLength: Spacing.medium)
+            if let detail = label.detail {
+                Text(detail)
+                    .font(metrics.keyFont.font)
+                    .monospacedDigit()
+                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
+            }
+        }
+        .lineLimit(1)
     }
 }
