@@ -52,7 +52,7 @@ public struct SyncGitHubIssues: PreparedCommand {
         _ = await gitHub.read(state.gitHubTargets, issues: sources, isAsked: !isScheduled)
         let follower = GitHubIssueFollower(state)
         let waiting = await gitHub.issues.readings().filter { follower.needsComments($0) }
-        result.canReadMore = await gitHub.readComments(on: Array(waiting.prefix(Self.mostCommentRequests)))
+        result.canReadMore = await gitHub.readComments(on: waiting, most: Self.mostCommentRequests)
         result.readings = await gitHub.issues.readings()
         for name in Set(sources.map(\.repository)) where await !gitHub.canReadComments(of: name) {
             result.unreadable.insert(name.identity)

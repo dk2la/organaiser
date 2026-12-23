@@ -30,6 +30,8 @@ public actor FakeGitHubClient: GitHubClient {
     private var lastID = 40
     private var error: GitHubError?
     private var errors: [Request: GitHubError] = [:]
+    /// By repository; the errors of all its requests are under nil.
+    private var errorsOfRepositories: [GitHubRepository: [Request?: GitHubError]] = [:]
     /// The requests that were made, failed ones included.
     public private(set) var requests: [Request] = []
     public var requestCount: Int { requests.count }
@@ -46,6 +48,11 @@ public actor FakeGitHubClient: GitHubClient {
     /// Makes only the requests of one kind fail with `error` until it is set to nil.
     public func fail(_ request: Request, with error: GitHubError?) {
         errors[request] = error
+    }
+
+    /// Makes the requests of one kind, or all for nil, fail in one repository until `error` is set to nil.
+    public func fail(_ request: Request?, in repository: GitHubRepository, with error: GitHubError?) {
+        errorsOfRepositories[repository, default: [:]][request] = error
     }
 
     /// Renames a repository. Like GitHub it answers under the old name too, until another repository takes that.
@@ -186,7 +193,8 @@ public actor FakeGitHubClient: GitHubClient {
         _ read: (Contents) throws -> Value
     ) throws -> GitHubAnswer<Value> {
         requests.append(request)
-        if let error = error ?? errors[request] { throw error }
+        let own = errorsOfRepositories[repository]
+        if let error = error ?? errors[request] ?? own?[request] ?? own?[nil] { throw error }
         guard let contents = repositories[newNames[repository] ?? repository]
         else { throw GitHubError.repositoryNotFound(repository) }
         let current = GitHubValidator(rawValue: "\"\(contents.version)\"")
