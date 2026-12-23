@@ -68,6 +68,14 @@ _Avoid_: cycle, iteration
 What happens when a Sprint ends: its open Tasks go on to the next one, except those in Backlog, which leave it. The app does it by itself; what the Sprint contained and completed is recorded and stays.
 _Avoid_: carry-over, migration
 
+**Scope**:
+Everything a Sprint contains except canceled Tasks, in estimate points where the Project uses them and in Tasks otherwise. The target line of a Sprint spreads it evenly over the working days, Monday to Friday.
+_Avoid_: total, workload
+
+**Capacity**:
+How much fits into an upcoming Sprint: what the last three completed Sprints completed on average.
+_Avoid_: velocity, budget
+
 **Estimate**:
 How large a Task is, as a value on the scale its Project chose: exponential, Fibonacci, linear or T-shirt sizes. Every value counts as a number of points, and points add up across Tasks. Only Projects that switch estimates on have them; a Task without one counts as 1 point unless the Project leaves such Tasks out.
 _Avoid_: story points, size, effort, duration

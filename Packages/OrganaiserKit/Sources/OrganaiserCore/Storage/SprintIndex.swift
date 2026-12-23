@@ -184,6 +184,23 @@ struct SprintIndex {
         return nil
     }
 
+    /// The sprint that this earlier version of a Task was in at `time`: the same as `entry(of:)`, but only sprints that
+    /// were over by then took it to another one, and one in which this version was not finished yet, or was, counts as
+    /// it did then. (Undo can change the result of a sprint that is over.)
+    func sprintID(of task: Task, at time: Date) -> Sprint.ID? {
+        guard let id = task.sprintID, let place = places[id], place.project == task.projectID,
+              let entries = timelines[place.project]?.entries else { return nil }
+        for entry in entries[place.index...] {
+            guard entry.endsAt <= time, let outcome = outcomes[entry.sprint.id]?[task.id] else {
+                return entry.sprint.id
+            }
+            let wasClosed = outcome == .completed || outcome == .canceled
+            if let closedAt = task.closedAt, wasClosed || closedAt < entry.countsUntil { return entry.sprint.id }
+            if outcome == .left { return nil }
+        }
+        return nil
+    }
+
     /// `task` with the sprint to show, for results.
     func withVisibleSprint(_ task: Task) -> Task {
         guard task.sprintID != nil else { return task }

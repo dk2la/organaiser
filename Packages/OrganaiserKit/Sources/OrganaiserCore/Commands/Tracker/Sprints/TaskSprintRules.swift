@@ -102,25 +102,33 @@ extension SprintIndex {
                 Project \(project.key) does not use sprints. set_up_sprints switches them on.
                 """)
         }
+        let entry = try timeline.entry(for: reference, in: project)
+        guard entry.sprint.number <= timeline.lastPlannedNumber else {
+            throw .validation(field: "sprint", message: """
+                Project \(project.key) plans up to \(Sprint.name(timeline.lastPlannedNumber)). set_up_sprints with \
+                more upcomingSprints lets you plan further.
+                """)
+        }
+        return entry
+    }
+}
+
+extension SprintTimeline {
+    /// The sprint that `reference` means, also one that is over and one further ahead than can be planned.
+    func entry(for reference: String, in project: Project) throws(CommandError) -> Entry {
         let text = reference.trimmed
         if let relative = RelativeSprint(rawValue: text.lowercased()) {
-            if let entry = timeline.entry(relative) { return entry }
-            let next = timeline.next.map { " \($0.sprint.name) starts on \($0.sprint.startDay)." } ?? ""
+            if let entry = entry(relative) { return entry }
+            let next = next.map { " \($0.sprint.name) starts on \($0.sprint.startDay)." } ?? ""
             throw .validation(
                 field: "sprint", message: "Project \(project.key) has no \(relative.rawValue) sprint now.\(next)")
         }
         let number = Int(text.lowercased().hasPrefix("sprint") ? String(text.dropFirst(6)).trimmed : text)
         let id = UUID(uuidString: text)
-        guard let entry = timeline.entries.first(where: { $0.sprint.number == number || $0.sprint.id == id }) else {
+        guard let entry = entries.first(where: { $0.sprint.number == number || $0.sprint.id == id }) else {
             throw .validation(field: "sprint", message: """
                 There is no sprint “\(text)” in Project \(project.key). Give current or next, or a sprint that \
                 list_sprints shows.
-                """)
-        }
-        guard entry.sprint.number <= timeline.lastPlannedNumber else {
-            throw .validation(field: "sprint", message: """
-                Project \(project.key) plans up to \(Sprint.name(timeline.lastPlannedNumber)). set_up_sprints with \
-                more upcomingSprints lets you plan further.
                 """)
         }
         return entry
