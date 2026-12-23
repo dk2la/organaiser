@@ -1,3 +1,6 @@
+#if canImport(AppKit)
+import AppKit
+#endif
 import Foundation
 import OrganaiserCore
 import OrganaiserDesign
@@ -46,6 +49,22 @@ struct TrackerNavigationContentTests {
             TrackerSidebarContent.view($0, projects: [project]).title
         }
         #expect(titles == ["Today", "All Tasks", "No Project", "Organaiser"])
+    }
+
+    @Test func aSavedViewShowsItsNameAndIcon() async throws {
+        let clock = FixedWallClock(now: Fixtures.today.start(in: .gmt), timeZone: .gmt)
+        let commands = CommandLayer(store: InMemoryTrackerStore(), clock: clock)
+        let view = try await commands.execute(CreateSavedView(name: "Hot", icon: .flame), as: .user)
+        let content = TrackerSidebarContent.view(.saved(view.id), projects: [], savedViews: [view])
+        #expect(content == TrackerSidebarContent(title: "Hot", systemImage: "flame"))
+    }
+
+    @Test func everyIconOfASavedViewIsASymbolOfItsOwn() {
+        let symbols = SavedViewIcon.allCases.map(\.systemImage)
+        #expect(Set(symbols).count == symbols.count)
+        #if canImport(AppKit)
+        #expect(symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil } == [])
+        #endif
     }
 
     @Test func onlyTodayShowsACountAndNoneWhenThereIsNothing() {
