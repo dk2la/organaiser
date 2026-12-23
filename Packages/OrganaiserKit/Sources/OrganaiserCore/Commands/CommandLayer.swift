@@ -7,6 +7,8 @@ public actor CommandLayer {
     private let calendar: any CalendarStore
     /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
     public nonisolated let capturePipeline: CapturePipeline?
+    /// Reads GitHub for `RefreshGitHub`; nil on a device that does not.
+    public nonisolated let gitHub: GitHubReader?
     private let clock: any WallClock
     let ownChangeStore: any OwnChangeStore
     /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
@@ -25,19 +27,21 @@ public actor CommandLayer {
 
     /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
     /// the apps pass the EventKit adapter. `capture` is what the Capture commands use to transcribe and
-    /// make Proposals; without it they fail with `CaptureError.notSetUp`. `ownChanges` remembers what
-    /// `UndoLastChange` undoes; the default forgets it when the app quits.
+    /// make Proposals; without it they fail with `CaptureError.notSetUp`. `gitHub` is only for the
+    /// Mac. `ownChanges` remembers what `UndoLastChange` undoes; the default forgets it when the app quits.
     public init(
         store: any TrackerStore,
         calendar: any CalendarStore = InMemoryCalendarStore(),
         clock: any WallClock,
         capture: CapturePipeline? = nil,
+        gitHub: GitHubReader? = nil,
         ownChanges: any OwnChangeStore = InMemoryOwnChangeStore()
     ) {
         self.store = store
         self.calendar = calendar
         self.clock = clock
         self.capturePipeline = capture
+        self.gitHub = gitHub
         self.ownChangeStore = ownChanges
         self.ownChanges = ownChanges.load()
     }
@@ -67,7 +71,7 @@ public actor CommandLayer {
         let entry = ActivityEntry(
             id: UUID(),
             time: now,
-            actor: actor,
+            actor: C.automaticRule.map { .automatic(rule: $0) } ?? actor,
             commandName: C.name,
             arguments: Self.arguments(of: command),
             changes: changes,
@@ -139,7 +143,7 @@ public actor CommandLayer {
         guard let preparing = command as? any PreparedCommand else { return command }
         let context = PreparationContext(
             state: try await loadedState(), now: clock.now, timeZone: clock.timeZone, actor: actor,
-            capture: capturePipeline)
+            capture: capturePipeline, gitHub: gitHub, isDataComplete: await store.isComplete)
         return try await Self.prepare(preparing, in: context) as? C ?? command
     }
 

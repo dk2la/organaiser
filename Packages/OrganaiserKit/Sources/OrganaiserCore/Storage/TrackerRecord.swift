@@ -10,6 +10,9 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case milestone(Milestone)
     case comment(Comment)
     case relation(Relation)
+    case gitHubLink(GitHubLink)
+    case gitHubLinkRemoval(GitHubLinkRemoval)
+    case repository(ConnectedRepository)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
     /// A Capture or a Task generation from a Note, with its Proposals (synced like the rest; its queued
@@ -30,6 +33,9 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .milestone(let milestone): TrackerRecordID(kind: .milestone, name: milestone.id.uuidString)
         case .comment(let comment): TrackerRecordID(kind: .comment, name: comment.id.uuidString)
         case .relation(let relation): TrackerRecordID(kind: .relation, name: relation.id.uuidString)
+        case .gitHubLink(let link): TrackerRecordID(kind: .gitHubLink, name: link.id.uuidString)
+        case .gitHubLinkRemoval(let removal): TrackerRecordID(kind: .gitHubLinkRemoval, name: removal.id.uuidString)
+        case .repository(let repository): TrackerRecordID(kind: .repository, name: repository.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
@@ -50,6 +56,9 @@ extension TrackerRecord {
     var milestone: Milestone? { if case .milestone(let value) = self { value } else { nil } }
     var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
+    var gitHubLink: GitHubLink? { if case .gitHubLink(let value) = self { value } else { nil } }
+    var gitHubLinkRemoval: GitHubLinkRemoval? { if case .gitHubLinkRemoval(let value) = self { value } else { nil } }
+    var repository: ConnectedRepository? { if case .repository(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
     var savedView: SavedView? { if case .savedView(let value) = self { value } else { nil } }
     var taskDraft: TaskDraft? { if case .taskDraft(let value) = self { value } else { nil } }
@@ -58,7 +67,7 @@ extension TrackerRecord {
 
 extension TrackerRecord {
     /// The Task that a record belongs to, when it is about one and only refers to it.
-    var ownerTaskID: Task.ID? { comment?.taskID }
+    var ownerTaskID: Task.ID? { comment?.taskID ?? gitHubLink?.taskID ?? gitHubLinkRemoval?.taskID }
 
     /// The Tasks a record is about and only refers to: one, or both of a Relation.
     var taskIDs: [Task.ID] {
@@ -79,6 +88,9 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case milestone
         case comment
         case relation
+        case gitHubLink
+        case gitHubLinkRemoval
+        case repository
         case taskKeyCounter
         case activityEntry
         case capture

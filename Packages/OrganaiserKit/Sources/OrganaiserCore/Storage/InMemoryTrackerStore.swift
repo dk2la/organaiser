@@ -9,6 +9,8 @@ public actor InMemoryTrackerStore: TrackerStore {
     private var onServer: Set<TrackerRecordID> = []
     /// When set, the next `apply` throws this error (to test storage failures).
     private var nextApplyError: (any Error)?
+    /// Simulates a device that waits for its first complete fetch when false.
+    public private(set) var isComplete = true
     private var subscribers: [UUID: AsyncStream<RemoteChanges>.Continuation] = [:]
 
     public init(records: [TrackerRecord] = []) {
@@ -64,6 +66,10 @@ public actor InMemoryTrackerStore: TrackerStore {
     /// The records this device would send to the server: all except provisional ones.
     public func recordsToUpload() -> [TrackerRecord] {
         records.values.filter { !provisional.contains($0.id) || !provisional.awaitsFetch }
+    }
+
+    public func setComplete(_ isComplete: Bool) {
+        self.isComplete = isComplete
     }
 
     /// Makes the next `apply` fail with `error`.

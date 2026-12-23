@@ -13,6 +13,8 @@ extension TrackerRecord {
         case .comment(let comment): "Comment “\(comment.excerpt)”"
         case .savedView(let view): "Saved view “\(view.name)”"
         case .taskDraft(let draft): "draft “\(draft.name)”"
+        // How they are told is in `ActivityDescription+GitHub`.
+        case .gitHubLink, .gitHubLinkRemoval, .repository: nil
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }

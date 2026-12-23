@@ -8,6 +8,7 @@ struct ViewContext {
     let firstWeekday: Int
     let today: Day
     let relationRoles: RelationRoles
+    let linkStates: [Task.ID: Set<GitHubLink.State>]
     let tree: TaskTree
     /// The sets of Statuses that Tasks of the view can be from: Projects, and nil for Tasks without one.
     private(set) var sets: [Project.ID?]
@@ -20,6 +21,7 @@ struct ViewContext {
     init(_ context: CommandContext, includingTrash: Bool = false) {
         state = context.state
         relationRoles = RelationRoles(context.state)
+        linkStates = context.state.linkStates
         tree = TaskTree(context.state)
         now = context.now
         timeZone = context.timeZone

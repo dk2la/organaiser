@@ -19,6 +19,11 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var comments: [Comment.ID: Comment] = [:]
     /// Relations between Tasks, also those with a Task in Trash (see `TrackerState+Relations`).
     public internal(set) var relations: [Relation.ID: Relation] = [:]
+    /// Links of Tasks to pull requests, and which ones the user removed (see `TrackerState+GitHub`).
+    public internal(set) var gitHubLinks: [GitHubLink.ID: GitHubLink] = [:]
+    public internal(set) var gitHubLinkRemovals: [GitHubLink.ID: GitHubLinkRemoval] = [:]
+    /// The repositories that Projects are connected to.
+    public internal(set) var repositories: [ConnectedRepository.ID: ConnectedRepository] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
@@ -70,6 +75,9 @@ public struct TrackerState: Sendable, Equatable {
         for milestone in milestones.values { insert(.milestone(milestone), into: &result) }
         for comment in comments.values { insert(.comment(comment), into: &result) }
         for relation in relations.values { insert(.relation(relation), into: &result) }
+        for link in gitHubLinks.values { insert(.gitHubLink(link), into: &result) }
+        for removal in gitHubLinkRemovals.values { insert(.gitHubLinkRemoval(removal), into: &result) }
+        for repository in repositories.values { insert(.repository(repository), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         for capture in captures.values { insert(.capture(capture), into: &result) }
         for draft in taskDrafts.values { insert(.taskDraft(draft), into: &result) }
@@ -93,17 +101,21 @@ public struct TrackerState: Sendable, Equatable {
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
-        case .capture, .savedView, .taskDraft: setRecordBesideTasks(record, for: id)
+        case .capture, .savedView, .taskDraft, .gitHubLink, .gitHubLinkRemoval, .repository:
+            setRecordBesideTasks(record, for: id)
         case .activityEntry, .connectedAgent: break
         }
     }
 
-    /// `setRecord` for the kinds that stand beside the Tasks: no Task refers to them.
+    /// `setRecord` for the kinds that no Task refers to.
     private mutating func setRecordBesideTasks(_ record: TrackerRecord?, for id: TrackerRecordID) {
         switch id.kind {
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
         case .savedView: Self.set(&savedViews, name: id.name, to: record?.savedView)
         case .taskDraft: Self.set(&taskDrafts, name: id.name, to: record?.taskDraft)
+        case .gitHubLink: Self.set(&gitHubLinks, name: id.name, to: record?.gitHubLink)
+        case .gitHubLinkRemoval: Self.set(&gitHubLinkRemovals, name: id.name, to: record?.gitHubLinkRemoval)
+        case .repository: Self.set(&repositories, name: id.name, to: record?.repository)
         default: break
         }
     }
@@ -119,6 +131,8 @@ public struct TrackerState: Sendable, Equatable {
 
     /// The record changes that turn `old` into `self` (Activity log excluded).
     func changes(since old: TrackerState) -> [RecordChange] {
+        // Quick for data nothing was written to, as after most refreshes from GitHub.
+        guard self != old else { return [] }
         let before = old.undoableRecords
         let after = undoableRecords
         return Set(before.keys).union(after.keys)

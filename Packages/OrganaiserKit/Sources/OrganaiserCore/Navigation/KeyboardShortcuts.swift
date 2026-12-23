@@ -49,6 +49,8 @@ public enum AppAction: Hashable, Sendable {
     case moveToProject
     case setEpic
     case moveToTrash
+    /// Copies the name of a git branch for the Task (`Task.branchName`).
+    case copyBranchName
     /// The new-Task dialog: add a subtask, create the Task.
     case addSubtask
     case createTask
@@ -72,7 +74,7 @@ public enum AppAction: Hashable, Sendable {
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-            .moveToProject, .setEpic, .moveToTrash, .addSubtask, .createTask,
+            .moveToProject, .setEpic, .moveToTrash, .copyBranchName, .addSubtask, .createTask,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search, .undo
         ]
     }
@@ -114,6 +116,7 @@ public enum AppAction: Hashable, Sendable {
         case .moveToProject: "Move to Project…"
         case .setEpic: "Set Epic…"
         case .moveToTrash: "Move to Trash"
+        case .copyBranchName: "Copy Branch Name"
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
         case .moveUp: "Move Up"
@@ -168,6 +171,7 @@ public enum AppAction: Hashable, Sendable {
         case .moveToProject: return [.property("m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
         case .moveToTrash: return [.tracker(.delete, [.command])]
+        case .copyBranchName: return [.tracker(".", [.shift, .command])]
         case .addSubtask: return [.on([.dialog], "o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]
         case .moveUp: return [.overview(.upArrow, [.option])]

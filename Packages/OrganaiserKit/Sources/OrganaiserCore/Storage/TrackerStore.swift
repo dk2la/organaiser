@@ -8,6 +8,14 @@ public protocol TrackerStore: Sendable {
     /// Changes that arrive from elsewhere (another device through iCloud), already stored.
     /// The command layer subscribes once, before its first `load()`, and merges them into its data.
     func remoteChanges() async -> AsyncStream<RemoteChanges>
+    /// Whether this device once had everything the server has. Until then nothing may be concluded from what is missing
+    /// here, so what other services report waits.
+    var isComplete: Bool { get async }
+}
+
+extension TrackerStore {
+    /// A store without a server has everything.
+    public var isComplete: Bool { get async { true } }
 }
 
 /// Changes that arrived from elsewhere, as the store reports them.

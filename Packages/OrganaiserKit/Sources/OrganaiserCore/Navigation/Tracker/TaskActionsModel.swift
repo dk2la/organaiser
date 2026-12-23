@@ -52,6 +52,9 @@ public final class TaskActionsModel {
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
 
+    /// Puts a text on the clipboard; the app sets it.
+    @ObservationIgnored public var copy: (String) -> Void = { _ in }
+
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
     @ObservationIgnored var matcher = ShortcutMatcher()
@@ -187,6 +190,7 @@ public final class TaskActionsModel {
         case .openTask: open(row ?? selection.highlight)
         case .peek: isPeeking = !isPeeking && selection.highlight != nil
         case .moveToTrash: moveToTrash(on: row)
+        case .copyBranchName: copyBranchName(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
         default: return false
         }

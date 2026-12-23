@@ -57,6 +57,23 @@ extension TrackerRecordID.Kind {
             CloudKitRecordMapper.Schema(recordType: "Relation", fields: [
                 .string("id"), .string("kind"), .string("taskID"), .string("otherTaskID"), .string("previousStatusID")
             ])
+        case .gitHubLink:
+            CloudKitRecordMapper.Schema(recordType: "GitHubLink", fields: [
+                .string("id"), .string("taskID"), .string("kind"), .string("itemID"), .string("repository"),
+                .int("number"), .string("title"), .string("address"), .string("branch"), .string("targetBranch"),
+                .string("mention"), .bool("isByCollaborator"), .string("state"), .date("updatedAt"),
+                .date("draftedAt"),
+                .date("openedAt"), .date("reviewRequestedAt"), .date("readyForMergeAt"), .date("mergedAt"),
+                .date("closedAt"), .string("appliedState"), .date("appliedAt")
+            ])
+        case .gitHubLinkRemoval:
+            CloudKitRecordMapper.Schema(recordType: "GitHubLinkRemoval", fields: [
+                .string("id"), .string("taskID"), .date("removedAt")
+            ])
+        case .repository:
+            CloudKitRecordMapper.Schema(recordType: "ConnectedRepository", fields: [
+                .string("id"), .string("projectID"), .string("repository"), .date("connectedAt")
+            ])
         case .taskKeyCounter:
             CloudKitRecordMapper.Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
         case .activityEntry:
@@ -103,6 +120,9 @@ extension TrackerRecordID.Kind {
         case .milestone: { .milestone(try value($0)) }
         case .comment: { .comment(try value($0)) }
         case .relation: { .relation(try value($0)) }
+        case .gitHubLink: { .gitHubLink(try value($0)) }
+        case .gitHubLinkRemoval: { .gitHubLinkRemoval(try value($0)) }
+        case .repository: { .repository(try value($0)) }
         case .taskKeyCounter: { .taskKeyCounter(try value($0)) }
         case .activityEntry: { .activityEntry(try value($0)) }
         case .capture: { .capture(try value($0)) }
@@ -126,6 +146,9 @@ extension TrackerRecord {
         case .milestone(let value): value
         case .comment(let value): value
         case .relation(let value): value
+        case .gitHubLink(let value): value
+        case .gitHubLinkRemoval(let value): value
+        case .repository(let value): value
         case .taskKeyCounter(let value): value
         case .activityEntry(let value): value
         case .capture(let value): value

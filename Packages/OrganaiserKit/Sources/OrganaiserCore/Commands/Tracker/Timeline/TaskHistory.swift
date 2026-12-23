@@ -88,6 +88,8 @@ struct TaskHistory {
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
             case .comment(let comment) where comment.taskID == taskID:
                 if let part = Self.part(for: change, in: entry) { parts.append(part) }
+            case .gitHubLink(let link) where link.taskID == taskID:
+                if let part = change.gitHubWords { parts.append(part) }
             case .relation(let relation):
                 if let part = part(for: relation, change, in: entry) { parts.append(part) }
             default: break

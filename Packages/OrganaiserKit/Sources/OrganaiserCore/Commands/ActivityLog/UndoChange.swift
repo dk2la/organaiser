@@ -33,9 +33,7 @@ public struct UndoChange: Command {
         guard let entry = context.state.activityLog.first(where: { $0.id == entryID }) else {
             throw .notFound("The Activity log entry")
         }
-        let restorable = entry.changes.filter { change in
-            (change.after ?? change.before)?.id.kind != .taskKeyCounter
-        }
+        let restorable = try Self.restorable(entry)
         // Compared with what the migration makes of the logged values: what it did since is not a later change.
         let expected = context.state.replacing(restorable, with: \.after).undoableRecords
         let current = context.state.undoableRecords
@@ -64,15 +62,38 @@ public struct UndoChange: Command {
             ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
+        context.state.keepUndoneLinksRemoved(since: earlier, at: context.now)
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
     }
 
-    /// Why the undo would leave a Comment or a Relation without its Task, or nil. Those sync brought without one do
-    /// not count.
+    /// The changes that an undo takes back.
+    private static func restorable(_ entry: ActivityEntry) throws(CommandError) -> [RecordChange] {
+        let restorable = entry.changes.filter { change in
+            // A link follows the pull request: only that it is there can be undone, not what GitHub says about it.
+            if change.before?.gitHubLink != nil, change.after?.gitHubLink != nil { return false }
+            return (change.after ?? change.before)?.id.kind != .taskKeyCounter
+        }
+        if restorable.isEmpty, entry.changes.contains(where: { $0.after?.gitHubLink != nil }) {
+            throw .cannotUndo("This only shows what happened on GitHub, so there is nothing to undo.")
+        }
+        return restorable
+    }
+
+    /// Why the undo would leave a Comment, a Relation or a link without its Task, or nil. Those sync brought without
+    /// one do not count.
     private static func lostTask(
         from earlier: TrackerState, to state: TrackerState, undoing entry: ActivityEntry
     ) -> String? {
         lostTaskOfRelation(from: earlier, to: state, undoing: entry) ?? lostTaskOfComment(from: earlier, to: state)
+            ?? lostTaskOfLink(from: earlier, to: state)
+    }
+
+    private static func lostTaskOfLink(from earlier: TrackerState, to state: TrackerState) -> String? {
+        let orphaned = state.orphanedLinks.subtracting(earlier.orphanedLinks).compactMap { state.gitHubLinks[$0] }
+        guard let link = orphaned.min(by: { $0.name < $1.name }) else { return nil }
+        return earlier.gitHubLinks[link.id] == nil
+            ? "the Task of \(link.name) was deleted permanently."
+            : "the Task has links, such as \(link.name)."
     }
 
     private static func lostTaskOfRelation(
@@ -152,6 +173,8 @@ extension TrackerRecordID {
         case .milestone: "the milestone"
         case .comment: "the Comment"
         case .relation: "the Relation"
+        case .gitHubLink, .gitHubLinkRemoval: "the GitHub link"
+        case .repository: "the connected repository"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         case .capture: "the Capture"

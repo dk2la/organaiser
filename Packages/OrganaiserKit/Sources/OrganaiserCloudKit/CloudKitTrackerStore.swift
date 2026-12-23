@@ -344,3 +344,11 @@ public actor CloudKitTrackerStore: TrackerStore {
         logger.error("\(message, privacy: .public): \(error.localizedDescription, privacy: .public)")
     }
 }
+
+extension CloudKitTrackerStore {
+    /// False on a new device until its first complete fetch, and after an update that has to fetch everything again.
+    public var isComplete: Bool {
+        guard let current = try? loadedData() else { return false }
+        return !current.holdsUploads
+    }
+}
