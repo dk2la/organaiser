@@ -4,7 +4,8 @@ import Foundation
 ///
 /// It goes back from what is known: a Task was at any moment as the first later log entry found it
 /// (`RecordChange.before`). Without a later entry it was as it is now, or for a past sprint as its `SprintResult` says.
-/// So whatever a command did, a bulk change, a move, a deletion or an undo, needs no rule of its own, and the last point always is what the list of sprints says.
+/// So whatever a command did, a bulk change, a move, a deletion or an undo, needs no rule of its own, and the last
+/// point always is what the list of sprints says.
 ///
 /// Where the log and the present disagree, because entries are missing or have not synced yet:
 ///
