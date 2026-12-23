@@ -51,6 +51,8 @@ public final class TaskActionsModel {
     public private(set) var reveal: Reveal?
     /// Whether the sheet with all shortcuts shows.
     public var isShowingShortcuts = false
+    /// The dialog for the name and the icon of a Saved view; nil while it is closed.
+    public var savedViewEditor: SavedViewEditorModel?
     /// Finds and runs these actions, and opens Tasks and views.
     @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
@@ -176,7 +178,7 @@ public final class TaskActionsModel {
         }
         if action == .clearSelection { return leave() }
         return performOnSelection(action) || performOnTasks(action, row: row) || performOnView(action)
-            || performInApp(action)
+            || performOnOpenView(action) || performInApp(action)
     }
 
     /// The actions that change only what is highlighted and selected.

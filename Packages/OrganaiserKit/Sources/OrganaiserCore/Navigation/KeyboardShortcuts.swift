@@ -62,6 +62,16 @@ public enum AppAction: Hashable, Sendable {
     /// The Tracker's screen: list or board, and search.
     case switchLayout
     case search
+    /// Saved views: save the open one, and change it or the one pointed at in the sidebar.
+    case saveView
+    case saveViewChanges
+    case resetView
+    case pinView
+    case editView
+    case duplicateView
+    case moveViewUp
+    case moveViewDown
+    case deleteView
     /// Undo the user's last Tracker change (`UndoLastChange`).
     case undo
 
@@ -75,7 +85,9 @@ public enum AppAction: Hashable, Sendable {
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
             .moveToProject, .setEpic, .moveToTrash, .addSubtask, .createTask,
-            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search, .undo
+            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search,
+            .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
+            .deleteView, .undo
         ]
     }
 
@@ -125,11 +137,20 @@ public enum AppAction: Hashable, Sendable {
         case .moveToBottom: "Move to Bottom"
         case .switchLayout: "Switch Between List and Board"
         case .search: "Search"
+        case .saveView: "Save as View"
+        case .saveViewChanges: "Save Changes to View"
+        case .resetView: "Reset View"
+        case .pinView: "Pin to Sidebar"
+        case .editView: "Edit Name and Icon…"
+        case .duplicateView: "Duplicate View"
+        case .moveViewUp: "Move View Up"
+        case .moveViewDown: "Move View Down"
+        case .deleteView: "Delete View"
         case .undo: "Undo"
         }
     }
 
-    /// The ways to run the action from the keyboard, the main one first.
+    /// The ways to run the action from the keyboard, the main one first; none when it is only in menus and the palette.
     public var shortcuts: [ActionShortcut] {
         switch self {
         case .showArea(let area):
@@ -177,6 +198,9 @@ public enum AppAction: Hashable, Sendable {
         case .moveToBottom: return [.overview(.downArrow, [.option, .shift])]
         case .switchLayout: return [.overview("b", [.command])]
         case .search: return [.tracker("/")]
+        case .saveView: return [.overview("v", [.option])]
+        case .pinView: return [.overview("f", [.option])]
+        case .saveViewChanges, .resetView, .editView, .duplicateView, .moveViewUp, .moveViewDown, .deleteView: return []
         case .undo: return [.tracker("z", [.command])]
         }
     }

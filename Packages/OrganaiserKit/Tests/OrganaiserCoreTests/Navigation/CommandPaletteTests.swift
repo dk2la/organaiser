@@ -27,6 +27,7 @@ struct CommandPaletteTests {
                 + "Set Planned Date…, Set Deadline…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
+            "Saved Views: Save as View",
             "General: Keyboard Shortcuts, Switch Between List and Board, Search, Undo",
             "Select: Select All",
             "Projects: Work",

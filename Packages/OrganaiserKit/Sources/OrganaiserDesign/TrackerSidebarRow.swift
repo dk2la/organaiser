@@ -31,10 +31,14 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         TrackerSidebarContent(title: project.name, systemImage: "folder", count: count)
     }
 
+    public static func savedView(_ view: SavedView) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: view.name, systemImage: view.icon.systemImage)
+    }
+
     /// A view of the Tracker as the sidebar and the title of its screen name it.
     /// - Parameter todayCount: the only count shown; a day without Tasks shows none.
     public static func view(
-        _ view: TrackerViewID, projects: [Project], todayCount: Int? = nil
+        _ view: TrackerViewID, projects: [Project], savedViews: [SavedView] = [], todayCount: Int? = nil
     ) -> TrackerSidebarContent {
         switch view {
         case .today: .today(count: todayCount == 0 ? nil : todayCount)
@@ -43,8 +47,9 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         case .project(let id):
             projects.first { $0.id == id }.map { .project($0) }
                 ?? TrackerSidebarContent(title: "Project", systemImage: "folder")
-        // Its own name and icon come with the screens of Saved views.
-        case .saved: TrackerSidebarContent(title: "Saved view", systemImage: "line.3.horizontal.decrease")
+        case .saved(let id):
+            savedViews.first { $0.id == id }.map(savedView)
+                ?? TrackerSidebarContent(title: "Saved view", systemImage: SavedViewIcon.view.systemImage)
         }
     }
 
