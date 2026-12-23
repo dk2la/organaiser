@@ -115,4 +115,19 @@ struct SubtaskViewTests {
             bed, .board(TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, ["ORG-3"])])))
         #expect(hotel.groups.flatMap(\.tasks).map(\.title) == ["Compare"])
     }
+
+    @Test func aSavedViewByParentSurvivesTheParentGoingToTrash() async throws {
+        let bed = try await tracker()
+        let milk = try await bed.details("ORG-4").task.id
+        let filter = TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, [" org-4 "])])
+
+        let saved = try await bed.run(
+            CreateSavedView(name: "Milk", settings: ViewSettings(query: ViewQuery(filter: filter))))
+        #expect(saved.settings.query.filter?.conditions?.first?.values == [milk.uuidString])
+
+        try await bed.create(NewTask(title: "Oat", fields: TaskFields(parent: "ORG-4")))
+        #expect(try await view(bed, saved.settings.query).count == 1)
+        try await bed.run(DeleteTask(task: "ORG-4"))
+        #expect(try await view(bed, saved.settings.query).count == 0)
+    }
 }
