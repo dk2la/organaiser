@@ -32,6 +32,11 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
 
     public func contains(_ id: TrackerRecordID) -> Bool { ids.contains(id) }
 
+    /// Whether the record is as the device added it.
+    public func isUntouched(_ id: TrackerRecordID) -> Bool {
+        ids.contains(id) && !(changed?.contains(id) ?? false)
+    }
+
     /// The device added the record by itself.
     public mutating func add(_ id: TrackerRecordID) {
         ids.insert(id)

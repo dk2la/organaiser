@@ -88,7 +88,7 @@ struct AutomaticRulesAccountTests {
         let store = try store(with: newDevice)
         var changes = await store.remoteChanges().makeAsyncIterator()
 
-        await store.deleteLocalData(isComplete: true)
+        await store.leave(CKRecord.ID(recordName: "A"), isComplete: true)
 
         let reported = try #require(await changes.next())
         #expect(reported.changes.count == Status.defaults.count)
