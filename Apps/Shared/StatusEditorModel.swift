@@ -10,7 +10,8 @@ final class StatusEditorModel {
 
     private(set) var statuses: [Status] = []
     var newStatusName = ""
-    /// The last command error (e.g. a duplicate name or deleting Backlog), shown above the list.
+    var newStatusCategory = StatusCategory.started
+    /// The last command error (e.g. a duplicate name or deleting the only Status of a category), shown above the list.
     var errorMessage: String?
 
     init(commands: CommandLayer) {
@@ -26,7 +27,7 @@ final class StatusEditorModel {
     }
 
     func createStatus() async {
-        if await run(CreateStatus(name: newStatusName)) { newStatusName = "" }
+        if await run(CreateStatus(name: newStatusName, category: newStatusCategory)) { newStatusName = "" }
     }
 
     func rename(_ status: Status, to name: String) async {
@@ -34,9 +35,18 @@ final class StatusEditorModel {
         await run(RenameStatus(statusID: status.id, name: name))
     }
 
-    /// Moves a Status one place up (`offset` -1) or down (+1).
+    func setCategory(of status: Status, to category: StatusCategory) async {
+        await run(SetStatusCategory(statusID: status.id, category: category))
+    }
+
+    /// The Statuses of one category in order.
+    func statuses(in category: StatusCategory) -> [Status] {
+        statuses.filter { $0.category == category }
+    }
+
+    /// Moves a Status one place up (`offset` -1) or down (+1) within its category.
     func move(_ status: Status, by offset: Int) async {
-        guard let index = statuses.firstIndex(of: status) else { return }
+        guard let index = statuses(in: status.category).firstIndex(of: status) else { return }
         await run(MoveStatus(statusID: status.id, position: index + offset))
     }
 
@@ -44,11 +54,16 @@ final class StatusEditorModel {
         await run(DeleteStatus(statusID: status.id))
     }
 
-    /// Whether `status` can move one place by `offset`: Backlog stays first, Done stays last.
+    /// Whether `status` can move one place by `offset` within its category.
     func canMove(_ status: Status, by offset: Int) -> Bool {
-        guard status.role == nil, let index = statuses.firstIndex(of: status) else { return false }
-        let target = index + offset
-        return target >= 1 && target <= statuses.count - 2
+        let siblings = statuses(in: status.category)
+        guard let index = siblings.firstIndex(of: status) else { return false }
+        return siblings.indices.contains(index + offset)
+    }
+
+    /// Whether `status` can be deleted or change its category: every category keeps at least one Status.
+    func canLeaveCategory(_ status: Status) -> Bool {
+        statuses(in: status.category).count > 1
     }
 
     @discardableResult

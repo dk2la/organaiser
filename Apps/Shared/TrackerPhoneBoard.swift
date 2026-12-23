@@ -34,7 +34,7 @@ struct PhoneBoard: View {
                         board: board,
                         index: index,
                         actions: actions,
-                        newTaskField: column.status.role == .backlog ? newTaskField : nil,
+                        newTaskField: column.id == board.newTaskStatusID ? newTaskField : nil,
                         show: { selectedStatusID = $0 }
                     )
                     .tag(Optional(column.status.id))
@@ -75,8 +75,8 @@ struct PhoneBoard: View {
     }
 }
 
-/// One Status's Tasks on the iPhone: pager dots, the "+ New Task" field in Backlog, the cards, the Done
-/// note and links to the neighboring Statuses.
+/// One Status's Tasks on the iPhone: pager dots, the "+ New Task" field in the first Backlog Status, the cards, the
+/// note about older closed Tasks and links to the neighboring Statuses.
 private struct PhoneColumn: View {
     let column: BoardColumn
     let board: Board
@@ -108,8 +108,9 @@ private struct PhoneColumn: View {
                 if column.tasks.isEmpty {
                     note("No Tasks in this Status.")
                 }
-                if column.status.role == .done {
-                    note(olderTasksNote(column) ?? "Done shows the last \(Board.recentlyDoneDays) days.")
+                if column.status.category.isClosed {
+                    note(olderTasksNote(column)
+                        ?? "\(column.status.name) shows the last \(Board.recentlyClosedDays) days.")
                 }
                 neighbors
             }
