@@ -59,8 +59,10 @@ private struct TrackerColumn: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TrackerGroupHeader(context.header(of: group), placement: .column, onAdd: context.addAction(for: GroupPart(group)))
-                .padding(.vertical, Spacing.xSmall)
+            TrackerGroupHeader(
+                context.header(of: group), placement: .column, onAdd: context.addAction(for: GroupPart(group))
+            )
+            .padding(.vertical, Spacing.xSmall)
             ScrollView {
                 LazyVStack(spacing: Spacing.small) {
                     ForEach(context.rows(of: GroupPart(group))) { row in

@@ -60,17 +60,19 @@ public struct TaskItemSource {
             let own = ids.compactMap { labels[$0] }.sorted { $0.order < $1.order }.map(\.label)
             TaskValue.labels(own).forEach { content.add($0) }
         }
-        let names: [(TaskProperty, TaskValue.Kind, String?)] = [
-            (.parent, .parent, task.parentID.flatMap { parents[$0] }),
-            (.project, .project, task.projectID.flatMap { projects[$0] }),
-            (.epic, .epic, task.epicID.flatMap { epics[$0] }),
-            (.milestone, .milestone, task.milestoneID.flatMap { milestones[$0] }),
-            (.agent, .agent, task.agent)
-        ]
-        for case (let property, let kind, let name?) in names where shows(property) {
-            let spoken = property == .parent ? "subtask of" : property == .agent ? "for" : property.rawValue
-            content.add(.named(name, kind, icon: TaskPropertyIcon(.property(property)), spoken: spoken))
-        }
+        add(task.parentID.flatMap { parents[$0] }, .parent, as: .parent, spoken: "subtask of", to: &content)
+        add(task.projectID.flatMap { projects[$0] }, .project, as: .project, spoken: "project", to: &content)
+        add(task.epicID.flatMap { epics[$0] }, .epic, as: .epic, spoken: "epic", to: &content)
+        add(task.milestoneID.flatMap { milestones[$0] }, .milestone, as: .milestone, spoken: "milestone", to: &content)
+        add(task.agent, .agent, as: .agent, spoken: "for", to: &content)
+    }
+
+    private func add(
+        _ name: String?, _ property: TaskProperty, as kind: TaskValue.Kind, spoken: String,
+        to content: inout TaskItemContent
+    ) {
+        guard let name, shows(property) else { return }
+        content.add(.named(name, kind, icon: TaskPropertyIcon(.property(property)), spoken: spoken))
     }
 
     private func addDays(of task: OrganaiserCore.Task, isClosed: Bool, to content: inout TaskItemContent) {

@@ -178,7 +178,11 @@ private struct FilterMenuPopover: ViewModifier {
             .onChange(of: menu.map(ObjectIdentifier.init), initial: true) {
                 if let menu { last = menu }
             }
-            .popover(isPresented: Binding { menu != nil } set: { if !$0, menu != nil { close() } }, arrowEdge: .bottom) {
+            .popover(isPresented: Binding {
+                menu != nil
+            } set: {
+                if !$0, menu != nil { close() }
+            }, arrowEdge: .bottom) {
                 if let menu = menu ?? last {
                     FilterMenu(menu).id(ObjectIdentifier(menu)).presentationCompactAdaptation(.popover)
                 }
