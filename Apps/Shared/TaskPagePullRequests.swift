@@ -10,7 +10,7 @@ struct TaskPagePullRequests: View {
 
     /// Commits are linked only where that is switched on.
     private var heading: String {
-        model.pullRequests.contains { $0.kind.known == .commit } ? "Pull requests and commits" : "Pull requests"
+        links.contains { $0.kind.known == .commit } ? "Pull requests and commits" : "Pull requests"
     }
 
     var body: some View {
