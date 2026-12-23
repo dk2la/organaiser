@@ -48,7 +48,7 @@ struct SavedViewEditor: View {
         }
         .padding(Spacing.xxLarge)
         #if os(macOS)
-        .frame(width: 400)
+        .frame(width: 430)  // Two rows of ten icons.
         #else
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.medium, .large])

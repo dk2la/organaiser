@@ -82,7 +82,7 @@ struct UnpinnedViewsMenu: View {
     var body: some View {
         let views = tracker.savedViews.filter { !$0.isPinned }
         if !views.isEmpty {
-            Menu("Other Saved Views", systemImage: SavedViewIcon.view.systemImage) {
+            Menu("Other Saved Views", systemImage: "ellipsis") {
                 ForEach(views) { view in
                     Button(view.name, systemImage: view.icon.systemImage) {
                         tracker.open(.saved(view.id))
