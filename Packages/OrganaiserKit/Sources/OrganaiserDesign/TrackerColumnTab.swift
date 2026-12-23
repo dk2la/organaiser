@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One column of the board in the strip over it on the iPhone, where one column shows at a time: Status icon, name
-/// and count. The shown one is filled. Use it as the label of a button.
+/// and count, and the sum of the estimates in the shown one. The shown one is filled. Use it as the label of a button.
 public struct TrackerColumnTab: View {
     private let content: TrackerGroupHeaderContent
     private let isShown: Bool
@@ -25,6 +25,8 @@ public struct TrackerColumnTab: View {
                 .font(metrics.keyFont.font)
                 .monospacedDigit()
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
+            // Only here: the others need their room for the names.
+            if isShown, let points = content.points { EstimateSum(points) }
         }
         .lineLimit(1)
         .fixedSize()
