@@ -69,7 +69,7 @@ struct TrackerItem: View {
             .draggable(row.task.uuidString) {
                 TaskBoardCard(content).frame(width: TrackerBoard.columnWidth)
             }
-            .contextMenu { contextMenu }
+            .contextMenu { TaskContextMenu(actions: actions, row: row) }
             .popover(isPresented: showsMenu, attachmentAnchor: menuAnchor, arrowEdge: menuEdge) {
                 if let menu = actions.menu {
                     PropertyMenu(menu.content) { actions.choose($0) }
@@ -104,23 +104,6 @@ struct TrackerItem: View {
     }
 
     private var menuEdge: Edge { layout == .list ? .bottom : .trailing }
-
-    @ViewBuilder private var contextMenu: some View {
-        action(.openTask)
-        Divider()
-        ForEach(EditableProperty.allCases) { action($0.action) }
-        if row.group != TaskActionsModel.searchGroup {
-            Divider()
-            ForEach([AppAction.moveUp, .moveDown, .moveToTop, .moveToBottom], id: \.self) { action($0) }
-        }
-        Divider()
-        action(.moveToTrash, role: .destructive)
-    }
-
-    /// For the selected Tasks when this one is among them, otherwise for this one.
-    private func action(_ action: AppAction, role: ButtonRole? = nil) -> some View {
-        Button(action.title, role: role) { actions.perform(action, on: row) }
-    }
 }
 
 private extension Set<KeyCombination.Modifier> {

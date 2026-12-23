@@ -36,6 +36,8 @@ struct MacShell: View {
         .environment(actions)
         .focusedSceneValue(\.appNavigator, navigator)
         .keepsUpToDate(tracker)
+        .showsCommandPalette(actions.palette)
+        .sheet(isPresented: Bindable(actions).isShowingShortcuts) { ShortcutSheet() }
         .sendsKeys(to: actions)
     }
 

@@ -54,7 +54,10 @@ struct OrganaiserMacApp: App {
                     }
                 }
         }
-        .commands { OrganaiserCommands(tracker: actions.tracker) }
+        .commands {
+            OrganaiserCommands(actions: actions)
+            TaskCommands(actions: actions)
+        }
         Settings {
             TabView {
                 CaptureSettingsView(settings: captureSettings) {
@@ -118,31 +121,35 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
 /// The menu bar commands. Every shortcut comes from `AppAction`, the app's one list of shortcuts.
 struct OrganaiserCommands: Commands {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     @FocusedValue(\.appNavigator) private var navigator
     @FocusedValue(\.calendarNavigation) private var calendar
 
     var body: some Commands {
         // File: create items (replaces New Window: the app works in one window).
         CommandGroup(replacing: .newItem) {
-            request(.newTask, action: .newTask)
-            request(.newNote, action: .newNote)
-            request(.newEvent, action: .newEvent)
+            item(.newTask)
+            item(.newNote)
+            item(.newEvent)
         }
         // View: switch Areas, in sidebar order.
         CommandGroup(before: .sidebar) {
             ForEach(Area.allCases) { area in
-                Button(area.title) { navigator?.show(area) }
-                    .keyboardShortcut(.showArea(area))
-                    .disabled(navigator == nil)
+                item(.showArea(area))
             }
             Divider()
-            Button(AppAction.switchLayout.title) { tracker.switchLayout() }
-                .keyboardShortcut(.switchLayout)
+            item(.switchLayout)
                 .disabled(navigator?.selectedArea != .tracker)
             Divider()
         }
         CommandMenu("Go") {
+            Button(AppAction.commandPalette.title) {
+                // Under a sheet the palette would be out of reach.
+                if NSApp.keyWindow?.sheetParent == nil { actions.perform(.commandPalette) }
+            }
+            .keyboardShortcut(.commandPalette)
+            .disabled(navigator == nil)
+            Divider()
             Button(AppAction.showToday.title) { calendar?.showToday() }
                 .keyboardShortcut(.showToday)
                 .disabled(calendar == nil)
@@ -152,13 +159,14 @@ struct OrganaiserCommands: Commands {
             Button("\(AppAction.showNext.title) \(calendar?.unit ?? "Week")") { calendar?.showNext() }
                 .keyboardShortcut(.showNext)
                 .disabled(calendar == nil)
-            Divider()
-            request(.goToTaskKey, action: .goToTaskKey)
+        }
+        CommandGroup(replacing: .help) {
+            item(.showShortcuts).badge(AppAction.showShortcuts.readableKeys.first.map { Text($0) })
         }
     }
 
-    private func request(_ request: AreaRequest, action: AppAction) -> some View {
-        Button(action.title) { navigator?.perform(request) }
+    private func item(_ action: AppAction) -> some View {
+        Button(action.title) { actions.perform(action) }
             .keyboardShortcut(action)
             .disabled(navigator == nil)
     }

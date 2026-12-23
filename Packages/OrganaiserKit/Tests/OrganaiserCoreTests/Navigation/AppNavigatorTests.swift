@@ -26,7 +26,7 @@ struct AppNavigatorTests {
         #expect(navigator.selectedArea == .notes)
         navigator.perform(.newEvent)
         #expect(navigator.selectedArea == .calendar)
-        navigator.perform(.goToTaskKey)
+        navigator.perform(.searchTasks)
         #expect(navigator.selectedArea == .tracker)
     }
 

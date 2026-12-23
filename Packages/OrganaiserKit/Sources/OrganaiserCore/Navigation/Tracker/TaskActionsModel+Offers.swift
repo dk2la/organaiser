@@ -1,0 +1,85 @@
+/// Which actions can be performed now, for whoever lists them: the command palette and the right-click menu.
+///
+/// A new action needs a place in one of the two: `taskActions(on:)` when it is for Tasks, `offers(_:)` otherwise. An
+/// action that sets a property needs neither: `EditableProperty` brings it here with its values.
+extension TaskActionsModel {
+    /// The actions for Tasks, in the groups a menu shows: for the row the user pointed at (see `target(on:)`), or for
+    /// what the keys act on now. An action for one Task is left out when there are several.
+    public func taskActions(on row: Row? = nil) -> [[AppAction]] {
+        guard row != nil || subject != nil else { return [] }
+        let isOnPage = navigator.openTask != nil
+        var groups: [[AppAction]] = []
+        if !isOnPage, targetCount(on: row) == 1 { groups.append(isPeeking ? [.openTask] : [.openTask, .peek]) }
+        groups.append(EditableProperty.allCases.map(\.action))
+        if !isOnPage, !search.isSearching { groups.append(ActionGroup.order.actions) }
+        groups.append([.moveToTrash])
+        return groups
+    }
+
+    private func targetCount(on row: Row?) -> Int {
+        guard selection.hasSelection, row.map({ selection.isSelected($0.task) }) ?? true else { return 1 }
+        return selection.selectedCount
+    }
+
+    /// The actions that have nothing to do with the Tracker's Tasks.
+    func performInApp(_ action: AppAction) -> Bool {
+        switch action {
+        case .commandPalette: palette.toggle()
+        case .showShortcuts: isShowingShortcuts = true
+        case .showArea(let area): navigator.show(area)
+        case .newNote: navigator.perform(.newNote)
+        case .newEvent: navigator.perform(.newEvent)
+        default: return false
+        }
+        return true
+    }
+
+    /// Whether an action that is not for Tasks can be performed now.
+    func offers(_ action: AppAction) -> Bool {
+        switch action {
+        case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
+        case .switchLayout: isShowingView && !search.isSearching
+        case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
+        // For Tasks: `taskActions(on:)` has them.
+        case .openTask, .peek, .changeStatus, .setPriority, .setDeadline, .setPlannedDate, .moveToProject,
+             .moveToTrash, .moveUp, .moveDown, .moveToTop, .moveToBottom: false
+        // They make sense only as keys.
+        case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
+             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false
+        // Buttons of a screen, which `perform` does not reach.
+        case .showToday, .showPrevious, .showNext, .editNote, .saveNote, .makeProposals, .toggleRecording: false
+        }
+    }
+
+    /// Whether the shortcuts of `action` work where the user is, for the menu bar.
+    public func isForHere(_ action: AppAction) -> Bool {
+        action.shortcuts.contains { $0.places.contains(keyPlace) }
+    }
+
+    /// Whether the list or the board is on the screen with nothing over it but a peek.
+    private var isShowingView: Bool { [.list, .board].contains(keyPlace) }
+
+    /// What the actions for Tasks are for.
+    enum Subject: Hashable {
+        /// The open or the highlighted Task.
+        case task(Task.ID)
+        /// The selected Tasks, whichever are still there.
+        case selection
+    }
+
+    /// nil when there is no Task to act on.
+    var subject: Subject? {
+        if let open = navigator.openTask { return activePage == nil ? nil : .task(open) }
+        guard isShowingView else { return nil }
+        return selection.hasSelection ? .selection : selection.highlight.map { .task($0.task) }
+    }
+
+    /// The Tasks of `subject` in a few words: "ORG-12 Fix the login" or "3 Tasks".
+    var subjectName: String? {
+        switch subject {
+        case .selection: selection.selectedCount == 1 ? "1 Task" : "\(selection.selectedCount) Tasks"
+        case .task(let id): (activePage?.details?.task ?? task(id)).map { "\($0.key) \($0.title)" }
+        case nil: nil
+        }
+    }
+}
