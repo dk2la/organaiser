@@ -99,4 +99,20 @@ struct SubtaskViewTests {
         #expect(all?.operators == [.isOneOf, .isNot, .hasNone, .hasAny])
         #expect(work?.options.map(\.name) == ["Hotel"])
     }
+
+    /// Subtasks can be of another Project than their parent, so theirs count too.
+    @Test func aParentLeavesTheStatusesOfItsProjectAndOfItsSubtasks() async throws {
+        let bed = try await tracker()
+        func property(_ parent: String) async throws -> Set<TaskProperty?> {
+            let filter = TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, [parent])])
+            return Set(try await view(bed, .board(filter)).groups.map(\.property))
+        }
+
+        #expect(try await property("ORG-1") == [.status])
+        #expect(try await property("ORG-4") == [.status])
+        #expect(try await property("ORG-3") == [.statusCategory])
+        let hotel = try await view(
+            bed, .board(TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, ["ORG-3"])])))
+        #expect(hotel.groups.flatMap(\.tasks).map(\.title) == ["Compare"])
+    }
 }

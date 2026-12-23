@@ -47,7 +47,8 @@ struct ViewContext {
     /// The epics of `projects`, each Project's in the user's order.
     var epics: [Epic] { projects.flatMap { state.epics(of: $0.id) } }
 
-    /// Leaves only the sets that Tasks passing `filter` can be from.
+    /// Leaves only the sets that Tasks passing `filter` can be from: it can ask for Projects, or for something that
+    /// belongs to one, such as an epic.
     mutating func narrow(to filter: FilterMatcher) {
         sets = sets.filter { filter.canMatch([.project: $0.map { [$0.uuidString] } ?? []]) }
         projects = projects.filter { sets.contains($0.id) }
