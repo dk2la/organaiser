@@ -9,19 +9,28 @@ import SwiftUI
 /// view and give it its place in `sections(of:)`.
 struct ProjectSettingsView: View {
     @State private var model: ProjectSettingsModel
+    // Here and not in their sections, which can be scrolled away.
+    @State private var statuses: StatusEditorModel
+    @State private var labels: LabelListModel
     private let close: () -> Void
 
     /// `close` leaves the screen once the Project was moved to Trash.
     init(commands: CommandLayer, projectID: Project.ID, close: @escaping () -> Void) {
         self.close = close
         _model = State(initialValue: ProjectSettingsModel(commands: commands, projectID: projectID))
+        _statuses = State(initialValue: StatusEditorModel(commands: commands, projectID: projectID))
+        _labels = State(initialValue: LabelListModel(commands: commands, projectID: projectID))
     }
 
     var body: some View {
         content
             .navigationTitle(model.project.map { "\($0.name) Settings" } ?? "Project Settings")
             .savesTypedTexts(of: model)
+            .savesTypedTexts(of: statuses)
+            .savesTypedTexts(of: labels)
             .task { await model.follow() }
+            .task { await statuses.follow() }
+            .task { await labels.follow() }
     }
 
     @ViewBuilder private var content: some View {
@@ -48,8 +57,8 @@ struct ProjectSettingsView: View {
     @ViewBuilder
     private func sections(of project: Project) -> some View {
         ProjectGeneralSection(project: project, model: model)
-        ProjectStatusSection(project: project, model: model)
-        ProjectLabelSection(project: project, model: model)
+        StatusSetSection(model: statuses)
+        ProjectLabelSection(project: project, labels: labels)
         ProjectSubtaskSection(model: model)
         ProjectEstimateSection(project: project, model: model)
         #if os(macOS)
@@ -72,13 +81,14 @@ private struct ProjectGeneralSection: View {
     let project: Project
     @Bindable var model: ProjectSettingsModel
     @FocusState private var isNaming: Bool
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Section {
             TextField("Name", text: $model.name)
                 .focused($isNaming)
                 .onSubmit(saveName)
-                .onChange(of: isNaming) { if !isNaming { saveName() } }
+                .onChange(of: isNaming) { if !isNaming, !scenePhase.isLeavingApp { saveName() } }
             LabeledContent {
                 HStack {
                     TextField("Project key", text: $model.key.text)
@@ -103,20 +113,6 @@ private struct ProjectGeneralSection: View {
 
     private func saveName() { _Concurrency.Task { await model.saveName() } }
     private func changeKey() { _Concurrency.Task { await model.changeKey() } }
-}
-
-/// The Statuses of the Project.
-private struct ProjectStatusSection: View {
-    @State private var statuses: StatusEditorModel
-
-    init(project: Project, model: ProjectSettingsModel) {
-        _statuses = State(initialValue: StatusEditorModel(commands: model.commands, projectID: project.id))
-    }
-
-    var body: some View {
-        StatusSetSection(model: statuses)
-            .task { await statuses.follow() }
-    }
 }
 
 /// Moving the Project to Trash.
