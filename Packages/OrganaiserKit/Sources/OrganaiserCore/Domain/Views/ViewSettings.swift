@@ -1,0 +1,113 @@
+/// Everything the user can set on a view: the filters they added and the display options. It is one value, so a
+/// Saved view stores it in one field.
+///
+/// It can be stored by one version of the app and changed by an older one: whatever is not set has a default,
+/// and names (`Choice`) and fields (`UnknownFields`) added by a later version are kept. A new setting is a new
+/// optional field here or in `ViewQuery`; never change the type or meaning of one.
+public struct ViewSettings: Hashable, Sendable {
+    /// Which Tasks, in which groups and in which order. The filter has only what the user added: what the view
+    /// starts with, e.g. its Project, is not part of the settings (see `query(within:)`).
+    public var query: ViewQuery
+    /// nil is a list.
+    public var layout: Choice<ViewLayout>?
+    /// The properties the user switched on although a view hides them by default, and the other way round.
+    /// Only differences are stored, so a property added later appears in old views as its default says.
+    private var shownProperties: [Choice<VisibleProperty>]?
+    private var hiddenProperties: [Choice<VisibleProperty>]?
+    private var unknownFields = UnknownFields()
+
+    public init(query: ViewQuery = ViewQuery(), layout: ViewLayout? = nil) {
+        self.query = query
+        self.layout = layout.map { Choice($0) }
+    }
+}
+
+extension ViewSettings {
+    /// Whether rows and cards show the property.
+    public func shows(_ property: VisibleProperty) -> Bool {
+        let name = Choice(property)
+        if hiddenProperties?.contains(name) ?? false { return false }
+        return property.isShownByDefault || shownProperties?.contains(name) ?? false
+    }
+
+    public mutating func set(_ property: VisibleProperty, isShown: Bool) {
+        let name = Choice(property)
+        var shown = (shownProperties ?? []).filter { $0 != name }
+        var hidden = (hiddenProperties ?? []).filter { $0 != name }
+        if isShown != property.isShownByDefault {
+            if isShown { shown.append(name) } else { hidden.append(name) }
+        }
+        shownProperties = shown.isEmpty ? nil : shown
+        hiddenProperties = hidden.isEmpty ? nil : hidden
+    }
+}
+
+extension ViewSettings: Codable {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case query, layout, shownProperties, hiddenProperties
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        query = try container.decodeIfPresent(ViewQuery.self, forKey: .query) ?? ViewQuery()
+        layout = try container.decodeIfPresent(Choice<ViewLayout>.self, forKey: .layout)
+        shownProperties = try container.decodeIfPresent([Choice<VisibleProperty>].self, forKey: .shownProperties)
+        hiddenProperties = try container.decodeIfPresent([Choice<VisibleProperty>].self, forKey: .hiddenProperties)
+        unknownFields = try UnknownFields(in: decoder, besides: CodingKeys.self)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(query, forKey: .query)
+        try container.encodeIfPresent(layout, forKey: .layout)
+        try container.encodeIfPresent(shownProperties, forKey: .shownProperties)
+        try container.encodeIfPresent(hiddenProperties, forKey: .hiddenProperties)
+        try unknownFields.encode(to: encoder)
+    }
+}
+
+/// How a view lays out its Tasks.
+public enum ViewLayout: String, Hashable, Codable, Sendable, CaseIterable {
+    case list
+    case board
+}
+
+/// Something rows and cards show about a Task besides its title, which each view can switch on and off: the Task
+/// key, or a property that has a value to show.
+public struct VisibleProperty: RawRepresentable, CaseIterable, Hashable, Sendable, Identifiable {
+    /// The Task key. It is not a property to filter by (`text` finds it).
+    public static let taskKey = VisibleProperty(property: nil)
+
+    /// nil for the Task key.
+    public let property: TaskProperty?
+
+    private init(property: TaskProperty?) {
+        self.property = property
+    }
+
+    /// nil for a property that rows never show.
+    public init?(_ property: TaskProperty) {
+        guard property.definition.visibility != .never else { return nil }
+        self.init(property: property)
+    }
+
+    /// Stored in Saved views: never change it.
+    public init?(rawValue: String) {
+        if rawValue == Self.taskKey.rawValue {
+            self = .taskKey
+        } else {
+            guard let property = TaskProperty(rawValue: rawValue) else { return nil }
+            self.init(property)
+        }
+    }
+
+    public var rawValue: String { property?.rawValue ?? "taskKey" }
+    public var id: String { rawValue }
+    public var name: String { property?.definition.name ?? "Task key" }
+
+    var isShownByDefault: Bool { property.map { $0.definition.visibility == .shown } ?? true }
+
+    public static var allCases: [VisibleProperty] {
+        [.taskKey] + TaskProperty.allCases.compactMap { VisibleProperty($0) }
+    }
+}

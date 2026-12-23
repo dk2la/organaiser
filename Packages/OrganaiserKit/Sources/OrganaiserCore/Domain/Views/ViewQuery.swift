@@ -1,9 +1,9 @@
 /// What a view shows and how: which Tasks, in which groups and in which order. Every list, board and Saved view
 /// is one, and `ListTasks` answers it.
 ///
-/// It can be stored: whatever is not set has a default, and names added by a later version are kept (`Choice`).
-/// A new option is a new optional field.
-public struct ViewQuery: Hashable, Codable, Sendable {
+/// It can be stored: whatever is not set has a default, and names (`Choice`) and fields (`UnknownFields`) added by
+/// a later version are kept. A new option is a new optional field, added to the `Codable` part below too.
+public struct ViewQuery: Hashable, Sendable {
     /// Only the Tasks that pass; nil shows every Task.
     public var filter: TaskFilter?
     /// The property the Tasks are grouped by; nil for one group.
@@ -16,6 +16,7 @@ public struct ViewQuery: Hashable, Codable, Sendable {
     public var closed: Choice<ClosedTasks>?
     /// Whether groups without Tasks are part of the result; nil leaves them out.
     public var showsEmptyGroups: Bool?
+    private var unknownFields = UnknownFields()
 
     public init(
         filter: TaskFilter? = nil,
@@ -36,6 +37,34 @@ public struct ViewQuery: Hashable, Codable, Sendable {
     /// A board: a column per Status, or per Status category for Tasks from more than one set, also when it is empty.
     public static func board(_ filter: TaskFilter? = nil) -> ViewQuery {
         ViewQuery(filter: filter, grouping: .status, showsEmptyGroups: true)
+    }
+}
+
+extension ViewQuery: Codable {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case filter, grouping, subgrouping, ordering, closed, showsEmptyGroups
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        filter = try container.decodeIfPresent(TaskFilter.self, forKey: .filter)
+        grouping = try container.decodeIfPresent(Choice<TaskGrouping>.self, forKey: .grouping)
+        subgrouping = try container.decodeIfPresent(Choice<TaskGrouping>.self, forKey: .subgrouping)
+        ordering = try container.decodeIfPresent(Choice<TaskOrdering>.self, forKey: .ordering)
+        closed = try container.decodeIfPresent(Choice<ClosedTasks>.self, forKey: .closed)
+        showsEmptyGroups = try container.decodeIfPresent(Bool.self, forKey: .showsEmptyGroups)
+        unknownFields = try UnknownFields(in: decoder, besides: CodingKeys.self)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(filter, forKey: .filter)
+        try container.encodeIfPresent(grouping, forKey: .grouping)
+        try container.encodeIfPresent(subgrouping, forKey: .subgrouping)
+        try container.encodeIfPresent(ordering, forKey: .ordering)
+        try container.encodeIfPresent(closed, forKey: .closed)
+        try container.encodeIfPresent(showsEmptyGroups, forKey: .showsEmptyGroups)
+        try unknownFields.encode(to: encoder)
     }
 }
 

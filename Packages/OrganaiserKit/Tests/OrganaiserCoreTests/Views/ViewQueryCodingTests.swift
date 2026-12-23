@@ -14,6 +14,51 @@ struct ViewQueryCodingTests {
 
         #expect(try JSONDecoder().decode(ViewQuery.self, from: JSONEncoder().encode(query)) == query)
         #expect(try JSONDecoder().decode(ViewQuery.self, from: Data("{}".utf8)) == ViewQuery())
+        // A new option that is left out of the sample, or not stored, fails here.
+        let options = Mirror(reflecting: query).children.filter { $0.label != "unknownFields" }
+        let stored = try JSONSerialization.jsonObject(with: JSONEncoder().encode(query)) as? [String: Any]
+        #expect(Set(options.compactMap(\.label)) == stored.map { Set($0.keys) })
+    }
+
+    @Test func settingsAreTheSameAfterStoringThem() throws {
+        var settings = ViewSettings(query: ViewQuery(grouping: .priority), layout: .board)
+        settings.set(.taskKey, isShown: false)
+        settings.set(try #require(VisibleProperty(.created)), isShown: true)
+
+        #expect(try JSONDecoder().decode(ViewSettings.self, from: JSONEncoder().encode(settings)) == settings)
+        #expect(try JSONDecoder().decode(ViewSettings.self, from: Data("{}".utf8)) == ViewSettings())
+    }
+
+    /// An older version changes what it knows and stores the rest as it was.
+    @Test func changingSettingsFromALaterVersionKeepsWhatIsUnknown() throws {
+        let later = #"""
+            {"density":{"rows":[1,2.5,null,true]},"hiddenProperties":["mood"],"layout":"timeline",\#
+            "query":{"grouping":"priority","snoozed":false},"shownProperties":["smell"]}
+            """#
+        var settings = try JSONDecoder().decode(ViewSettings.self, from: Data(later.utf8))
+        settings.query.ordering = Choice(.created)
+        settings.set(.taskKey, isShown: false)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+
+        #expect(String(bytes: try encoder.encode(settings), encoding: .utf8) == #"""
+            {"density":{"rows":[1,2.5,null,true]},"hiddenProperties":["mood","taskKey"],"layout":"timeline",\#
+            "query":{"grouping":"priority","ordering":"created","snoozed":false},"shownProperties":["smell"]}
+            """#)
+    }
+
+    @Test func rowsShowTheirDefaultPropertiesUntilTheUserChooses() throws {
+        var settings = ViewSettings()
+        #expect(VisibleProperty.allCases.filter(settings.shows).map(\.name)
+            == ["Task key", "Status", "Priority", "Deadline", "Planned date"])
+        #expect(VisibleProperty.allCases.filter { !settings.shows($0) }.map(\.name)
+            == ["Project", "Created", "Completed"])
+
+        settings.set(.taskKey, isShown: false)
+        #expect(!settings.shows(.taskKey))
+
+        settings.set(.taskKey, isShown: true)
+        #expect(settings == ViewSettings())
     }
 
     /// A query from a later version keeps what this version does not know, so that storing it again loses nothing;
