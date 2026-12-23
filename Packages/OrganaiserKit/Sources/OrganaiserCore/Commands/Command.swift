@@ -43,6 +43,8 @@ public struct CommandContext: Sendable {
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
     /// Call `requireCalendarAccess()` before using it.
     public let calendar: any CalendarStore
+    /// The user's changes on this device that can still be undone, oldest first; only `UndoLastChange` uses it.
+    var ownChanges: [ActivityEntry.ID] = []
     /// The Events this command created, changed or deleted, in order. Filled by `saveEvent` and
     /// `deleteEvent`; the command layer records them in the Activity log entry.
     public internal(set) var eventChanges: [EventChange] = []

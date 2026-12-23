@@ -8,6 +8,9 @@ public actor CommandLayer {
     /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
     public nonisolated let capturePipeline: CapturePipeline?
     private let clock: any WallClock
+    let ownChangeStore: any OwnChangeStore
+    /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
+    var ownChanges: [ActivityEntry.ID]
     /// The loaded Tracker data; `nil` until first use or after a failed save.
     var state: TrackerState?
     /// True while a command runs; commands run one at a time (see `execute`).
@@ -22,17 +25,21 @@ public actor CommandLayer {
 
     /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
     /// the apps pass the EventKit adapter. `capture` is what the Capture commands use to transcribe and
-    /// make Proposals; without it they fail with `CaptureError.notSetUp`.
+    /// make Proposals; without it they fail with `CaptureError.notSetUp`. `ownChanges` remembers what
+    /// `UndoLastChange` undoes; the default forgets it when the app quits.
     public init(
         store: any TrackerStore,
         calendar: any CalendarStore = InMemoryCalendarStore(),
         clock: any WallClock,
-        capture: CapturePipeline? = nil
+        capture: CapturePipeline? = nil,
+        ownChanges: any OwnChangeStore = InMemoryOwnChangeStore()
     ) {
         self.store = store
         self.calendar = calendar
         self.clock = clock
         self.capturePipeline = capture
+        self.ownChangeStore = ownChanges
+        self.ownChanges = ownChanges.load()
     }
 
     deinit {
@@ -50,9 +57,8 @@ public actor CommandLayer {
         let now = clock.now
         var context = CommandContext(
             state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday, actor: actor,
-            calendar: calendar
-        )
-        let output = try await command.execute(in: &context)
+            calendar: calendar, ownChanges: ownChanges)
+        let output = try await output(of: command, in: &context)
         if command is any Query { return output }
 
         let changes = context.state.changes(since: current)
@@ -91,8 +97,21 @@ public actor CommandLayer {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
+        remember(ownChanges: context.ownChanges + (entry.isOwnTrackerChange ? [entry.id] : []))
         notifyUpdate()
         return output
+    }
+
+    /// Runs the command. When it fails, only what it did to `ownChanges` counts (see `UndoLastChange`).
+    private func output<C: Command>(
+        of command: C, in context: inout CommandContext
+    ) async throws(CommandError) -> C.Output {
+        do {
+            return try await command.execute(in: &context)
+        } catch {
+            remember(ownChanges: context.ownChanges)
+            throw error
+        }
     }
 
     /// Runs the slow part of a `PreparedCommand` on the data as it is now; other commands are returned as is.
