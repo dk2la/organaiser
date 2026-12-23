@@ -25,7 +25,8 @@ struct CommandPaletteTests {
         #expect(outline == [
             "Actions: Open, Peek, Change Status…, Set Priority…, Set Labels…, Set Agent…, Move to Project…, "
                 + "Set Planned Date…, Set Deadline…, Set Parent Task…, Mark as Blocked by…, Mark as Blocking…, "
-                + "Mark as Related to…, Mark as Duplicate of…, Add Subtask, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
+                + "Mark as Related to…, Mark as Duplicate of…, Add Subtask, "
+                + "Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
             "General: Keyboard Shortcuts, Switch Between List and Board, Search, Undo",
