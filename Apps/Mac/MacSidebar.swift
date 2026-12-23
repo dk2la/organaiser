@@ -48,9 +48,10 @@ struct MacSidebar: View {
                             Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
                         }
                     ForEach(tracker.sprints(of: project.id)) { sprint in
-                        view(.sprint(sprint.number, project: project.id), as: .sprint(sprint, in: tracker.commands.locale))
+                        let locale = tracker.commands.locale
+                        view(.sprint(sprint.number, project: project.id), as: .sprint(sprint, in: locale))
                             .padding(.leading, Spacing.large)
-                            .help("\(sprint.name), \(sprint.dates(in: tracker.commands.locale))")
+                            .help("\(sprint.name), \(sprint.dates(in: locale))")
                             .accessibilityHint(project.name)
                     }
                     if tracker.hasEpics(project.id) {
