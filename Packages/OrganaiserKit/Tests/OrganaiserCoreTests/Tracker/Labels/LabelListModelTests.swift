@@ -62,6 +62,16 @@ struct LabelListModelTests {
         #expect(names(model) == ["shared: Defect"])
     }
 
+    @Test func aRefusedChangeShowsWhatIsThereNow() async throws {
+        try await commands.label("Bug")
+        let model = await model()
+        let bug = try #require(model.groups.first?.labels.first)
+        _ = try await commands.execute(DeleteLabel(label: "Bug"), as: .agent(name: "Claude"))
+        await model.recolor(bug, .teal)
+        #expect(model.errorMessage != nil)
+        #expect(model.groups.isEmpty)
+    }
+
     @Test func aTakenNameGoesBackAndSaysWhy() async throws {
         try await commands.label("Bug")
         try await commands.label("Idea")

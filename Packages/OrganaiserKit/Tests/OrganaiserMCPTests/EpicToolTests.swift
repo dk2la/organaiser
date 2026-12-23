@@ -8,45 +8,39 @@ struct EpicToolTests {
     @Test func anAgentCreatesAnEpicWithMilestonesPutsTasksInItAndReadsItsProgress() async throws {
         let commands = makeCommandLayer()
         let (client, server) = try await connectAgent(to: commands)
-        func call(_ name: String, _ arguments: [String: Value]) async throws -> String {
-            let result = try await client.callTool(name: name, arguments: arguments)
-            #expect(!result.isError, "\(name): \(result.text ?? "")")
-            return result.text ?? ""
-        }
-
-        _ = try await call("create_project", ["name": "Work", "key": "WORK"])
-        _ = try await call("create_epic", [
+        try await client.call("create_project", ["name": "Work", "key": "WORK"])
+        try await client.call("create_epic", [
             "name": "Launch", "projectKey": "WORK", "state": "inProgress", "targetDay": "2027-03-01",
             "milestones": [["name": "Alpha"], ["name": "Beta", "day": "2027-02-01"]]
         ])
-        _ = try await call("create_tasks", ["tasks": [
+        try await client.call("create_tasks", ["tasks": [
             ["title": "Plan", "projectKey": "WORK", "epic": "launch", "milestone": "alpha", "status": "Done"],
             ["title": "Build", "projectKey": "WORK", "epic": "launch"], ["title": "Rest", "projectKey": "WORK"]
         ]])
-        _ = try await call("update_tasks", ["updates": [["task": "WORK-3", "milestone": "Beta"]]])
+        try await client.call("update_tasks", ["updates": [["task": "WORK-3", "milestone": "Beta"]]])
 
-        let epic = try await call("get_epic", ["epic": "Launch"])
+        let epic = try await client.call("get_epic", ["epic": "Launch"])
         #expect(epic.contains(#""progress":{"completed":1,"total":3}"#))
         #expect(epic.contains(#""startDay":"2027-01-15""#))
-        #expect(try await call("list_epics", ["projectKey": "work"]).contains("Launch"))
-        #expect(try await call("get_task", ["task": "WORK-3"]).contains(#""name":"Beta""#))
-        let found = try await call("list_tasks", [
+        #expect(try await client.call("list_epics", ["projectKey": "work"]).contains("Launch"))
+        #expect(try await client.call("get_task", ["task": "WORK-3"]).contains(#""name":"Beta""#))
+        let found = try await client.call("list_tasks", [
             "filter": ["conditions": [["property": "milestone", "operator": "is", "values": ["Alpha"]]]],
             "grouping": "epic"
         ])
         #expect(found.contains("Plan"))
         #expect(!found.contains("Build"))
 
-        _ = try await call("edit_epic", ["epic": "Launch", "state": "completed", "clear": ["targetDay"]])
-        _ = try await call("create_milestone", ["epic": "Launch", "name": "Final"])
-        _ = try await call("edit_milestone", ["milestone": "Final", "name": "Release"])
-        _ = try await call("move_milestone", ["milestone": "Release", "position": 0])
-        _ = try await call("delete_milestone", ["milestone": "Alpha"])
-        _ = try await call("move_epic", ["epic": "Launch", "position": 0])
+        try await client.call("edit_epic", ["epic": "Launch", "state": "completed", "clear": ["targetDay"]])
+        try await client.call("create_milestone", ["epic": "Launch", "name": "Final"])
+        try await client.call("edit_milestone", ["milestone": "Final", "name": "Release"])
+        try await client.call("move_milestone", ["milestone": "Release", "position": 0])
+        try await client.call("delete_milestone", ["milestone": "Alpha"])
+        try await client.call("move_epic", ["epic": "Launch", "position": 0])
         let details = try await commands.execute(GetEpic(epic: "Launch"), as: .user)
         #expect(details.milestones.map(\.milestone.name) == ["Release", "Beta"])
         #expect(details.epic.targetDay == nil)
-        _ = try await call("delete_epic", ["epic": "Launch"])
+        try await client.call("delete_epic", ["epic": "Launch"])
         #expect(try await commands.execute(GetTask(task: "WORK-1"), as: .user).epic == nil)
         await client.disconnect()
         await server.stop()

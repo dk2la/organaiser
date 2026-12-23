@@ -171,9 +171,9 @@ struct SubtaskTrashTests {
         let creation = try await bed.commands.lastEntry().id
         try await bed.run(CreateTask(title: "Two", parent: "T-1"))
 
-        let message = await bed.message { try await bed.run(UndoChange(entryID: creation)) }
+        let refusal = await message { try await bed.run(UndoChange(entryID: creation)) }
 
-        #expect(message == "This change can no longer be undone: the Task has subtasks, such as T-2.")
+        #expect(refusal == "This change can no longer be undone: the Task has subtasks, such as T-2.")
         try await bed.undo()
         try await bed.run(UndoChange(entryID: creation))
         #expect(try await bed.openKeys().isEmpty)
@@ -186,12 +186,12 @@ struct SubtaskTrashTests {
         let detaching = try await bed.commands.lastEntry().id
 
         try await bed.update(TaskUpdate(task: "T-1", fields: TaskFields(parent: "T-2")))
-        #expect(await bed.message { try await bed.run(UndoChange(entryID: detaching)) }
+        #expect(await message { try await bed.run(UndoChange(entryID: detaching)) }
             == "This change can no longer be undone: T-1 would be a subtask of itself.")
 
         try await bed.update(TaskUpdate(task: "T-1", clear: [.parent]))
         try await bed.run(DeleteFromTrash(item: try await delete("T-1", in: bed)))
-        #expect(await bed.message { try await bed.run(UndoChange(entryID: detaching)) }
+        #expect(await message { try await bed.run(UndoChange(entryID: detaching)) }
             == "This change can no longer be undone: the parent of T-2 was deleted permanently.")
     }
 }

@@ -71,7 +71,7 @@ extension TaskPageModel {
 
     // MARK: Writing
 
-    public var canAddComment: Bool { !Self.trimmed(newComment).isEmpty }
+    public var canAddComment: Bool { !newComment.trimmed.isEmpty }
 
     /// Sends `newComment` and empties the field.
     public func addComment() async {
@@ -109,12 +109,12 @@ extension TaskPageModel {
     public func cancelEditing(_ comment: Comment.ID) { commentEdits[comment] = nil }
 
     /// Whether there is a text to save.
-    public func canSave(_ comment: Comment.ID) -> Bool { !Self.trimmed(text(ofComment: comment)).isEmpty }
+    public func canSave(_ comment: Comment.ID) -> Bool { !text(ofComment: comment).trimmed.isEmpty }
 
     /// Saves the Comment being edited. It stays open when that fails.
     public func save(_ comment: Comment.ID) async {
         guard let draft = commentEdits[comment], canSave(comment) else { return }
-        guard Self.trimmed(draft.text) != draft.stored else { return cancelEditing(comment) }
+        guard draft.text.trimmed != draft.stored else { return cancelEditing(comment) }
         if await run(EditComment(comment: comment, text: draft.text)) != nil { commentEdits[comment] = nil }
     }
 
@@ -122,6 +122,4 @@ extension TaskPageModel {
         let draft = commentEdits.removeValue(forKey: comment)
         await run(DeleteComment(comment: comment)) { commentEdits[comment] = draft }
     }
-
-    private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }

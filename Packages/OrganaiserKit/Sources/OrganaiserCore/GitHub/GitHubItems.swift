@@ -15,7 +15,7 @@ public struct GitHubRepository: Hashable, Codable, Sendable, CustomStringConvert
     /// Reads `owner/name` or an address of the repository, e.g. `https://github.com/owner/name/pulls`; nil when it is
     /// neither.
     public init?(_ text: String) {
-        var text = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        var text = Substring(text.trimmed)
         for start in ["https://", "http://", "ssh://", "git@", "www."] where text.lowercased().hasPrefix(start) {
             text = text.dropFirst(start.count)
         }

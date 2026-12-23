@@ -141,7 +141,7 @@ struct SprintReportTests {
         bed.clock.now = day(2, hour: 9)
         try await bed.run(SetUpSprints(projectKey: "ORG", isOn: false))
         #expect(try await bed.graph("previous") == ["start 0/0/0", "14 1/0/1", "15 1/0/1", "16 1/0/1"])
-        #expect(await bed.message { _ = try await bed.report() }?.contains("no current sprint") == true)
+        #expect(await message { _ = try await bed.report() }?.contains("no current sprint") == true)
     }
 
     @Test func anUpcomingSprintShowsTheCapacityOfTheLastThree() async throws {
@@ -178,7 +178,7 @@ struct SprintReportTests {
         #expect(try await bed.graph() == ["start 0/0/0", "14 0/0/0"])
         #expect(report.days.map(\.target).allSatisfy { $0 == 0 })
         try await bed.run(CreateProject(name: "Home", key: "HOME"))
-        #expect(await bed.message { try await bed.run(GetSprint(projectKey: "HOME")) }?
+        #expect(await message { try await bed.run(GetSprint(projectKey: "HOME")) }?
             .contains("does not use sprints") == true)
     }
 

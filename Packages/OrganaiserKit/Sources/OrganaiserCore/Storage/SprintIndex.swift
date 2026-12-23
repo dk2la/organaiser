@@ -173,7 +173,7 @@ struct SprintIndex {
         timelines.values.lazy.filter(\.isOn).flatMap(\.entries).map(\.endsAt).filter { $0 > now }.min()
     }
 
-    /// The name of the sprint that `task` was in at `time`, for the history of the Task: the same as `entry(of:)`, but
+    /// The name of the sprint that `task` was in at `time`, for the timeline of the Task: the same as `entry(of:)`, but
     /// only sprints that were over by then took it to another one.
     func name(of task: Task, at time: Date) -> String? {
         guard let id = task.sprintID else { return nil }

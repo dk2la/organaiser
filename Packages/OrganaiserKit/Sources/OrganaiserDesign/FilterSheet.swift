@@ -26,7 +26,11 @@ public struct FilterSheet: View {
             shown.title, height: CGFloat(shown.entries.count + 2) * Self.baseRowHeight,
             keepsHeight: !shown.text.isEmpty, back: shown.canGoBack ? { model.back() } : nil, done: close
         ) {
-            if shown.offersSearch { field(shown) }
+            if shown.offersSearch {
+                SheetField(
+                    prompt: shown.sheetPrompt, text: Binding { model.text } set: { model.edit($0) },
+                    choose: chooseHighlighted)
+            }
             ForEach(shown.entries) { row($0) }
             if shown.entries.isEmpty {
                 Text(shown.emptyText)
@@ -34,30 +38,16 @@ public struct FilterSheet: View {
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
                     .frame(maxWidth: .infinity, minHeight: rowHeight)
             }
-            if shown.asksForDay && shown.text.isEmpty { FilterCalendar(model: model).padding(.bottom, Spacing.medium) }
+            if shown.asksForDay && shown.text.isEmpty {
+                MenuCalendar(day: model.chosenDay) { model.choose($0) }
+                    .padding(Spacing.medium)
+                    .padding(.bottom, Spacing.medium)
+            }
         }
         .onChange(of: now) { _, now in
             if let now { last = now }
         }
         .task(id: model.text) { await model.readDays() }
-    }
-
-    private func field(_ shown: FilterMenuContent) -> some View {
-        TextField(shown.sheetPrompt, text: Binding { model.text } set: { model.edit($0) })
-            .font(TextRole.body.font)
-            .autocorrectionDisabled()
-            .submitLabel(.done)
-            .onSubmit {
-                _Concurrency.Task {
-                    await model.readDays()  // Return may come before the text was read as a date.
-                    model.chooseHighlighted()
-                }
-            }
-            .padding(.horizontal, Spacing.large)
-            .frame(minHeight: TrackerMetrics.current.minimumTarget)
-            .background(ColorRole.trackerHighlight.color, in: RoundedRectangle(cornerRadius: Radius.large))
-            .padding(.horizontal, Spacing.xLarge)
-            .padding(.bottom, Spacing.medium)
     }
 
     private func row(_ entry: FilterMenuModel.Entry) -> some View {
@@ -68,6 +58,13 @@ public struct FilterSheet: View {
         }
         .buttonStyle(TrackerRowButtonStyle())
         .accessibilityAddTraits(entry.isSelected ? .isSelected : [])
+    }
+
+    private func chooseHighlighted() {
+        _Concurrency.Task {
+            await model.readDays()  // Return may come before the text was read as a date.
+            model.chooseHighlighted()
+        }
     }
 }
 

@@ -8,7 +8,7 @@ import Observation
 /// of its own.
 @MainActor
 @Observable
-public final class ProjectSettingsModel {
+public final class ProjectSettingsModel: SavesTypedTexts, CommandRunning {
     public let commands: CommandLayer
     /// The Project is kept by id, so it stays open when its Project key changes.
     public let projectID: Project.ID
@@ -17,9 +17,13 @@ public final class ProjectSettingsModel {
     public private(set) var project: Project?
     /// Whether the Project no longer exists or is in Trash.
     public private(set) var isGone = false
+    private var names = TextDrafts<Project.ID>()
     /// The name and the Project key as they stand in their fields.
-    public var name = ""
-    public var key = ""
+    public var name: String {
+        get { names[projectID] }
+        set { names[projectID] = newValue }
+    }
+    public var key = TextDraft()
     /// The last command error, shown until the next change or until the user closes it.
     public var errorMessage: String?
 
@@ -32,10 +36,9 @@ public final class ProjectSettingsModel {
         do {
             let new = try await commands.execute(ListProjects(), as: .user).first { $0.id == projectID }
             isGone = new == nil
+            names.receive(new.map { [($0.id, $0.name)] } ?? [])
             guard new != project else { return }
-            // A field the user is typing in keeps its text.
-            if name == project?.name ?? "" { name = new?.name ?? "" }
-            if key == project?.key ?? "" { key = new?.key ?? "" }
+            key.receive(new?.key ?? "")
             project = new
         } catch {
             errorMessage = error.localizedDescription
@@ -44,31 +47,35 @@ public final class ProjectSettingsModel {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()  // Whatever changed before the subscription.
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
-    /// Saves the name when its field is left. An empty one is taken back.
+    /// Saves the name when its field is left. An empty one is taken back; a refused one stays.
     public func saveName() async {
-        guard let project, name != project.name else { return }
-        let new = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !new.isEmpty, new != project.name {
-            guard await run(RenameProject(projectKey: project.key, name: new)) else { return }
-        }
-        name = self.project?.name ?? ""
+        guard let project, let (name, before) = names.startSaving(projectID) else { return }
+        let succeeded = await run(RenameProject(projectKey: project.key, name: name))
+        names.endSaving(projectID, succeeded: succeeded, before: before)
     }
+
+    /// Without the Project key, which is changed only on request.
+    public var unsavedCommands: [any Command] {
+        guard let project, let name = names.change(of: projectID) else { return [] }
+        return [RenameProject(projectKey: project.key, name: name)]
+    }
+
+    public func saveChangedTexts() async { await saveName() }
+    public func saveTexts() async { await saveName() }
 
     /// Whether the key field holds something else than the Project key.
     public var canChangeKey: Bool {
-        let typed = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let typed = key.text.trimmed.uppercased()
         return project != nil && !typed.isEmpty && typed != project?.key
     }
 
     /// Gives the Project the key in the field; its Tasks get new keys and keep the old ones as aliases.
     public func changeKey() async {
         guard canChangeKey, let project else { return }
-        if await run(ChangeProjectKey(projectKey: project.key, newKey: key)), let new = self.project?.key { key = new }
+        if await run(ChangeProjectKey(projectKey: project.key, newKey: key.text)) { key.takeStored() }
     }
 
     /// Changes one or more settings of the Project.
@@ -89,15 +96,6 @@ public final class ProjectSettingsModel {
     /// succeeded.
     @discardableResult
     public func run(_ command: some Command) async -> Bool {
-        var succeeded = false
-        do {
-            _ = try await commands.execute(command, as: .user)
-            errorMessage = nil
-            succeeded = true
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        await refresh()
-        return succeeded
+        await output(of: command) != nil
     }
 }

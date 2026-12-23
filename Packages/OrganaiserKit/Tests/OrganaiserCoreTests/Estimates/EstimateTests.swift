@@ -76,10 +76,10 @@ struct EstimateTests {
         try await bed.task("Plan")
         try await bed.task("Report", in: "WORK")
 
-        #expect(await bed.message { try await bed.estimate("ORG-1", 4) }
+        #expect(await message { try await bed.estimate("ORG-1", 4) }
             == "updates[0] (ORG-1): 4 is not on the scale of Project ORG. Use one of: 1, 2, 3, 5, 8. "
             + "Nothing was changed.")
-        #expect(await bed.message { try await bed.estimate("WORK-1", 0) }
+        #expect(await message { try await bed.estimate("WORK-1", 0) }
             == "updates[0] (WORK-1): 0 is not on the scale of Project WORK. Use one of: 1 (XS), 2 (S), 3 (M), 5 (L), "
             + "8 (XL). Nothing was changed.")
     }
@@ -89,11 +89,11 @@ struct EstimateTests {
         try await bed.useEstimates()
         try await bed.task("Report", in: "WORK")
 
-        #expect(await bed.message { try await bed.estimate("WORK-1", 3) } == """
+        #expect(await message { try await bed.estimate("WORK-1", 3) } == """
             updates[0] (WORK-1): Project WORK does not use estimates. set_project_settings switches them on. \
             Nothing was changed.
             """)
-        #expect(await bed.message { try await bed.task("Milk", in: nil, estimate: 3) } == """
+        #expect(await message { try await bed.task("Milk", in: nil, estimate: 3) } == """
             tasks[0] (Milk): Only Tasks of a Project that uses estimates can have one: give a projectKey too. \
             Nothing was changed.
             """)
@@ -135,7 +135,7 @@ struct EstimateTests {
         #expect(try await bed.view().points == 6)
         // The value it has is no mistake, another one that is not on the scale is.
         try await bed.estimate("ORG-2", 4)
-        #expect(await bed.message { try await bed.estimate("ORG-1", 4) } != nil)
+        #expect(await message { try await bed.estimate("ORG-1", 4) } != nil)
     }
 
     @Test func aTaskThatMovesTakesItsPointsAlong() async throws {

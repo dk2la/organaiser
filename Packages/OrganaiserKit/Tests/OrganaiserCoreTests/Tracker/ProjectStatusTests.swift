@@ -262,6 +262,6 @@ struct ProjectStatusTests {
         let sketch = try #require(all.groups[2].tasks.last)
         #expect(all.status(of: sketch) == review)
         #expect(all.statuses(for: sketch) == (try await commands.statuses("ORG")))
-        #expect(all.newTaskGroupID == all.groups[0].id)
+        #expect(all.groups.map { all.category(of: $0) } == [.backlog, .unstarted, .started, .completed, .canceled])
     }
 }

@@ -33,7 +33,7 @@ public struct CreateProject: Command, Hashable {
         let key = try Project.validKey(key)
         if let existing = context.state.project(withKey: key) { throw .projectKeyInUse(existing.key) }
 
-        let titles = (starterTasks ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let titles = (starterTasks ?? []).map(\.trimmed)
         guard !titles.contains(where: \.isEmpty) else {
             throw .validation(field: "starterTasks", message: "A Task needs a title.")
         }
@@ -57,14 +57,14 @@ extension Project {
 
     /// `name` trimmed, or a validation error when it is empty.
     static func validName(_ name: String) throws(CommandError) -> String {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         guard !name.isEmpty else { throw .validation(field: "name", message: "A Project needs a name.") }
         return name
     }
 
     /// `key` trimmed and uppercased, or a validation error when it is not 2 to 10 letters A–Z.
     static func validKey(_ key: String) throws(CommandError) -> String {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let key = key.trimmed.uppercased()
         let lettersOnly = key.unicodeScalars.allSatisfy { ("A"..."Z").contains($0) }
         guard lettersOnly, keyLength.contains(key.count), key != TaskKey.noProjectPrefix else {
             throw .validation(

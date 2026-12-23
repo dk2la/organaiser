@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct NewTaskLauncherTests {
     private let bed = NewTaskTestbed()
-    private let launcher = NewTaskLauncher()
+    private let launcher = Launcher(for: .newTask)
     private let actions: TaskActionsModel
 
     init() {
@@ -21,15 +21,15 @@ struct NewTaskLauncherTests {
     }
 
     @Test func onlyTheNewTaskLinkAsksForTheDialog() throws {
-        #expect(NewTaskLink.url.absoluteString == "organaiser://new-task")
+        #expect(LaunchLink.newTask.url.absoluteString == "organaiser://new-task")
         #expect(!launcher.open(TaskLink.url(for: UUID())))
-        #expect(!launcher.open(CaptureLink.url))
+        #expect(!launcher.open(LaunchLink.capture.url))
         #expect(!launcher.open(try #require(URL(string: "https://new-task"))))
         #expect(!launcher.hasPendingStart)
         #expect(launcher.open(try #require(URL(string: "ORGANAISER://New-Task"))))
         #expect(launcher.hasPendingStart)
-        #expect(TaskLink.taskID(in: NewTaskLink.url) == nil)
-        #expect(!CaptureLink.isCaptureLink(NewTaskLink.url))
+        #expect(TaskLink.taskID(in: LaunchLink.newTask.url) == nil)
+        #expect(!LaunchLink.capture.matches(LaunchLink.newTask.url))
     }
 
     @Test func aRequestMadeBeforeTheAppIsReadyOpensTheDialogOnce() {

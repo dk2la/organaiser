@@ -12,7 +12,7 @@ struct NewTaskIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        NewTaskLauncher.shared.requestStart()
+        Launcher.newTask.requestStart()
         return .result()
     }
 }

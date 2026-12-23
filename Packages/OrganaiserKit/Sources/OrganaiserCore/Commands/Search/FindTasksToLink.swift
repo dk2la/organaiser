@@ -18,7 +18,7 @@ struct FindTasksToLink: Query {
     func execute(in context: inout CommandContext) throws(CommandError) -> [TaskSummary] {
         let hidden = excluded.union(tasks)
         let found: [Task]
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if text.trimmed.isEmpty {
             let projects = Set(tasks.compactMap { context.state.tasks[$0]?.projectID })
             found = context.state.tasks.values
                 .filter { task in

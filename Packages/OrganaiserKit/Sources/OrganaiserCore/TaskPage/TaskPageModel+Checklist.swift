@@ -50,12 +50,12 @@ extension TaskPageModel {
         })
     }
 
-    private var newItemText: String { newItem.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var newItemText: String { newItem.trimmed }
 
     /// The text to save for an item; nil when there is nothing to save.
     private func newText(of item: ChecklistItem.ID) -> String? {
         guard let draft = itemDrafts[item] else { return nil }
-        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = draft.text.trimmed
         return text.isEmpty || text == draft.stored ? nil : text
     }
 

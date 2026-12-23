@@ -77,7 +77,7 @@ public struct TrackerState: Sendable, Equatable {
     /// The Project with this Project key, compared case-insensitively, also when it is in Trash
     /// (a Project in Trash keeps its key).
     public func project(withKey key: String) -> Project? {
-        let wanted = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let wanted = key.trimmed.uppercased()
         return projects.values.first { $0.key.uppercased() == wanted }
     }
 

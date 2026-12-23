@@ -19,11 +19,6 @@ extension TaskPageModel {
     /// Whether an open Task blocks this one.
     public var isBlocked: Bool { details?.isBlocked ?? false }
 
-    /// Links the Task to others, e.g. as blocked by them. Links that exist already stay.
-    public func relate(_ kind: TaskRelation.Kind, to others: [Task.ID]) async {
-        await run(AddRelation(task: reference, kind: kind, others: others.map(\.uuidString)))
-    }
-
     /// Removes the Relation from both Tasks. A Task that is no duplicate any more returns to its earlier Status.
     public func removeRelation(_ relation: TaskRelation) async {
         await run(RemoveRelation(task: reference, kind: relation.kind, others: [relation.taskID.uuidString]))

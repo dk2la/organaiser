@@ -83,14 +83,14 @@ extension EventDetails {
     /// when the title is empty, the Event ends before it starts or its recurrence is invalid.
     func validated() throws(CommandError) -> EventDetails {
         var result = self
-        result.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        result.title = title.trimmed
         guard !result.title.isEmpty else {
             throw .validation(field: "title", message: "An Event needs a title.")
         }
         guard end > start else {
             throw .validation(field: "end", message: "An Event must end after it starts.")
         }
-        let trimmedNotes = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedNotes = notes?.trimmed
         result.notes = trimmedNotes?.isEmpty == false ? trimmedNotes : nil
         result.recurrence = try recurrence?.validated(startingAt: start)
         return result

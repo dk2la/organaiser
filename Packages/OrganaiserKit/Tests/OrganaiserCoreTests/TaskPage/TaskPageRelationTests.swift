@@ -19,8 +19,8 @@ struct TaskPageRelationTests {
     @Test func relationsAreGroupedByKindAndRemovable() async throws {
         let bed = try await page()
         #expect(bed.model.relations.isEmpty)
-        await bed.model.relate(.related, to: [try await id("T-3", bed)])
-        await bed.model.relate(.blockedBy, to: [try await id("T-2", bed)])
+        await bed.model.connect(.related, to: try await id("T-3", bed))
+        await bed.model.connect(.blockedBy, to: try await id("T-2", bed))
         #expect(bed.model.relations.map(\.kind) == [.blockedBy, .related])
         #expect(bed.model.isBlocked)
 
@@ -32,7 +32,7 @@ struct TaskPageRelationTests {
 
     @Test func aBlockerThatIsDoneNoLongerBlocks() async throws {
         let bed = try await page()
-        await bed.model.relate(.blockedBy, to: [try await id("T-2", bed)])
+        await bed.model.connect(.blockedBy, to: try await id("T-2", bed))
         _ = try await bed.commands.execute(MoveTask(task: "T-2", category: .completed), as: .user)
         await bed.model.refresh()
         #expect(!bed.model.isBlocked)
@@ -42,7 +42,7 @@ struct TaskPageRelationTests {
     @Test func aDuplicateClosesAndReopensWhenItIsNoneAnyMore() async throws {
         let bed = try await page()
         let before = bed.model.details?.status
-        await bed.model.relate(.duplicateOf, to: [try await id("T-4", bed)])
+        await bed.model.connect(.duplicateOf, to: try await id("T-4", bed))
         #expect(bed.model.details?.status.category == .canceled)
         await bed.model.removeRelation(try #require(bed.model.relations.first?.relations.first))
         #expect(bed.model.details?.status == before)

@@ -120,11 +120,6 @@ public struct ViewResult: Hashable, Codable, Sendable {
         group.property == .statusCategory
             ? group.value.flatMap(StatusCategory.init(rawValue:)) : status(of: group)?.category
     }
-
-    /// The group new Tasks land in on a board: the first Backlog one.
-    public var newTaskGroupID: TaskGroup.ID? {
-        groups.first { category(of: $0) == .backlog }?.id
-    }
 }
 
 /// The Tasks of a view that have the same value for a property.

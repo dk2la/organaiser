@@ -20,6 +20,7 @@ struct ProjectSettingsView: View {
     var body: some View {
         content
             .navigationTitle(model.project.map { "\($0.name) Settings" } ?? "Project Settings")
+            .savesTypedTexts(of: model)
             .task { await model.follow() }
     }
 
@@ -78,10 +79,9 @@ private struct ProjectGeneralSection: View {
                 .focused($isNaming)
                 .onSubmit(saveName)
                 .onChange(of: isNaming) { if !isNaming { saveName() } }
-                .onDisappear(perform: saveName)
             LabeledContent {
                 HStack {
-                    TextField("Project key", text: $model.key)
+                    TextField("Project key", text: $model.key.text)
                         .labelsHidden()
                         .monospaced()
                         .autocorrectionDisabled()

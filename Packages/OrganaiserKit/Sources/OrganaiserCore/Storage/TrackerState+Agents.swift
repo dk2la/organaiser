@@ -30,7 +30,7 @@ extension TrackerState {
 
     /// The name without the space around it; nil when nothing is left.
     static func validAgentName(_ name: String) -> String? {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         return name.isEmpty ? nil : name
     }
 }

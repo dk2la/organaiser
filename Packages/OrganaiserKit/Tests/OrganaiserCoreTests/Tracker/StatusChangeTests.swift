@@ -189,7 +189,7 @@ struct StatusChangeTests {
         #expect(task.statusID == inbox.id)
         let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.groups.first?.name == "Inbox")
-        #expect(board.newTaskGroupID == board.column(inbox.id)?.id)
+        #expect(board.groups.first?.id == board.column(inbox.id)?.id)
     }
 
     @Test func statusChangesSurviveARestart() async throws {

@@ -33,10 +33,10 @@ struct TaskSprintTests {
             ("ORG-1", "previous", "is over"),
             ("OTH-1", "current", "does not use sprints"), ("T-1", "current", "Only Tasks of a Project")
         ] {
-            let message = await bed.message { try await bed.update(task, TaskFields(sprint: sprint)) }
-            #expect(message?.contains(words) == true, "\(message ?? "")")
+            let refusal = await message { try await bed.update(task, TaskFields(sprint: sprint)) }
+            #expect(refusal?.contains(words) == true, "\(refusal ?? "")")
         }
-        #expect(await bed.message {
+        #expect(await message {
             try await bed.update("ORG-1", TaskFields(sprint: "next"), clear: [.sprint])
         } != nil)
     }
@@ -45,7 +45,7 @@ struct TaskSprintTests {
         let bed = try await SprintBed.weekly(SetUpSprints(
             projectKey: "ORG", isOn: true, weeks: 1, startDay: .monday, cooldownWeeks: 1))
         bed.clock.now = day(8)
-        #expect(await bed.message { try await bed.task("Task", sprint: "current") }?
+        #expect(await message { try await bed.task("Task", sprint: "current") }?
             .contains("no current sprint now. Sprint 2 starts on 2026-12-28") == true)
     }
 
@@ -60,7 +60,7 @@ struct TaskSprintTests {
         #expect(try await bed.numbers(1) == SprintNumbers(scope: 2, started: 0, completed: 1))
 
         try await bed.task("Done now", .completed)
-        #expect(await bed.message { try await bed.update("ORG-3", TaskFields(sprint: "previous")) } != nil)
+        #expect(await message { try await bed.update("ORG-3", TaskFields(sprint: "previous")) } != nil)
     }
 
     @Test func startedAndCompletedTasksJoinTheCurrentSprintWhereTheProjectWantsIt() async throws {

@@ -49,13 +49,13 @@ extension TrackerState {
     func validatedStatusName(
         _ name: String, in projectID: Project.ID?, excluding: Status.ID? = nil
     ) throws(CommandError) -> String {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         guard !name.isEmpty else { throw .validation(field: "name", message: "A Status needs a name.") }
         guard !Status.isDuplicateName(name) else {
             throw .validation(field: "name", message: "The Status name “\(Status.duplicateName)” is reserved.")
         }
         let taken = statuses(of: projectID).contains {
-            $0.id != excluding && $0.name.caseInsensitiveCompare(name) == .orderedSame
+            $0.id != excluding && $0.name.isSameName(as: name)
         }
         guard !taken else {
             throw .validation(field: "name", message: "There is already a Status named “\(name)” in this set.")
@@ -86,7 +86,7 @@ extension TrackerState {
         }
         let taken = renamed.compactMap { status in
             statuses(of: status.projectID).first {
-                $0.id != status.id && $0.name.caseInsensitiveCompare(status.name) == .orderedSame
+                $0.id != status.id && $0.name.isSameName(as: status.name)
             }?.name
         }
         return taken.min().map { "there is already a Status named “\($0)” in this set." }

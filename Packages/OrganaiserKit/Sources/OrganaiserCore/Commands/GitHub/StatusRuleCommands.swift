@@ -98,28 +98,16 @@ public struct SetStatusRule: Command {
             throw .validation(field: "status", message: "Give either a Status or noAction, not both.")
         }
         let target = try status.map { name throws(CommandError) in
-            try Self.status(named: name, of: project, in: context.state)
+            try context.state.status(.nameOrID(name), forTaskIn: project.id)
         }
         let rule = StatusRule(event, on: branch, in: project.id, status: target)
         context.state.statusRules[rule.id] = target != nil || isNoAction ? rule : nil
         return context.state.outcomes(on: branch, in: project.id)
     }
 
-    private static func status(
-        named text: String, of project: Project, in state: TrackerState
-    ) throws(CommandError) -> Status {
-        let own = state.statuses(of: project.id)
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let status = own.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })
-            ?? own.first(where: { $0.id == UUID(uuidString: name) }) { return status }
-        let names = own.map { "“\($0.name)”" }.joined(separator: ", ")
-        throw .validation(
-            field: "status", message: "Project \(project.key) has no Status “\(name)”. The Statuses are \(names).")
-    }
-
     /// Git allows no spaces in the name of a branch.
     static func validBranch(_ text: String) throws(CommandError) -> String {
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = text.trimmed
         guard !name.isEmpty, name.count <= 255, !name.contains(where: \.isWhitespace) else {
             throw .validation(
                 field: "branch",

@@ -151,7 +151,7 @@ struct ConditionTest {
         var result: [Set<String>] = []
         let relative = property.relative?(context) ?? []
         for value in values {
-            let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            let value = value.trimmed
             if let option = relative.options(for: value).first {
                 result.append(Set(option.standsFor))
                 continue

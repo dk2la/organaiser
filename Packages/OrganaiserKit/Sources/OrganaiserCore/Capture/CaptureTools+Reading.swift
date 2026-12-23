@@ -68,8 +68,10 @@ extension CaptureTools {
         func labelIDs(named names: [String], projectKey: String?) -> [String]? {
             let project = projects.first { $0.key == projectKey }?.id
             var ids: [String] = []
-            for name in names.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) {
-                let named = labels.filter { $0.hasName(name) && ($0.projectID == nil || $0.projectID == project) }
+            for name in names.map(\.trimmed) {
+                let named = labels.filter {
+                    $0.name.isSameName(as: name) && ($0.projectID == nil || $0.projectID == project)
+                }
                 guard let label = named.first(where: { $0.projectID != nil }) ?? named.first,
                       !ids.contains(label.id.uuidString) else { continue }
                 ids.append(label.id.uuidString)
@@ -158,7 +160,7 @@ extension CaptureTools {
     private static func note(from arguments: String, existing: Existing) throws -> CreateNote {
         var command = try decode(CreateNote.self, from: arguments)
         command.title = try title(command.title)
-        let body = command.body?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = command.body?.trimmed
         command.body = body?.isEmpty == false ? body : nil
         command.projectKey = existing.key(command.projectKey)
         return command
@@ -168,16 +170,16 @@ extension CaptureTools {
         guard allowed else { throw Refusal(reason: noNewProjectReason) }
         var command = try decode(CreateProject.self, from: arguments)
         command.name = try title(command.name)
-        command.key = command.key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        command.key = command.key.trimmed.uppercased()
         let starterTasks = (command.starterTasks ?? [])
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map(\.trimmed)
             .filter { !$0.isEmpty }
         command.starterTasks = starterTasks.isEmpty ? nil : starterTasks
         return command
     }
 
     private static func title(_ text: String) throws -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = text.trimmed
         guard !trimmed.isEmpty else { throw Refusal(reason: "It has no title.") }
         return trimmed
     }
@@ -207,7 +209,7 @@ extension CaptureTools {
             guard let found = moment(text, in: timeZone) else { throw Refusal(reason: unreadableReason) }
             return found
         }
-        let notes = parsed.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let notes = parsed.notes?.trimmed
         let isAllDay = parsed.isAllDay ?? start.isDayOnly
         let startDate: Date
         let endDate: Date
@@ -229,7 +231,7 @@ extension CaptureTools {
     /// A day (`2026-12-18`), a local time (`2026-12-18T10:00`, seconds optional) in `timeZone`,
     /// or an ISO 8601 time with an offset (`2026-12-18T10:00:00+02:00`, `…Z`).
     static func moment(_ text: String, in timeZone: TimeZone) -> (date: Date, isDayOnly: Bool)? {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = text.trimmed
         if let day = Day(text), day.isValid { return (day.start(in: timeZone), true) }
         let withOffset = ISO8601DateFormatter()
         if let date = withOffset.date(from: text) { return (date, false) }
