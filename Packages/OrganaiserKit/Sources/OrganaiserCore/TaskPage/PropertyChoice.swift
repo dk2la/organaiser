@@ -14,6 +14,7 @@ public enum PropertyChoice: Hashable, Sendable {
     case epic(EpicSummary?)
     /// Also brings its epic.
     case milestone(MilestoneSummary)
+    case sprint(Sprint?)
     case day(Day?)
     /// Goes on to the values of this property ("Add").
     case property(EditableProperty)

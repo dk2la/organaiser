@@ -286,13 +286,6 @@ public final class TaskActionsModel {
         }
         return true
     }
-
-    /// The Tasks an action is for: the selected ones, or else the highlighted one. A row the user pointed at counts
-    /// alone unless it is selected.
-    func target(on row: Row?) -> [Task.ID] {
-        guard let row, !selection.isSelected(row.task) else { return selection.target }
-        return [row.task]
-    }
 }
 
 // MARK: Changes

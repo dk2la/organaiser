@@ -14,6 +14,8 @@ public final class PropertyMenuModel: Identifiable {
         public var detail: String?
         /// Whether the Task has this value now.
         public var isCurrent = false
+        /// What else finds the entry.
+        var otherWords: [String] = []
 
         public var id: String {
             switch choice {
@@ -26,6 +28,7 @@ public final class PropertyMenuModel: Identifiable {
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
             case .epic(let epic): "epic:\(epic?.id.uuidString ?? "")"
             case .milestone(let milestone): "milestone:\(milestone.id)"
+            case .sprint(let sprint): "sprint:\(sprint?.id.uuidString ?? "")"
             case .day(let day): "day:\(day?.description ?? "")"
             case .property(let property): "property:\(property.rawValue)"
             case .schedule: "schedule"
@@ -219,7 +222,7 @@ public final class PropertyMenuModel: Identifiable {
         guard let found = await dates(in: text, commands),
               let today = try? await commands.execute(ReadDate(text: "today"), as: .user).first?.day else { return [] }
         return found.prefix(mostDays).map { match in
-            let date = match.day.name(today: today)
+            let date = match.day.name(today: today, in: commands.locale)
             return Entry(choice: .day(match.day), name: match.label, detail: date == match.label ? nil : date)
         }
     }
@@ -309,6 +312,26 @@ extension PropertyMenuModel {
             making: .agent)
     }
 
+    /// - Parameter sprints: those of the Task's Project. Past ones are offered only while a Task is in them.
+    /// - Parameter locale: how the user writes dates.
+    public static func sprint(_ sprints: [Sprint], current: Sprint?, in locale: Locale) -> PropertyMenuModel {
+        sprint(sprints, values: [current?.id], in: locale)
+    }
+
+    static func sprint(_ sprints: [Sprint], values: Set<Sprint.ID?>, in locale: Locale) -> PropertyMenuModel {
+        let choices: [Sprint?] = [nil] + sprints.filter { $0.phase != .past || values.contains($0.id) }
+        let next = sprints.first { $0.phase == .upcoming }?.id
+        return PropertyMenuModel(
+            title: EditableProperty.sprint.name, prompt: AppAction.setSprint.title,
+            entries: choices.map { sprint in
+                Entry(
+                    choice: .sprint(sprint), name: sprint?.name ?? "No sprint",
+                    detail: sprint?.phase == .current ? sprint?.nextDate(in: locale) : sprint?.dates(in: locale),
+                    isCurrent: values == [sprint?.id],
+                    otherWords: sprint?.phase == .current ? ["Current"] : sprint?.id == next ? ["Next"] : [])
+            })
+    }
+
     public static func project(_ projects: [Project], current: Project?) -> PropertyMenuModel {
         project(projects, values: [current?.id])
     }
@@ -320,7 +343,7 @@ extension PropertyMenuModel {
             entries: choices.map {
                 Entry(
                     choice: .project($0), name: $0?.name ?? "No Project", detail: $0?.key,
-                    isCurrent: values == [$0?.id])
+                    isCurrent: values == [$0?.id], otherWords: $0.map { [$0.key] } ?? [])
             })
     }
 
@@ -351,7 +374,9 @@ extension PropertyMenuModel {
                 Entry(choice: .property($0), name: $0.name, detail: $0.action.readableKeys.first)
             } + [
                 Entry(choice: .subtask, name: "Subtask", detail: AppAction.addSubtask.readableKeys.first),
-                Entry(choice: .relations, name: "Relation…")
+                Entry(
+                    choice: .relations, name: "Relation…",
+                    otherWords: TaskConnection.allCases.filter { $0.relation != nil }.map(\.name))
             ] + (hasParent ? [] : [TaskConnection.parent]).map {
                 Entry(choice: .connection($0), name: "\($0.name)…", detail: $0.action.readableKeys.first)
             } + [Entry(choice: .schedule, name: "Schedule…")])
@@ -360,13 +385,4 @@ extension PropertyMenuModel {
 
 private extension PropertyMenuModel.Entry {
     var label: TaskLabel? { if case .label(let label, _) = choice { label } else { nil } }
-
-    /// What else finds the entry: the Project key.
-    var otherWords: [String] {
-        switch choice {
-        case .project(let project?): [project.key]
-        case .relations: TaskConnection.allCases.filter { $0.relation != nil }.map(\.name)
-        default: []
-        }
-    }
 }

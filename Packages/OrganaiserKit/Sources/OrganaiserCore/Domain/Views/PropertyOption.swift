@@ -45,6 +45,7 @@ public enum PropertyIcon: Hashable, Sendable {
     case status(StatusCategory)
     case priority(Priority)
     case label(LabelColor)
+    case sprint(SprintPhase)
 }
 
 extension [PropertyOption] {

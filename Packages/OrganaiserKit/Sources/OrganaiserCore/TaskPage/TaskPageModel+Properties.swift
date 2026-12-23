@@ -37,6 +37,7 @@ extension TaskPageModel {
     func hasChoices(for property: EditableProperty) -> Bool {
         switch property {
         case .epic: epics.contains { !$0.state.isClosed }
+        case .sprint: !sprints.isEmpty
         case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
         }
     }
@@ -81,6 +82,7 @@ extension TaskPageModel {
         case .agent: .agent(agents, current: task?.agent)
         case .project: .project(projects, current: project)
         case .epic: .epic(epics, milestones: milestones, current: values?.epic, milestone: values?.milestone)
+        case .sprint: .sprint(sprints, current: details?.sprint, in: commands.locale)
         case .plannedDate: .day(.plannedDate, commands: commands, current: task?.plannedDate)
         case .deadline: .day(.deadline, commands: commands, current: task?.deadline)
         }
@@ -141,6 +143,8 @@ extension TaskPageModel {
         case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id || details?.milestone != nil:
             await update(property, to: choice)
         case (.epic, .milestone(let milestone)) where milestone.id != details?.milestone?.id:
+            await update(property, to: choice)
+        case (.sprint, .sprint(let sprint)) where sprint?.id != details?.sprint?.id:
             await update(property, to: choice)
         case (.project, .project(let project)) where project?.id != task.projectID:
             await run(MoveTaskToProject(task: reference, projectKey: project?.key))

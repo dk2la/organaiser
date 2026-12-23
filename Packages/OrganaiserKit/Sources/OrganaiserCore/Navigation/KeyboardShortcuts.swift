@@ -50,6 +50,7 @@ public enum AppAction: Hashable, Sendable {
     case setPlannedDate
     case moveToProject
     case setEpic
+    case setSprint
     case moveToTrash
     /// Copies the name of a git branch for the Task (`Task.branchName`).
     case copyBranchName
@@ -95,7 +96,7 @@ public enum AppAction: Hashable, Sendable {
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-            .moveToProject, .setEpic, .moveToTrash, .copyBranchName,
+            .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
             .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
             .search,
@@ -141,6 +142,7 @@ public enum AppAction: Hashable, Sendable {
         case .setPlannedDate: "Set Planned Date…"
         case .moveToProject: "Move to Project…"
         case .setEpic: "Set Epic…"
+        case .setSprint: "Set Sprint…"
         case .moveToTrash: "Move to Trash"
         case .copyBranchName: "Copy Branch Name"
         case .setParent: "Set Parent Task…"
@@ -210,6 +212,7 @@ public enum AppAction: Hashable, Sendable {
         case .setPlannedDate: return [.property("d")]
         case .moveToProject: return [.property("m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
+        case .setSprint: return [.property("c", [.shift])]
         case .moveToTrash: return [.tracker(.delete, [.command])]
         case .copyBranchName: return [.tracker(".", [.shift, .command])]
         case .setParent: return [.tracker("p", [.shift, .command])]

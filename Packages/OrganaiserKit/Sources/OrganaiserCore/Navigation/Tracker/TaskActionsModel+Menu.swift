@@ -71,7 +71,8 @@ extension TaskActionsModel {
         switch property {
         case .status: "Change Status of \(count) Tasks…"
         case .project: "Move \(count) Tasks to Project…"
-        case .priority, .labels, .agent, .epic, .plannedDate, .deadline: "Set \(property.name) of \(count) Tasks…"
+        case .priority, .labels, .agent, .epic, .sprint, .plannedDate, .deadline:
+            "Set \(property.name) of \(count) Tasks…"
         }
     }
 
@@ -132,6 +133,7 @@ extension TaskActionsModel {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func has(_ choice: PropertyChoice, _ task: Task, _ property: EditableProperty) -> Bool {
         switch choice {
         case .status(let status): task.statusID == status.id
@@ -143,6 +145,7 @@ extension TaskActionsModel {
         case .agent(let agent): task.agent == agent
         case .epic(let epic): task.epicID == epic?.id && task.milestoneID == nil
         case .milestone(let milestone): task.milestoneID == milestone.id
+        case .sprint(let sprint): task.sprintID == sprint?.id
         case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
         default: true
         }
@@ -156,6 +159,7 @@ extension TaskActionsModel {
         case .labels: await labelMenu(of: tasks)
         case .agent: await agentMenu(of: tasks)
         case .epic: await epicMenu(of: tasks)
+        case .sprint: await sprintMenu(of: tasks)
         case .plannedDate: .day(property, commands: tracker.commands, values: Set(tasks.map(\.plannedDate)))
         case .deadline: .day(property, commands: tracker.commands, values: Set(tasks.map(\.deadline)))
         }
@@ -220,6 +224,19 @@ extension TaskActionsModel {
         }
     }
 
+    private func sprintMenu(of tasks: [Task]) async -> PropertyMenuModel? {
+        guard let project = sharedProject(of: tasks) else {
+            notice = tasks.count > 1
+                ? "Only Tasks of the same Project can be in a sprint." : Self.nothingToChoose(for: .sprint)
+            return nil
+        }
+        return await menu(for: .sprint) { () async throws(CommandError) in
+            let sprints = try await tracker.commands.sprints(of: project)
+            return sprints.isEmpty
+                ? nil : .sprint(sprints, values: Set(tasks.map(\.sprintID)), in: tracker.commands.locale)
+        }
+    }
+
     /// Runs `make`, and says why there is no menu when there is none.
     private func menu(
         for property: EditableProperty, make: () async throws(CommandError) -> PropertyMenuModel?
@@ -237,16 +254,18 @@ extension TaskActionsModel {
     private static func nothingToChoose(for property: EditableProperty) -> String {
         switch property {
         case .epic: "The Project has no open epics."
+        case .sprint: "The Task is not in a Project with sprints."
         case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: "There is nothing to choose from."
         }
     }
 
-    /// The properties to offer in the menu of a Task: the epic only where it is in use.
+    /// The properties to offer in the menu of a Task: the epic and the sprint only where they are in use.
     public func properties(for task: Task.ID) -> [EditableProperty] {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in
             switch property {
             case .epic: tracker.result?.epics.contains { $0.projectID == projectID && !$0.state.isClosed } == true
+            case .sprint: projectID.map(tracker.usesSprints) ?? false
             case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
             }
         }
@@ -268,6 +287,7 @@ extension PropertyChoice {
         case .epic(let epic?): GroupValues(fields: TaskFields(epic: epic.id.uuidString), clear: [.milestone])
         case .epic(nil): GroupValues(clear: [.epic])
         case .milestone(let milestone): GroupValues(fields: TaskFields(milestone: milestone.id.uuidString))
+        case .sprint(let sprint): Self.values(sprint.map { TaskFields(sprint: $0.id.uuidString) }, or: .sprint)
         case .day(let day):
             Self.values(
                 day.map { property == .deadline ? TaskFields(deadline: $0) : TaskFields(plannedDate: $0) },

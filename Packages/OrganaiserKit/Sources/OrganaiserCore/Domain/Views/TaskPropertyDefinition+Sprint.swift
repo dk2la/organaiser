@@ -5,7 +5,8 @@ extension TaskPropertyDefinition {
             lookUp: LookUp(hint: "Give current, next or previous, or a sprint such as Sprint 4.") { _, _ in nil },
             relative: { context in
                 RelativeSprint.allCases.map { relative in
-                    var option = PropertyOption(value: relative.rawValue, name: relative.name)
+                    var option = PropertyOption(
+                        value: relative.rawValue, name: relative.name, icon: .sprint(relative.phase))
                     option.standsFor = context.projects.compactMap {
                         context.sprints.timelines[$0.id].flatMap { $0.isOn ? $0.entry(relative) : nil }?
                             .sprint.id.uuidString
@@ -20,6 +21,7 @@ extension TaskPropertyDefinition {
                         var option = PropertyOption(
                             id: sprint.id.uuidString, name: sprint.name, key: String(sprint.number),
                             detail: context.projects.count > 1 ? context.nameOfSet(sprint.projectID) : nil,
+                            icon: .sprint(sprint.phase),
                             implied: [.project: [sprint.projectID.uuidString]])
                         option.isShownEmpty = sprint.phase != .past
                         return option

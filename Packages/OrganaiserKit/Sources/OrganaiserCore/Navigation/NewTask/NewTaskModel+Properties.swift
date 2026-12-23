@@ -66,7 +66,9 @@ extension NewTaskModel {
     // MARK: Properties
 
     /// The properties of the row below the text, in order. The Project stands above the title.
-    static let row: [EditableProperty] = [.status, .priority, .labels, .epic, .plannedDate, .deadline, .agent]
+    static let row: [EditableProperty] = [
+        .status, .priority, .labels, .epic, .sprint, .plannedDate, .deadline, .agent
+    ]
 
     /// The properties to show: those the Project uses, and any that has a value.
     public var properties: [EditableProperty] {
@@ -79,6 +81,7 @@ extension NewTaskModel {
         switch property {
         case .agent: !form.agents.isEmpty
         case .epic: form.epics.contains { !$0.state.isClosed }
+        case .sprint: !form.sprints.isEmpty
         case .status, .priority, .labels, .project, .plannedDate, .deadline: true
         }
     }
@@ -95,7 +98,7 @@ extension NewTaskModel {
             project: form.projects.first { $0.id.uuidString == fields.projectKey },
             epic: form.epics.first { $0.id.uuidString == fields.epic },
             milestone: form.milestone.flatMap { $0.id.uuidString == fields.milestone ? $0 : nil },
-            plannedDate: fields.plannedDate, deadline: fields.deadline)
+            sprint: form.sprint, plannedDate: fields.plannedDate, deadline: fields.deadline)
     }
 
     func menu(_ property: EditableProperty) -> PropertyMenuModel? {
@@ -107,6 +110,7 @@ extension NewTaskModel {
         case .agent: .agent(form.agents, current: values.agent)
         case .project: .project(form.projects, current: values.project)
         case .epic: .epic(form.epics, current: values.epic)
+        case .sprint: .sprint(form.sprints, current: values.sprint, in: commands.locale)
         case .plannedDate: .day(.plannedDate, commands: commands, current: values.plannedDate)
         case .deadline: .day(.deadline, commands: commands, current: values.deadline)
         }
@@ -120,9 +124,9 @@ extension NewTaskModel {
         errorMessage = nil
         set(property, to: choice)
         if property == .project { leftOut = [] }
-        // Another Project has other Statuses and labels. A subtask takes the priority and the epic of its parent when
-        // it has none: show that at once.
-        if property == .project || form?.parent != nil { await fit() }
+        // Another Project has other Statuses and labels. A subtask takes the priority, the epic and the sprint of its
+        // parent when it has none: show that at once. The form knows which sprint the Task gets.
+        if property == .project || property == .sprint || form?.parent != nil { await fit() }
     }
 
     /// Makes the label right away, also when the Task is not created in the end, and marks it.
@@ -153,6 +157,7 @@ extension NewTaskModel {
         case .epic(let epic):
             guard epic?.id.uuidString != content.fields.epic else { return }
             (content.fields.epic, content.fields.milestone) = (epic?.id.uuidString, nil)
+        case .sprint(let sprint): content.fields.sprint = sprint?.id.uuidString
         case .day(let day):
             if property == .deadline { content.fields.deadline = day } else { content.fields.plannedDate = day }
         case .milestone(let milestone):

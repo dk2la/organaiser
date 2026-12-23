@@ -9,7 +9,8 @@ extension CommandLayer {
         do throws(CommandError) {
             var context = CommandContext(
                 state: try await rolledOverState(at: now, saving: false), now: now, timeZone: clock.timeZone,
-                firstWeekday: clock.firstWeekday, actor: actor, calendar: InMemoryCalendarStore(), ownChanges: [])
+                firstWeekday: clock.firstWeekday, locale: clock.locale, actor: actor,
+                calendar: InMemoryCalendarStore(), ownChanges: [])
             _ = try await command.execute(in: &context)
             return nil
         } catch {

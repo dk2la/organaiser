@@ -20,7 +20,8 @@ struct TaskPageTimeline: View {
                 ForEach(entries) { entry in
                     switch entry {
                     case .comment(let comment): TimelineComment(comment: comment, model: model)
-                    case .change(let change, let count): TimelineChange(change: change, count: count)
+                    case .change(let change, let count):
+                        TimelineChange(change: change, count: count, locale: model.locale)
                     case .folded(let id, let count):
                         TimelineButton(title: "Show \(count) changes", icon: "ellipsis") { model.unfold(id) }
                     }
@@ -31,10 +32,22 @@ struct TaskPageTimeline: View {
     }
 }
 
+/// When something happened, as short as possible.
+private func moment(_ time: Date, in locale: Locale) -> String {
+    RelativeDays(now: .now, timeZone: .current, locale: locale).moment(time)
+}
+
+/// The same in full, for the tooltip.
+private func fullMoment(_ time: Date, in locale: Locale) -> String {
+    time.formatted(Date.FormatStyle(date: .complete, time: .shortened, locale: locale))
+}
+
 /// One change: what happened, who did it and when.
 private struct TimelineChange: View {
     let change: TimelineItem
     let count: Int
+    /// How the user writes dates.
+    let locale: Locale
 
     var body: some View {
         let actor = ActorMarker.pill(for: change.actor)
@@ -42,12 +55,12 @@ private struct TimelineChange: View {
             TaskPropertyIconView(.symbol(actor.systemImage ?? "circle"))
             Text(change.text + (count > 1 ? " (\(count) times)" : ""))
                 .foregroundStyle(ColorRole.text.color)
-                + Text("  \(actor.text) · \(RelativeDays.current().moment(change.time))")
+                + Text("  \(actor.text) · \(moment(change.time, in: locale))")
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
         }
         .font(TrackerMetrics.current.valueFont.font)
         .fixedSize(horizontal: false, vertical: true)
-        .help(change.time.formatted(date: .complete, time: .shortened))
+        .help(fullMoment(change.time, in: locale))
         .accessibilityElement(children: .combine)
     }
 }
@@ -87,10 +100,10 @@ private struct TimelineComment: View {
                 Text(actor.text)
                     .font(TrackerMetrics.current.headerFont.font)
                     .foregroundStyle(ColorRole.text.color)
-                Text(RelativeDays.current().moment(comment.time) + (comment.editedAt == nil ? "" : " · edited"))
+                Text(moment(comment.time, in: model.locale) + (comment.editedAt == nil ? "" : " · edited"))
                     .font(TrackerMetrics.current.valueFont.font)
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    .help(comment.time.formatted(date: .complete, time: .shortened))
+                    .help(fullMoment(comment.time, in: model.locale))
                 Spacer(minLength: Spacing.medium)
                 if !model.isEditing(comment.id) { TaskPageMoreMenu(isShown: isHovered) { actions } }
             }

@@ -2,6 +2,9 @@ import Foundation
 
 /// The Comments on the Task and the changes to it.
 extension TaskPageModel {
+    /// How the user writes dates.
+    public var locale: Locale { commands.locale }
+
     /// The timeline as the page shows it. Empty while there is nothing to tell but that the user created the Task.
     public var timelineEntries: [TaskTimelineEntry] {
         if timeline.omitted == 0, timeline.items.count == 1, let only = timeline.items.first,

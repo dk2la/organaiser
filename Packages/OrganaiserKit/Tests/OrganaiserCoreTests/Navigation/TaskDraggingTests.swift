@@ -267,8 +267,8 @@ struct TaskDraggingTests {
         var withKey = Set(EditableProperty.allCases.filter { !$0.action.shortcuts.isEmpty }.map(\.taskProperty))
         if !AppAction.setParent.shortcuts.isEmpty { withKey.insert(.parent) }
         let groupable = TaskProperty.allCases.filter { $0.definition.isGroupable && $0 != .today }
-        // The Status menu sets a category too, and the epic menu a milestone. Sprint comes with #93.
-        let known: Set<TaskProperty> = [.statusCategory, .milestone, .sprint]
+        // The Status menu sets a category too, and the epic menu a milestone.
+        let known: Set<TaskProperty> = [.statusCategory, .milestone]
         #expect(groupable.filter { !withKey.contains($0) && !known.contains($0) } == [])
     }
 
