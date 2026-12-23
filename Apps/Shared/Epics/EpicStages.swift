@@ -134,6 +134,7 @@ private struct MilestoneHeader: View {
     let focus: FocusState<EpicPageField?>.Binding
     let addTask: () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isDescribing = false
     @State private var dayMenu: PropertyMenuModel?
     @State private var isDeleting = false
@@ -149,6 +150,7 @@ private struct MilestoneHeader: View {
         }
         .padding(.top, Spacing.medium)
         .onChange(of: focus.wrappedValue) { old, _ in
+            guard !scenePhase.isLeavingApp else { return }
             if old == .milestone(milestone.id) { saveName() }
             if old == .milestoneDescription(milestone.id) { saveDescription() }
         }
