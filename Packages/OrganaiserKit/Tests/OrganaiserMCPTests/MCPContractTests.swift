@@ -60,6 +60,27 @@ struct MCPContractTests {
         await server.stop()
     }
 
+    @Test func anAgentAddsAStatusToACategoryAndCancelsATask() async throws {
+        let commands = makeCommandLayer()
+        _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
+        let (client, server) = try await connectAgent(to: commands)
+        let tool = try #require(try await client.listTools().tools.first { $0.name == "create_status" })
+        let category = tool.inputSchema.objectValue?["properties"]?.objectValue?["category"]?.objectValue
+        #expect(category?["enum"] == ["backlog", "unstarted", "started", "completed", "canceled"])
+
+        let created = try await client.callTool(
+            name: "create_status", arguments: ["name": "Dropped", "category": "canceled"])
+        let status = try JSONDecoder().decode(Status.self, from: Data((created.text ?? "").utf8))
+        let moved = try await client.callTool(
+            name: "move_task", arguments: ["task": "T-1", "statusID": .string(status.id.uuidString)])
+
+        #expect(status.category == .canceled)
+        #expect(!moved.isError)
+        #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.canceledAt != nil)
+        await client.disconnect()
+        await server.stop()
+    }
+
     @Test func queryResultsAreJSON() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)

@@ -7,9 +7,8 @@ struct BoardTests {
 
         let board = try await commands.execute(ListBoard(), as: .user)
 
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
-        #expect(board.columns.first?.status.role == .backlog)
-        #expect(board.columns.last?.status.role == .done)
+        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
+        #expect(board.columns.map(\.status.category) == [.backlog, .unstarted, .started, .completed, .canceled])
     }
 
     @Test func defaultStatusesAreCreatedOnlyOnce() async throws {

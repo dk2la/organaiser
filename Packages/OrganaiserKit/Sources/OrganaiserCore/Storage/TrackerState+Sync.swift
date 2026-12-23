@@ -1,7 +1,7 @@
 extension TrackerState {
     /// Applies changes that another device made and the store has already saved.
     /// Returns what this device has to save back: where merging kept or produced
-    /// a value different from the remote one (see `repairTaskKeys()`), and the default Statuses.
+    /// a value different from the remote one (see `repairTaskKeys()`), and what `migrate()` changed.
     mutating func merge(remote: RemoteChanges) -> [TrackerChange] {
         var writeBack: [TrackerRecordID: TrackerRecord] = [:]
         for change in remote.changes {
@@ -12,32 +12,25 @@ extension TrackerState {
                 remove(id)
             }
         }
-        let defaults = addDefaultStatusesIfNone()
+        let migrated = migrate()
         var repaired = repairProjectKeys() + repairTaskKeys()
-        if remote.isComplete { repaired += moveTasksWithoutStatusToBacklog() }
+        if remote.isComplete { repaired += moveTasksWithoutStatus() }
         for record in repaired { writeBack[record.id] = record }
         let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
-        return defaults.map { .saveProvisional($0) } + saves.map { .save($0) }
-    }
-
-    /// An organizer always has Statuses: a new one (or one whose data sync removed, e.g. after
-    /// signing out of iCloud) starts with the defaults. Returns the added records. They are provisional:
-    /// the user may have changed or deleted them on another device.
-    mutating func addDefaultStatusesIfNone() -> [TrackerRecord] {
-        guard statuses.isEmpty else { return [] }
-        for status in Status.defaults { statuses[status.id] = status }
-        return Status.defaults.map { .status($0) }
+        return migrated + saves.map { .save($0) }
     }
 
     /// Tasks whose Status another device deleted (or that were in a default Status this device dropped)
-    /// move to Backlog, as `DeleteStatus` does. Only once everything has arrived: before that the Status
+    /// move to Backlog, or to the first Completed or Canceled Status when they are closed: the category of
+    /// a Status that is gone is not known any more. Only once everything has arrived: before that the Status
     /// may just not be here yet. Returns the changed records.
-    mutating func moveTasksWithoutStatusToBacklog() -> [TrackerRecord] {
-        guard let backlog else { return [] }
+    mutating func moveTasksWithoutStatus() -> [TrackerRecord] {
         var changed: [TrackerRecord] = []
         for var task in tasks.values where statuses[task.statusID] == nil {
-            task.statusID = backlog.id
-            task.doneAt = nil
+            let category: StatusCategory =
+                if task.doneAt != nil { .completed } else if task.canceledAt != nil { .canceled } else { .backlog }
+            guard let status = statuses(in: category).first else { continue }
+            task.statusID = status.id
             tasks[task.id] = task
             changed.append(.task(task))
         }

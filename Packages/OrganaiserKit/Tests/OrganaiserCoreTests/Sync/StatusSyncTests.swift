@@ -13,11 +13,11 @@ struct StatusSyncTests {
         await deliver(from: iPhone, to: mac)
 
         for device in [mac, iPhone] {
-            #expect(try await device.statusNames() == ["Backlog", "In Progress", "Next", "Review", "Shipped"])
+            #expect(try await device.statusNames() == ["Backlog", "Next", "In Review", "Shipped", "Canceled"])
         }
         let restarted = makeCommandLayer(store: iPhone.store)
         let statuses = try await restarted.execute(ListStatuses(), as: .user)
-        #expect(statuses.map(\.name) == ["Backlog", "In Progress", "Next", "Review", "Shipped"])
+        #expect(statuses.map(\.name) == ["Backlog", "Next", "In Review", "Shipped", "Canceled"])
     }
 
     @Test func aNewDeviceUploadsNoDefaultStatusesBeforeItFetchedEverything() async throws {
@@ -33,17 +33,17 @@ struct StatusSyncTests {
 
         await mac.store.receiveRemote([])  // The first complete fetch: iCloud is empty.
 
-        #expect(try await mac.statusNames() == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
+        #expect(try await mac.statusNames() == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
         #expect(await mac.store.recordsToUpload().filter { $0.id.kind == .status }.count == 5)
     }
 
     @Test func aStatusAddedOnTheFirstDeviceBeforeItsFirstSyncDoesNotCostItTheDefaults() async throws {
         let mac = Device()
-        _ = try await mac.commands.execute(CreateStatus(name: "Review"), as: .user)
+        _ = try await mac.commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
 
         await mac.store.receiveRemote([])
 
-        #expect(try await mac.statusNames() == ["Backlog", "To Do", "In Progress", "On Hold", "Review", "Done"])
+        #expect(try await mac.statusNames() == ["Backlog", "To Do", "In Progress", "Review", "Done", "Canceled"])
     }
 
     @Test func changesToTheDefaultsOfANewDeviceLoseToTheStatusesInICloud() async throws {
@@ -51,19 +51,18 @@ struct StatusSyncTests {
         let iPhone = Device()
         let toDo = try await iPhone.status(named: "To Do")
         _ = try await iPhone.commands.execute(RenameStatus(statusID: toDo.id, name: "Soon"), as: .user)
-        // Adding a Status renumbers Done, which must not make the default Done win.
-        _ = try await iPhone.commands.execute(CreateStatus(name: "Waiting"), as: .user)
+        _ = try await iPhone.commands.execute(CreateStatus(name: "Waiting", category: .started), as: .user)
 
         try await iPhone.waitForUpdate { await deliver(from: mac, to: iPhone) }
 
-        #expect(try await iPhone.statusNames() == ["Backlog", "In Progress", "Next", "Review", "Waiting", "Shipped"])
+        #expect(try await iPhone.statusNames() == ["Backlog", "Next", "In Review", "Waiting", "Shipped", "Canceled"])
     }
 
     @Test func aTaskInADefaultStatusThatICloudDoesNotHaveMovesToBacklog() async throws {
         let mac = try await deviceWithChangedStatuses()
         let iPhone = Device()
-        let onHold = try await iPhone.status(named: "On Hold")
-        _ = try await iPhone.commands.execute(CreateTask(title: "Paused", statusID: onHold.id), as: .user)
+        let inProgress = try await iPhone.status(named: "In Progress")
+        _ = try await iPhone.commands.execute(CreateTask(title: "Paused", statusID: inProgress.id), as: .user)
 
         try await iPhone.waitForUpdate { await deliver(from: mac, to: iPhone) }
         try await mac.waitForUpdate { await deliver(from: iPhone, to: mac) }
@@ -80,8 +79,9 @@ struct StatusSyncTests {
         let mac = try await deviceWithChangedStatuses()
         let iPhone = Device()
         await deliver(from: mac, to: iPhone)
-        let review = try await iPhone.status(named: "Review")
+        let review = try await iPhone.status(named: "In Review")
         // Offline: the Mac deletes the Status while the iPhone creates a Task in it.
+        _ = try await mac.commands.execute(CreateStatus(name: "Doing", category: .started), as: .user)
         _ = try await mac.commands.execute(DeleteStatus(statusID: review.id), as: .user)
         _ = try await iPhone.commands.execute(CreateTask(title: "Check it", statusID: review.id), as: .user)
 
@@ -94,7 +94,7 @@ struct StatusSyncTests {
 
     @Test func aTaskThatArrivesBeforeItsStatusKeepsIt() async throws {
         let mac = try await deviceWithChangedStatuses()
-        let review = try await mac.status(named: "Review")
+        let review = try await mac.status(named: "In Review")
         _ = try await mac.commands.execute(CreateTask(title: "Check it", statusID: review.id), as: .user)
         let iPhone = Device()
         _ = try await iPhone.board()
@@ -110,17 +110,17 @@ struct StatusSyncTests {
             await iPhone.store.receiveRemote(records.filter { $0.id.kind == .status }.map { .save($0) })
         }
 
-        #expect(try await iPhone.taskTitles(in: "Review") == ["Check it"])
+        #expect(try await iPhone.taskTitles(in: "In Review") == ["Check it"])
     }
 
-    @Test func aBoardNeverLosesBacklogAndDone() async throws {
+    @Test func aBoardNeverLosesACategory() async throws {
         let iPhone = Device()
         _ = try await iPhone.board()
-        let review = Status(id: UUID(), name: "Review", position: 1)
+        let review = Status(id: UUID(), name: "Review", position: 1, category: .started)
 
         try await iPhone.waitForUpdate { await iPhone.store.receiveRemote([.save(.status(review))]) }
 
-        #expect(try await iPhone.statusNames() == ["Backlog", "Review", "Done"])
+        #expect(try await iPhone.statusNames() == ["Backlog", "To Do", "Review", "Done", "Canceled"])
     }
 
     @Test func statusesThatArriveWhileANewDeviceSavesItsDefaultsReplaceThem() async throws {
@@ -132,21 +132,38 @@ struct StatusSyncTests {
         let commands = CommandLayer(store: store, clock: clock)
         let statuses = try await commands.execute(ListStatuses(), as: .user)
 
-        #expect(statuses.map(\.name) == ["Backlog", "In Progress", "Next", "Review", "Shipped"])
+        #expect(statuses.map(\.name) == ["Backlog", "Next", "In Review", "Shipped", "Canceled"])
     }
 
-    /// A device in use whose owner renamed To Do and Done, moved In Progress first, added Review and deleted On Hold.
+    @Test func aClosedTaskWhoseStatusTheOtherDeviceDeletedStaysClosed() async throws {
+        let iPhone = Device()
+        let commands = iPhone.commands
+        let released = try await commands.execute(CreateStatus(name: "Released", category: .completed), as: .user)
+        let dropped = try await commands.execute(CreateStatus(name: "Dropped", category: .canceled), as: .user)
+        _ = try await commands.execute(CreateTask(title: "Ship", statusID: released.id), as: .user)
+        _ = try await commands.execute(CreateTask(title: "Idea", statusID: dropped.id), as: .user)
+
+        try await iPhone.waitForUpdate {
+            await iPhone.store.receiveRemote([released, dropped].map {
+                .delete(TrackerRecordID(kind: .status, name: $0.id.uuidString))
+            })
+        }
+
+        #expect(try await iPhone.taskTitles(in: "Done") == ["Ship"])
+        #expect(try await iPhone.taskTitles(in: "Canceled") == ["Idea"])
+    }
+
+    /// A device in use whose owner renamed To Do and Done, and replaced In Progress with In Review.
     private func deviceWithChangedStatuses() async throws -> Device {
         let device = Device()
         _ = try await device.board()
         await device.store.receiveRemote([])
         let commands = device.commands
         func id(_ name: String) async throws -> Status.ID { try await device.status(named: name).id }
-        _ = try await commands.execute(MoveStatus(statusID: id("In Progress"), position: 1), as: .user)
         _ = try await commands.execute(RenameStatus(statusID: id("To Do"), name: "Next"), as: .user)
         _ = try await commands.execute(RenameStatus(statusID: id("Done"), name: "Shipped"), as: .user)
-        _ = try await commands.execute(DeleteStatus(statusID: id("On Hold")), as: .user)
-        _ = try await commands.execute(CreateStatus(name: "Review"), as: .user)
+        _ = try await commands.execute(CreateStatus(name: "In Review", category: .started), as: .user)
+        _ = try await commands.execute(DeleteStatus(statusID: id("In Progress")), as: .user)
         return device
     }
 }

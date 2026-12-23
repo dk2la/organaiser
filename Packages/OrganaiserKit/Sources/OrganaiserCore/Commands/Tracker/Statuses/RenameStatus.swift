@@ -1,11 +1,11 @@
 import Foundation
 
-/// Renames a Status. Backlog and Done can be renamed too; they keep their roles.
+/// Renames a Status. It keeps its category.
 public struct RenameStatus: Command {
     public static let name = "rename_status"
     public static let summary = """
-        Renames a Status (a board column). Any Status can be renamed, Backlog and Done included; \
-        they keep their roles. Status names are unique (case-insensitive).
+        Renames a Status (a board column). It keeps its place and its Status category. \
+        Status names are unique (case-insensitive).
         """
     public static let argumentDescriptions = [
         "statusID": "The id of the Status to rename (from list_statuses).",

@@ -4,8 +4,9 @@ import Foundation
 public struct ListStatuses: Query {
     public static let name = "list_statuses"
     public static let summary = """
-        Lists the Statuses (board columns) in board order with their ids, names and roles. \
-        The Status with role "backlog" is where new Tasks land; the one with role "done" marks Tasks complete.
+        Lists the Statuses (board columns) in board order with their ids, names and Status categories. \
+        New Tasks land in the first Status of the category backlog. A Task in backlog, unstarted or started is \
+        open; completed means finished, canceled means dropped without finishing it.
         """
 
     public init() {}

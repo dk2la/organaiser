@@ -14,11 +14,11 @@ public struct TaskCardContent: Hashable, Sendable {
     public var pills: [PillContent]
 
     /// - Parameters:
-    ///   - status: the Task's Status; a Task in the Done Status is never marked overdue or due soon.
+    ///   - status: the Task's Status; a completed or canceled Task is never marked overdue or due soon.
     ///   - project: the Task's Project; nil for an untriaged Task.
     ///   - showsStatus: true in search results, where the Task is not in a Status column.
     public init(task: Task, status: Status?, project: Project?, on days: RelativeDays, showsStatus: Bool = false) {
-        let isDone = status?.role == .done
+        let isClosed = status?.category.isClosed ?? false
         key = task.key.description
         title = task.title
         priority = PriorityMark(task.priority)
@@ -26,8 +26,8 @@ public struct TaskCardContent: Hashable, Sendable {
 
         var pills: [PillContent] = []
         if showsStatus, let status { pills.append(.status(status)) }
-        if let deadline = PillContent.deadline(task.deadline, isDone: isDone, on: days) { pills.append(deadline) }
-        if let planned = PillContent.planned(task.plannedDate, isDone: isDone, on: days) { pills.append(planned) }
+        if let deadline = PillContent.deadline(task.deadline, isClosed: isClosed, on: days) { pills.append(deadline) }
+        if let planned = PillContent.planned(task.plannedDate, isClosed: isClosed, on: days) { pills.append(planned) }
         if let progress = task.checklistProgress { pills.append(.checklist(progress)) }
         if !(task.eventLinks ?? []).isEmpty { pills.append(.scheduled) }
         self.pills = pills

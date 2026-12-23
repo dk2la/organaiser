@@ -24,13 +24,13 @@ struct PlannedTasksTests {
         #expect(planned.map { $0.tasks.map(\.key.description) } == [["T-2", "T-4"], ["T-3"]])
     }
 
-    @Test func doneTasksAreLeftOut() async throws {
+    @Test(arguments: [Status.done, Status.canceled])
+    func completedAndCanceledTasksAreLeftOut(closed: Status) async throws {
         let commands = makeCommandLayer(now: Self.now)
         _ = try await commands.execute(CreateTask(title: "Report"), as: .user)
         try await commands.execute(SetTaskPlannedDate(task: "T-1", plannedDate: today), as: .user)
-        let done = try #require(try await commands.execute(ListStatuses(), as: .user).last)
 
-        try await commands.execute(MoveTask(task: "T-1", statusID: done.id), as: .user)
+        try await commands.execute(MoveTask(task: "T-1", statusID: closed.id), as: .user)
 
         #expect(try await commands.execute(ListPlannedTasks(), as: .user).isEmpty)
     }

@@ -26,19 +26,32 @@ extension TrackerState {
         return name
     }
 
-    /// The board positions a Status other than Backlog and Done may take (0-based, in board order):
-    /// after Backlog and before Done, in a board of `count` Statuses.
-    static func movablePositions(count: Int) -> ClosedRange<Int> {
-        1...max(1, count - 2)
+    /// The first other Status in the category of `status`, or an error when it is the only one there.
+    func otherStatus(inCategoryOf status: Status) throws(CommandError) -> Status {
+        guard let other = statuses(in: status.category).first(where: { $0.id != status.id }) else {
+            throw .onlyStatusInCategory(name: status.name, category: status.category)
+        }
+        return other
     }
 
-    /// Stores `ordered` as the board order, renumbering positions 0, 1, 2 …
-    /// Only Statuses whose position changes are touched.
+    static func checkStatusPosition(_ position: Int, in allowed: ClosedRange<Int>) throws(CommandError) {
+        guard !allowed.contains(position) else { return }
+        throw .validation(
+            field: "position",
+            message: allowed.upperBound == 0
+                ? "The Status is the only one in its category, so its position is 0."
+                : "Use a position from 0 to \(allowed.upperBound): the place within the category of the Status."
+        )
+    }
+
+    /// Stores `ordered`, the Statuses of one category, as their order, renumbering positions 0, 1, 2 …
+    /// Only Statuses whose position changes are touched, and nothing when they already are in this order.
     mutating func setStatusOrder(_ ordered: [Status]) {
-        for (position, status) in ordered.enumerated() where statuses[status.id]?.position != position {
-            var status = status
-            status.position = position
-            statuses[status.id] = status
+        guard let category = ordered.first?.category, statuses(in: category).map(\.id) != ordered.map(\.id) else {
+            return
+        }
+        for (position, status) in ordered.enumerated() where status.position != position {
+            statuses[status.id]?.position = position
         }
     }
 }

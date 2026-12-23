@@ -11,7 +11,8 @@ import OrganaiserCore
 /// To store a new property (e.g. `Task.plannedDate`), add one `Field` to its schema below; a test
 /// fails while a property has no field. To store a new kind of record, add a `TrackerRecord.Kind`
 /// case to `schema(for:)` and to `encode`/`decode`. Production schema changes must be
-/// additive: never rename or remove a field, and new properties must be optional.
+/// additive: never rename or remove a field, and new properties must be optional. A field the app
+/// no longer writes becomes `readOnly`.
 enum CloudKitRecordMapper {
     /// All Tracker records live in one custom zone of the private database.
     static let zoneID = CKRecordZone.ID(zoneName: "Tracker")
@@ -37,6 +38,10 @@ enum CloudKitRecordMapper {
     struct Field {
         let name: String
         let kind: FieldKind
+        /// Whether only earlier versions wrote the field: it is read, and the server's value stays as it is.
+        var isReadOnly = false
+
+        var readOnly: Field { Field(name: name, kind: kind, isReadOnly: true) }
 
         static func string(_ name: String) -> Field { Field(name: name, kind: .string) }
         static func int(_ name: String) -> Field { Field(name: name, kind: .int) }
@@ -55,12 +60,16 @@ enum CloudKitRecordMapper {
     static func schema(for kind: TrackerRecordID.Kind) -> Schema {
         switch kind {
         case .status:
-            Schema(recordType: "Status", fields: [.string("id"), .string("name"), .int("position"), .string("role")])
+            Schema(recordType: "Status", fields: [
+                .string("id"), .string("name"), .int("position"), .string("category"),
+                // Written by earlier versions; a Status without a category gets it from this.
+                .string("role").readOnly
+            ])
         case .task:
             Schema(recordType: "Task", fields: [
                 .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
-                .date("doneAt"), .string("projectID"), .string("description"), .string("priority"),
-                .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
+                .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
+                .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID")
             ])
         case .project:
@@ -141,11 +150,12 @@ enum CloudKitRecordMapper {
         let kind = record.id.kind
         let recordSchema = schema(for: kind)
         let object = try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
-        let declared = Set(recordSchema.fields.map(\.name))
+        let written = recordSchema.fields.filter { !$0.isReadOnly }
+        let declared = Set(written.map(\.name))
         if let undeclared = object.keys.sorted().first(where: { !declared.contains($0) }) {
             throw MappingError.undeclaredField(kind: kind, field: undeclared)
         }
-        for field in recordSchema.fields {
+        for field in written {
             ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: recordSchema.recordType)
         }
     }

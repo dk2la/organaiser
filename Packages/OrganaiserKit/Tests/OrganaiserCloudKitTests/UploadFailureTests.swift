@@ -57,7 +57,7 @@ struct UploadFailureTests {
 
     @Test func aRecordAnotherDeviceSavedFirstIsSentAgainOnTopOfItsVersion() throws {
         var file = SyncFile()
-        let mine = TrackerRecord.status(Status(id: UUID(), name: "Mine", position: 1))
+        let mine = TrackerRecord.status(Status(id: UUID(), name: "Mine", position: 1, category: .started))
         _ = file.store([.save(mine)])
         guard case .status(var theirs) = mine else { return }
         theirs.name = "Theirs"

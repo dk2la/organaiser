@@ -22,7 +22,7 @@ struct BoardActions {
     }
 }
 
-/// The "+ New Task" field at the top of the Backlog column (prototype `.colb input`, `.pnew`): dashed, on
+/// The "+ New Task" field at the top of the first Backlog column (prototype `.colb input`, `.pnew`): dashed, on
 /// the new-field color. Return creates the Task; an error shows under it.
 struct NewTaskField: View {
     @Bindable var model: TrackerBoardModel
@@ -77,12 +77,13 @@ struct MoveMenu: View {
     }
 }
 
-/// The note under the Done column about Tasks completed long ago, e.g. "3 Tasks completed more than 7
+/// The note under a Completed or Canceled column about older Tasks, e.g. "3 Tasks completed more than 7
 /// days ago"; nil when there are none.
 func olderTasksNote(_ column: BoardColumn) -> String? {
     let count = column.olderTaskCount
     guard count > 0 else { return nil }
-    return "\(count) \(count == 1 ? "Task" : "Tasks") completed more than \(Board.recentlyDoneDays) days ago"
+    let closed = column.status.category == .canceled ? "canceled" : "completed"
+    return "\(count) \(count == 1 ? "Task" : "Tasks") \(closed) more than \(Board.recentlyClosedDays) days ago"
 }
 
 #if os(macOS)
@@ -100,7 +101,7 @@ struct MacBoard: View {
                         column: column,
                         board: board,
                         actions: actions,
-                        newTaskField: column.status.role == .backlog ? newTaskField : nil
+                        newTaskField: column.id == board.newTaskStatusID ? newTaskField : nil
                     )
                 }
             }

@@ -118,6 +118,10 @@ extension RecordChange {
         case (let before?, nil) where before.isInTrash:
             before.readableName.map { "Deleted \($0) permanently" }
         case (.status(let before)?, .status(let after)?) where before.repositionedOnly(to: after): nil
+        case (.status(let before)?, .status(let after)?) where before.recategorizedOnly(to: after):
+            "Changed the category of Status “\(after.name)” to \(after.category.name)"
+        // The Task was completed, canceled or reopened because its Status changed category.
+        case (.task(let before)?, .task(let after)?) where before.closedOrReopenedOnly(to: after): nil
         // What a Capture step did is told by the items it created, or by `captureDecisionSummary`.
         case (.capture?, .capture?): nil
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
@@ -181,7 +185,16 @@ private extension Task {
         var moved = self
         moved.statusID = other.statusID
         moved.doneAt = other.doneAt
+        moved.canceledAt = other.canceledAt
         return statusID != other.statusID && moved == other
+    }
+
+    /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
+    func closedOrReopenedOnly(to other: Task) -> Bool {
+        var changed = self
+        changed.doneAt = other.doneAt
+        changed.canceledAt = other.canceledAt
+        return self != other && changed == other
     }
 }
 
@@ -239,6 +252,14 @@ private extension Status {
         var moved = self
         moved.position = other.position
         return position != other.position && moved == other
+    }
+
+    /// Whether `other` is this Status in another category (and at its place there) and nothing else changed.
+    func recategorizedOnly(to other: Status) -> Bool {
+        var moved = self
+        moved.category = other.category
+        moved.position = other.position
+        return category != other.category && moved == other
     }
 }
 

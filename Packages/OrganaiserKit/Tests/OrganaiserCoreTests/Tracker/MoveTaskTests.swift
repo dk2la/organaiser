@@ -3,9 +3,9 @@ import OrganaiserCore
 import Testing
 
 struct MoveTaskTests {
-    static let toDo = Status.defaults[1].id
-    static let inProgress = Status.defaults[2].id
-    static let done = Status.defaults[4].id
+    static let toDo = Status.toDo.id
+    static let inProgress = Status.inProgress.id
+    static let done = Status.done.id
 
     @Test func aTaskMovesToAnotherStatus() async throws {
         let commands = makeCommandLayer()
@@ -15,7 +15,7 @@ struct MoveTaskTests {
 
         let board = try await commands.execute(ListBoard(), as: .user)
         #expect(board.column(Self.inProgress)?.tasks.map(\.id) == [task.id])
-        #expect(board.column(Status.defaults[0].id)?.tasks.isEmpty == true)
+        #expect(board.column(Status.backlog.id)?.tasks.isEmpty == true)
     }
 
     @Test func movingIntoDoneRecordsTheCompletionTime() async throws {

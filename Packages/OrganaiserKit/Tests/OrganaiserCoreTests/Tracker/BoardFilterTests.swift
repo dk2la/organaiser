@@ -31,7 +31,7 @@ struct BoardFilterTests {
         let board = try await commands.execute(ListBoard(projectKey: "org"), as: .user)
 
         #expect(keys(board) == ["ORG-1"])
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
+        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
     }
 
     @Test func theBoardCanShowOnlyUntriagedTasks() async throws {
