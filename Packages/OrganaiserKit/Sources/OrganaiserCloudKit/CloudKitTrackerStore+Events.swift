@@ -138,16 +138,13 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         _ changes: CKSyncEngine.Event.FetchedRecordZoneChanges, engine: CKSyncEngine
     ) {
         guard var updated = try? loadedData() else { return }
-        let pendingSaves = Set(engine.state.pendingRecordZoneChanges.compactMap { change -> String? in
-            if case .saveRecord(let id) = change { return id.recordName }
-            return nil
-        })
+        let queued = Set(engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName })
         var reported: [TrackerChange] = []
         for modification in changes.modifications {
             let ckRecord = modification.record
-            let hasPendingSave = pendingSaves.contains(ckRecord.recordID.recordName)
             do {
-                reported.append(.save(try updated.receive(ckRecord, hasPendingSave: hasPendingSave)))
+                guard let kept = try updated.receive(ckRecord, queued: queued) else { continue }
+                reported.append(.save(kept))
             } catch {
                 logError("Skipped \(ckRecord.recordID.recordName)", error)
                 setProblem(.unreadableRecord, for: .unreadableRecord)
@@ -166,13 +163,17 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             updated.systemFields[record.recordID.recordName] = SyncFile.systemFields(of: record)
             updated.uploaded(record.recordID)
         }
-        for recordID in sent.deletedRecordIDs { updated.uploaded(recordID) }
-
         // A record that is already gone from the server needs no deletion.
         let failedDeletes = sent.failedRecordDeletes.filter { ![.unknownItem, .zoneNotFound].contains($0.value.code) }
         let failures = sent.failedRecordSaves.map { ($0.record.recordID, $0.error) }
             + failedDeletes.map { ($0.key, $0.value) }
         for (recordID, error) in failures { logError("Could not upload \(recordID.recordName)", error) }
+        let gone = sent.failedRecordDeletes.keys.filter { failedDeletes[$0] == nil }
+        for recordID in sent.deletedRecordIDs + gone { updated.deletionUploaded(recordID) }
+        for recordID in sent.savedRecords.map(\.recordID) + sent.failedRecordSaves.map(\.record.recordID) {
+            LargeValues.removeFile(of: recordID)
+        }
+
         let batchSize = sent.savedRecords.count + sent.failedRecordSaves.count
             + sent.deletedRecordIDs.count + sent.failedRecordDeletes.count
         let outcome = updated.uploadFailed(failures, batchSize: batchSize)

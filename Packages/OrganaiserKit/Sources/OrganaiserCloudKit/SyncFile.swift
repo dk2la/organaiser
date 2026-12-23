@@ -107,6 +107,16 @@ struct SyncFile: Codable {
     /// `hasPendingSave`: a local edit is waiting to be sent, so it is newer than what the server has.
     /// Such an edit keeps the server's values in the fields this device did not know when it stored the record.
     mutating func receive(_ ckRecord: CKRecord, hasPendingSave: Bool) throws -> TrackerRecord {
+    /// Takes in a record the server has. `queued` are the names of the records with a change that waits to be sent.
+    /// Returns the copy that was kept, or nil when the record was deleted here: the deletion wins and follows, and
+    /// the other devices remove the record too.
+    mutating func receive(_ ckRecord: CKRecord, queued: Set<String>) throws -> TrackerRecord? {
+        let name = ckRecord.recordID.recordName
+        let isWaiting = queued.contains(name) || refused.contains(name)
+        if isWaiting, record(for: ckRecord.recordID) == nil { return nil }
+        return try receive(ckRecord, hasPendingSave: isWaiting)
+    }
+
         if needsRefetch { delivered.insert(ckRecord.recordID.recordName) }
         let server: TrackerRecord
         do {
@@ -196,6 +206,12 @@ struct SyncFile: Codable {
         var sendAgain: [CKRecord.ID] = []
         /// The most records the next batches may hold; nil = unchanged.
         var batchLimit: Int?
+    /// The server does not have the record any more. Should it come back here, it is a new one.
+    mutating func deletionUploaded(_ recordID: CKRecord.ID) {
+        uploaded(recordID)
+        systemFields[recordID.recordName] = nil
+    }
+
         /// Whether the Tracker zone has to be created first.
         var needsZone = false
         /// Records that now have the server's values.

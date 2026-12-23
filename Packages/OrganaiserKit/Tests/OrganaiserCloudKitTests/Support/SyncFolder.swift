@@ -35,6 +35,8 @@ actor EnginelessStore: TrackerStore {
     private var pending: Set<CKRecord.ID> = []
     private(set) var importProblem: SyncProblem?
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
+    /// How many of iCloud's changes this device has.
+    private var seen = 0
 
     init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = []) {
         self.disk = disk
@@ -91,6 +93,43 @@ actor EnginelessStore: TrackerStore {
     }
 
     /// The engine brings the deletion of a record.
+    /// The engine brings everything that changed on the server since the last time.
+    func fetch(from iCloud: ICloud) async throws {
+        let new = await iCloud.changes(after: seen)
+        seen = new.seen
+        var updated = try file()
+        let queued = Set(pending.map(\.recordName))
+        var changes: [TrackerChange] = try new.saved.compactMap { record in
+            try updated.receive(record, queued: queued).map { .save($0) }
+        }
+        changes += new.deleted.compactMap { updated.receiveDeletion(of: $0).map { .delete($0) } }
+        let settled = updated.finishFetch()
+        queue(settled.pending)
+        changes += settled.dropped.map { .delete($0) }
+        try save(updated)
+        subscriber?.yield(RemoteChanges(updated.changesToReport(changes), isComplete: updated.hasEverything))
+    }
+
+    /// The engine sends what is queued; with a `limit` the network ends after so many records.
+    func send(to iCloud: ICloud, limit: Int = .max) async throws {
+        var updated = try file()
+        guard !updated.holdsUploads else { return }
+        let sent = pending
+        pending = Set(sent.sorted { $0.recordName < $1.recordName }.dropFirst(limit))
+        for id in sent.sorted(by: { $0.recordName < $1.recordName }).prefix(limit) {
+            if let record = updated.record(for: id) {
+                let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: record)
+                updated.systemFields[id.recordName] = SyncFile.systemFields(of: ckRecord)
+                await iCloud.save(ckRecord)
+                updated.uploaded(id)
+            } else {
+                await iCloud.delete(id)
+                updated.deletionUploaded(id)
+            }
+        }
+        try save(updated)
+    }
+
     func fetchDeletion(of id: TrackerRecordID) throws {
         var updated = try file()
         _ = updated.receiveDeletion(of: CloudKitRecordMapper.recordID(for: id))
