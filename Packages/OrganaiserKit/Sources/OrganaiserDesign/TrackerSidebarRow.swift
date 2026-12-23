@@ -31,6 +31,26 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         TrackerSidebarContent(title: project.name, systemImage: "folder", count: count)
     }
 
+    /// A view of the Tracker as the sidebar and the title of its screen name it.
+    /// - Parameter todayCount: the only count shown; a day without Tasks shows none.
+    public static func view(
+        _ view: TrackerViewID, projects: [Project], todayCount: Int? = nil
+    ) -> TrackerSidebarContent {
+        switch view {
+        case .today: .today(count: todayCount == 0 ? nil : todayCount)
+        case .allTasks: .allTasks()
+        case .withoutProject: .withoutProject()
+        case .project(let id):
+            projects.first { $0.id == id }.map { .project($0) }
+                ?? TrackerSidebarContent(title: "Project", systemImage: "folder")
+        }
+    }
+
+    /// Another part of the app, in the same sidebar.
+    public static func area(_ area: Area) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: area.title, systemImage: area.systemImage)
+    }
+
     /// What VoiceOver reads: "Today, 5 Tasks".
     public var sentence: String { count.map { "\(title), \(TaskCount.text($0))" } ?? title }
 }
