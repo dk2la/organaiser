@@ -8,12 +8,13 @@ struct SprintGraphTests {
     private let days = RelativeDays(
         today: Day(year: 2026, month: 12, day: 16), timeZone: .gmt, locale: Locale(identifier: "en_US"))
 
+    /// - Parameter numbers: scope, started and completed, at the start and after each day.
     private func report(
-        _ phase: SprintPhase, weeks: Int = 1, _ numbers: [(Int, Int, Int)], isInPoints: Bool = false
+        _ phase: SprintPhase, weeks: Int = 1, _ numbers: [[Int]], isInPoints: Bool = false
     ) -> SprintReport {
         let start = Day(year: 2026, month: 12, day: 14)
         let values = numbers.map {
-            SprintNumbers(scope: $0.0, started: $0.1, completed: $0.2, isInPoints: isInPoints)
+            SprintNumbers(scope: $0[0], started: $0[1], completed: $0[2], isInPoints: isInPoints)
         }
         let sprint = Sprint(number: 4, of: UUID(), from: start, to: start.adding(days: weeks * 7 - 1), phase: phase)
         return SprintReport(
@@ -27,7 +28,7 @@ struct SprintGraphTests {
     }
 
     @Test func theCurrentSprintIsDrawnUpToNow() throws {
-        let content = SprintContent(report(.current, [(4, 0, 0), (6, 2, 0), (6, 1, 2), (8, 2, 3)]), on: days)
+        let content = SprintContent(report(.current, [[4, 0, 0], [6, 2, 0], [6, 1, 2], [8, 2, 3]]), on: days)
         #expect(content.time == "5 days left")
         let graph = try #require(content.graph)
         #expect(graph.points.map(\.active) == [0, 2, 3, 5])
@@ -41,7 +42,7 @@ struct SprintGraphTests {
     }
 
     @Test func aPastSprintTellsWhatBecameOfItsTasks() {
-        var past = report(.past, weeks: 2, Array(repeating: (9, 2, 7), count: 15), isInPoints: true)
+        var past = report(.past, weeks: 2, Array(repeating: [9, 2, 7], count: 15), isInPoints: true)
         past.outcome = SprintOutcomes(completed: 1, canceled: 0, rolledOver: 2, left: 1)
         let content = SprintContent(past, on: days)
         #expect(content.time == nil)
@@ -51,7 +52,7 @@ struct SprintGraphTests {
     }
 
     @Test func anUpcomingSprintIsComparedWithItsCapacity() {
-        var upcoming = report(.upcoming, [(14, 0, 0)], isInPoints: true)
+        var upcoming = report(.upcoming, [[14, 0, 0]], isInPoints: true)
         #expect(SprintContent(upcoming, on: days).message?.contains("once a sprint with estimates") == true)
         upcoming.capacity = SprintCapacity(amount: 11, isInPoints: true, basis: [3, 2, 1].map {
             CompletedSprint(number: $0, completed: 11)
@@ -69,7 +70,7 @@ struct SprintGraphTests {
     }
 
     @Test func aSprintWithoutTasksHasNoGraph() {
-        let content = SprintContent(report(.current, [(0, 0, 0), (0, 0, 0)]), on: days)
+        let content = SprintContent(report(.current, [[0, 0, 0], [0, 0, 0]]), on: days)
         #expect(content.graph == nil)
         #expect(content.message == nil)  // The list says it.
     }
@@ -78,6 +79,6 @@ struct SprintGraphTests {
         #expect(SprintGraphContent.scale(to: 1) == [0, 1])
         #expect(SprintGraphContent.scale(to: 9) == [0, 2, 4, 6, 8])
         #expect(SprintGraphContent.scale(to: 23) == [0, 5, 10, 15, 20])
-        #expect(SprintGraphContent.scale(to: 5_000) == [0, 1_000, 2_000, 3_000, 4_000, 5_000].filter { $0 % 2_000 == 0 })
+        #expect(SprintGraphContent.scale(to: 5_000) == [0, 2_000, 4_000])
     }
 }

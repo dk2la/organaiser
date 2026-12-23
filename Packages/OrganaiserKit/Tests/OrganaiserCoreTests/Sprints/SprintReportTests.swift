@@ -60,7 +60,9 @@ struct SprintReportTests {
     @Test func movedDeletedAndRestoredTasksLeaveAndComeBack() async throws {
         let bed = try await SprintBed.weekly()
         try await bed.run(CreateProject(name: "Home", key: "HOME"))
-        for title in ["Stays", "Moves", "Goes to Trash", "Gone for good"] { try await bed.task(title, sprint: "current") }
+        for title in ["Stays", "Moves", "Goes to Trash", "Gone for good"] {
+            try await bed.task(title, sprint: "current")
+        }
         bed.clock.now = day(1, hour: 9)
         try await bed.run(MoveTaskToProject(task: "ORG-2", projectKey: "HOME"))
         try await bed.run(DeleteTask(task: "ORG-3"))

@@ -32,7 +32,8 @@ public final class SprintReportModel {
 
     /// Loads everything. An error needs no message of its own: the list below shows the same one.
     public func refresh() async {
-        guard let key = try? await commands.execute(ListProjects(), as: .user).first(where: { $0.id == projectID })?.key,
+        guard let projects = try? await commands.execute(ListProjects(), as: .user),
+              let key = projects.first(where: { $0.id == projectID })?.key,
               let sprints = try? await commands.execute(ListSprints(projectKey: key), as: .user).sprints,
               let report = try? await commands.execute(
                 GetSprint(projectKey: key, sprint: String(number)), as: .user) else {
