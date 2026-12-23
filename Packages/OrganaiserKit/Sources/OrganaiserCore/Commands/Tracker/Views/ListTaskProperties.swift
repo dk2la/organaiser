@@ -29,15 +29,14 @@ public struct ListTaskProperties: Query {
             property: property, name: definition.name, nameOfNone: definition.nameOfNone, kind: .text,
             operators: definition.operators)
         switch definition.values {
-        case .options(let isList, _, let all):
+        case .options(_, _, let all):
             info.kind = .options
             info.options = all(view).filter { option in
-                // A Task with one value of a list can have any other one too.
-                isList || filter.canMatch(option.implied.merging([property: [option.id]]) { _, own in own })
+                filter.canMatch(option.implied.merging([property: [option.id]]) { _, own in own })
             }
             let offered = Set(info.options.map(\.id))
             info.otherOptions = all(everything).filter { !offered.contains($0.id) }
-            info.canBeUnset = definition.nameOfNone != nil && (isList || filter.canMatch([property: []]))
+            info.canBeUnset = definition.nameOfNone != nil && filter.canMatch([property: []])
         case .day:
             info.kind = .day
             info.options = RelativeDay.allCases.map { PropertyOption(value: $0.rawValue, name: $0.name) }

@@ -27,6 +27,22 @@ struct AgentAccessTests {
         await access.setEnabled(false)
     }
 
+    @Test func anAgentThatOnlyConnectedIsSuggestedForTasks() async throws {
+        let commands = makeCommandLayer()
+        let access = AgentAccessModel(commands: commands, defaults: defaults, port: 0)
+        await access.setEnabled(true)
+        let endpoint = try #require(access.endpoint)
+
+        let client = Client(name: "Claude Code", version: "1.0.0")
+        _ = try await client.connect(transport: HTTPClientTransport(endpoint: endpoint))
+
+        let agents = try await commands.execute(ListTaskProperties(), as: .user)[.agent]
+        #expect(agents?.options.map(\.name) == ["Claude Code"])
+        #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)
+        await client.disconnect()
+        await access.setEnabled(false)
+    }
+
     @Test func itListensOnTheLoopbackAddressOnly() async throws {
         let access = AgentAccessModel(commands: makeCommandLayer(), defaults: defaults, port: 0)
 

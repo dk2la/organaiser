@@ -9,7 +9,9 @@ public struct ListTasks: Query {
         started. \
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
-        Statuses of all of them, to look up the statusID of a Task. To find a Task by its text only, use search_tasks.
+        Statuses of all of them, to look up the statusID of a Task, and labels the labels to look up \
+        its labelIDs. blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. To find a Task by its \
+        text only, use search_tasks.
         """
     public static let argumentDescriptions = [
         "filter": "Only Tasks that pass these conditions; omit for every Task.",
@@ -62,13 +64,15 @@ public struct ListTasks: Query {
             // A Task without a closing time (data from before it was recorded) counts as just closed.
             let shows = !status.category.isClosed
                 || closedSince.map { (task.closedAt ?? .distantFuture) >= $0 } ?? false
-            if shows { shown.append(task) } else { hidden.append(task) }
+            if shows { shown.append(view.state.withVisibleLabels(task)) } else { hidden.append(task) }
         }
         shown = TaskSorter(ordering ?? .manual, in: view).sorted(shown)
         let grouper = TaskGrouper(context: view, filter: filter, showsEmptyGroups: query.showsEmptyGroups ?? false)
         return ViewResult(
             today: view.today, groups: grouper.groups(of: shown, hidden: hidden, by: properties[...]),
-            count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses)
+            count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses,
+            labels: view.labels,
+            blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }))
     }
 
     /// The properties to group by, first level first. Each Project has its own Statuses, so Tasks from more than

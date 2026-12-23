@@ -97,9 +97,30 @@ struct FilterMenuModelTests {
         own.open(.add)
 
         #expect(names(all).starts(with: [
-            "Project", "Status", "Status category", "Priority", "Deadline", "Planned date", "Created", "Completed"
+            "Project", "Status", "Status category", "Priority", "Deadline", "Planned date", "Relation", "Created",
+            "Completed"
         ]))
         #expect(!names(own).contains("Project"))
+    }
+
+    @Test func labelsAreOfferedOnceThereAreSomeAndAConditionTakesSeveral() async throws {
+        let bug = try await bed.commands.label("Bug", .red)
+        try await bed.commands.label("Idea")
+        let (options, menu) = await open()
+
+        menu.open(.add)
+        await menu.type("bug")
+        #expect(menu.entries.first?.detail == "Label")
+        #expect(menu.entries.first?.icon == .label(.red))
+        menu.chooseHighlighted()
+        #expect(options.conditions.map(\.text) == ["Label includes Bug"])
+
+        menu.open(.values(options.conditions[0].id))
+        #expect(names(menu) == ["Bug", "Idea", "No label"])
+        menu.moveHighlight(by: 1)
+        menu.chooseHighlighted()
+        #expect(options.conditions.map(\.text) == ["Label includes any of Bug, Idea"])
+        #expect(options.settings.query.filter?.conditions?.first?.values?.first == bug.id.uuidString)
     }
 
     @Test func goingBackFromTheValuesLeadsToTheProperties() async {

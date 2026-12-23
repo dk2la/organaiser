@@ -15,6 +15,11 @@ extension TrackerState {
     /// The Status with `id` for a command that changes it. The set of a Project in Trash cannot be changed.
     func statusToChange(withID id: Status.ID) throws(CommandError) -> Status {
         let status = try status(withID: id, field: "statusID")
+        guard !status.isDuplicate else {
+            throw .validation(field: "statusID", message: """
+                “\(status.name)” is a reserved Status: it cannot be renamed, moved, recategorized or deleted.
+                """)
+        }
         if let project = trashedProject(status.projectID) { throw .inTrash("Project \(project.key) “\(project.name)”") }
         return status
     }
@@ -46,6 +51,9 @@ extension TrackerState {
     ) throws(CommandError) -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw .validation(field: "name", message: "A Status needs a name.") }
+        guard !Status.isDuplicateName(name) else {
+            throw .validation(field: "name", message: "The Status name “\(Status.duplicateName)” is reserved.")
+        }
         let taken = statuses(of: projectID).contains {
             $0.id != excluding && $0.name.caseInsensitiveCompare(name) == .orderedSame
         }

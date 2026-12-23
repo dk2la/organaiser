@@ -14,8 +14,10 @@ extension TrackerState {
     // MARK: Reading
 
     /// The set of Statuses of a Project, or of the Tasks without one, in board order: by category, then position.
+    /// The reserved Status Duplicate is not among them (see `shownStatuses(of:)`).
     public func statuses(of projectID: Project.ID?) -> [Status] {
-        Self.ordered(statuses.values.filter { $0.projectID == projectID })
+        let duplicate = Status.duplicateID(of: projectID)
+        return Self.ordered(statuses.values.filter { $0.projectID == projectID && $0.id != duplicate })
     }
 
     /// The Statuses of `category` in the set, in order.
@@ -41,7 +43,8 @@ extension TrackerState {
     func status(of task: Task) -> Status? {
         guard let status = statuses[task.statusID] ?? originalOfMissingCopy(in: task) else { return nil }
         let owner = statusOwner(of: task)
-        return status.projectID == owner ? status : statuses(of: owner).counterpart(of: status) ?? status
+        if status.projectID == owner { return status }
+        return status.isDuplicate ? .duplicate(of: owner) : statuses(of: owner).counterpart(of: status) ?? status
     }
 
     /// The Status that `task` is in a missing copy of. While Statuses lack their Project (data an earlier version
@@ -74,7 +77,8 @@ extension TrackerState {
     /// Gives a Project without Statuses a copy of the shared set, and every category of a Project's set at least
     /// one Status.
     mutating func completeStatusesOfProjects() {
-        let sets = Dictionary(grouping: statuses.values, by: \.projectID)
+        // Duplicate can arrive before the rest of its set, and is only made where it is needed.
+        let sets = Dictionary(grouping: statuses.values.filter { !$0.isDuplicate }, by: \.projectID)
         for projectID in projects.keys {
             let own = sets[projectID] ?? []
             let present = Set(own.map(\.category))
@@ -119,7 +123,7 @@ extension TrackerState {
     /// set all of them, because the copies no longer follow from it.
     func unsavedStatuses(before changes: [RecordChange]) -> [Status] {
         guard !unsavedStatuses.isEmpty else { return [] }
-        let changed = changes.compactMap { ($0.after ?? $0.before)?.status }
+        let changed = changes.compactMap { ($0.after ?? $0.before)?.status }.filter { !$0.isDuplicate }
         guard !changed.isEmpty else { return [] }
         let sets = Set(changed.map(\.projectID))
         let deleted = Set(changes.filter { $0.after == nil }.compactMap { $0.before?.status?.id })
@@ -135,6 +139,7 @@ extension TrackerState {
     /// - A Status of the shared set that the Project never had, say one made on a device with an earlier version
     ///   after the Project got its set: it is copied into the Project's set, so the Task keeps its Status.
     ///   The same when the user deleted it from the shared set before the Project reached this device.
+    /// - A Task in the Duplicate of another set moves to that of its own.
     /// - Otherwise the Task moves to the Status with the same name and category in its set, or the first one of
     ///   the category. The category of a Status that is gone is not known any more: then the Task moves to
     ///   Backlog, or to the first Completed or Canceled Status when it is closed.
@@ -143,6 +148,13 @@ extension TrackerState {
         let misplaced = tasks.values.filter { statuses[$0.statusID] == nil } + tasksInForeignStatuses
         for var task in misplaced.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             let owner = statusOwner(of: task)
+            if statuses[task.statusID]?.isDuplicate ?? false {
+                let duplicate = requireDuplicate(of: owner)
+                tasks[task.id]?.statusID = duplicate.id
+                task.statusID = duplicate.id
+                changed += [.status(duplicate), .task(task)]
+                continue
+            }
             let original = statuses[task.statusID] ?? owner.flatMap { originalStatus(of: task, in: $0) }
             if let owner, let original, let copy = missingCopy(of: original, in: owner) {
                 statuses[copy.id] = copy

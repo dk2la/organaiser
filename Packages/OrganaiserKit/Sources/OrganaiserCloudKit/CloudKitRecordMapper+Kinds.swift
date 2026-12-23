@@ -1,0 +1,106 @@
+import Foundation
+import OrganaiserCore
+
+/// What the mapper knows about each kind of record. The compiler asks for a new kind in every list here.
+extension TrackerRecordID.Kind {
+    /// The CloudKit record type and its fields.
+    var schema: CloudKitRecordMapper.Schema {
+        switch self {
+        case .status:
+            CloudKitRecordMapper.Schema(recordType: "Status", fields: [
+                .string("id"), .string("name"), .int("position"), .string("category"), .string("projectID"),
+                // Written by earlier versions; a Status without a category gets it from this.
+                .string("role").readOnly
+            ])
+        case .task:
+            CloudKitRecordMapper.Schema(recordType: "Task", fields: [
+                .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
+                .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
+                .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
+                .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
+                .string("manualOrder"), .json("labelIDs"), .string("agent")
+            ])
+        case .project:
+            CloudKitRecordMapper.Schema(recordType: "Project", fields: [
+                .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt")
+            ])
+        case .note:
+            CloudKitRecordMapper.Schema(recordType: "Note", fields: [
+                .string("id"), .string("title"), .string("body"), .string("projectID"), .date("createdAt"),
+                .date("updatedAt"), .date("deletedAt"), .bool("deletedWithProject")
+            ])
+        case .label:
+            CloudKitRecordMapper.Schema(recordType: "Label", fields: [
+                .string("id"), .string("name"), .string("color"), .string("projectID"), .date("createdAt"),
+                .string("mergedInto")
+            ])
+        case .comment:
+            CloudKitRecordMapper.Schema(recordType: "Comment", fields: [
+                .string("id"), .string("taskID"), .string("text"), .json("actor"), .date("createdAt"),
+                .date("editedAt")
+            ])
+        case .relation:
+            CloudKitRecordMapper.Schema(recordType: "Relation", fields: [
+                .string("id"), .string("kind"), .string("taskID"), .string("otherTaskID"), .string("previousStatusID")
+            ])
+        case .taskKeyCounter:
+            CloudKitRecordMapper.Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
+        case .activityEntry:
+            CloudKitRecordMapper.Schema(recordType: "ActivityEntry", fields: [
+                .string("id"), .date("time"), .json("actor"), .string("commandName"),
+                .string("arguments"), .json("changes"), .json("eventChanges"),
+                .json("relatedTasks")
+            ])
+        case .capture:
+            CloudKitRecordMapper.Schema(recordType: "Capture", fields: [
+                .string("id"), .string("transcript"), .date("createdAt"), .json("status"), .json("proposals"),
+                .json("rejectedCalls"), .string("noteID")
+            ])
+        case .connectedAgent:
+            CloudKitRecordMapper.Schema(recordType: "ConnectedAgent", fields: [
+                .string("id"), .string("name"), .date("connectedAt")
+            ])
+        }
+    }
+
+    /// Reads the JSON of a record of this kind.
+    func decode(_ data: Data) throws -> TrackerRecord { try reading(data) }
+
+    private var reading: (Data) throws -> TrackerRecord {
+        func value<Value: Decodable>(_ data: Data) throws -> Value {
+            try JSONDecoder().decode(Value.self, from: data)
+        }
+        return switch self {
+        case .status: { .status(try value($0)) }
+        case .task: { .task(try value($0)) }
+        case .project: { .project(try value($0)) }
+        case .note: { .note(try value($0)) }
+        case .label: { .label(try value($0)) }
+        case .comment: { .comment(try value($0)) }
+        case .relation: { .relation(try value($0)) }
+        case .taskKeyCounter: { .taskKeyCounter(try value($0)) }
+        case .activityEntry: { .activityEntry(try value($0)) }
+        case .capture: { .capture(try value($0)) }
+        case .connectedAgent: { .connectedAgent(try value($0)) }
+        }
+    }
+}
+
+extension TrackerRecord {
+    /// The domain value it holds.
+    var value: any Encodable {
+        switch self {
+        case .status(let value): value
+        case .task(let value): value
+        case .project(let value): value
+        case .note(let value): value
+        case .label(let value): value
+        case .comment(let value): value
+        case .relation(let value): value
+        case .taskKeyCounter(let value): value
+        case .activityEntry(let value): value
+        case .capture(let value): value
+        case .connectedAgent(let value): value
+        }
+    }
+}

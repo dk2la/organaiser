@@ -71,7 +71,8 @@ public actor CommandLayer {
             commandName: C.name,
             arguments: Self.arguments(of: command),
             changes: changes,
-            eventChanges: context.eventChanges
+            eventChanges: context.eventChanges,
+            relatedTasks: context.state.relatedTasks(of: changes)
         )
         let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:
@@ -100,6 +101,25 @@ public actor CommandLayer {
         remember(ownChanges: context.ownChanges + (entry.isOwnTrackerChange ? [entry.id] : []))
         notifyUpdate()
         return output
+    }
+
+    /// An Agent with this name connected: remembers it, to suggest it for Tasks. It is not a change in the
+    /// Activity log.
+    public func noteConnectedAgent(named name: String) async throws(CommandError) {
+        guard let name = TrackerState.validAgentName(name) else { return }
+        await startRunning()
+        defer { finishRunning() }
+        let known = try await loadedState().connectedAgents.values
+        guard !known.contains(where: { $0.name == name }) else { return }
+        let agent = ConnectedAgent(id: UUID(), name: name, connectedAt: clock.now)
+        state?.connectedAgents[agent.id] = agent
+        do {
+            try await store.apply([.save(.connectedAgent(agent))])
+        } catch {
+            state = nil  // Reload from the store on the next command.
+            throw .storageFailed(error.localizedDescription)
+        }
+        notifyUpdate()
     }
 
     /// Runs the command. When it fails, only what it did to `ownChanges` counts (see `UndoLastChange`).

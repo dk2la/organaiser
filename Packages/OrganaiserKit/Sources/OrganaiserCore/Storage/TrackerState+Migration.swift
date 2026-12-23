@@ -19,7 +19,7 @@ extension TrackerState {
         let changes = addMissingStatuses()
         completeStatusesOfProjects()
         moveTasksToStatusesOfTheirProject()
-        return changes
+        return changes + addMissingDuplicates()
     }
 
     /// This data with the records of `changes` as they were before or after them, migrated like loaded data:

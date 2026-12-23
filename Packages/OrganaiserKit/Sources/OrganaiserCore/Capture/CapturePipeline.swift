@@ -51,6 +51,7 @@ public actor CapturePipeline {
         for capture: Capture, in state: TrackerState, now: Date, timeZone: TimeZone
     ) async throws(CommandError) -> ProposalOutcome {
         let projects = state.orderedProjects
+        let labels = state.labels(ofProjects: Set(projects.map(\.id)))
         let modelID = preferences.load().llmModelID
         if let noteID = capture.noteID {
             let note = try state.requireNote(noteID)
@@ -58,23 +59,25 @@ public actor CapturePipeline {
             let request = ProposalRequest(
                 modelID: modelID,
                 instructions: CaptureTools.noteInstructions(
-                    project: noteProject, projects: projects, now: now, timeZone: timeZone),
+                    project: noteProject, projects: projects, labels: labels, now: now, timeZone: timeZone),
                 transcript: capture.transcript,
-                tools: CaptureTools.noteTools(projects: projects))
+                tools: CaptureTools.noteTools(projects: projects, labels: labels))
             return await propose(request) { calls in
                 CaptureTools.readNoteTasks(
-                    calls, note: noteID, noteProjectKey: noteProject?.key, projects: projects, timeZone: timeZone)
+                    calls, note: noteID, noteProjectKey: noteProject?.key, projects: projects, labels: labels,
+                    timeZone: timeZone)
             }
         }
         let allowsNewProject = CaptureTools.asksForNewProject(capture.transcript)
         let request = ProposalRequest(
             modelID: modelID,
             instructions: CaptureTools.instructions(
-                projects: projects, now: now, timeZone: timeZone, allowsNewProject: allowsNewProject),
+                projects: projects, labels: labels, now: now, timeZone: timeZone, allowsNewProject: allowsNewProject),
             transcript: capture.transcript,
-            tools: CaptureTools.tools(projects: projects, allowsNewProject: allowsNewProject))
+            tools: CaptureTools.tools(projects: projects, labels: labels, allowsNewProject: allowsNewProject))
         return await propose(request) { calls in
-            CaptureTools.read(calls, projects: projects, allowsNewProject: allowsNewProject, timeZone: timeZone)
+            CaptureTools.read(
+                calls, projects: projects, labels: labels, allowsNewProject: allowsNewProject, timeZone: timeZone)
         }
     }
 

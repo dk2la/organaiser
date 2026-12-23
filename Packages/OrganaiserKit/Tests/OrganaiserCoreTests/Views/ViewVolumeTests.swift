@@ -16,7 +16,7 @@ struct ViewVolumeTests {
         let filter = TaskFilter(match: .any, conditions: [TaskCondition(.priority, .hasNone)], groups: [
             TaskFilter(conditions: [
                 TaskCondition(.statusCategory, .isNot, ["canceled"]), TaskCondition(.created, .before, ["today"]),
-                TaskCondition(.text, .includesAny, ["Task"])
+                TaskCondition(.text, .includesAny, ["Task"]), TaskCondition(.relation, .includesNone, ["duplicate"])
             ])
         ])
 
@@ -33,12 +33,13 @@ struct ViewVolumeTests {
                 fastest = min(fastest, start.duration(to: clock.now))
                 #expect(view.count == Self.count)
                 #expect(view.groups.count == 11)
+                #expect(!view.blockedTaskIDs.isEmpty)
             }
             try #require(fastest < Self.limit, "ordered by \(ordering.rawValue)")
         }
     }
 
-    /// Ten Projects and no Project, every priority, 60 Deadlines, and an Activity log entry per Task.
+    /// Ten Projects and no Project, every priority, 60 Deadlines, and a Relation and an Activity log entry per Task.
     private static var records: [TrackerRecord] {
         let start = day(-400)
         let projects = (0..<10).map {
@@ -59,7 +60,11 @@ struct ViewVolumeTests {
                 id: UUID(), time: task.createdAt, actor: .user, commandName: CreateTask.name, arguments: "{}",
                 changes: [RecordChange(before: nil, after: .task(task))])
         }
+        let relations = tasks.indices.dropLast().map { number in
+            Relation(number.isMultiple(of: 2) ? .blocks : .related, from: tasks[number].id, to: tasks[number + 1].id)
+        }
         return Status.defaults.map(TrackerRecord.status) + projects.map(TrackerRecord.project)
             + tasks.map(TrackerRecord.task) + entries.map(TrackerRecord.activityEntry)
+            + relations.map(TrackerRecord.relation)
     }
 }
