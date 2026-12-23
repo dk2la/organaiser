@@ -41,7 +41,7 @@ enum AppDependencies {
     static func makeCommandLayer() -> CommandLayer {
         CommandLayer(
             store: adapters.trackerStore, calendar: adapters.calendarStore, clock: SystemWallClock(),
-            capture: capturePipeline, ownChanges: adapters.ownChanges)
+            capture: capturePipeline, gitHub: adapters.gitHub, ownChanges: adapters.ownChanges)
     }
 
     private static let capturePipeline = CapturePipeline(
@@ -97,6 +97,14 @@ enum AppDependencies {
             scheduler: adapters.notifications,
             clock: SystemWallClock(),
             timeStore: adapters.notificationTime)
+    }
+
+    /// Links the pull requests of the connected repositories to Tasks while the app runs. Call once at launch. It does
+    /// nothing on the iPhone and in a demo.
+    static func startReadingGitHub(commands: CommandLayer) {
+        guard AppAdapters.isLive, adapters.gitHub != nil else { return }
+        let poller = GitHubPoller(commands: commands) { await syncNow() }
+        _Concurrency.Task { await poller.run() }
     }
 
     /// Records the end of sprints while the app runs. Call once at launch.

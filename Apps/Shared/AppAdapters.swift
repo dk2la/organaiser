@@ -17,6 +17,9 @@ struct AppAdapters: Sendable {
     var unfinishedTask: any UnfinishedTaskStore
     /// The changes to Saved views that are not saved.
     var unsavedViews: any UnsavedViewStore
+    /// Reads the connected repositories, with the user's token from the Keychain. Only on the Mac: what it finds
+    /// reaches the iPhone through iCloud.
+    var gitHub: GitHubReader?
 
     /// The adapters this app runs on.
     static let current: AppAdapters = {
@@ -53,7 +56,19 @@ struct AppAdapters: Sendable {
             notifications: UserNotificationScheduler(),
             notificationTime: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault),
             unfinishedTask: UserDefaultsUnfinishedTaskStore(),
-            unsavedViews: UserDefaultsUnsavedViewStore())
+            unsavedViews: UserDefaultsUnsavedViewStore(),
+            gitHub: liveGitHub)
+    }
+
+    private static var liveGitHub: GitHubReader? {
+        #if os(macOS)
+        let tokens = KeychainGitHubTokenStore()
+        return GitHubReader(
+            client: GitHubRESTClient { try tokens.token() }, tokens: tokens,
+            progress: UserDefaultsGitHubProgressStore())
+        #else
+        return nil
+        #endif
     }
 
     /// Whether this device shows the morning notification until the user chooses: the iPhone does, the Mac

@@ -5,10 +5,14 @@ import OrganaiserCore
 public struct TaskItemContent: Hashable, Sendable {
     public var key: String
     public var title: String
+    /// Whether the user wants to see the Task key.
+    public var showsKey = true
     /// nil when the Task has no priority.
     public var priority: PriorityGlyph?
-    /// A row shows the Status as an icon; a card leaves it to the column and only reads it out.
+    /// nil when the user does not want to see it.
     public var status: StatusMark?
+    /// Whether a card shows it too: not when the column says it already.
+    public var showsStatusOnCard = false
     /// The small values that are set, in the order of `TaskValue.Kind`.
     public private(set) var values: [TaskValue] = []
 
@@ -23,6 +27,13 @@ public struct TaskItemContent: Hashable, Sendable {
         add(.deadline(task.deadline, isClosed: isClosed, on: days))
     }
 
+    init(key: String, title: String, priority: PriorityGlyph?, status: StatusMark?) {
+        self.key = key
+        self.title = title
+        self.priority = priority
+        self.status = status
+    }
+
     /// Adds a value at the place of its kind, after others of the same kind; nil adds nothing.
     public mutating func add(_ value: TaskValue?) {
         guard let value else { return }
@@ -31,7 +42,7 @@ public struct TaskItemContent: Hashable, Sendable {
 
     /// The whole Task as the one sentence VoiceOver reads.
     public var sentence: String {
-        let parts = [title, key, status?.name, priority?.name.lowercased()].compactMap(\.self)
+        let parts = [title, showsKey ? key : nil, status?.name, priority?.name.lowercased()].compactMap(\.self)
         return (parts + values.map(\.spoken)).joined(separator: ", ")
     }
 }

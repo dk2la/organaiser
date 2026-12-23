@@ -105,6 +105,10 @@ extension TrackerState {
             activityLog.removeAll { $0.id == entry.id }
             activityLog.append(entry)
             activityLog.sort { $0.time < $1.time }
+        case .gitHubLink(let link):
+            let kept = gitHubLinks[link.id].map(link.keepingApplied) ?? link
+            gitHubLinks[link.id] = kept
+            return kept == link ? nil : .gitHubLink(kept)
         default:
             setRecord(record, for: record.id)
         }

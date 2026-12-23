@@ -9,19 +9,25 @@ enum DemoData {
             id: "personal", title: "Personal", color: CalendarColor(red: 0.2, green: 0.5, blue: 0.95), isWritable: true)
     ]
 
+    /// The made-up repository the Project ORG is connected to; `records` fills it.
+    static let gitHub = FakeGitHubClient()
+
     static func records(
         calendar: InMemoryCalendarStore, moreTasks: Int, now: Date = Date()
     ) async throws -> [TrackerRecord] {
         let clock = FixedWallClock(now: now.addingTimeInterval(-20 * 86_400), timeZone: .current)
         let store = InMemoryTrackerStore()
         let maker = DemoMaker(
-            commands: CommandLayer(store: store, calendar: calendar, clock: clock), clock: clock,
+            commands: CommandLayer(
+                store: store, calendar: calendar, clock: clock, gitHub: GitHubReader(client: gitHub, clock: clock)),
+            clock: clock,
             today: Day(containing: now, in: .current))
         try await maker.makeProjects()
         try await maker.makeTasks(more: moreTasks)
         clock.advance(by: now.timeIntervalSince(clock.now) - 3_600)
         try await maker.makeDetails()
         try await maker.makeSavedViews()
+        try await maker.makePullRequests(in: gitHub)
         return try await store.load()
     }
 }
@@ -120,6 +126,38 @@ private struct DemoMaker {
                 query: ViewQuery(filter: .project("HOME"), grouping: .status), layout: .board)))
         try await run(CreateSavedView(name: "Everything by priority", settings: ViewSettings(
             query: ViewQuery(grouping: .priority))))
+    }
+
+    /// What GitHub has about the Tasks of ORG.
+    func makePullRequests(in gitHub: FakeGitHubClient) async throws {
+        let repository = GitHubRepository(owner: "acme", name: "organaiser")
+        let pullRequests = [
+            pullRequest(41, "Send pending changes before the Mac sleeps", branch: "org-1-send-pending-changes",
+                        isReviewRequested: true, hoursAgo: 2),
+            pullRequest(38, "Reproduce the lost edit in a test", body: "Part of ORG-1", branch: "lost-edit-test",
+                        state: .merged, hoursAgo: 30),
+            pullRequest(44, "Try to fix the lost edit (ORG-1)", branch: "patch-1", hoursAgo: 5, by: .other),
+            pullRequest(42, "ORG-2: one view, two layouts", branch: "layouts", isDraft: true, hoursAgo: 4),
+            pullRequest(35, "Release notes", branch: "org-5-release-notes", state: .closed, hoursAgo: 50)
+        ]
+        await gitHub.set(pullRequests.compactMap(\.self), in: repository)
+        try await run(ConnectRepository(projectKey: "ORG", repository: repository.description))
+        try await run(RefreshGitHub())
+    }
+
+    private func pullRequest(
+        _ number: Int, _ title: String, body: String = "", branch: String, state: GitHubPullRequest.State = .open,
+        isDraft: Bool = false, isReviewRequested: Bool = false, hoursAgo: Double,
+        by author: GitHubAuthorAssociation = .owner
+    ) -> GitHubPullRequest? {
+        guard let address = URL(string: "https://github.com/acme/organaiser/pull/\(number)") else { return nil }
+        let updated = clock.now.addingTimeInterval(-hoursAgo * 3_600)
+        return GitHubPullRequest(
+            id: number, number: number, title: title, body: body, address: address, branch: branch,
+            targetBranch: "develop", state: state, isDraft: isDraft, isReviewRequested: isReviewRequested,
+            createdAt: updated.addingTimeInterval(-86_400), updatedAt: updated,
+            mergedAt: state == .merged ? updated : nil, closedAt: state == .open ? nil : updated,
+            authorAssociation: author)
     }
 
     private let backlog: [(String, Priority?)] = [

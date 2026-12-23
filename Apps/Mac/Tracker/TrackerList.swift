@@ -7,7 +7,7 @@ struct TrackerList: View {
     private let context: TrackerItemContext
     private let place: TrackerPlace
     @State private var position: ScrollPosition
-    @State private var dropTarget: TaskGroup.ID?
+    @State private var dropTarget: GroupPart.ID?
 
     init(actions: TaskActionsModel, result: ViewResult) {
         context = TrackerItemContext(actions: actions, result: result)
@@ -38,25 +38,38 @@ struct TrackerList: View {
 
     @ViewBuilder
     private func rows(of group: TaskGroup) -> some View {
-        ForEach(context.rows(of: group)) { row in
-            TrackerItem(
-                row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .list)
-                .background(dropTarget == group.id ? ColorRole.dropTarget.color : .clear)
-                .dropsTasks(on: group, of: tracker, target: $dropTarget)
+        ForEach(group.parts) { part in
+            if let subgroup = part.subgroup { header(of: subgroup, part: part) }
+            ForEach(context.rows(of: part)) { row in
+                TrackerItem(
+                    row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .list)
+                    .background(dropTarget == part.id ? ColorRole.dropTarget.color : .clear)
+                    .dropsTasks(on: part, of: tracker, target: $dropTarget)
+            }
         }
-        OlderTasksNote(group: group, result: context.result)
+        OlderTasksNote(group: group, context: context)
             .padding(.horizontal, Spacing.medium)
             .padding(.vertical, Spacing.medium)
     }
 
+    /// The header of a part of a group, which scrolls with its rows.
+    private func header(of subgroup: TaskGroup, part: GroupPart) -> some View {
+        TrackerGroupHeader(
+            context.header(of: subgroup), placement: .part, onAdd: context.addAction(for: part)
+        )
+        .background(dropTarget == part.id ? ColorRole.dropTarget.color : .clear)
+        .dropsTasks(on: part, of: tracker, target: $dropTarget)
+    }
+
     private func header(of group: TaskGroup) -> some View {
         TrackerGroupHeader(
-            context.header(of: group), isDropTarget: dropTarget == group.id, onAdd: context.addAction(for: group)
+            context.header(of: group), isDropTarget: dropTarget == group.id,
+            onAdd: context.addAction(for: GroupPart(group))
         )
         .padding(.top, Spacing.medium)
         // The rows pass behind the header, also behind the gap above it and its round corners.
         .background(ColorRole.background.color)
-        .dropsTasks(on: group, of: tracker, target: $dropTarget)
+        .dropsTasks(on: GroupPart(group), of: tracker, target: $dropTarget)
     }
 }
 

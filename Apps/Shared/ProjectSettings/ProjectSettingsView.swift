@@ -49,6 +49,7 @@ struct ProjectSettingsView: View {
         ProjectGeneralSection(project: project, model: model)
         ProjectStatusSection(project: project, model: model)
         ProjectEstimateSection(project: project, model: model)
+        ProjectGitHubSection(project: project, model: model)
         ProjectTrashSection(project: project, model: model, close: close)
     }
 

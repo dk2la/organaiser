@@ -86,6 +86,10 @@ struct TaskPageView: View {
                         .padding(.top, Spacing.xLarge)
                     TaskPageChecklist(model: model, focus: $focus)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
+                    if !model.pullRequests.isEmpty {
+                        TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
+                            .padding(.top, TaskPageMetrics.sectionSpacing)
+                    }
                 }
                 .frame(maxWidth: TaskPageMetrics.textWidth, alignment: .leading)
                 .padding(.horizontal, showsSidebar ? TaskPageMetrics.textInset : TaskPageMetrics.narrowTextInset)
@@ -236,8 +240,12 @@ private struct TaskPageHeader: View {
         Menu("More", systemImage: "ellipsis") {
             Button("Copy Task Key", systemImage: "doc.on.doc") {
                 guard let key = model.details?.task.key.description else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(key, forType: .string)
+                Clipboard.copy(key)
+            }
+            Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
+                guard let task = model.details?.task else { return }
+                Clipboard.copy(task.branchName)
+                _Concurrency.Task { await model.branchNameWasCopied() }
             }
             Divider()
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {

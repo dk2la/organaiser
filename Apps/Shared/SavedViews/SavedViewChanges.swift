@@ -2,7 +2,8 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// Save and Reset while the open Saved view has changes that are not saved. Belongs at the end of the filter bar.
+/// Save and Reset while the open Saved view has changes that are not saved. Stands at the end of the Mac's filter bar
+/// and over the Tasks on the iPhone.
 struct SavedViewChanges: View {
     let actions: TaskActionsModel
     private var tracker: TrackerModel { actions.tracker }
@@ -32,7 +33,7 @@ struct SavedViewChanges: View {
     }
 }
 
-/// Says which Projects the open view asks for are in Trash or gone. Belongs under the filter bar, above the Tasks.
+/// Says which Projects the open view asks for are in Trash or gone. Stands over the Tasks.
 struct MissingProjectsNotice: View {
     let tracker: TrackerModel
 
