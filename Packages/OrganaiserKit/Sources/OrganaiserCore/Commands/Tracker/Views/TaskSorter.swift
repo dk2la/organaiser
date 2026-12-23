@@ -23,7 +23,7 @@ struct TaskSorter {
         case .plannedDate: rank = { Self.rank($0.plannedDate) }
         case .created: rank = { -$0.createdAt.timeIntervalSinceReferenceDate }
         case .updated:
-            let changes = state.lastChangesOfTasks()
+            let changes = state.log.lastChanges
             rank = { -(changes[$0.id] ?? $0.createdAt).timeIntervalSinceReferenceDate }
         case .status:
             // By category, then by the place within the Task's own set.

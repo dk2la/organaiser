@@ -138,6 +138,7 @@ struct QuickSearchTests {
                 fastest = min(fastest, start.duration(to: clock.now))
                 #expect(!found.others.isEmpty)
             }
+            print("volume: search for \(text) \(fastest)")
             #expect(fastest < .seconds(1), "\(text)")
         }
     }

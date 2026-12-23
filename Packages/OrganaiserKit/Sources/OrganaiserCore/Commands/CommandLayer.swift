@@ -99,7 +99,7 @@ public actor CommandLayer {
                 updated.setRecord(change.after, for: id)
             }
             updated.unsavedStatuses.subtract(unsavedStatuses.map(\.id))
-            updated.activityLog.append(entry)
+            updated.log.append(entry)
             // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
             state = updated
         }
