@@ -96,12 +96,12 @@ public enum FilterOperator: String, Hashable, Codable, Sendable, CaseIterable {
 
     /// How many values a condition with the operator has.
     enum ValueCount {
-        case none, one, any
+        case zero, one, any
     }
 
     var valueCount: ValueCount {
         switch self {
-        case .hasNone, .hasAny: .none
+        case .hasNone, .hasAny: .zero
         case .before, .after: .one
         case .isOneOf, .isNot, .includesAny, .includesAll, .includesNone: .any
         }

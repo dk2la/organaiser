@@ -65,18 +65,18 @@ struct ConditionTest {
             "\(definition.name) cannot be compared with “\($0)”."
         }
         let values = condition.values ?? []
-        if values.isEmpty, comparison.valueCount != .none {
+        if values.isEmpty, comparison.valueCount != .zero {
             throw .validation(field: "filter", message: "The condition on \(definition.name) needs a value.")
         }
         switch definition.values {
         case .options(_, let ids, let all):
-            let wanted = comparison.valueCount == .none
+            let wanted = comparison.valueCount == .zero
                 ? [] : try Self.ids(for: values, among: all(context), named: definition.name)
             let idTest = Self.idTest(comparison, wanted)
             self.idTest = idTest
             test = { idTest(ids($0, context)) }
         case .day(let day):
-            let ranges = comparison.valueCount == .none ? [] : try values.map { value throws(CommandError) in
+            let ranges = comparison.valueCount == .zero ? [] : try values.map { value throws(CommandError) in
                 try Self.days(value, in: context)
             }
             if comparison.valueCount == .one, ranges.count != 1 {
