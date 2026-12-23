@@ -18,7 +18,8 @@ extension TrackerRecordID.Kind {
                 .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
                 .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
-                .string("manualOrder"), .json("labelIDs"), .string("agent")
+                .string("manualOrder"), .json("labelIDs"), .string("agent"), .string("parentID"),
+                .string("deletedWithTask")
             ])
         case .project:
             CloudKitRecordMapper.Schema(recordType: "Project", fields: [

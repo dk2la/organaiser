@@ -37,6 +37,11 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "agent": """
             The name of the Agent the Task is for, e.g. yours as you gave it when connecting; an empty string \
             removes it.
+            """,
+        "parent": """
+            The Task key or id of the Task this one is a subtask of. A new subtask takes the Project and the priority \
+            of its parent unless they are given; an existing Task keeps its own. Subtasks can have subtasks, but a Task \
+            cannot be below itself.
             """
     ]
 
@@ -57,11 +62,14 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     public var removeLabels: [String]?
     /// The name of the Agent the Task is for; an empty one removes it.
     public var agent: String?
+    /// The Task key or id of the Task this one is a subtask of.
+    public var parent: String?
 
     public init(
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
         description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
-        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil
+        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil,
+        parent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -74,6 +82,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.addLabels = addLabels
         self.removeLabels = removeLabels
         self.agent = agent
+        self.parent = parent
     }
 }
 
@@ -87,6 +96,8 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     case plannedDate
     case labels
     case agent
+    /// Makes the Task no subtask any more.
+    case parent
 }
 
 extension TaskFields {
@@ -106,6 +117,7 @@ extension TaskFields {
         try applyLabels(to: &task, clearing: clearing, in: state)
         task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
             .flatMap(TrackerState.validAgentName)
+        task.parentID = try parentID(for: task, clearing: clearing, in: state)
     }
 
     /// Whether the fields ask for a Status.

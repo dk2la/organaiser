@@ -11,11 +11,19 @@ enum StatusChoice: Hashable, Sendable {
 /// Creating and changing one Task: the rules all commands share.
 extension CommandContext {
     /// Creates a Task in a Project (nil: without one) and a Status (nil: Backlog), with the next Task key.
+    /// A subtask takes what is not given from its parent, for which `parent` counts before the one in `properties`.
     mutating func createTask(
-        title: String, projectKey: String?, status: StatusChoice?, note: Note.ID?, properties: TaskFields
+        title: String, status: StatusChoice?, note: Note.ID?, properties: TaskFields, parent: Task? = nil
     ) throws(CommandError) -> Task {
         let title = try Self.validTitle(title)
-        let project = try projectKey.map { key throws(CommandError) in try state.requireProject(withKey: key) }
+        var properties = properties
+        let given = try properties.parent.map { reference throws(CommandError) in
+            try state.task(referencedBy: reference)
+        }
+        if let parent = parent ?? given { properties.inherit(from: parent, in: state) }
+        let project = try properties.projectKey.map { key throws(CommandError) in
+            try state.requireProject(withKey: key)
+        }
         let status = if let status {
             try state.status(status, forTaskIn: project?.id)
         } else {
