@@ -15,7 +15,9 @@ extension Sequence where Element: OwnOrdered {
     /// By place; the same place falls back to creation time and id.
     func inOwnOrder() -> [Element] {
         sorted {
-            ($0.manualOrder, $0.createdAt, $0.id.uuidString) < ($1.manualOrder, $1.createdAt, $1.id.uuidString)
+            if $0.manualOrder != $1.manualOrder { return $0.manualOrder < $1.manualOrder }
+            // Rarely needed, and writing an id as text takes longer than the rest.
+            return ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString)
         }
     }
 }
