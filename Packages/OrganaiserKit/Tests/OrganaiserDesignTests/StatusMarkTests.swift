@@ -19,11 +19,11 @@ struct StatusMarkTests {
     }
 
     @Test func aStatusKeepsItsOwnName() throws {
-        let status = Status(id: UUID(), name: "Ожидание", position: 0, category: .backlog)
+        let status = Status(id: UUID(), name: "Waiting", position: 0, category: .backlog)
 
         let mark = StatusMark(status, in: [status])
 
-        #expect(mark.name == "Ожидание")
+        #expect(mark.name == "Waiting")
         #expect(mark.shape == .dashedCircle)
     }
 

@@ -1,7 +1,8 @@
 import Foundation
 
-/// Finds Tasks while the user types, for the command palette: few, and the likeliest first. It is not in the
-/// catalog: Agents use `SearchTasks`, which gives every Task that fits.
+/// Finds Tasks while the user types, for the command palette: few, and the likeliest first. Of equal ones open Tasks
+/// come first, then the one changed last. It is not in the catalog: Agents use `SearchTasks`, which gives every Task
+/// that fits.
 public struct QuickSearch: Query {
     public static let name = "quick_search"
 
@@ -28,7 +29,12 @@ public struct QuickSearch: Query {
                 found.append(Match(task: task, rank: rank, isClosed: task.closedAt != nil))
             }
         }
-        found.sort(by: <)
+        let recency = LastChangedFirst(state)
+        found.sort { lhs, rhs in
+            if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
+            if lhs.isClosed != rhs.isClosed { return rhs.isClosed }
+            return recency.isBefore(lhs.task, rhs.task)
+        }
         return QuickSearchResult(
             withKey: withKey.flatMap { Self.result($0, in: state) },
             others: found.prefix(limit).compactMap { Self.result($0.task, in: state) })
@@ -44,14 +50,6 @@ public struct QuickSearch: Query {
         let task: Task
         let rank: QuickSearchRank
         let isClosed: Bool
-
-        /// Better matches first, then open Tasks, then newer ones.
-        static func < (lhs: Match, rhs: Match) -> Bool {
-            if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-            if lhs.isClosed != rhs.isClosed { return rhs.isClosed }
-            if lhs.task.createdAt != rhs.task.createdAt { return lhs.task.createdAt > rhs.task.createdAt }
-            return lhs.task.id.uuidString < rhs.task.id.uuidString
-        }
     }
 }
 

@@ -1,3 +1,5 @@
+import Foundation
+
 extension TrackerState {
     /// Applies changes that another device made and the store has already saved.
     /// Returns what this device has to save back: where merging kept or produced
@@ -104,9 +106,7 @@ extension TrackerState {
             }
             taskKeyCounters[counter.prefix] = counter
         case .activityEntry(let entry):
-            activityLog.removeAll { $0.id == entry.id }
-            activityLog.append(entry)
-            activityLog.sort { $0.time < $1.time }
+            log.insert([entry])
         case .gitHubLink(let link):
             let kept = gitHubLinks[link.id].map(link.keepingApplied) ?? link
             gitHubLinks[link.id] = kept
@@ -119,7 +119,7 @@ extension TrackerState {
 
     private mutating func remove(_ id: TrackerRecordID) {
         switch id.kind {
-        case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
+        case .activityEntry: if let entry = UUID(uuidString: id.name) { log.remove(entry) }
         case .connectedAgent: connectedAgents = connectedAgents.filter { $0.key.uuidString != id.name }
         default: setRecord(nil, for: id)
         }

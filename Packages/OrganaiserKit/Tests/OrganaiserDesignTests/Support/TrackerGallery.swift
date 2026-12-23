@@ -9,24 +9,24 @@ enum GalleryTasks {
 
     static let inProgress = [
         item(128, "Sync engine drops the last edit when the Mac goes to sleep", 2, .high, due: -1, planned: 0),
-        item(131, "Подготовить презентацию для встречи с инвесторами", 2, .medium, due: 0),
+        item(131, "Prepare the presentation for the meeting with investors", 2, .medium, due: 0),
         item(
             97, "Rewrite the import so that a Tracker file of any earlier version can be read, merged with what is "
                 + "already in iCloud and undone in one step if the result looks wrong", 2, due: 3, planned: 1)
     ]
     static let inReview = [
-        item(142, "Проверить, что переименованные статусы сохраняются на втором устройстве после обновления, "
-            + "повторного входа в iCloud и восстановления из резервной копии", 5, .low, due: 7),
+        item(142, "Check that the renamed Statuses are still there on the second device after an update, "
+            + "signing in to iCloud again and restoring from a backup", 5, .low, due: 7),
         item(8, "Tidy up the release notes", 5)
     ]
     static let toDo = [
         item(150, "Renew the passport", 1, .urgent, due: 0, planned: 0),
-        item(151, "Купить билеты", 1, planned: 4),
+        item(151, "Buy the tickets", 1, planned: 4),
         item(152, "Ask Maria about the lease", 1, .low, due: 30)
     ]
-    static let backlog = [item(4, "Learn to bake sourdough", 0), item(1204, "Разобрать фотографии", 0, .low)]
+    static let backlog = [item(4, "Learn to bake sourdough", 0), item(1204, "Sort out the photos", 0, .low)]
     static let closed = [
-        item(120, "Pay the electricity bill", 3, .high, due: -3), item(119, "Отменить подписку", 4, due: 0)
+        item(120, "Pay the electricity bill", 3, .high, due: -3), item(119, "End the subscription", 4, due: 0)
     ]
 
     /// - Parameter status: an index in `statuses`.
@@ -141,7 +141,7 @@ struct SidebarGallery: View {
             TrackerSidebarRow(.allTasks(count: 214), state: .hovered)
             TrackerSidebarRow(.withoutProject(count: 3))
             TrackerSidebarRow(.project(Fixtures.project, count: 42), state: .highlighted)
-            TrackerSidebarRow(.project(project("Ремонт квартиры и переезд на новое место")))
+            TrackerSidebarRow(.project(project("Flat renovation and the move to a new place")))
             TrackerSidebarRow(.project(project("Family"), count: 5))
         }
         .padding(Spacing.medium)

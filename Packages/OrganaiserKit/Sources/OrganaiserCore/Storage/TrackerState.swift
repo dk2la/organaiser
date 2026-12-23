@@ -42,8 +42,10 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var savedViews: [SavedView.ID: SavedView] = [:]
     /// The Agents that have connected. Kept out of the diff: that is no change by an Actor.
     var connectedAgents: [ConnectedAgent.ID: ConnectedAgent] = [:]
-    /// The Activity log, oldest first. Kept out of the diff: the command layer appends to it.
-    public internal(set) var activityLog: [ActivityEntry] = []
+    /// Kept out of the diff: the command layer appends to it.
+    var log = ActivityLog()
+    /// The entries of the Activity log, oldest first.
+    public var activityLog: [ActivityEntry] { log.entries }
 
     /// The Statuses of Projects that this device worked out and has not saved (see `TrackerState+StatusSets`).
     var unsavedStatuses: Set<Status.ID> = []
@@ -51,14 +53,15 @@ public struct TrackerState: Sendable, Equatable {
     var storedClosingTimes: [Task.ID: StoredClosingTimes] = [:]
 
     init(records: [TrackerRecord]) {
+        var entries: [ActivityEntry] = []
         for record in records {
             switch record {
-            case .activityEntry(let entry): activityLog.append(entry)
+            case .activityEntry(let entry): entries.append(entry)
             case .connectedAgent(let agent): connectedAgents[agent.id] = agent
             default: setRecord(record, for: record.id)
             }
         }
-        activityLog.sort { $0.time < $1.time }
+        log = ActivityLog(entries)
     }
 
     /// Projects not in Trash, sorted by name, then key.

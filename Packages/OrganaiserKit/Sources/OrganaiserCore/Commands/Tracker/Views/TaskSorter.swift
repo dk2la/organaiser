@@ -23,7 +23,7 @@ struct TaskSorter {
         case .plannedDate: rank = { Self.rank($0.plannedDate) }
         case .created: rank = { -$0.createdAt.timeIntervalSinceReferenceDate }
         case .updated:
-            let changes = state.lastChangesOfTasks()
+            let changes = state.log.lastChanges
             rank = { -(changes[$0.id] ?? $0.createdAt).timeIntervalSinceReferenceDate }
         case .status:
             // By category, then by the place within the Task's own set.
@@ -58,22 +58,5 @@ struct TaskSorter {
         static func isBefore(_ lhs: Key, _ rhs: Key) -> Bool {
             (lhs.rank, lhs.order) < (rhs.rank, rhs.order)
         }
-    }
-}
-
-private extension TrackerState {
-    /// When each Task was last changed by a command, according to the Activity log. Moving it in the Manual order
-    /// says nothing about the Task, so it does not count.
-    func lastChangesOfTasks() -> [Task.ID: Date] {
-        var result: [Task.ID: Date] = [:]
-        // The log is sorted oldest first.
-        for entry in activityLog {
-            for change in entry.changes {
-                guard let task = change.after?.task else { continue }
-                if let before = change.before?.task, before.reorderedOnly(to: task) { continue }
-                result[task.id] = entry.time
-            }
-        }
-        return result
     }
 }

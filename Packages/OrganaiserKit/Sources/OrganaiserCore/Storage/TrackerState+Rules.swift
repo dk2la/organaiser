@@ -47,7 +47,7 @@ extension TrackerState {
 
     /// A Task below itself.
     private var loopProblem: String? {
-        subtaskLoops.flatMap(\.self).min { ($0.key.prefix, $0.key.number) < ($1.key.prefix, $1.key.number) }
+        subtaskLoops.flatMap(\.self).min { $0.key < $1.key }
             .map { "\($0.key) would be a subtask of itself." }
     }
 
@@ -59,7 +59,7 @@ extension TrackerState {
             else { return false }
             return before.parentID != parent || earlier.tasks[parent] != nil
         }
-        guard let task = orphaned.min(by: { ($0.key.prefix, $0.key.number) < ($1.key.prefix, $1.key.number) })
+        guard let task = orphaned.min(by: { $0.key < $1.key })
         else { return nil }
         return task.parentID.map { earlier.tasks[$0] != nil } ?? false
             ? "the Task has subtasks, such as \(task.key)."

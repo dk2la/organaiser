@@ -27,16 +27,16 @@ extension CommandLayer {
         let results = rolled.rollOverSprints(at: now)
         guard !results.isEmpty else { return rolled }
         var changes: [TrackerChange] = []
+        var entries: [ActivityEntry] = []
         for result in results {
             let entry = rolled.rolloverEntry(for: result)
             let records = [TrackerRecord.sprintResult(result), .activityEntry(entry)]
             // What another device recorded first stays; a correction is meant to replace it.
             let isNew = latest.sprintResults[result.id] == nil
             changes += records.map { isNew ? .saveProvisional($0) : .save($0) }
-            rolled.activityLog.removeAll { $0.id == entry.id }
-            rolled.activityLog.append(entry)
+            entries.append(entry)
         }
-        rolled.activityLog.sort { $0.time < $1.time }
+        rolled.log.insert(entries)
         state = rolled
         do {
             try await store.apply(changes)

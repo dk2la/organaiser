@@ -85,6 +85,21 @@ struct SearchTasksTests {
         #expect(results.map(\.task.title) == ["Old", "Follow up on T-1", "Read T-1 again"])
     }
 
+    @Test func ofEqualTasksTheOneChangedLastComesFirst() async throws {
+        let clock = FixedWallClock(now: Date(timeIntervalSince1970: 1_800_000_000))
+        let commands = CommandLayer(store: InMemoryTrackerStore(), clock: clock)
+        for title in ["Call Ann", "Call Ben", "Call Cid"] {
+            clock.advance(by: 60)
+            _ = try await commands.execute(CreateTask(title: title), as: .user)
+        }
+        clock.advance(by: 60)
+        _ = try await commands.execute(SetTaskPriority(task: "T-1", priority: .high), as: .user)
+
+        let results = try await commands.execute(SearchTasks(text: "call"), as: .user)
+
+        #expect(results.map(\.task.title) == ["Call Ann", "Call Cid", "Call Ben"])
+    }
+
     @Test func blankTextIsRefused() async throws {
         let commands = makeCommandLayer()
 
