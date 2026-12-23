@@ -70,7 +70,8 @@ public struct TaskGrouping: RawRepresentable, CaseIterable, Hashable, Sendable {
 
 /// The order of the Tasks within a group. Tasks that are equal in it are in Manual order.
 public enum TaskOrdering: String, Hashable, Codable, Sendable, CaseIterable {
-    /// The Manual order (`ReorderTasks`): oldest first until the user changes it. Closed Tasks come last, the latest closed first.
+    /// The Manual order (`ReorderTasks`): oldest first until the user changes it. Closed Tasks come last,
+    /// the latest closed first.
     case manual
     /// Urgent first, no priority last.
     case priority

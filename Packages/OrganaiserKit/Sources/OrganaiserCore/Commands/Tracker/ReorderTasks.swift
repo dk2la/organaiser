@@ -13,7 +13,7 @@ public struct ReorderTasks: Command, Hashable {
     public static let summary = """
         Move one or several Tasks to another place in the user's own order, the Manual order: one order for the whole \
         Tracker, which every view uses unless it asks for another ordering. Say where with after, with before, or \
-        with to. Several Tasks keep their order among themselves. With set and clear it changes fields of the Tasks \
+        with end. Several Tasks keep their order among themselves. With set and clear it changes fields of the Tasks \
         in the same step, e.g. to put them at a place in another board column. The whole call is one Activity log \
         entry, undone together. Returns the Tasks in their new order.
         """
@@ -24,7 +24,7 @@ public struct ReorderTasks: Command, Hashable {
             The Task (key or id) to put them right before. With after too, they go right after that one, and it has \
             to come before this one.
             """,
-        "to": "Instead of after and before: top or bottom of the whole order.",
+        "end": "Instead of after and before: top or bottom of the whole order.",
         "set": "New values for fields of all the Tasks; those left out stay as they are.",
         "clear": "The fields to remove from all the Tasks; projectKey takes them out of their Project."
     ]
@@ -32,7 +32,7 @@ public struct ReorderTasks: Command, Hashable {
     public var tasks: [String]
     public var after: String?
     public var before: String?
-    public var to: End?
+    public var end: End?
     public var set: TaskFields?
     public var clear: [ClearableTaskField]?
 
@@ -52,7 +52,7 @@ public struct ReorderTasks: Command, Hashable {
         _ tasks: [String], to end: End, set: TaskFields? = nil, clear: [ClearableTaskField]? = nil
     ) {
         self.tasks = tasks
-        self.to = end
+        self.end = end
         self.set = set
         self.clear = clear
     }
@@ -95,7 +95,7 @@ public struct ReorderTasks: Command, Hashable {
         let before = try before.map { reference throws(CommandError) in
             try Self.neighbour(reference, field: "before", of: moved, in: state)
         }
-        switch (after, before, to) {
+        switch (after, before, end) {
         case (nil, nil, .top?): return .top
         case (nil, nil, .bottom?): return .bottom
         case (let after?, nil, nil): return .after(after)
@@ -108,7 +108,7 @@ public struct ReorderTasks: Command, Hashable {
             }
             return .after(after)
         default:
-            throw .validation(field: "to", message: """
+            throw .validation(field: "end", message: """
                 Say where to put the Tasks: after a Task, before one, or to the top or the bottom, but not both.
                 """)
         }

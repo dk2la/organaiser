@@ -20,8 +20,9 @@ public struct ListTasks: Query {
         "subgrouping": "A second property to divide each group by. The Tasks are then in the subgroups.",
         "ordering": """
             The order within a group: manual (default; the user's own order, which starts oldest first and changes \
-            with reorder_tasks; closed Tasks last, the latest closed first), priority (urgent first), deadline or plannedDate (earliest first), created or updated \
-            (latest first) or status (as on the board). Tasks without a value come last.
+            with reorder_tasks; closed Tasks last, the latest closed first), priority (urgent first), deadline or \
+            plannedDate (earliest first), created or updated (latest first) or status (as on the board). \
+            Tasks without a value come last.
             """,
         "closed": """
             How long completed and canceled Tasks show after closing: day, week (default), month, all or none. \

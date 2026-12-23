@@ -52,8 +52,8 @@ extension TaskCondition: ArgumentsDescribing {
         "property": "The property of the Task to look at. text is its title, description and Task keys.",
         "operator": """
             project, status, statusCategory, priority and today take is (one of the values), isNot (none of them) \
-            and, except the two Statuses, hasNone (not set). deadline, plannedDate, created and completed take is, isNot, \
-            before and after (with one value) and, except created, hasNone. \
+            and, except the two Statuses, hasNone (not set). deadline, plannedDate, created and completed take is, \
+            isNot, before and after (with one value) and, except created, hasNone. \
             text takes includesAny, includesAll and includesNone.
             """,
         "values": """

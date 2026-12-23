@@ -49,8 +49,8 @@ extension CommandContext {
         return state.tasks[task.id] ?? task
     }
 
-    /// Changes a Task and leaves its place in the Manual order alone. It moves to its new Project first, so a Status is one of that
-    /// Project's; without a Status it takes the counterpart of its current one there.
+    /// Changes a Task and leaves its place in the Manual order alone. It moves to its new Project
+    /// first, so a Status is one of that Project's; without a Status it takes the counterpart of its current one there.
     mutating func changeTask(
         _ id: Task.ID, title: String? = nil, fields: TaskFields = TaskFields(),
         clearing: Set<ClearableTaskField> = []

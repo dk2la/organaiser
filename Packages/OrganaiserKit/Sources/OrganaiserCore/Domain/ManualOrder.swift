@@ -127,7 +127,7 @@ enum OrderText {
     }
 
     private static func text(_ digits: [Int]) -> String {
-        String(decoding: digits.map { alphabet[$0] }, as: UTF8.self)
+        String(digits.map { Character(UnicodeScalar(alphabet[$0])) })
     }
 
     private static func text(_ value: Int, length: Int) -> String {
