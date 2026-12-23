@@ -1,19 +1,25 @@
 import Foundation
 
-/// What the user has typed into the Comments of one Task and not sent yet. Leaving the page never sends a Comment, so
+/// What the user has typed on the page of one Task and not sent yet. Leaving the page never sends a Comment, so
 /// the text is kept on this device until it is sent or given up.
 public struct CommentDrafts: Hashable, Codable, Sendable {
     /// The new Comment.
     public var new: String
     /// The Comments that are being edited, with their texts.
     public var edits: [Comment.ID: String]
+    /// The new Checklist item and the new subtask, when the user left the app in the middle of them. Texts kept by an
+    /// earlier version have neither.
+    public var newItem: String?
+    public var newSubtask: String?
 
     public init(new: String = "", edits: [Comment.ID: String] = [:]) {
         self.new = new
         self.edits = edits
     }
 
-    var isEmpty: Bool { new.allSatisfy(\.isWhitespace) && edits.isEmpty }
+    var isEmpty: Bool {
+        new.allSatisfy(\.isWhitespace) && edits.isEmpty && newItem == nil && newSubtask == nil
+    }
 }
 
 /// Where this device keeps the unsent Comments. They do not sync.

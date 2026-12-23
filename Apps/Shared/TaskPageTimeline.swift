@@ -134,7 +134,11 @@ private struct TimelineComment: View {
             CommentField(
                 prompt: "Comment",
                 text: Binding { model.text(ofComment: comment.id) } set: { model.setText($0, ofComment: comment.id) },
-                focus: $isFocused, leave: cancel)
+                focus: $isFocused
+            ) {
+                isFocused = false
+                model.leaveEditing(comment.id)
+            }
             if model.isChangedElsewhere(comment.id) {
                 Text("Changed elsewhere while you were typing. Saving replaces that version.")
                     .font(TextRole.callout.font)

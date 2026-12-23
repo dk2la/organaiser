@@ -47,6 +47,8 @@ public struct TrackerState: Sendable, Equatable {
 
     /// The Statuses of Projects that this device worked out and has not saved (see `TrackerState+StatusSets`).
     var unsavedStatuses: Set<Status.ID> = []
+    /// The stored times of Tasks that are shown with others (see `TrackerState+ClosingTimes`).
+    var storedClosingTimes: [Task.ID: StoredClosingTimes] = [:]
 
     init(records: [TrackerRecord]) {
         for record in records {
@@ -113,7 +115,9 @@ public struct TrackerState: Sendable, Equatable {
     ) {
         switch id.kind {
         case .status: Self.set(&statuses, name: id.name, to: record?.status)
-        case .task: Self.set(&tasks, name: id.name, to: record?.task)
+        case .task:
+            Self.set(&tasks, name: id.name, to: record?.task)
+            if let task = UUID(uuidString: id.name) { storedClosingTimes[task] = nil }
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note: Self.set(&notes, name: id.name, to: record?.note)
         case .label: Self.set(&labels, name: id.name, to: record?.label)

@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 @testable import OrganaiserCloudKit
 import OrganaiserCore
+import Testing
 
 /// A temporary data folder, as the app has one in Application Support.
 struct SyncFolder {
@@ -34,6 +35,8 @@ actor EnginelessStore: TrackerStore {
     /// The engine's queue. A restart loses it, as when the app is closed before the engine saved its state.
     private var pending: Set<CKRecord.ID> = []
     private(set) var importProblem: SyncProblem?
+    /// How many of iCloud's changes this device has.
+    private var seen = 0
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
 
     init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = []) {
@@ -90,6 +93,43 @@ actor EnginelessStore: TrackerStore {
             updated.changesToReport(changes), isComplete: isComplete && updated.hasEverything))
     }
 
+    /// The engine brings everything that changed on the server since the last time.
+    func fetch(from iCloud: ICloud) async throws {
+        let new = await iCloud.changes(after: seen)
+        seen = new.seen
+        var updated = try file()
+        let queued = Set(pending.map(\.recordName))
+        var changes: [TrackerChange] = try new.saved.compactMap { record in
+            try updated.receive(record, queued: queued).map { .save($0) }
+        }
+        changes += new.deleted.compactMap { updated.receiveDeletion(of: $0).map { .delete($0) } }
+        let settled = updated.finishFetch()
+        queue(settled.pending)
+        changes += settled.dropped.map { .delete($0) }
+        try save(updated)
+        subscriber?.yield(RemoteChanges(updated.changesToReport(changes), isComplete: updated.hasEverything))
+    }
+
+    /// The engine sends what is queued; with a `limit` the network ends after so many records.
+    func send(to iCloud: ICloud, limit: Int = .max) async throws {
+        var updated = try file()
+        guard !updated.holdsUploads else { return }
+        let sent = pending
+        pending = Set(sent.sorted { $0.recordName < $1.recordName }.dropFirst(limit))
+        for id in sent.sorted(by: { $0.recordName < $1.recordName }).prefix(limit) {
+            if let record = updated.record(for: id) {
+                let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: record)
+                updated.systemFields[id.recordName] = SyncFile.systemFields(of: ckRecord)
+                await iCloud.save(ckRecord)
+                updated.uploaded(id)
+            } else {
+                await iCloud.delete(id)
+                updated.deletionUploaded(id)
+            }
+        }
+        try save(updated)
+    }
+
     /// The engine brings the deletion of a record.
     func fetchDeletion(of id: TrackerRecordID) throws {
         var updated = try file()
@@ -109,10 +149,25 @@ actor EnginelessStore: TrackerStore {
     }
 
     /// The user signed out of iCloud: this device forgets the account's data.
-    func signOut() throws {
+    func signOut(of account: String = "A") throws {
+        let left = disk.leave(CKRecord.ID(recordName: account), try file())
+        #expect(left.problem == nil)
+        pending = []
+        seen = 0
+        try save(left.file)
+        subscriber?.yield(RemoteChanges(left.file.records.values.map { .save($0) }, isComplete: true))
+    }
+
+    func signIn(to account: String) throws {
         var updated = try file()
-        updated.removeAccountData()
+        let entered = disk.enter(CKRecord.ID(recordName: account), &updated)
+        #expect(entered.problem == nil)
         try save(updated)
+        disk.removeSetAside(in: updated)
+        queue(updated.records.keys.filter { !updated.isHeld($0) }.map {
+            .saveRecord(CloudKitRecordMapper.recordID(for: $0))
+        })
+        subscriber?.yield(RemoteChanges(entered.broughtBack.map { .save($0) }, isComplete: false))
     }
 
     func file() throws -> SyncFile {

@@ -4,6 +4,7 @@ extension TrackerState {
     /// a value different from the remote one (see `repairTaskKeys()`), and what `migrate()` changed.
     mutating func merge(remote: RemoteChanges) -> [TrackerChange] {
         forgetUnsavedStatuses()
+        restoreStoredClosingTimes()
         var writeBack: [TrackerRecordID: TrackerRecord] = [:]
         for change in remote.changes {
             switch change {
@@ -24,6 +25,7 @@ extension TrackerState {
             repaired += moveTasksOutOfUnknownStatuses()
             migrated += takeUnsavedStatuses()
         }
+        correctClosingTimes()
         for record in repaired { writeBack[record.id] = record }
         let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
         return migrated + saves.map { .save($0) }

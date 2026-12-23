@@ -49,7 +49,7 @@ Good to know:
 - **Only the Mac app reads GitHub**, about once a minute while it runs. The iPhone gets what it finds through iCloud. With many busy repositories each one is read less often, to stay well below GitHub's limit of 5,000 requests an hour.
 - **A pull request from outside never moves a Task.** It is shown on the Task, but only one by an owner, member or collaborator, or by a person from a branch of the repository itself, changes its Status. Pull requests by apps, such as Dependabot, do not either.
 - **A connection is to one repository, not to its name.** After a rename it goes on. If another repository gets the name, reading stops and the settings of the Project say so.
-- **A merge completes the Task**, unless somebody reopened it after the merge.
+- **A merge completes the Task**, unless somebody closed or reopened it by hand after the merge.
 - Known limit: there is **one token for all Projects**. A fine-grained token covers the repositories of one owner, so private repositories of two owners, such as yours and those of an organization, cannot both be read.
 
 ## Docs

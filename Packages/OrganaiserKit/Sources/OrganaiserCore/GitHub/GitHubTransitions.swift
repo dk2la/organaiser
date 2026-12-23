@@ -27,7 +27,8 @@ struct GitHubTransition: Hashable, Sendable {
 /// - What was old when it was linked is no news (see `GitHubLinker.add`).
 /// - News about a Task in Trash wait until it is restored.
 /// - A Task marked as a duplicate stays one, and a Status the user or an Agent chose later than GitHub stays
-///   too. A merge gives way only to somebody who reopened the Task after it.
+///   too. A merge gives way only to somebody who closed or reopened the Task after it, not to a move between open
+///   Statuses.
 struct GitHubTransitions {
     private struct Event {
         let kind: StatusRuleEvent
@@ -147,7 +148,7 @@ struct GitHubTransitions {
     }
 
     /// Whether the user or an Agent gave the Task another Status after `date`. Against a merge only
-    /// reopening it counts.
+    /// closing or reopening it counts.
     private func isDecided(_ task: Task, since date: Date, against event: StatusRuleEvent) -> Bool {
         for entry in state.activityLog.reversed() {
             guard entry.time > date else { return false }
@@ -158,14 +159,14 @@ struct GitHubTransitions {
                 guard let before = change.before?.task, let after = change.after?.task else { return false }
                 guard after.id == task.id, before.statusID != after.statusID, before.projectID == after.projectID
                 else { return false }
-                return event != .merged || isClosed(before) && !isClosed(after)
+                return event != .merged || isClosed(before) || isClosed(after)
             }
             if isMoved { return true }
         }
         return false
     }
 
-    /// Whether it was completed or canceled in the Status it had.
+    /// Whether the Status it had is a completed or canceled one.
     private func isClosed(_ task: Task) -> Bool { state.status(of: task)?.category.isClosed == true }
 }
 

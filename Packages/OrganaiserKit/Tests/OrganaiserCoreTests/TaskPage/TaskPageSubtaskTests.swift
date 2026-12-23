@@ -63,6 +63,43 @@ struct TaskPageSubtaskTests {
         #expect(page.model.unsavedCommands.isEmpty)
     }
 
+    @Test func leavingTheAppForAMomentCreatesNothingFromHalfTypedTexts() async throws {
+        let page = try await page()
+        page.model.title.text = "Long trip"
+        page.model.newItem = "Tick"
+        page.model.newSubtask = "Boo"
+        await page.model.saveChangedTexts()
+        #expect(try await page.stored().title == "Long trip")
+        #expect(page.model.checklist.isEmpty && page.model.subtasks.isEmpty)
+        #expect(page.model.newItem == "Tick" && page.model.newSubtask == "Boo")
+    }
+
+    @Test func halfTypedTextsAreThereAgainWhenTheAppEndedMeanwhile() async throws {
+        let page = try await page()
+        let drafts = InMemoryCommentDraftStore()
+        func open() async -> TaskPageModel {
+            let model = TaskPageModel(commands: page.commands, taskID: page.id, commentDrafts: drafts)
+            await model.refresh()
+            return model
+        }
+        let first = await open()
+        first.newItem = "Tick"
+        first.newSubtask = "Boo"
+        #expect(drafts.load(of: page.id) == CommentDrafts())
+        await first.saveChangedTexts()
+        first.newItem = "Tickets"
+
+        let second = await open()
+        #expect(second.newItem == "Tickets" && second.newSubtask == "Boo")
+        #expect(second.showsSubtasks)
+        await second.saveTexts()
+        #expect(second.checklist.map(\.title) == ["Tickets"])
+        #expect(second.subtasks.map(\.title) == ["Boo"])
+
+        let third = await open()
+        #expect(third.newItem.isEmpty && third.newSubtask.isEmpty)
+    }
+
     @Test func leavingTheFieldOfTheFirstSubtaskEmptyHidesItAgain() async throws {
         let page = try await page()
         page.model.isAddingSubtask = true

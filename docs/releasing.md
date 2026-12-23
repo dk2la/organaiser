@@ -89,6 +89,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `SprintPlan` (all fields), `Task.sprintID` | Switch sprints on for a Project, for example with the tool `set_up_sprints`, and put a Task in the current sprint |
 | `SprintResult` (all fields) | Switch sprints off again on another day than the sprint started, while a Task is in it: that ends the sprint |
 | `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
+| `ActivityEntry.content` | Change many Tasks with long descriptions in one step, for example with the tool `update_tasks`, so that the entry is larger than 100 KB. The field is an asset |
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |
 | `TaskDraft` (all fields) | Save a draft of a new Task, e.g. with `save_draft` |
@@ -109,7 +110,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 
 ## Checks on the Mac and the iPhone
 
-After the first release with sync on the Mac, with the Mac app from the GitHub Release and the iPhone app from TestFlight, both signed in to the same Apple Account. The order matters: the Mac must be the first device in Production.
+After the first release with sync on the Mac, with the Mac app from the GitHub Release and the iPhone app from TestFlight, both signed in to the same Apple Account. The steps start with the Mac because that checks the most. It is not a requirement: if the iPhone syncs first, the Mac still brings in all its old Tasks, and every Status with Tasks in it, such as On Hold. Only changes to the default Statuses for Tasks without a Project (say, a new name) and an empty On Hold give way to what iCloud has.
 
 Before you start: the backup of `Tracker.json` exists, and in CloudKit Console the Production environment has no `Tracker` zone in your private database. If it has one, an iPhone build synced already; the checks still hold except the one in step 3 that the Mac creates the zone.
 
@@ -167,8 +168,11 @@ The iOS target has its entitlements in every configuration; its TestFlight build
 - Container: `iCloud.com.dk2la.organaiser` (not a secret). Tracker data lives in the custom zone `Tracker` of the user's private database, one record per Task, Project, Status, Activity log entry and so on; the [release checklist](#release-checklist-cloudkit-schema) lists all record types (`Packages/OrganaiserKit/Sources/OrganaiserCloudKit`).
 - Each environment has its own file in Application Support, because the file holds the sync engine's state and the server's record metadata: `Tracker-CloudKit.json` for Development (Debug builds) and `Tracker-CloudKit-Production.json` for Production (Release builds).
 - The first start of a build that syncs imports `Tracker.json`, the file of builds without sync, once per environment (`SyncFileOnDisk`). It only reads that file; if it cannot, the app says so and tries again at the next launch. Where iCloud already has the same record, iCloud's copy wins. Known limit: when the file is imported a second time (a second Mac set up from the first, a lost sync file), Tasks permanently deleted since then come back.
-- A new device adds the default Statuses (and an updated one the default Status of any category it lacks) as provisional records and uploads nothing until it has fetched everything once, so it never resets the Statuses in iCloud (`ProvisionalRecords`).
+- A new device adds the default Statuses (and an updated one the default Status of any category it lacks) as provisional records and uploads nothing until it has fetched everything once, so it never resets the Statuses in iCloud (`ProvisionalRecords`). A default Status that iCloud replaced is dropped then, unless Tasks are in it.
 - Every Project has its own Statuses (`Status.projectID`); a Status without it belongs to the Tasks without a Project. A Project from a version with one shared set gets copies of that set. Their ids are derived from the Project and the original Status, so every device makes the same records; they are provisional until everything was fetched, and iCloud's version of a record always wins. Tasks are not saved for this: a Task that still names an original Status is read as being in its Project's copy.
+- An Activity log entry too large for a CloudKit record (a change of hundreds of Tasks) has its long values in a file, `ActivityEntry.content` (`LargeValues`).
+- A deletion that waits to be sent wins over a change of the same record on another device.
+- Signing out of iCloud, or switching accounts, removes the account's data from the device. New records that had not reached iCloud are kept next to the sync file in `…-unsent-<account digest>-….json` and come back when the same account signs in; no other account gets them. If the imported `Tracker.json` had not been uploaded completely, it is imported again (`SyncFile+Account`).
 - Errors that do not go away by themselves (a full iCloud storage, a field missing in the Production schema) are shown above every Area; the refused records are sent again when the app becomes active.
 - Sync runs only in signed builds, on the Mac and the iPhone (they carry the iCloud entitlement; Swift sees `CLOUDKIT_SYNC`, see `Config/Base.xcconfig`). Unsigned builds from `run.sh` and CI keep the data in a local file, and so does `./run.sh run-mac`: it signs the app with the Apple Development certificate but without a provisioning profile, so the app keeps calendar and microphone permissions but has no iCloud entitlement. For a local build that syncs put `DEVELOPMENT_TEAM = …` into the gitignored `Config/Signing.local.xcconfig` and run from Xcode; automatic signing registers the container and the iCloud and push capabilities for the bundle ID.
 

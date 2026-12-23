@@ -65,8 +65,15 @@ final class WindowKeysView: NSView {
             return .elsewhere
         }
         // A text field is edited in a shared text view. Text that can only be selected does not count.
-        if let text = window.firstResponder as? NSTextView, text.isEditable { return .text }
-        return .screen
+        if let text = window.firstResponder as? NSTextView { return text.isEditable ? .text : .screen }
+        return hasFocusedControl(window) ? .control : .screen
+    }
+
+    /// Whether Tab has moved the focus to a button or the like, which macOS allows with Keyboard navigation on. What
+    /// scrolls or lists, and whatever this view is a part of, can have the focus without the user having put it there.
+    private func hasFocusedControl(_ window: NSWindow) -> Bool {
+        guard NSApp.isFullKeyboardAccessEnabled, let view = window.firstResponder as? NSView else { return false }
+        return !isDescendant(of: view) && !(view is NSTableView) && !(view is NSScrollView) && !(view is NSClipView)
     }
 
     /// A page that appears must not start with the cursor in its title, where the next key would be typed.

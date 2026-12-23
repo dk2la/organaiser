@@ -158,10 +158,10 @@ struct OrganaiserCommands: Commands {
             }
             Divider()
             item(.switchLayout)
-                .disabled(navigator?.selectedArea != .tracker)
+                .disabled(navigator == nil || !actions.isInOverview)
             ForEach([AppAction.addFilter, .displayOptions], id: \.self) { action in
                 Button(action.title) { actions.perform(action) }
-                    .disabled(navigator?.selectedArea != .tracker || navigator?.path.isEmpty == false)
+                    .disabled(navigator == nil || !actions.isInOverview)
             }
             Divider()
         }

@@ -89,7 +89,7 @@ private struct TaskPageChecklistRow: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                .opacity(isHovered ? 1 : 0)
+                .showsOnHover(isHovered)
         }
         .padding(.vertical, Self.verticalPadding)
         .contentShape(Rectangle())

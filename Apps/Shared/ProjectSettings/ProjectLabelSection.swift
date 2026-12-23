@@ -25,6 +25,7 @@ struct ProjectLabelSection: View {
         } footer: {
             Text("Only for the Tasks of this Project. The labels for all Projects are in the Tracker's More menu.")
         }
+        .savesTypedTexts(of: labels)
         .task { await labels.follow() }
     }
 }
