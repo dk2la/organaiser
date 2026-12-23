@@ -29,16 +29,26 @@ public final class EpicPageModel: SavesTypedTexts {
     public var milestoneNames = TextDrafts<Milestone.ID>()
     public var milestoneDescriptions = TextDrafts<Milestone.ID>(allowsEmpty: true)
     /// The name of the milestone being added.
-    public var newMilestone = ""
+    public var newMilestone = "" {
+        didSet { if newMilestone != oldValue { keepNewMilestone() } }
+    }
     /// Why the last change was not saved, in user-facing English.
     public var errorMessage: String?
 
     /// Counts loads and saves; a load that is no longer the latest is dropped.
     @ObservationIgnored private var revision = 0
 
-    public init(commands: CommandLayer, epicID: Epic.ID) {
+    @ObservationIgnored private let drafts: any CommentDraftStore
+    @ObservationIgnored private var hasRestoredTexts = false
+    /// Whether this device keeps the new milestone: from the first time the user left the app in the middle of it.
+    /// Closing the page adds it, so there is nothing to keep before.
+    @ObservationIgnored private var keepsNewMilestone = false
+
+    /// - Parameter drafts: where this device keeps a new milestone that is half typed.
+    public init(commands: CommandLayer, epicID: Epic.ID, drafts: any CommentDraftStore = InMemoryCommentDraftStore()) {
         self.commands = commands
         self.epicID = epicID
+        self.drafts = drafts
     }
 
     private var reference: String { epicID.uuidString }
@@ -88,6 +98,7 @@ public final class EpicPageModel: SavesTypedTexts {
             let milestones = details.milestones.map(\.milestone)
             milestoneNames.receive(milestones.map { ($0.id, $0.name) })
             milestoneDescriptions.receive(milestones.map { ($0.id, $0.description ?? "") })
+            restoreNewMilestone()
         } catch {
             guard revision == self.revision else { return }
             switch error {
@@ -102,6 +113,22 @@ public final class EpicPageModel: SavesTypedTexts {
         let updates = await commands.updates()
         await refresh()  // Whatever changed before the subscription.
         for await _ in updates { await refresh() }
+    }
+
+    /// Takes up the new milestone that was being typed when the app ended, once.
+    private func restoreNewMilestone() {
+        guard !hasRestoredTexts else { return }
+        hasRestoredTexts = true
+        guard let text = drafts.load(of: epicID).newMilestone else { return }
+        keepsNewMilestone = true
+        if newMilestone.isEmpty { newMilestone = text }
+    }
+
+    private func keepNewMilestone() {
+        guard hasRestoredTexts, keepsNewMilestone else { return }
+        var texts = CommentDrafts()
+        if !newMilestone.isEmpty { texts.newMilestone = newMilestone }
+        drafts.save(texts, of: epicID)
     }
 
     // MARK: The epic
@@ -129,6 +156,8 @@ public final class EpicPageModel: SavesTypedTexts {
     }
 
     public func saveChangedTexts() async {
+        keepsNewMilestone = true
+        keepNewMilestone()
         await saveName()
         await saveDescription()
         for milestone in details?.milestones ?? [] {
@@ -187,6 +216,7 @@ public final class EpicPageModel: SavesTypedTexts {
     public func delete() async -> Bool {
         guard await run(DeleteEpic(epic: reference)) else { return false }
         state = .gone
+        newMilestone = ""
         return true
     }
 
