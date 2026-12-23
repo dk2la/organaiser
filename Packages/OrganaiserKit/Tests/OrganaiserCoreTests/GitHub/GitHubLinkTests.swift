@@ -279,8 +279,8 @@ struct GitHubLinkTests {
 
     @Test func theFilterIsOfferedOnlyWhereARepositoryIsConnected() async throws {
         let bed = try await GitHubBed(connected: false)
-        #expect(try await bed.commands.execute(ListTaskProperties(), as: .user)[.link] == nil)
+        #expect(try await bed.commands.execute(ListTaskProperties(), as: .user)[.link]?.isUsed == false)
         _ = try await bed.commands.execute(ConnectRepository(projectKey: "WORK", repository: "a/b"), as: .user)
-        #expect(try await bed.commands.execute(ListTaskProperties(), as: .user)[.link]?.name == "Pull request")
+        #expect(try await bed.commands.execute(ListTaskProperties(), as: .user)[.link]?.isUsed == true)
     }
 }

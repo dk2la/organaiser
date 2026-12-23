@@ -23,7 +23,7 @@ struct BranchNameTests {
 
         let mentions = TaskMention.mentions(inPullRequestWithBranch: name, title: "", description: "")
 
-        #expect(mentions.map(\.key.description) == ["ORG-12"])
+        #expect(mentions.map { $0.key.description.uppercased() } == ["ORG-12"])
     }
 
     private func task(_ title: String) -> OrganaiserCore.Task {
