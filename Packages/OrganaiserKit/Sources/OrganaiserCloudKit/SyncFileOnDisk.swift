@@ -6,6 +6,8 @@ struct SyncFileOnDisk {
     let url: URL
     /// Where `FileTrackerStore` kept the Tracker data on this device. It is only read, never changed.
     let localFile: URL?
+    /// Writes what is set aside (see `SyncFile+Account`); tests let it fail.
+    var writeSetAside: @Sendable (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
 
     /// The sync file, with the records of the local file imported and saved if that was not done before.
     /// A local file that cannot be read is reported and tried again at the next launch.

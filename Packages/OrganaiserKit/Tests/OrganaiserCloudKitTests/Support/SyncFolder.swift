@@ -12,6 +12,12 @@ struct SyncFolder {
         SyncFileOnDisk(url: url.appending(path: "Tracker-CloudKit.json"), localFile: localFile)
     }
 
+    var diskWithoutSpaceToSetAside: SyncFileOnDisk {
+        var disk = syncFileOnDisk
+        disk.writeSetAside = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
+        return disk
+    }
+
     func appWithoutSync(now: Date = Date(timeIntervalSince1970: 1_800_000_000)) -> CommandLayer {
         CommandLayer(store: FileTrackerStore(file: localFile), clock: FixedWallClock(now: now))
     }
@@ -19,9 +25,11 @@ struct SyncFolder {
     /// Starts the app with sync; call it again to restart.
     /// `queue`: what the engine saved in its own state as still to upload.
     func appWithSync(
-        now: Date = Date(timeIntervalSince1970: 1_800_000_000), queue: [TrackerRecordID] = []
+        now: Date = Date(timeIntervalSince1970: 1_800_000_000), queue: [TrackerRecordID] = [],
+        canSetAside: Bool = true
     ) -> (commands: CommandLayer, store: EnginelessStore) {
-        let store = EnginelessStore(disk: syncFileOnDisk, queue: queue)
+        let store = EnginelessStore(
+            disk: canSetAside ? syncFileOnDisk : diskWithoutSpaceToSetAside, queue: queue, canSetAside: canSetAside)
         return (CommandLayer(store: store, clock: FixedWallClock(now: now)), store)
     }
 
@@ -31,6 +39,7 @@ struct SyncFolder {
 /// The CloudKit adapter's file and rules without the sync engine, which needs a signed app.
 actor EnginelessStore: TrackerStore {
     private let disk: SyncFileOnDisk
+    private let canSetAside: Bool
     private var data: SyncFile?
     /// The engine's queue. A restart loses it, as when the app is closed before the engine saved its state.
     private var pending: [CKRecord.ID: CKSyncEngine.PendingRecordZoneChange] = [:]
@@ -39,8 +48,9 @@ actor EnginelessStore: TrackerStore {
     private var seen = 0
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
 
-    init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = []) {
+    init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = [], canSetAside: Bool = true) {
         self.disk = disk
+        self.canSetAside = canSetAside
         for id in queue.map(CloudKitRecordMapper.recordID(for:)) { pending[id] = .deleteRecord(id) }
     }
 
@@ -113,16 +123,15 @@ actor EnginelessStore: TrackerStore {
     /// The engine sends what is queued; with a `limit` the network ends after so many records.
     func send(to iCloud: ICloud, limit: Int = .max) async throws {
         var updated = try file()
-        guard !updated.holdsUploads else { return }
+        guard !updated.holdsUploads, updated.keptFor == nil else { return }
         let sent = pending.keys.sorted { $0.recordName < $1.recordName }
         let deletions = pending.filter { $0.value == .deleteRecord($0.key) }
         for id in sent.prefix(limit) { pending[id] = nil }
         for id in sent.prefix(limit) {
             if let record = updated.record(for: id) {
                 let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: record)
-                updated.systemFields[id.recordName] = SyncFile.systemFields(of: ckRecord)
                 await iCloud.save(ckRecord)
-                updated.uploaded(id)
+                updated.saved(ckRecord)
             } else if deletions[id] != nil {
                 await iCloud.delete(id)
                 updated.deletionUploaded(id)
@@ -158,9 +167,9 @@ actor EnginelessStore: TrackerStore {
     }
 
     /// The user signed out of iCloud: this device forgets the account's data.
-    func signOut(of account: String = "A") throws {
-        let left = disk.leave(CKRecord.ID(recordName: account), try file())
-        #expect(left.problem == nil)
+    func signOut(of account: String = "A", isSwitch: Bool = false) throws {
+        let left = disk.leave(CKRecord.ID(recordName: account), try file(), isSignOut: !isSwitch)
+        #expect((left.problem == nil) == canSetAside)
         pending = [:]
         seen = 0
         try save(left.file)
@@ -169,14 +178,13 @@ actor EnginelessStore: TrackerStore {
 
     func signIn(to account: String) throws {
         var updated = try file()
-        let entered = disk.enter(CKRecord.ID(recordName: account), &updated)
-        #expect(entered.problem == nil)
+        let problem = disk.enter(CKRecord.ID(recordName: account), &updated)
+        if canSetAside { #expect(problem == nil) }
         try save(updated)
         disk.removeSetAside(in: updated)
-        queue(updated.records.keys.filter { !updated.isHeld($0) }.map {
-            .saveRecord(CloudKitRecordMapper.recordID(for: $0))
-        })
-        subscriber?.yield(RemoteChanges(entered.broughtBack.map { .save($0) }, isComplete: false))
+        queue(updated.everythingToQueue)
+        seen = 0
+        subscriber?.yield(RemoteChanges(updated.records.values.map { .save($0) }, isComplete: false))
     }
 
     func file() throws -> SyncFile {
