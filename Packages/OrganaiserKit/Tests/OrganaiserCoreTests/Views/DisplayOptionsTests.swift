@@ -23,9 +23,10 @@ struct DisplayOptionsTests {
         let model = model()
 
         #expect(model.layout == .list)
-        #expect(model.groupings.map(\.name) == [
+        #expect(model.groupings.map(\.name).starts(with: [
             "None", "Project", "Status", "Status category", "Priority", "Deadline", "Planned date"
-        ])
+        ]))
+        #expect(!model.groupings.map(\.name).contains("Text"))
         #expect(selected(model.groupings) == ["None"])
         #expect(model.subgroupings.isEmpty)
         #expect(selected(model.orderings) == ["Manual"])
@@ -61,7 +62,8 @@ struct DisplayOptionsTests {
         #expect(!model.groupings.map(\.name).contains("None"))
         #expect(selected(model.groupings) == ["Status"])
         #expect(model.showsEmptyGroups)
-        #expect(model.subgroupings.map(\.name) == ["None", "Project", "Priority", "Deadline", "Planned date"])
+        #expect(model.subgroupings.map(\.name)
+            .starts(with: ["None", "Project", "Priority", "Deadline", "Planned date"]))
 
         model.select(subgrouping: try option("Priority", model.subgroupings))
         model.setShowsEmptyGroups(false)

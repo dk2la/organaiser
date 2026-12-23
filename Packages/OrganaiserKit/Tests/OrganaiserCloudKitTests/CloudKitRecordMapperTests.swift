@@ -13,7 +13,8 @@ struct CloudKitRecordMapperTests {
         statusID: Status.defaults[3].id, createdAt: created, doneAt: created.addingTimeInterval(60),
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30),
-        checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)])
+        checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
+        manualOrder: "SSm3kD1Q0T9wZ")
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [

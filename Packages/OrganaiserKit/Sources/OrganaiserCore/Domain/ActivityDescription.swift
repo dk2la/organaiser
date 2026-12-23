@@ -132,6 +132,8 @@ extension RecordChange {
         case (.task(let before)?, .task(let after)?) where before.closedOrReopenedOnly(to: after): nil
         // What a Capture step did is told by the items it created, or by `captureDecisionSummary`.
         case (.capture?, .capture?): nil
+        case (.task(let before)?, .task(let after)?) where before.reorderedOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Reordered \($0)" }
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
@@ -188,12 +190,14 @@ private extension Task {
         return eventLinks != other.eventLinks && relinked == other
     }
 
-    /// Whether `other` is this Task in another Status and nothing else changed.
+    /// Whether `other` is this Task in another Status, and so maybe at another place in the Manual order, and
+    /// nothing else changed.
     func movedOnly(to other: Task) -> Bool {
         var moved = self
         moved.statusID = other.statusID
         moved.doneAt = other.doneAt
         moved.canceledAt = other.canceledAt
+        moved.manualOrder = other.manualOrder
         return statusID != other.statusID && moved == other
     }
 

@@ -13,6 +13,9 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case plannedDate
     case created
     case completed
+    /// Why an open Task is in the Today list, a `TodayGroup`; not set for other Tasks. It follows from the Deadline,
+    /// the Planned date and the Status category, and moves with the day.
+    case today
     /// The title, the description and the Task keys.
     case text
 }
@@ -76,6 +79,14 @@ extension TaskProperty {
             TaskPropertyDefinition(
                 name: "Completed", nameOfNone: "Not completed", isGroupable: false, visibility: .hidden,
                 values: .day { task, context in task.doneAt.map(context.day(of:)) })
+        case .today:
+            TaskPropertyDefinition(name: "Today", nameOfNone: "Not in Today", visibility: .never, values: .options(
+                own: { task, context in
+                    context.state.status(of: task)
+                        .flatMap { TodayGroup(of: task, in: $0.category, today: context.today) }
+                        .map { [$0.rawValue] } ?? []
+                },
+                all: { _ in TodayGroup.allCases.map { PropertyOption(value: $0.rawValue, name: $0.name) } }))
         case .text:
             TaskPropertyDefinition(name: "Text", isGroupable: false, visibility: .never, values: .text { task, phrase in
                 task.matches(every: [phrase])

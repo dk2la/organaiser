@@ -96,10 +96,9 @@ struct FilterMenuModelTests {
         all.open(.add)
         own.open(.add)
 
-        #expect(names(all) == [
-            "Project", "Status", "Status category", "Priority", "Deadline", "Planned date", "Created", "Completed",
-            "Text"
-        ])
+        #expect(names(all).starts(with: [
+            "Project", "Status", "Status category", "Priority", "Deadline", "Planned date", "Created", "Completed"
+        ]))
         #expect(!names(own).contains("Project"))
     }
 

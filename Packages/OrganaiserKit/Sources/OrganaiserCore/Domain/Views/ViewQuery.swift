@@ -10,7 +10,7 @@ public struct ViewQuery: Hashable, Sendable {
     public var grouping: Choice<TaskGrouping>?
     /// The property each group is divided by again, e.g. the rows of a board.
     public var subgrouping: Choice<TaskGrouping>?
-    /// The order within a group; nil is the user's own order.
+    /// The order within a group; nil is the Manual order.
     public var ordering: Choice<TaskOrdering>?
     /// How long completed and canceled Tasks show; nil is a week.
     public var closed: Choice<ClosedTasks>?
@@ -37,6 +37,16 @@ public struct ViewQuery: Hashable, Sendable {
     /// A board: a column per Status, or per Status category for Tasks from more than one set, also when it is empty.
     public static func board(_ filter: TaskFilter? = nil) -> ViewQuery {
         ViewQuery(filter: filter, grouping: .status, showsEmptyGroups: true)
+    }
+
+    /// The Today list: the open Tasks that are overdue, due today, planned for today or earlier, or started, each in
+    /// the first of these groups (`TodayGroup`) that fits, by priority and then in Manual order.
+    /// `filter` narrows it further, e.g. to one Project.
+    public static func today(_ filter: TaskFilter? = nil) -> ViewQuery {
+        let isInToday = TaskCondition(.today, .isOneOf, TodayGroup.allCases.map(\.rawValue))
+        return ViewQuery(
+            filter: TaskFilter(conditions: [isInToday], groups: filter.map { [$0] } ?? []),
+            grouping: .today, ordering: .priority)
     }
 }
 
@@ -87,9 +97,10 @@ public struct TaskGrouping: RawRepresentable, CaseIterable, Hashable, Sendable {
     public static var allCases: [TaskGrouping] { TaskProperty.allCases.compactMap { TaskGrouping($0) } }
 }
 
-/// The order of the Tasks within a group. Tasks that are equal in it are in the user's own order.
+/// The order of the Tasks within a group. Tasks that are equal in it are in Manual order.
 public enum TaskOrdering: String, Hashable, Codable, Sendable, CaseIterable {
-    /// The user's own order: oldest first until the user changes it. Closed Tasks come last, the latest closed first.
+    /// The Manual order (`ReorderTasks`): oldest first until the user changes it. Closed Tasks come last,
+    /// the latest closed first.
     case manual
     /// Urgent first, no priority last.
     case priority
