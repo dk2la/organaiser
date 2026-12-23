@@ -21,7 +21,9 @@ extension CommandLayer {
     }
 
     @discardableResult
-    func update(_ task: String, _ fields: TaskFields, clear: [ClearableTaskField]? = nil) async throws -> Task {
+    func update(
+        _ task: String, _ fields: TaskFields = TaskFields(), clear: [ClearableTaskField]? = nil
+    ) async throws -> Task {
         try await execute(UpdateTasks([TaskUpdate(task: task, fields: fields, clear: clear)]), as: .user)[0]
     }
 
@@ -30,8 +32,7 @@ extension CommandLayer {
     }
 
     /// Projects ORG and WORK; the shared labels “Bug” and “Idea”, and “Design” in both Projects.
-    static func withLabels() async throws -> CommandLayer {
-        let commands = makeCommandLayer()
+    static func withLabels(_ commands: CommandLayer = makeCommandLayer()) async throws -> CommandLayer {
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
         try await commands.label("Bug", .red)

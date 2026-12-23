@@ -89,7 +89,9 @@ struct FilterWording {
                 let day = Day(value).flatMap { $0.isValid ? $0 : nil }
                 return FilterValue(id: value, name: day?.name(today: list.today) ?? value, icon: icon)
             }
-            return FilterValue(id: value, name: "Unknown \(info.name)", icon: icon, isMissing: true)
+            // A value that is not a record is its own name.
+            let name = property.definition.takesAnyValue ? value : "Unknown \(info.name)"
+            return FilterValue(id: value, name: name, icon: icon, isMissing: true)
         }
     }
 }

@@ -45,6 +45,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     /// The Task's place in the user's own order; nil until it is moved: then its place follows from when it was
     /// created (see `ManualOrder`).
     public var manualOrder: String?
+    /// The name of the Agent the Task is for; nil when it is for none.
+    public var agent: String?
 
     public init(
         id: UUID,
@@ -66,7 +68,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         deletedAt: Date? = nil,
         deletedWithProject: Bool? = nil,
         noteID: Note.ID? = nil,
-        manualOrder: String? = nil
+        manualOrder: String? = nil,
+        agent: String? = nil
     ) {
         self.id = id
         self.key = key
@@ -88,6 +91,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.deletedWithProject = deletedWithProject
         self.noteID = noteID
         self.manualOrder = manualOrder
+        self.agent = agent
     }
 
     /// Whether the Task is in Trash.

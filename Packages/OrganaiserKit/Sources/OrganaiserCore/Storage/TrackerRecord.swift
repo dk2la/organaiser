@@ -6,11 +6,13 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case project(Project)
     case note(Note)
     case label(TaskLabel)
+    case comment(Comment)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
     /// A Capture or a Task generation from a Note, with its Proposals (synced like the rest; its queued
     /// audio stays on the recording device).
     case capture(Capture)
+    case connectedAgent(ConnectedAgent)
 
     public var id: TrackerRecordID {
         switch self {
@@ -19,9 +21,11 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
         case .note(let note): TrackerRecordID(kind: .note, name: note.id.uuidString)
         case .label(let label): TrackerRecordID(kind: .label, name: label.id.uuidString)
+        case .comment(let comment): TrackerRecordID(kind: .comment, name: comment.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
+        case .connectedAgent(let agent): TrackerRecordID(kind: .connectedAgent, name: agent.id.uuidString)
         }
     }
 }
@@ -32,8 +36,14 @@ extension TrackerRecord {
     var project: Project? { if case .project(let value) = self { value } else { nil } }
     var note: Note? { if case .note(let value) = self { value } else { nil } }
     var label: TaskLabel? { if case .label(let value) = self { value } else { nil } }
+    var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
     var capture: Capture? { if case .capture(let value) = self { value } else { nil } }
+}
+
+extension TrackerRecord {
+    /// The Task that a record belongs to, when it is about one and only refers to it.
+    var ownerTaskID: Task.ID? { comment?.taskID }
 }
 
 /// Identifies a stored record: its kind plus a name unique within that kind
@@ -45,9 +55,11 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case project
         case note
         case label
+        case comment
         case taskKeyCounter
         case activityEntry
         case capture
+        case connectedAgent
     }
 
     public var kind: Kind

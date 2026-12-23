@@ -33,7 +33,7 @@ struct DisplayOptionsTests {
         #expect(selected(model.closedTasks) == ["Past week"])
         #expect(!model.showsEmptyGroups)
         #expect(selected(model.visibleProperties)
-            == ["Task key", "Status", "Priority", "Label", "Deadline", "Planned date"])
+            == ["Task key", "Status", "Priority", "Label", "Deadline", "Planned date", "Agent"])
     }
 
     @Test func theOptionsDecideWhatTheViewShows() async throws {

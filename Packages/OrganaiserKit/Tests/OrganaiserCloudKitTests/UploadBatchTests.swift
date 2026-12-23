@@ -27,14 +27,14 @@ struct UploadBatchTests {
 
     @Test func statusesAndProjectsGoBeforeTheTasksThatReferToThemAndDeletionsGoLast() {
         let pending = [
-            delete(.status, "old"), save(.activityEntry, "a"), save(.task, "t"), save(.label, "l"), save(.project, "p"),
-            save(.status, "s")
+            delete(.status, "old"), save(.comment, "c"), save(.activityEntry, "a"), save(.task, "t"),
+            save(.label, "l"), save(.project, "p"), save(.status, "s")
         ]
 
         let chosen = UploadBatch.next(from: pending, limit: 10)
 
         #expect(chosen.map { UploadBatch.recordID(of: $0).recordName }
-            == ["status.s", "project.p", "label.l", "task.t", "activityEntry.a", "status.old"])
+            == ["status.s", "project.p", "label.l", "task.t", "comment.c", "activityEntry.a", "status.old"])
         #expect(UploadBatch.next(from: pending, limit: 2) == Array(chosen.prefix(2)))
     }
 

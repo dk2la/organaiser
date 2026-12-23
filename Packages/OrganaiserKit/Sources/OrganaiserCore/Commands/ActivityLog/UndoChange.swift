@@ -58,10 +58,21 @@ public struct UndoChange: Command {
         if let problem = context.state.ruleViolation, problem != earlierViolation {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
-        if let problem = context.state.missingLabelProblem(since: earlier) {
+        if let problem = context.state.missingLabelProblem(since: earlier)
+            ?? Self.lostTask(from: earlier, to: context.state) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
+    }
+
+    /// Why the undo would leave a Comment without its Task, or nil. Those sync brought without one do not count.
+    private static func lostTask(from earlier: TrackerState, to state: TrackerState) -> String? {
+        let orphaned = state.orphanedComments.subtracting(earlier.orphanedComments)
+        guard let comment = orphaned.compactMap({ state.comments[$0] }).min(by: { $0.createdAt < $1.createdAt })
+        else { return nil }
+        return earlier.comments[comment.id] == nil
+            ? "the Task of Comment “\(comment.excerpt)” was deleted permanently."
+            : "the Task has Comments, such as “\(comment.excerpt)”."
     }
 
     /// Writes the Event back as it was before the change.
@@ -113,9 +124,11 @@ extension TrackerRecordID {
         case .project: "the Project"
         case .note: "the Note"
         case .label: "the label"
+        case .comment: "the Comment"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         case .capture: "the Capture"
+        case .connectedAgent: "the Agent"
         }
     }
 }

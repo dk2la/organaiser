@@ -9,15 +9,7 @@ extension TrackerState {
     // MARK: Reading
 
     /// The label with this id, or the one it was merged into; nil when it is not here.
-    func label(_ id: TaskLabel.ID) -> TaskLabel? {
-        var found = labels[id]
-        // A label is only merged into an earlier one; the count is for data that breaks that.
-        for _ in labels {
-            guard let next = found?.mergedInto else { break }
-            found = labels[next]
-        }
-        return found?.mergedInto == nil ? found : nil
-    }
+    func label(_ id: TaskLabel.ID) -> TaskLabel? { labels.resolved(id) }
 
     /// The labels to show for `task`, in order.
     func labels(of task: Task) -> [TaskLabel] {
@@ -125,6 +117,19 @@ extension TrackerState {
             }
         }
         return changed
+    }
+}
+
+extension [TaskLabel.ID: TaskLabel] {
+    /// The label with this id, or the one it was merged into; nil when it is not here.
+    func resolved(_ id: TaskLabel.ID) -> TaskLabel? {
+        var found = self[id]
+        // A label is only merged into an earlier one; the count is for data that breaks that.
+        for _ in self {
+            guard let next = found?.mergedInto else { break }
+            found = self[next]
+        }
+        return found?.mergedInto == nil ? found : nil
     }
 }
 

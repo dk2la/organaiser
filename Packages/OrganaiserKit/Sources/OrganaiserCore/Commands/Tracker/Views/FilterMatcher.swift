@@ -72,7 +72,7 @@ struct ConditionTest {
         switch definition.values {
         case .options(let isList, let ids, let all):
             let wanted = comparison.valueCount == .zero
-                ? [] : try Self.ids(for: values, among: all(context), named: definition.name)
+                ? [] : try Self.ids(for: values, among: all(context), of: definition)
             let idTest = Self.idTest(comparison, wanted)
             // With other values besides these a Task can still pass, but for the operators that rule values out.
             self.idTest = isList && !comparison.isNegative ? { !$0.isEmpty || idTest($0) } : idTest
@@ -132,14 +132,14 @@ struct ConditionTest {
     /// The ids each value stands for. A name can stand for several (a Status in every Project); the id of a
     /// record that is gone stands for nothing, so a stored view keeps working.
     private static func ids(
-        for values: [String], among options: [PropertyOption], named name: String
+        for values: [String], among options: [PropertyOption], of property: TaskPropertyDefinition
     ) throws(CommandError) -> [Set<String>] {
         var result: [Set<String>] = []
         for value in values {
             let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
             let found = options.options(for: value)
-            guard !found.isEmpty || UUID(uuidString: value) != nil else {
-                var message = "There is no \(name) “\(value)”."
+            guard !found.isEmpty || property.takesAnyValue || UUID(uuidString: value) != nil else {
+                var message = "There is no \(property.name) “\(value)”."
                 var keys: [String] = []
                 for option in options where !keys.contains(option.key) { keys.append(option.key) }
                 if !keys.isEmpty { message += " Use one of: \(keys.joined(separator: ", "))." }

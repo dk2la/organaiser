@@ -33,6 +33,10 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "removeLabels": """
             Instead of labels: labels to take off the Task. One it does not have is ignored, so the same change fits \
             Tasks with different labels.
+            """,
+        "agent": """
+            The name of the Agent the Task is for, e.g. yours as you gave it when connecting; an empty string \
+            removes it.
             """
     ]
 
@@ -51,11 +55,13 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     /// Instead of `labels`: names or ids of labels to add to or to take off the Task.
     public var addLabels: [String]?
     public var removeLabels: [String]?
+    /// The name of the Agent the Task is for; an empty one removes it.
+    public var agent: String?
 
     public init(
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
         description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
-        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil
+        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -67,6 +73,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.labels = labels
         self.addLabels = addLabels
         self.removeLabels = removeLabels
+        self.agent = agent
     }
 }
 
@@ -79,6 +86,7 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     case deadline
     case plannedDate
     case labels
+    case agent
 }
 
 extension TaskFields {
@@ -96,6 +104,8 @@ extension TaskFields {
         task.plannedDate = try clearing.value(
             of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
         try applyLabels(to: &task, clearing: clearing, in: state)
+        task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
+            .flatMap(TrackerState.validAgentName)
     }
 
     /// Whether the fields ask for a Status.

@@ -14,7 +14,7 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ")
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude")
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -52,11 +52,20 @@ struct CloudKitRecordMapperTests {
         .label(TaskLabel(id: UUID(), name: "Idea", color: .gray, createdAt: created)),
         .label(TaskLabel(
             id: UUID(), name: "Bug", color: .red, projectID: UUID(), createdAt: created, mergedInto: UUID())),
+        .comment(Comment(
+            id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
+            editedAt: created.addingTimeInterval(60))),
+        .comment(Comment(id: UUID(), taskID: UUID(), text: "Thanks", actor: .user, createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
+        .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
-            changes: [RecordChange(before: nil, after: .task(task))])),
+            changes: [RecordChange(before: nil, after: .task(task))],
+            relatedTasks: [RelatedTask(id: UUID(), key: TaskKey(prefix: "ORG", number: 41))])),
+        .activityEntry(ActivityEntry(
+            id: UUID(), time: created, actor: .automatic(rule: .gitHub), commandName: "move_task", arguments: "{}",
+            changes: [])),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .user, commandName: "move_event",
             arguments: #"{"start":"2026-12-15T07:00:00Z"}"#, changes: [],

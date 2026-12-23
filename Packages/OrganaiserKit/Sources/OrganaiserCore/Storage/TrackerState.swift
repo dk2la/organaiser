@@ -12,9 +12,13 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var notes: [Note.ID: Note] = [:]
     /// All labels by id, also those merged into another one (see `TrackerState+Labels`).
     public internal(set) var labels: [TaskLabel.ID: TaskLabel] = [:]
+    /// Comments on Tasks. One whose Task is not here yet is kept, and is in no list.
+    public internal(set) var comments: [Comment.ID: Comment] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
+    /// The Agents that have connected. Kept out of the diff: that is no change by an Actor.
+    var connectedAgents: [ConnectedAgent.ID: ConnectedAgent] = [:]
     /// The Activity log, oldest first. Kept out of the diff: the command layer appends to it.
     public internal(set) var activityLog: [ActivityEntry] = []
 
@@ -24,14 +28,9 @@ public struct TrackerState: Sendable, Equatable {
     init(records: [TrackerRecord]) {
         for record in records {
             switch record {
-            case .status(let status): statuses[status.id] = status
-            case .task(let task): tasks[task.id] = task
-            case .project(let project): projects[project.id] = project
-            case .note(let note): notes[note.id] = note
-            case .label(let label): labels[label.id] = label
-            case .taskKeyCounter(let counter): taskKeyCounters[counter.prefix] = counter
             case .activityEntry(let entry): activityLog.append(entry)
-            case .capture(let capture): captures[capture.id] = capture
+            case .connectedAgent(let agent): connectedAgents[agent.id] = agent
+            default: setRecord(record, for: record.id)
             }
         }
         activityLog.sort { $0.time < $1.time }
@@ -51,7 +50,8 @@ public struct TrackerState: Sendable, Equatable {
         return projects.values.first { $0.key.uppercased() == wanted }
     }
 
-    /// Every record except Activity log entries, keyed by ID: what commands change and undo restores.
+    /// Every record except Activity log entries and connected Agents, keyed by ID: what commands change and undo
+    /// restores.
     var undoableRecords: [TrackerRecordID: TrackerRecord] {
         var result: [TrackerRecordID: TrackerRecord] = [:]
         for status in statuses.values { insert(.status(status), into: &result) }
@@ -59,13 +59,14 @@ public struct TrackerState: Sendable, Equatable {
         for project in projects.values { insert(.project(project), into: &result) }
         for note in notes.values { insert(.note(note), into: &result) }
         for label in labels.values { insert(.label(label), into: &result) }
+        for comment in comments.values { insert(.comment(comment), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         for capture in captures.values { insert(.capture(capture), into: &result) }
         return result
     }
 
     /// Puts `record` in place of the record with `id`, or removes that record when `record` is nil.
-    /// Activity log entries are not handled here: only the command layer appends to the log.
+    /// Activity log entries and connected Agents are not handled here: only the command layer and sync add them.
     mutating func setRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
         switch id.kind {
         case .status: Self.set(&statuses, name: id.name, to: record?.status)
@@ -73,9 +74,10 @@ public struct TrackerState: Sendable, Equatable {
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note: Self.set(&notes, name: id.name, to: record?.note)
         case .label: Self.set(&labels, name: id.name, to: record?.label)
+        case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
-        case .activityEntry: break
+        case .activityEntry, .connectedAgent: break
         }
     }
 
@@ -96,5 +98,13 @@ public struct TrackerState: Sendable, Equatable {
             .filter { before[$0] != after[$0] }
             .sorted { ($0.kind.rawValue, $0.name) < ($1.kind.rawValue, $1.name) }
             .map { RecordChange(before: before[$0], after: after[$0]) }
+    }
+
+    /// The Tasks that records of `changes` belong to and that did not change themselves; nil when there are none.
+    func relatedTasks(of changes: [RecordChange]) -> [RelatedTask]? {
+        let records = changes.compactMap { $0.after ?? $0.before }
+        let owners = Set(records.compactMap(\.ownerTaskID)).subtracting(records.compactMap { $0.task?.id })
+        let related = owners.compactMap { tasks[$0] }.map { RelatedTask(id: $0.id, key: $0.key) }
+        return related.isEmpty ? nil : related.sorted { $0.id.uuidString < $1.id.uuidString }
     }
 }

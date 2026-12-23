@@ -27,6 +27,14 @@ struct ActorMarkerTests {
         #expect(ActorMarker.pill(for: actor) == PillContent(text: label, style: .agent, systemImage: "sparkles"))
     }
 
+    @Test func anAutomaticChangeNamesItsRuleAndLooksLikeNeitherTheUserNorAnAgent() {
+        let automatic = ActorMarker.pill(for: .automatic(rule: .sprintRollover))
+
+        #expect(automatic.text == "Sprint rollover (automatic)")
+        #expect(automatic.style != ActorMarker.pill(for: .agent(name: "Claude")).style)
+        #expect(automatic.systemImage != ActorMarker.pill(for: .user).systemImage)
+    }
+
     @Test func anAgentWithABlankNameIsJustAgent() {
         #expect(ActorMarker.pill(for: .agent(name: "  ")).text == "Agent")
     }

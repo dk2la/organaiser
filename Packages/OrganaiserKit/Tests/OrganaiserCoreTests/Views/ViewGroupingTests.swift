@@ -129,7 +129,7 @@ struct ViewGroupingTests {
 
         await #expect(throws: CommandError.validation(field: "grouping", message: """
             Tasks cannot be grouped by “text”. Use one of: project, status, statusCategory, priority, label, \
-            deadline, plannedDate, today.
+            deadline, plannedDate, agent, today.
             """)) {
             try await bed.view(ViewQuery(grouping: .text))
         }
