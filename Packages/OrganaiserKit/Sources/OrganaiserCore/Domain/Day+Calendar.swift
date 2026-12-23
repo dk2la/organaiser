@@ -44,7 +44,7 @@ extension Day {
     }
 
     /// "Dec 14" or "14 Dec".
-    func monthAndDay(in locale: Locale) -> String {
+    public func monthAndDay(in locale: Locale) -> String {
         formatted(in: locale) { $0.month(.abbreviated).day() }
     }
 
