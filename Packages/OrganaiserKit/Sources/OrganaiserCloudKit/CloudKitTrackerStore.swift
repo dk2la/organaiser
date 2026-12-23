@@ -18,6 +18,9 @@ import os
 /// While there are unsettled provisional records (a new device) nothing is sent until everything the
 /// server has was fetched once.
 ///
+/// The first start imports the file of builds that did not sync (`SyncFileOnDisk`), so its records are there
+/// at once, also without an iCloud account.
+///
 /// Errors the engine does not retry are reported through `syncProblems()`; the refused records are sent
 /// again on the next `syncNow()` or launch.
 ///
@@ -25,7 +28,7 @@ import os
 /// traps, so the apps use `FileTrackerStore` in unsigned builds.
 public actor CloudKitTrackerStore: TrackerStore {
     private let containerIdentifier: String
-    private let file: URL
+    private let disk: SyncFileOnDisk
     let logger = Logger(subsystem: "com.dk2la.organaiser", category: "sync")
 
     private var data: SyncFile?
@@ -41,12 +44,14 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     /// Where a problem comes from, most important first.
     enum ProblemSource: CaseIterable {
-        case localFile, upload, zone, fetch, unreadableRecord
+        case localFile, localFileImport, upload, zone, fetch, unreadableRecord
     }
 
-    public init(containerIdentifier: String, file: URL) {
+    /// `localFile` is where `FileTrackerStore` kept the data of builds that did not sync: the first start
+    /// imports it once and never changes it.
+    public init(containerIdentifier: String, file: URL, importing localFile: URL? = nil) {
         self.containerIdentifier = containerIdentifier
-        self.file = file
+        self.disk = SyncFileOnDisk(url: file, localFile: localFile)
     }
 
     // MARK: TrackerStore
@@ -180,18 +185,17 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     func loadedData() throws -> SyncFile {
         if let data { return data }
-        var loaded = SyncFile()
-        if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
-            loaded = try JSONDecoder().decode(SyncFile.self, from: Data(contentsOf: file))
+        let loaded = try disk.load()
+        data = loaded.file
+        if let problem = loaded.importProblem {
+            logger.error("Could not import the local file: \(problem.message, privacy: .public)")
+            setProblem(problem, for: .localFileImport)
         }
-        data = loaded
-        return loaded
+        return loaded.file
     }
 
     private func save(_ updated: SyncFile) throws {
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+        try disk.save(updated)
         data = updated
     }
 
@@ -224,7 +228,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             // First start on this device: make sure the zone exists before the first records arrive.
             engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitRecordMapper.zoneID))])
         }
-        queueRefusedAgain(engine: engine)
+        engine.state.add(pendingRecordZoneChanges: stored.changesToQueueAtLaunch)
         if stored.provisional.awaitsFetch { startFirstFetch() }
     }
 

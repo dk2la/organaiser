@@ -32,15 +32,16 @@ public actor FileTrackerStore: TrackerStore {
         AsyncStream { _ in }
     }
 
+    /// The records in a file this store wrote; nil when there is no file.
+    public static func records(in file: URL) throws -> [TrackerRecord]? {
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
+        return try JSONDecoder().decode([TrackerRecord].self, from: Data(contentsOf: file))
+    }
+
     private func loadedRecords() throws -> [TrackerRecordID: TrackerRecord] {
         if let records { return records }
         var loaded: [TrackerRecordID: TrackerRecord] = [:]
-        if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
-            let data = try Data(contentsOf: file)
-            for record in try JSONDecoder().decode([TrackerRecord].self, from: data) {
-                loaded[record.id] = record
-            }
-        }
+        for record in try Self.records(in: file) ?? [] { loaded[record.id] = record }
         records = loaded
         return loaded
     }

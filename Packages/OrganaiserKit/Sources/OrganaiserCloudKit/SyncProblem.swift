@@ -45,6 +45,12 @@ public struct SyncProblem: Hashable, Sendable {
         SyncProblem(message: "Synced changes could not be saved on this device. (\(error.localizedDescription))")
     }
 
+    /// The file of the builds that did not sync could not be read.
+    static func localFileImport(_ file: URL, _ error: any Error) -> SyncProblem {
+        SyncProblem(message: "The Tasks from before iCloud sync could not be read from \(file.lastPathComponent). "
+            + "The file was left as it is. (\(error.localizedDescription))")
+    }
+
     static let unsupportedRecord = SyncProblem(
         message: "Some changes could not be prepared for iCloud. They stay on this device and are sent again later.")
 
