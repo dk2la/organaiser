@@ -213,7 +213,8 @@ struct MCPErrorTests {
         let result = try await client.callTool(name: "list_activity_log", arguments: ["actor": "robot"])
 
         #expect(result.isError)
-        #expect(result.text == "Invalid arguments for list_activity_log: “actor” must be one of: user, agent.")
+        #expect(result.text
+            == "Invalid arguments for list_activity_log: “actor” must be one of: user, agent, automatic.")
         await client.disconnect()
         await server.stop()
     }

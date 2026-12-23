@@ -14,7 +14,7 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30),
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ")
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude")
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -49,11 +49,20 @@ struct CloudKitRecordMapperTests {
             id: UUID(), title: "Roadmap", body: "# Q1\n- **Ship**", projectID: UUID(), createdAt: created,
             updatedAt: created.addingTimeInterval(60))),
         .note(Note(id: UUID(), title: "Loose idea", createdAt: created)),
+        .comment(Comment(
+            id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
+            editedAt: created.addingTimeInterval(60))),
+        .comment(Comment(id: UUID(), taskID: UUID(), text: "Thanks", actor: .user, createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
+        .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
-            changes: [RecordChange(before: nil, after: .task(task))])),
+            changes: [RecordChange(before: nil, after: .task(task))],
+            relatedTasks: [RelatedTask(id: UUID(), key: TaskKey(prefix: "ORG", number: 41))])),
+        .activityEntry(ActivityEntry(
+            id: UUID(), time: created, actor: .automatic(rule: .gitHub), commandName: "move_task", arguments: "{}",
+            changes: [])),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .user, commandName: "move_event",
             arguments: #"{"start":"2026-12-15T07:00:00Z"}"#, changes: [],

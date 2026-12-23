@@ -72,7 +72,7 @@ enum CloudKitRecordMapper {
                 .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
                 .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
-                .string("manualOrder")
+                .string("manualOrder"), .string("agent")
             ])
         case .project:
             Schema(recordType: "Project", fields: [
@@ -83,18 +83,26 @@ enum CloudKitRecordMapper {
                 .string("id"), .string("title"), .string("body"), .string("projectID"), .date("createdAt"),
                 .date("updatedAt"), .date("deletedAt"), .bool("deletedWithProject")
             ])
+        case .comment:
+            Schema(recordType: "Comment", fields: [
+                .string("id"), .string("taskID"), .string("text"), .json("actor"), .date("createdAt"),
+                .date("editedAt")
+            ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
         case .activityEntry:
             Schema(recordType: "ActivityEntry", fields: [
                 .string("id"), .date("time"), .json("actor"), .string("commandName"),
-                .string("arguments"), .json("changes"), .json("eventChanges")
+                .string("arguments"), .json("changes"), .json("eventChanges"),
+                .json("relatedTasks")
             ])
         case .capture:
             Schema(recordType: "Capture", fields: [
                 .string("id"), .string("transcript"), .date("createdAt"), .json("status"), .json("proposals"),
                 .json("rejectedCalls"), .string("noteID")
             ])
+        case .connectedAgent:
+            Schema(recordType: "ConnectedAgent", fields: [.string("id"), .string("name"), .date("connectedAt")])
         }
     }
 
@@ -112,9 +120,11 @@ enum CloudKitRecordMapper {
         case .task(let value): return try encoder.encode(value)
         case .project(let value): return try encoder.encode(value)
         case .note(let value): return try encoder.encode(value)
+        case .comment(let value): return try encoder.encode(value)
         case .taskKeyCounter(let value): return try encoder.encode(value)
         case .activityEntry(let value): return try encoder.encode(value)
         case .capture(let value): return try encoder.encode(value)
+        case .connectedAgent(let value): return try encoder.encode(value)
         }
     }
 
@@ -125,9 +135,11 @@ enum CloudKitRecordMapper {
         case .task: return .task(try decoder.decode(Task.self, from: data))
         case .project: return .project(try decoder.decode(Project.self, from: data))
         case .note: return .note(try decoder.decode(Note.self, from: data))
+        case .comment: return .comment(try decoder.decode(Comment.self, from: data))
         case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
         case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
         case .capture: return .capture(try decoder.decode(Capture.self, from: data))
+        case .connectedAgent: return .connectedAgent(try decoder.decode(ConnectedAgent.self, from: data))
         }
     }
 
