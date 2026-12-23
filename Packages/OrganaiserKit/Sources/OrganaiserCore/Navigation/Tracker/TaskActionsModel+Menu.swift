@@ -109,6 +109,7 @@ extension TaskActionsModel {
         }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func has(_ choice: PropertyChoice, _ task: Task, _ property: EditableProperty) -> Bool {
         switch choice {
         case .status(let status): task.statusID == status.id
