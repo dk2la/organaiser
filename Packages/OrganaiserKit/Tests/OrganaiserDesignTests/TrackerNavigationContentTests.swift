@@ -37,6 +37,7 @@ struct TrackerNavigationContentTests {
         #expect(TrackerSidebarContent.today(count: 5).sentence == "Today, 5 Tasks")
         #expect(TrackerSidebarContent.allTasks().sentence == "All Tasks")
         #expect(TrackerSidebarContent.drafts(count: 2).sentence == "Drafts, 2")
+        #expect(TrackerSidebarContent.drafts(count: 0).sentence == "Drafts")
     }
 
     @Test func aViewIsNamedLikeItsSidebarRow() {

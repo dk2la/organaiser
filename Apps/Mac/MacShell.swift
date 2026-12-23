@@ -2,6 +2,11 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
+enum MacScene {
+    /// The main window (sidebar and Areas).
+    static let main = "main"
+}
+
 /// The Mac window: the sidebar with the Areas and the views of the Tracker, and the selected one on the right.
 /// Its `AppNavigator` lets the menu commands switch Areas and create items.
 struct MacShell: View {

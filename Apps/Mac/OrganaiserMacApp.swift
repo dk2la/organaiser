@@ -93,11 +93,6 @@ struct OrganaiserMacApp: App {
     }
 }
 
-enum MacScene {
-    /// The main window (sidebar and Areas).
-    static let main = "main"
-}
-
 /// The menu bar icon's menu: start a Capture or write a Task from any app, or bring Organaiser forward.
 private struct MenuBarIconMenu: View {
     let captureWindow: CaptureWindowController

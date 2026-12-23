@@ -70,6 +70,7 @@ private struct DraftRow: View {
             #endif
         }
         .onHover { isHovered = $0 }
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     private var text: some View {
