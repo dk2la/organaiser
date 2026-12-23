@@ -53,7 +53,7 @@ public struct PropertySheet: View {
         .scrollDismissesKeyboard(.interactively)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
-        .presentationBackground(ColorRole.background.color)
+        .presentationBackground(ColorRole.card.color)
     }
 
     private var field: some View {

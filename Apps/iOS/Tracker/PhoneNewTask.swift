@@ -44,7 +44,7 @@ struct PhoneNewTask: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
-        .presentationBackground(ColorRole.background.color)
+        .presentationBackground(ColorRole.card.color)
         .sensoryFeedback(.success, trigger: createdCount)
         .onAppear { isFocused = true }
     }
