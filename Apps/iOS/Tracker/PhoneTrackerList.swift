@@ -14,13 +14,15 @@ struct PhoneTrackerList: View {
             ForEach(items.result.groups) { group in
                 Section {
                     ForEach(group.tasks) { task in
-                        PhoneTrackerItem(task: task, group: group, items: items, layout: .list)
-                            .modifier(RowSwipes(task: task, items: items))
+                        let row = TaskActionsModel.Row(group: group.id, task: task.id)
+                        PhoneTrackerItem(task: task, row: row, items: items, layout: .list)
+                            .modifier(RowSwipes(row: row, isClosed: items.isClosed(task), actions: items.actions))
+                            .moveDisabled(items.isClosed(task))
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(ColorRole.background.color)
                             .listRowSeparatorTint(ColorRole.separatorSecondary.color)
                     }
-                    .onMove(perform: tracker.canReorder ? { tracker.moveRows($0, to: $1, in: group) } : nil)
+                    .onMove(perform: items.onMove(in: group))
                     PhoneOlderTasksNote(group: group, result: items.result)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
@@ -43,25 +45,23 @@ struct PhoneTrackerList: View {
 }
 
 private struct RowSwipes: ViewModifier {
-    let task: OrganaiserCore.Task
-    let items: PhoneTrackerItems
+    let row: TaskActionsModel.Row
+    let isClosed: Bool
+    let actions: TaskActionsModel
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading) {
-                let isClosed = items.isClosed(task)
                 Button(
                     isClosed ? "Reopen" : "Complete", systemImage: isClosed ? "arrow.uturn.backward" : "checkmark"
-                ) { _Concurrency.Task { await items.tracker.toggleCompleted(task) } }
+                ) { actions.toggleCompleted(on: row) }
                     .tint(ColorRole.trackerSwipeComplete.color)
             }
             // A long swipe does nothing by itself: it should not throw a Task away.
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button("Trash", systemImage: "trash") {
-                    _Concurrency.Task { await items.tracker.moveToTrash(task.id) }
-                }
-                .tint(ColorRole.trackerSwipeTrash.color)
-                Button("Planned date", systemImage: "sun.max") { items.edit(task, .plannedDate) }
+                Button("Trash", systemImage: "trash") { actions.perform(.moveToTrash, on: row) }
+                    .tint(ColorRole.trackerSwipeTrash.color)
+                Button("Planned date", systemImage: "sun.max") { actions.perform(.setPlannedDate, on: row) }
                     .tint(ColorRole.trackerSwipePlan.color)
             }
     }

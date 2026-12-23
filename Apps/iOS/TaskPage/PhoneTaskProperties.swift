@@ -118,8 +118,16 @@ private struct PhoneTaskCapture: View {
     let capture: Capture
 
     var body: some View {
-        List { CaptureSourceSection(source: capture) }
-            .navigationTitle("Capture")
-            .navigationBarTitleDisplayMode(.inline)
+        List {
+            Text(capture.transcript)
+                .font(TextRole.body.font)
+                .foregroundStyle(ColorRole.text.color)
+                .textSelection(.enabled)
+            Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
+                .font(TextRole.footnote.font)
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
+        }
+        .navigationTitle("Capture")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

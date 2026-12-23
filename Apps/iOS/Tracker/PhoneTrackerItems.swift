@@ -5,18 +5,15 @@ import SwiftUI
 /// What the rows and cards of a view need besides their Task.
 @MainActor
 struct PhoneTrackerItems {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     let result: ViewResult
-    /// Opens the sheet for a property of a Task.
-    let edit: (OrganaiserCore.Task, EditableProperty) -> Void
     private let days: RelativeDays
 
-    init(
-        tracker: TrackerModel, result: ViewResult, edit: @escaping (OrganaiserCore.Task, EditableProperty) -> Void
-    ) {
-        self.tracker = tracker
+    var tracker: TrackerModel { actions.tracker }
+
+    init(actions: TaskActionsModel, result: ViewResult) {
+        self.actions = actions
         self.result = result
-        self.edit = edit
         days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
     }
 
@@ -28,6 +25,11 @@ struct PhoneTrackerItems {
         TrackerGroupHeaderContent(group, in: result, on: days)
     }
 
+    /// What dragging rows of `group` does; nil where the order cannot be changed.
+    func onMove(in group: TaskGroup) -> ((IndexSet, Int) -> Void)? {
+        actions.canReorder ? { actions.moveRows($0, to: $1, in: group) } : nil
+    }
+
     func isClosed(_ task: OrganaiserCore.Task) -> Bool {
         result.status(of: task)?.category.isClosed ?? false
     }
@@ -36,7 +38,7 @@ struct PhoneTrackerItems {
 /// A Task as a row of the list or a card of the board: a tap opens it, a long press shows its actions.
 struct PhoneTrackerItem: View {
     let task: OrganaiserCore.Task
-    let group: TaskGroup
+    let row: TaskActionsModel.Row
     let items: PhoneTrackerItems
     let layout: ViewLayout
 
@@ -52,8 +54,8 @@ struct PhoneTrackerItem: View {
     }
 
     private func button(label: () -> some View) -> some View {
-        Button { items.tracker.navigator.open(task: task.id) } label: { label() }
-            .contextMenu { PhoneTaskActions(task: task, group: group, items: items) }
+        Button { items.actions.perform(.openTask, on: row) } label: { label() }
+            .contextMenu { PhoneTaskActions(row: row, key: task.key, actions: items.actions) }
     }
 }
 
@@ -63,18 +65,17 @@ private struct PressedCardStyle: ButtonStyle {
     }
 }
 
-/// The menu of a long press: `TrackerModel.actions(for:in:)`, the same list as the Mac's right-click menu. A
-/// property with a few values shows them in a submenu, a day opens its sheet.
-private struct PhoneTaskActions: View {
-    let task: OrganaiserCore.Task
-    let group: TaskGroup
-    let items: PhoneTrackerItems
-
-    private var tracker: TrackerModel { items.tracker }
+/// The menu of a long press: `TaskActionsModel.menuActions(for:)`, the same list as for the Mac's right-click menu,
+/// and copying the Task key. A property opens its sheet.
+struct PhoneTaskActions: View {
+    let row: TaskActionsModel.Row
+    let key: TaskKey
+    let actions: TaskActionsModel
 
     var body: some View {
-        ForEach(tracker.actions(for: task, in: group), id: \.self) { section in
-            if section.contains(where: { if case .reorder = $0 { true } else { false } }) {
+        ForEach(actions.menuActions(for: row), id: \.self) { section in
+            if section.contains(.moveToTrash) { copyKey }
+            if section.contains(.moveUp) || section.contains(.moveDown) {
                 Menu("Reorder", systemImage: "arrow.up.arrow.down") { buttons(section) }
             } else {
                 Section { buttons(section) }
@@ -82,42 +83,17 @@ private struct PhoneTaskActions: View {
         }
     }
 
-    private func buttons(_ actions: [TaskAction]) -> some View {
-        ForEach(actions, id: \.self) { action in
-            if case .set(let property) = action {
-                setter(property, action)
-            } else {
-                Button(
-                    action.title, systemImage: action.systemImage, role: action == .moveToTrash ? .destructive : nil
-                ) { perform(action) }
-            }
+    private var copyKey: some View {
+        Section {
+            Button("Copy Task Key", systemImage: "doc.on.doc") { UIPasteboard.general.string = key.description }
         }
     }
 
-    @ViewBuilder
-    private func setter(_ property: EditableProperty, _ action: TaskAction) -> some View {
-        let menu = tracker.propertyMenu(property, of: task)
-        if menu.isDate || menu.offersSearch {
-            Button(action.title, systemImage: action.systemImage) { items.edit(task, property) }
-        } else {
-            Menu(property.name, systemImage: action.systemImage) {
-                ForEach(menu.entries) { entry in
-                    // A toggle is how a menu shows a checkmark.
-                    Toggle(entry.name, isOn: Binding { entry.isCurrent } set: { _ in
-                        _Concurrency.Task { await tracker.set(property, to: entry.choice, on: [task.id]) }
-                    })
-                }
+    private func buttons(_ section: [AppAction]) -> some View {
+        ForEach(section, id: \.self) { action in
+            Button(role: action == .moveToTrash ? .destructive : nil) { actions.perform(action, on: row) } label: {
+                Label(action.title, systemImage: action.systemImage ?? "circle")
             }
-        }
-    }
-
-    private func perform(_ action: TaskAction) {
-        switch action {
-        case .open: tracker.navigator.open(task: task.id)
-        case .set(let property): items.edit(task, property)
-        case .reorder(let step): _Concurrency.Task { await tracker.reorder(task, step, in: group) }
-        case .copyKey: UIPasteboard.general.string = task.key.description
-        case .moveToTrash: _Concurrency.Task { await tracker.moveToTrash(task.id) }
         }
     }
 }

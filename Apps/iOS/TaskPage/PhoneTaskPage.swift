@@ -28,7 +28,7 @@ struct PhoneTaskPage: View {
                 switch sheet {
                 case .menu(let menu):
                     PropertySheet(menu) { choice in _Concurrency.Task { await model.choose(choice) } }
-                        .id(ObjectIdentifier(menu))  // Each step of "Add" is a new list.
+                        .id(menu.id)  // Each step of "Add" is a new list.
                 case .schedule:
                     ScheduleTaskView(
                         title: model.details?.task.title ?? "", calendars: model.calendars,
@@ -88,13 +88,11 @@ struct PhoneTaskPage: View {
     private var menu: some View {
         Menu("More", systemImage: "ellipsis") {
             Section(model.earlierKeys.map { "Earlier keys: \($0)" } ?? "") {
-                Button(TaskAction.copyKey.title, systemImage: TaskAction.copyKey.systemImage) {
+                Button("Copy Task Key", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = model.details?.task.key.description
                 }
             }
-            Button(
-                TaskAction.moveToTrash.title, systemImage: TaskAction.moveToTrash.systemImage, role: .destructive
-            ) {
+            Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {
                 _Concurrency.Task {
                     if await model.moveToTrash() { dismiss() }
                 }

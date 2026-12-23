@@ -4,13 +4,13 @@ import SwiftUI
 
 /// The open view of the Tracker on the iPhone: a list, or a board that shows one column at a time.
 struct PhoneTrackerView: View {
-    let tracker: TrackerModel
-    /// The property being set from a swipe or a long press.
-    @State private var propertySheet: PhonePropertySheet?
+    let actions: TaskActionsModel
     @State private var isEditingProject = false
 
+    private var tracker: TrackerModel { actions.tracker }
+
     var body: some View {
-        PhoneTrackerSearch(tracker: tracker) {
+        PhoneTrackerSearch(actions: actions) {
             if let result = tracker.result { shown(result) }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
@@ -19,12 +19,6 @@ struct PhoneTrackerView: View {
         .navigationTitle(TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .sheet(item: $propertySheet) { sheet in
-            PropertySheet(sheet.menu) { choice in
-                propertySheet = nil
-                _Concurrency.Task { await tracker.set(sheet.property, to: choice, on: [sheet.task]) }
-            }
-        }
         .sheet(isPresented: $isEditingProject) {
             if let project {
                 NavigationStack {
@@ -39,10 +33,7 @@ struct PhoneTrackerView: View {
 
     @ViewBuilder
     private func shown(_ result: ViewResult) -> some View {
-        let items = PhoneTrackerItems(tracker: tracker, result: result) { task, property in
-            propertySheet = PhonePropertySheet(
-                task: task.id, property: property, menu: tracker.propertyMenu(property, of: task))
-        }
+        let items = PhoneTrackerItems(actions: actions, result: result)
         if tracker.showsEmptyState {
             emptyState(result)
         } else if tracker.place.layout == .board {
@@ -104,15 +95,6 @@ struct PhoneTrackerView: View {
             .background(ColorRole.trackerGroupHeader.color)
         }
     }
-}
-
-/// The sheet that sets a property of a Task in the list or on the board.
-struct PhonePropertySheet: Identifiable {
-    let task: OrganaiserCore.Task.ID
-    let property: EditableProperty
-    let menu: PropertyMenuModel
-
-    var id: String { "\(task) \(property)" }
 }
 
 extension TrackerModel {

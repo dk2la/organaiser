@@ -63,14 +63,14 @@ private struct PhoneTrackerColumn: View {
     let group: TaskGroup
     let items: PhoneTrackerItems
 
-    private var tracker: TrackerModel { items.tracker }
-
     var body: some View {
         List {
             ForEach(group.tasks) { task in
-                PhoneTrackerItem(task: task, group: group, items: items, layout: .board)
+                let row = TaskActionsModel.Row(group: group.id, task: task.id)
+                PhoneTrackerItem(task: task, row: row, items: items, layout: .board)
+                    .moveDisabled(items.isClosed(task))
                     .accessibilityAction(named: items.isClosed(task) ? "Reopen" : "Complete") {
-                        _Concurrency.Task { await tracker.toggleCompleted(task) }
+                        items.actions.toggleCompleted(on: row)
                     }
                     .listRowInsets(EdgeInsets(
                         top: Spacing.xSmall, leading: Spacing.xLarge, bottom: Spacing.xSmall,
@@ -78,7 +78,7 @@ private struct PhoneTrackerColumn: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
-            .onMove(perform: tracker.canReorder ? { tracker.moveRows($0, to: $1, in: group) } : nil)
+            .onMove(perform: items.onMove(in: group))
             PhoneOlderTasksNote(group: group, result: items.result)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

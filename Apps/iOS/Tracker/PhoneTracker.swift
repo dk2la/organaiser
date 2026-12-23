@@ -3,11 +3,13 @@ import OrganaiserDesign
 import SwiftUI
 
 /// The iPhone's Tracker. It opens on Today; one step back is the list of every view and Project. A Task opens over
-/// either. Which view and which Task are open lives in `TrackerModel`.
+/// either. Which view and which Task are open lives in the models; `TaskActionsModel` carries out every action.
 struct PhoneTracker: View {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     /// Whether the user went back to the list of views.
     @State private var showsViews = false
+
+    private var tracker: TrackerModel { actions.tracker }
 
     /// A screen over the list of views.
     private enum Route: Hashable {
@@ -18,19 +20,22 @@ struct PhoneTracker: View {
 
     var body: some View {
         NavigationStack(path: path) {
-            PhoneTrackerViews(tracker: tracker) { view in
+            PhoneTrackerViews(actions: actions) { view in
                 tracker.open(view)
                 showsViews = false
             }
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .view: PhoneTrackerView(tracker: tracker)
+                case .view: PhoneTrackerView(actions: actions)
                 case .task(let id): PhoneTaskPage(commands: tracker.commands, taskID: id)
                 }
             }
         }
         .showsSyncProblem()
         .sheet(isPresented: isWritingTask) { PhoneNewTask(tracker: tracker) }
+        // Which property of which Task it sets, the model remembers.
+        .sheet(item: propertyMenu) { menu in PropertySheet(menu) { actions.choose($0) } }
+        .onChange(of: actions.shownGroups) { actions.update() }
     }
 
     private var path: Binding<[Route]> {
@@ -45,6 +50,10 @@ struct PhoneTracker: View {
         }
     }
 
+    private var propertyMenu: Binding<PropertyMenuModel?> {
+        Binding { actions.menu?.content } set: { if $0 == nil { actions.closeMenu() } }
+    }
+
     private var isWritingTask: Binding<Bool> {
         Binding { tracker.newTask != nil } set: { if !$0 { tracker.cancelNewTask() } }
     }
@@ -52,9 +61,11 @@ struct PhoneTracker: View {
 
 /// Every view of the Tracker and every Project.
 struct PhoneTrackerViews: View {
-    @Bindable var tracker: TrackerModel
+    let actions: TaskActionsModel
     let open: (TrackerViewID) -> Void
     @State private var editing: ProjectSheet?
+
+    private var tracker: TrackerModel { actions.tracker }
 
     /// The screens to create and edit Projects.
     private enum ProjectSheet: Identifiable {
@@ -65,7 +76,7 @@ struct PhoneTrackerViews: View {
     }
 
     var body: some View {
-        PhoneTrackerSearch(tracker: tracker) {
+        PhoneTrackerSearch(actions: actions) {
             List {
                 Section {
                     row(.today)
@@ -137,13 +148,13 @@ struct PhoneTrackerViews: View {
 /// Adds the search field of the Tracker to a screen. While there is something to search for, the Tasks found take
 /// the place of its content.
 struct PhoneTrackerSearch<Content: View>: View {
-    let tracker: TrackerModel
+    private let actions: TaskActionsModel
     @Bindable private var search: TaskSearchModel
     private let content: Content
 
-    init(tracker: TrackerModel, @ViewBuilder content: () -> Content) {
-        self.tracker = tracker
-        search = tracker.search
+    init(actions: TaskActionsModel, @ViewBuilder content: () -> Content) {
+        self.actions = actions
+        search = actions.tracker.search
         self.content = content()
     }
 
@@ -167,8 +178,12 @@ struct PhoneTrackerSearch<Content: View>: View {
             List {
                 Section {
                     ForEach(search.results) { result in
-                        Button { tracker.navigator.open(task: result.id) } label: { TaskRow(content(of: result, on: days)) }
+                        let row = TaskActionsModel.Row(group: TaskActionsModel.searchGroup, task: result.id)
+                        Button { actions.perform(.openTask, on: row) } label: {
+                            TaskRow(content(of: result, on: days))
+                        }
                             .buttonStyle(TrackerRowButtonStyle())
+                            .contextMenu { PhoneTaskActions(row: row, key: result.task.key, actions: actions) }
                             .listRowInsets(EdgeInsets())
                             .listRowSeparatorTint(ColorRole.separatorSecondary.color)
                     }

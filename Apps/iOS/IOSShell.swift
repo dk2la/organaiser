@@ -8,9 +8,11 @@ import SwiftUI
 struct IOSShell: View {
     let commands: CommandLayer
     let notificationSettings: NotificationSettingsModel
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     @State private var selectedTab = IOSTab.start
     private let captureLauncher = CaptureLauncher.shared
+
+    private var tracker: TrackerModel { actions.tracker }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -38,7 +40,7 @@ struct IOSShell: View {
     private func screen(of area: Area) -> some View {
         if area == .tracker {
             // It has a navigation stack of its own, which opens on Today.
-            PhoneTracker(tracker: tracker)
+            PhoneTracker(actions: actions)
         } else {
             NavigationStack {
                 AreaView(area: area, commands: commands)

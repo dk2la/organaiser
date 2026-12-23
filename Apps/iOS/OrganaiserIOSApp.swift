@@ -7,13 +7,13 @@ struct OrganaiserIOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
     private let commands: CommandLayer
     /// Lives as long as the app, so the Tracker keeps its place.
-    @State private var tracker: TrackerModel
+    @State private var actions: TaskActionsModel
     @State private var notificationSettings: NotificationSettingsModel
 
     init() {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
-        _tracker = State(initialValue: TrackerModel(commands: commands))
+        _actions = State(initialValue: TaskActionsModel(tracker: TrackerModel(commands: commands)))
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
@@ -22,7 +22,7 @@ struct OrganaiserIOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            IOSShell(commands: commands, notificationSettings: notificationSettings, tracker: tracker)
+            IOSShell(commands: commands, notificationSettings: notificationSettings, actions: actions)
                 .opensTaskLinks(commands: commands)
                 // The Capture widget opens organaiser://capture.
                 .onOpenURL { url in CaptureLauncher.shared.open(url) }
