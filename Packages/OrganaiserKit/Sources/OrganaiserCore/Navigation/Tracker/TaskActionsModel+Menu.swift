@@ -148,11 +148,8 @@ extension TaskActionsModel {
         }
         do {
             let key = tracker.projects.first { $0.id == projectID }?.key
-            var statuses = try await tracker.commands.execute(ListStatuses(projectKey: key), as: .user)
-            guard current.count == 1, let shared = current.first else { return .status(statuses, current: nil) }
-            // Duplicate is a Status nobody chooses, but it shows that the Tasks are in it.
-            if !statuses.contains(where: { $0.id == shared.id }) { statuses.append(shared) }
-            return .status(statuses, current: shared)
+            let statuses = try await tracker.commands.execute(ListStatuses(projectKey: key), as: .user)
+            return .status(statuses, withCurrent: current.count == 1 ? current.first : nil)
         } catch {
             tracker.errorMessage = error.localizedDescription
             return nil
@@ -239,7 +236,7 @@ extension TaskActionsModel {
         }
     }
 
-    /// The properties to offer for a Task in its right-click menu: labels and the epic only where they are in use.
+    /// The properties to offer in the menu of a Task: labels and the epic only where they are in use.
     public func properties(for task: Task.ID) -> [EditableProperty] {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in

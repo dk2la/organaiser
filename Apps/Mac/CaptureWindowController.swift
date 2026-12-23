@@ -1,15 +1,7 @@
 import AppKit
-import KeyboardShortcuts
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
-
-extension KeyboardShortcuts.Name {
-    /// The global hotkey that opens the Capture window from any app; changed in Settings > Capture.
-    /// Default ⌥⇧Space (⌘Space is Spotlight, ⌥Space is taken by many launchers).
-    /// Separate from the in-app menu shortcuts (`AppAction`), which work only inside Organaiser.
-    static let captureWindow = Self("captureWindow", initial: .init(.space, modifiers: [.option, .shift]))
-}
 
 /// Owns the Spotlight-style Capture window: a floating panel over any app, opened by the global
 /// hotkey or the menu bar icon. What it does lives in `CaptureWindowModel`.
@@ -21,11 +13,6 @@ final class CaptureWindowController: NSObject, NSWindowDelegate {
     init(model: CaptureWindowModel) {
         self.model = model
         super.init()
-        // A demo next to the user's own Organaiser must not take its hotkey.
-        guard AppAdapters.isLive else { return }
-        KeyboardShortcuts.onKeyDown(for: .captureWindow) { [weak self] in
-            self?.hotkeyPressed()
-        }
     }
 
     /// The global hotkey: opens the window and records, or stops the recording under way.
@@ -48,8 +35,7 @@ final class CaptureWindowController: NSObject, NSWindowDelegate {
     private func showPanel() {
         let panel = panel ?? makePanel()
         self.panel = panel
-        if !panel.isVisible { panel.placeOnActiveScreen() }
-        panel.makeKeyAndOrderFront(nil)
+        panel.show()
     }
 
     private func makePanel() -> CapturePanel {
@@ -61,48 +47,22 @@ final class CaptureWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// A floating panel that takes typing without bringing Organaiser's other windows forward, and
-/// shows over full-screen apps on every Space.
-final class CapturePanel: NSPanel {
+/// With a hidden title bar, so that it can be closed and resized.
+final class CapturePanel: FloatingPanel {
     init(content: some View) {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 460),
-            styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false)
+            size: NSSize(width: 680, height: 460), styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+            content: content)
         title = "Capture"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
-        isFloatingPanel = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        hidesOnDeactivate = false
-        isReleasedWhenClosed = false
-        isMovableByWindowBackground = true
         standardWindowButton(.miniaturizeButton)?.isHidden = true
         standardWindowButton(.zoomButton)?.isHidden = true
-        contentView = NSHostingView(rootView: content)
     }
-
-    override var canBecomeKey: Bool { true }
 
     /// Esc closes the window, as in Spotlight.
     override func cancelOperation(_ sender: Any?) {
         close()
-    }
-
-    /// Centered near the top of the screen with the mouse pointer, like Spotlight.
-    func placeOnActiveScreen() {
-        let mouse = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else {
-            center()
-            return
-        }
-        let visible = screen.visibleFrame
-        let origin = NSPoint(
-            x: visible.midX - frame.width / 2,
-            y: visible.maxY - visible.height * 0.2 - frame.height)
-        setFrameOrigin(origin)
     }
 }
 

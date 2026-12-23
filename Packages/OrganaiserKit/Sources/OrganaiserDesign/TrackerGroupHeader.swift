@@ -95,7 +95,7 @@ public struct TrackerGroupHeader: View {
     public var body: some View {
         HStack(spacing: Spacing.medium) {
             HStack(spacing: metrics.iconSpacing) {
-                icon
+                TrackerGroupIcon(content.icon)
                 Text(content.name)
                     .font(metrics.headerFont.font)
                     .foregroundStyle(ColorRole.text.color)
@@ -132,14 +132,23 @@ public struct TrackerGroupHeader: View {
             }
         }
     }
+}
 
-    @ViewBuilder private var icon: some View {
-        switch content.icon {
+/// The icon of a group of Tasks; nothing for a group without one.
+struct TrackerGroupIcon: View {
+    private let icon: TrackerGroupHeaderContent.Icon?
+
+    init(_ icon: TrackerGroupHeaderContent.Icon?) {
+        self.icon = icon
+    }
+
+    var body: some View {
+        switch icon {
         case .status(let mark): StatusIcon(mark)
         case .priority(let glyph): PriorityIcon(glyph)
         case .symbol(let name):
             Image(systemName: name)
-                .font(metrics.keyFont.font)
+                .font(TrackerMetrics.current.keyFont.font)
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
         case nil: EmptyView()
         }
