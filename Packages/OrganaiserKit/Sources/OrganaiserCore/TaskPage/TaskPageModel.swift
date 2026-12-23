@@ -29,6 +29,20 @@ public final class TaskPageModel {
     public private(set) var projects: [Project] = []
     public var title = TextDraft()
     public var description = TextDraft()
+    /// The text of the Checklist item being added.
+    public var newItem = ""
+    /// What the user types in the Checklist items.
+    var itemDrafts: [ChecklistItem.ID: TextDraft] = [:]
+    /// The Task a Checklist item was last promoted to, to confirm it.
+    public internal(set) var promotedTask: Task?
+    /// The Events the Task was scheduled in; a deleted one has no `event` (a dead link).
+    public internal(set) var linkedEvents: [LinkedEvent] = []
+    public internal(set) var calendars: [CalendarInfo] = []
+    /// Why the Events cannot be shown and no new one can be made, e.g. without calendar access.
+    public internal(set) var calendarMessage: String?
+    /// The Capture the Task was created from (on any device), if any.
+    public internal(set) var captureSource: Capture?
+
     /// The open menu. A shortcut opens one by setting it.
     public var openMenu: Menu?
     /// Whether the user is asked for a calendar and a time for a new Event.
@@ -39,6 +53,8 @@ public final class TaskPageModel {
     /// Counts loads and saves; a load that is no longer the latest is dropped.
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var runningCommands = 0
+    /// The Task's links when `linkedEvents` was loaded; nil before the first time.
+    @ObservationIgnored var loadedEventLinks: [EventLink]?
 
     public init(commands: CommandLayer, taskID: Task.ID) {
         self.commands = commands
@@ -70,7 +86,10 @@ public final class TaskPageModel {
             let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
+            let isFirst = self.details == nil
             show(details)
+            if isFirst { await findCaptureSource() }
+            if loadedEventLinks != details.task.eventLinks ?? [] { await refreshEvents() }
         } catch {
             guard revision == self.revision else { return }
             switch error {
@@ -86,6 +105,7 @@ public final class TaskPageModel {
         state = .shown
         title.receive(details.task.title)
         description.receive(details.task.description ?? "")
+        receiveItems(details.task.checklistItems)
     }
 
     // MARK: Changing
@@ -94,19 +114,32 @@ public final class TaskPageModel {
     /// `onFailure` takes back what the page showed ahead of the command.
     @discardableResult
     func run<C: Command>(_ command: C, onFailure: () -> Void = {}) async -> C.Output? {
-        revision += 1
-        runningCommands += 1
-        var output: C.Output?
         do {
-            output = try await commands.execute(command, as: .user)
+            let output = try await perform(command, onFailure: onFailure)
             errorMessage = nil
+            return output
         } catch {
             errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Runs a command of the user and shows its result; the caller shows the error.
+    func perform<C: Command>(
+        _ command: C, onFailure: () -> Void = {}
+    ) async throws(CommandError) -> C.Output {
+        revision += 1
+        runningCommands += 1
+        let result: Result<C.Output, CommandError>
+        do {
+            result = .success(try await commands.execute(command, as: .user))
+        } catch {
+            result = .failure(error)
             onFailure()
         }
         runningCommands -= 1
         await refresh()
-        return output
+        return try result.get()
     }
 
     /// Saves the title when it changed. An empty one goes back to the stored title.
@@ -135,12 +168,15 @@ public final class TaskPageModel {
     public func saveTexts() async {
         await saveTitle()
         await saveDescription()
+        for item in checklist { await saveItem(item.id) }
+        await addItem()
     }
 
     /// The commands that would save what the user has typed, for an app that quits and cannot wait for this model.
     public var unsavedCommands: [any Command] {
-        guard newTitle != nil || newDescription != nil else { return [] }
-        return [EditTask(task: reference, title: newTitle, description: newDescription)]
+        let hasTexts = newTitle != nil || newDescription != nil
+        let texts = hasTexts ? [EditTask(task: reference, title: newTitle, description: newDescription)] : []
+        return texts + unsavedItemCommands
     }
 
     /// The title to save; nil when there is nothing to save. A title is one line.
