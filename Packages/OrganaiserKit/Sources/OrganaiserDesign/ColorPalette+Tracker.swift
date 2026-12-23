@@ -22,7 +22,7 @@ extension ColorPalette {
         .trackerLabelGray: AppearanceColors(light: .rgb(0x7c7c82), dark: .rgb(0x9a9aa0)),
         .trackerLabelRed: AppearanceColors(light: .rgb(0xd9363e), dark: .rgb(0xf2666c)),
         .trackerLabelOrange: AppearanceColors(light: .rgb(0xd2600c), dark: .rgb(0xf28c4b)),
-        .trackerLabelYellow: AppearanceColors(light: .rgb(0xa07a00), dark: .rgb(0xe6bf3c)),
+        .trackerLabelYellow: AppearanceColors(light: .rgb(0xb27d00), dark: .rgb(0xe6bf3c)),
         .trackerLabelGreen: AppearanceColors(light: .rgb(0x2b8a3e), dark: .rgb(0x5fbf72)),
         .trackerLabelTeal: AppearanceColors(light: .rgb(0x0b8484), dark: .rgb(0x3fbdbd)),
         .trackerLabelBlue: AppearanceColors(light: .rgb(0x2f6fe4), dark: .rgb(0x6ea3f7)),

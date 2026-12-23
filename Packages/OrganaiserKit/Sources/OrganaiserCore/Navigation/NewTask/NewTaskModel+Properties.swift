@@ -10,7 +10,8 @@ extension NewTaskModel {
     public var title: String {
         get { content.title }
         set {
-            content.title = newValue
+            // One line, also when several are pasted. Without a line break the spaces stay as they are typed.
+            content.title = newValue.contains(where: \.isNewline) ? Self.oneLine(newValue) : newValue
             errorMessage = nil
         }
     }

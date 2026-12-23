@@ -33,6 +33,9 @@ public final class NewTaskModel {
             rest = task
         }
 
+        /// How many subtasks of its own a draft holds for it.
+        public var subtaskCount: Int { rest.subtasks?.count ?? 0 }
+
         /// Whether there is something to create. Empty lines are skipped.
         var isFilledIn: Bool { !NewTaskModel.oneLine(title).isEmpty || !(rest.subtasks ?? []).isEmpty }
     }
