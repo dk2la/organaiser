@@ -7,6 +7,10 @@ struct AreaView: View {
     let commands: CommandLayer
 
     var body: some View {
+        screen.showsSyncProblem()
+    }
+
+    @ViewBuilder private var screen: some View {
         switch area {
         case .tracker:
             TrackerBoardView(commands: commands)

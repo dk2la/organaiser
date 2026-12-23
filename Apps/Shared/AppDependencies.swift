@@ -18,10 +18,20 @@ enum AppDependencies {
         #endif
     }
 
+    /// The CloudKit environment this build syncs with: builds run from Xcode are Debug and use Development,
+    /// released builds use Production (docs/releasing.md).
+    static var cloudKitEnvironment: CloudKitEnvironment {
+        #if DEBUG
+        .development
+        #else
+        .production
+        #endif
+    }
+
     static let trackerStore: any TrackerStore = syncsWithICloud
         ? CloudKitTrackerStore(
             containerIdentifier: cloudKitContainer,
-            file: dataDirectory.appending(path: "Tracker-CloudKit.json"))
+            file: dataDirectory.appending(path: cloudKitEnvironment.syncFileName))
         : FileTrackerStore(file: dataDirectory.appending(path: "Tracker.json"))
 
     /// The user's calendars through EventKit. One per app: the command layer reads Events through it,
@@ -98,6 +108,13 @@ enum AppDependencies {
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.
     static func syncNow() async {
         await (trackerStore as? CloudKitTrackerStore)?.syncNow()
+    }
+
+    /// The sync problem to show the user, now and whenever it changes; nil when there is none.
+    /// Ends at once in a build that does not sync.
+    static func syncProblems() async -> AsyncStream<SyncProblem?> {
+        guard let store = trackerStore as? CloudKitTrackerStore else { return AsyncStream { $0.finish() } }
+        return await store.syncProblems()
     }
 
     private static var dataDirectory: URL {
