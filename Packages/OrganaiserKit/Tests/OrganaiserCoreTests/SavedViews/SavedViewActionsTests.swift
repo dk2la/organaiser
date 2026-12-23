@@ -169,6 +169,14 @@ struct SavedViewActionsTests {
         #expect(!actions.dropSavedView(UUID(), on: views[0].id))
     }
 
+    @Test(arguments: [(0, 3, "BCA"), (0, 2, "BAC"), (2, 0, "CAB"), (1, 1, "ABC"), (1, 2, "ABC")])
+    func aRowOfTheListIsMoved(from source: Int, to offset: Int, order: String) async throws {
+        _ = try await pinned("A", "B", "C")
+        actions.movePinnedViews(from: [source], to: offset)
+        await actions.settle()
+        #expect(pinnedNames.joined() == order)
+    }
+
     // MARK: Palette
 
     @Test func thePaletteChangesTheOpenView() async throws {

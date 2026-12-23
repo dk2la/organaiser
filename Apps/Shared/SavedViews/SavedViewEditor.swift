@@ -45,15 +45,20 @@ struct SavedViewEditor: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(!model.canSave)
             }
+            #if os(iOS)
+            .buttonStyle(.bordered)
+            #endif
         }
         .padding(Spacing.xxLarge)
         #if os(macOS)
         .frame(width: 430)  // Two rows of ten icons.
+        .background(ColorRole.sheet.color)
         #else
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.medium, .large])
+        // Set apart from a black screen, like the sheets of the properties.
+        .presentationBackground(ColorRole.card.color)
         #endif
-        .background(ColorRole.sheet.color)
         .defaultFocus($isNameFocused, true)
     }
 

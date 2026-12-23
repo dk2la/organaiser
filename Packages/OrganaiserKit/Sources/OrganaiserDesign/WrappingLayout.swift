@@ -1,18 +1,21 @@
 import SwiftUI
 
 /// Lays its subviews out left to right, starting a new line when the next one does not fit.
-/// Within a line they are centered vertically.
+/// Within a line they are centered vertically. One that is wider than a line gets the width of the line.
 public struct WrappingLayout: Layout {
     var spacing: CGFloat
+    var lineSpacing: CGFloat
 
-    public init(spacing: CGFloat) {
+    /// - Parameter lineSpacing: between the lines; nil for the same as within a line.
+    public init(spacing: CGFloat, lineSpacing: CGFloat? = nil) {
         self.spacing = spacing
+        self.lineSpacing = lineSpacing ?? spacing
     }
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = rows(for: subviews, width: proposal.width ?? .infinity)
         let width = rows.map(\.width).max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: width, height: height)
     }
 
@@ -21,13 +24,18 @@ public struct WrappingLayout: Layout {
         for row in rows(for: subviews, width: bounds.width) {
             var left = bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], width: bounds.width)
                 let origin = CGPoint(x: left, y: top + (row.height - size.height) / 2)
                 subviews[index].place(at: origin, proposal: ProposedViewSize(size))
                 left += size.width + spacing
             }
-            top += row.height + spacing
+            top += row.height + lineSpacing
         }
+    }
+
+    private func size(of subview: LayoutSubview, width: CGFloat) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        return size.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
     }
 
     private struct Row {
@@ -40,7 +48,7 @@ public struct WrappingLayout: Layout {
         var rows: [Row] = []
         var row = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = size(of: subviews[index], width: maxWidth)
             let needed = row.indices.isEmpty ? size.width : row.width + spacing + size.width
             if !row.indices.isEmpty && needed > maxWidth {
                 rows.append(row)

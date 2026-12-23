@@ -1,3 +1,5 @@
+import Foundation
+
 /// The actions for Saved views: for the open view, by key, palette and menu, and for one pointed at in the sidebar.
 /// They wait their turn like the changes to Tasks, so `⌥V` and right after it `⌥F` saves the view and pins it.
 extension TaskActionsModel {
@@ -87,17 +89,18 @@ extension TaskActionsModel {
 
     private func delete(_ view: SavedView) async {
         guard await tracker.deleteSavedView(view.id) else { return }
-        notice = "Deleted “\(view.name)”." + Self.hint("\(AppAction.undo.readableKeys[0]) brings it back.")
+        notice = "Deleted “\(view.name)”." + Self.hint(
+            "\(AppAction.undo.readableKeys[0]) brings it back.", onPhone: "The Activity log can bring it back.")
     }
 
     private static var pinHint: String { hint("\(AppAction.pinView.readableKeys[0]) pins it to the sidebar.") }
 
-    /// What the keyboard can do next; nothing on the iPhone.
-    private static func hint(_ text: String) -> String {
+    /// What the user can do next: with the keyboard, or on the iPhone.
+    private static func hint(_ text: String, onPhone phoneText: String? = nil) -> String {
         #if os(macOS)
         " " + text
         #else
-        ""
+        phoneText.map { " " + $0 } ?? ""
         #endif
     }
 
@@ -115,6 +118,15 @@ extension TaskActionsModel {
         guard id != target, tracker.savedViews.contains(where: { $0.id == id }) else { return false }
         enqueue { [self] in await move(id, onto: target) }
         return true
+    }
+
+    /// Moves a row of the list of pinned views the way SwiftUI reports it: `offset` counts the rows before the move.
+    public func movePinnedViews(from offsets: IndexSet, to offset: Int) {
+        let pinned = tracker.pinnedViews.map(\.id)
+        guard let source = offsets.first, pinned.indices.contains(source) else { return }
+        let end = offset > source ? offset - 1 : offset
+        guard pinned.indices.contains(end) else { return }
+        _ = dropSavedView(pinned[source], on: pinned[end])
     }
 
     /// Whether a Saved view dropped on `target` goes below it: it does when it comes from above.

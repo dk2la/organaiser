@@ -21,7 +21,11 @@ struct SavedViewChanges: View {
                     .help("Save the changes to this view on all your devices")
             }
             .font(TextRole.callout.font)
+            #if os(macOS)
             .controlSize(.small)
+            #else
+            .buttonStyle(.bordered)
+            #endif
             .lineLimit(1)
             .fixedSize()
         }
