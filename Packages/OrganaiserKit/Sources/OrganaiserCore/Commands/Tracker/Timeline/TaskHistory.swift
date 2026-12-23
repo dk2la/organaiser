@@ -12,21 +12,27 @@ extension TrackerState {
     }
 }
 
-/// The names of Statuses and Projects at one moment.
+/// The names of Statuses, Projects and labels at one moment.
 struct RecordNames {
     private(set) var statuses: [Status.ID: String]
     private(set) var projects: [Project.ID: String]
+    private var labels: [TaskLabel.ID: TaskLabel]
 
     init(_ state: TrackerState) {
         statuses = state.statuses.mapValues(\.name)
         projects = state.projects.mapValues(\.name)
+        labels = state.labels
     }
+
+    /// The name of the label, or of the one it was merged into.
+    func label(_ id: TaskLabel.ID) -> String? { labels.resolved(id)?.name }
 
     /// Goes back to before `change`.
     mutating func rewind(_ change: RecordChange) {
         switch change.before {
         case .status(let status): statuses[status.id] = status.name
         case .project(let project): projects[project.id] = project.name
+        case .label(let label): labels[label.id] = label
         default: break
         }
     }
@@ -34,7 +40,7 @@ struct RecordNames {
 
 /// Finds the changes to one Task in the Activity log and puts them into words.
 ///
-/// It goes through the log once, from the end: that way it knows what each Status and Project was called at the
+/// It goes through the log once, from the end: that way it knows what each Status, Project and label was called at the
 /// time, also when it was renamed or deleted since.
 struct TaskHistory {
     let state: TrackerState

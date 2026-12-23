@@ -9,7 +9,8 @@ public struct MoveTaskToProject: Command {
         Move a Task into another Project, or out of any Project (omit projectKey). The Task gets a new Task key \
         from its new Project's counter (e.g. ORG-3 becomes WORK-7); its old keys stay valid as aliases. \
         Each Project has its own Statuses: the Task takes the Status with the same name and category there, \
-        otherwise the first one of the category.
+        otherwise the first one of the category. Labels of its old Project are swapped for labels with the same \
+        name (of the new Project, or shared), or removed when there are none.
         """
     public static let argumentDescriptions = [
         "task": "The Task: its Task key (or any earlier key), e.g. ORG-3, or its id.",

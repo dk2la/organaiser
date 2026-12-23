@@ -27,6 +27,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var deadline: Day?
     /// The day the user intends to work on the Task; nil = not planned.
     public var plannedDate: Day?
+    /// The ids of the Task's labels, set with `setLabels`; nil when it has none. An id can stand for a label that is
+    /// not here (deleted, or not synced yet): read them with `TrackerState.labels(of:)`.
+    public var labelIDs: [TaskLabel.ID]?
     /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
     public var aliases: [TaskKey]?
     /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
@@ -58,6 +61,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         priority: Priority? = nil,
         deadline: Day? = nil,
         plannedDate: Day? = nil,
+        labelIDs: [TaskLabel.ID]? = nil,
         aliases: [TaskKey]? = nil,
         checklist: [ChecklistItem]? = nil,
         eventLinks: [EventLink]? = nil,
@@ -79,6 +83,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.priority = priority
         self.deadline = deadline
         self.plannedDate = plannedDate
+        self.labelIDs = labelIDs
         self.aliases = aliases
         self.checklist = checklist
         self.eventLinks = eventLinks

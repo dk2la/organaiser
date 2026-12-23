@@ -12,7 +12,7 @@ struct CloudKitRecordMapperTests {
         id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
         statusID: Status.defaults[3].id, createdAt: created, doneAt: created.addingTimeInterval(60),
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
-        plannedDate: Day(year: 2026, month: 12, day: 30),
+        plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
         manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude")
 
@@ -49,6 +49,9 @@ struct CloudKitRecordMapperTests {
             id: UUID(), title: "Roadmap", body: "# Q1\n- **Ship**", projectID: UUID(), createdAt: created,
             updatedAt: created.addingTimeInterval(60))),
         .note(Note(id: UUID(), title: "Loose idea", createdAt: created)),
+        .label(TaskLabel(id: UUID(), name: "Idea", color: .gray, createdAt: created)),
+        .label(TaskLabel(
+            id: UUID(), name: "Bug", color: .red, projectID: UUID(), createdAt: created, mergedInto: UUID())),
         .comment(Comment(
             id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
             editedAt: created.addingTimeInterval(60))),
@@ -113,6 +116,16 @@ struct CloudKitRecordMapperTests {
         #expect((ckRecord["checklist"] as? String)?.contains(#""title":"Find oat milk""#) == true)
     }
 
+    @Test func aLabelIsAReadableCloudKitRecord() throws {
+        let bug = TaskLabel(id: UUID(), name: "Bug", color: .red, createdAt: Self.created)
+
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .label(bug))
+
+        #expect(ckRecord.recordType == "Label")
+        #expect(ckRecord["name"] as? String == "Bug")
+        #expect(ckRecord["color"] as? String == "red")
+    }
+
     @Test func recordIDsMapBothWays() {
         for record in Self.samples {
             let ckID = CloudKitRecordMapper.recordID(for: record.id)
@@ -132,6 +145,17 @@ struct CloudKitRecordMapperTests {
 
         #expect(ckRecord["title"] as? String == "Buy oat milk")
         #expect(ckRecord["fieldFromTheFuture"] as? String == "keep me")
+    }
+
+    @Test func aLabelColorOfANewerVersionStaysOnTheServer() throws {
+        let label = TaskLabel(id: UUID(), name: "Bug", color: .red, createdAt: Self.created)
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .label(label))
+        ckRecord["color"] = "ultraviolet"
+
+        let read = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        try CloudKitRecordMapper.write(read, into: ckRecord)
+
+        #expect(ckRecord["color"] as? String == "ultraviolet")
     }
 
     @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {

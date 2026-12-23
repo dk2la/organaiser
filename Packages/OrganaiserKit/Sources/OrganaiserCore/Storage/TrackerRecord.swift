@@ -5,6 +5,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case task(Task)
     case project(Project)
     case note(Note)
+    case label(TaskLabel)
     case comment(Comment)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
@@ -19,6 +20,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .task(let task): TrackerRecordID(kind: .task, name: task.id.uuidString)
         case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
         case .note(let note): TrackerRecordID(kind: .note, name: note.id.uuidString)
+        case .label(let label): TrackerRecordID(kind: .label, name: label.id.uuidString)
         case .comment(let comment): TrackerRecordID(kind: .comment, name: comment.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
@@ -33,6 +35,7 @@ extension TrackerRecord {
     var task: Task? { if case .task(let value) = self { value } else { nil } }
     var project: Project? { if case .project(let value) = self { value } else { nil } }
     var note: Note? { if case .note(let value) = self { value } else { nil } }
+    var label: TaskLabel? { if case .label(let value) = self { value } else { nil } }
     var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
     var capture: Capture? { if case .capture(let value) = self { value } else { nil } }
@@ -51,6 +54,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case task
         case project
         case note
+        case label
         case comment
         case taskKeyCounter
         case activityEntry

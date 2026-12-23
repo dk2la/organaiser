@@ -16,7 +16,9 @@ extension TrackerState {
         var migrated = migrate()
         var repaired = raiseTaskKeyCounters()
         // While more changes follow, a free key may turn out to be taken by a record that is not here yet.
-        if remote.isComplete || remote.changes.isEmpty { repaired += repairProjectKeys() + repairTaskKeys() }
+        if remote.isComplete || remote.changes.isEmpty {
+            repaired += repairProjectKeys() + repairTaskKeys() + mergeLabelsWithTheSameName()
+        }
         if remote.isComplete {
             repaired += moveTasksOutOfUnknownStatuses()
             migrated += takeUnsavedStatuses()
@@ -90,18 +92,6 @@ extension TrackerState {
     /// Stores a remote record; returns the local record instead when the local one must win.
     private mutating func merge(remote record: TrackerRecord) -> TrackerRecord? {
         switch record {
-        case .status(let status):
-            statuses[status.id] = status
-        case .task(let task):
-            tasks[task.id] = task
-        case .project(let project):
-            projects[project.id] = project
-        case .note(let note):
-            notes[note.id] = note
-        case .comment(let comment):
-            comments[comment.id] = comment
-        case .capture(let capture):
-            captures[capture.id] = capture
         case .connectedAgent(let agent):
             connectedAgents[agent.id] = agent
         case .taskKeyCounter(let counter):
@@ -114,6 +104,8 @@ extension TrackerState {
             activityLog.removeAll { $0.id == entry.id }
             activityLog.append(entry)
             activityLog.sort { $0.time < $1.time }
+        default:
+            setRecord(record, for: record.id)
         }
         return nil
     }
@@ -124,6 +116,7 @@ extension TrackerState {
         case .task: tasks = tasks.filter { $0.key.uuidString != id.name }
         case .project: projects = projects.filter { $0.key.uuidString != id.name }
         case .note: notes = notes.filter { $0.key.uuidString != id.name }
+        case .label: labels = labels.filter { $0.key.uuidString != id.name }
         case .comment: comments = comments.filter { $0.key.uuidString != id.name }
         case .taskKeyCounter: taskKeyCounters[id.name] = nil
         case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
