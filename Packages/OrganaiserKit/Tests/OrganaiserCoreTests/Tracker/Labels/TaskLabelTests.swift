@@ -157,6 +157,17 @@ struct TaskLabelTests {
         #expect(try await commands.labels(of: "ORG-1") == ["Bug", "Design", "Sync"])
     }
 
+    @Test func aLabelRemovedByAMoveDoesNotComeBackWithTheNextOne() async throws {
+        let commands = try await commandsWithTasks()
+        try await commands.label("Sync", in: "ORG")
+        try await commands.update("ORG-1", TaskFields(labels: ["Sync", "Bug"]))
+
+        _ = try await commands.execute(MoveTaskToProject(task: "ORG-1", projectKey: "WORK"), as: .user)
+        _ = try await commands.execute(MoveTaskToProject(task: "ORG-1", projectKey: "ORG"), as: .user)
+
+        #expect(try await commands.labels(of: "ORG-1") == ["Bug"])
+    }
+
     @Test func aSharedLabelWithTheSameNameTakesOverWhenTheNewProjectHasNone() async throws {
         let commands = try await commandsWithTasks()
         try await commands.label("Idea", .purple, in: "ORG")
