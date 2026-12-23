@@ -24,7 +24,8 @@ struct CommandPaletteTests {
         #expect(palette.context == "T-1 One")
         #expect(outline == [
             "Actions: Open, Peek, Change Status…, Set Priority…, Set Agent…, Move to Project…, "
-                + "Set Planned Date…, Set Deadline…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
+                + "Set Planned Date…, Set Deadline…, Move Up, Move Down, Move to Top, Move to Bottom, "
+                + "Copy Branch Name, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
             "General: Keyboard Shortcuts, Switch Between List and Board, Search, Undo",
@@ -77,7 +78,8 @@ struct CommandPaletteTests {
         await screen.press(.us(.downArrow))
         await screen.openPalette(typing: "move")
         #expect(outline == [
-            "Actions: Move to Project…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
+            "Actions: Move to Project…, Move Up, Move Down, Move to Top, Move to Bottom, "
+                + "Copy Branch Name, Move to Trash",
             "Tasks: Mention of T-1 move", "Projects: T-1 Move"
         ])
     }
