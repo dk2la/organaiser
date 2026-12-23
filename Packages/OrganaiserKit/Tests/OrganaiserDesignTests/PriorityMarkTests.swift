@@ -2,9 +2,10 @@ import OrganaiserCore
 import OrganaiserDesign
 import Testing
 
-/// Priority shows as the prototype's colored glyph next to the Task key; no priority shows nothing.
+/// Priority shows as a colored glyph next to the Task key; no priority shows nothing.
 struct PriorityMarkTests {
     @Test(arguments: [
+        (Priority.urgent, "exclamationmark.square.fill", ColorRole.priorityHigh, "Urgent priority"),
         (Priority.high, "arrow.up", ColorRole.priorityHigh, "High priority"),
         (Priority.medium, "equal", ColorRole.priorityMedium, "Medium priority"),
         (Priority.low, "arrow.down", ColorRole.priorityLow, "Low priority")
