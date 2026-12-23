@@ -6,9 +6,10 @@ struct ViewTestbed {
     let clock: FixedWallClock
     let commands: CommandLayer
 
-    init(now: Date = day(0, hour: 10), firstWeekday: Int = 2) {
+    /// `records` are in the store from the start.
+    init(now: Date = day(0, hour: 10), firstWeekday: Int = 2, records: [TrackerRecord] = []) {
         clock = FixedWallClock(now: now, firstWeekday: firstWeekday)
-        commands = CommandLayer(store: InMemoryTrackerStore(), clock: clock)
+        commands = CommandLayer(store: InMemoryTrackerStore(records: records), clock: clock)
     }
 
     /// Creates a Task and sets the given properties; a second passes, so Tasks have an order in time.

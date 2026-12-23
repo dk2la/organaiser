@@ -1,5 +1,13 @@
 import Foundation
 
+/// The last place in the Manual order; nil when it has to be looked up. It follows from the Tasks, so it makes no
+/// difference between two states.
+struct LastInOrder: Equatable, Sendable {
+    var place: ManualOrder?
+
+    static func == (lhs: LastInOrder, rhs: LastInOrder) -> Bool { true }
+}
+
 /// Where Tasks go in the Manual order. Closed Tasks and those in Trash keep their places in it too.
 extension TrackerState {
     /// A place in the Manual order.
@@ -13,10 +21,12 @@ extension TrackerState {
     /// Adds a Task that was just created, at the end, and returns it with its place.
     mutating func add(_ task: Task) -> Task {
         var task = task
-        if let last = tasks.values.map(ManualOrder.init(of:)).max(), ManualOrder(of: task).text <= last.text {
+        let last = lastInOrder.place ?? tasks.values.lazy.map(ManualOrder.init(of:)).max()
+        if let last, ManualOrder(of: task).text <= last.text {
             task.manualOrder = OrderText.after(last.text, now: task.createdAt, for: task.id)
         }
         tasks[task.id] = task
+        lastInOrder.place = ManualOrder(of: task)  // After the Tasks, whose change forgets it.
         return task
     }
 
