@@ -45,10 +45,11 @@ struct BulkCommandToolTests {
 
         let created = try await client.callTool(name: "create_tasks", arguments: ["tasks": [
             ["title": "Plan", "projectKey": "WORK", "status": "To Do", "deadline": "2027-01-15"],
-            ["title": "Buy milk"]
+            ["title": "Buy milk", "priority": "urgent"]
         ]])
+        #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.priority == .urgent)
         let updated = try await client.callTool(name: "update_tasks", arguments: ["updates": [
-            ["task": "WORK-1", "status": "Done", "clear": ["deadline"]],
+            ["task": "WORK-1", "status": "Done", "priority": "urgent", "clear": ["deadline"]],
             ["task": "T-1", "priority": "high"]
         ]])
 
@@ -57,6 +58,7 @@ struct BulkCommandToolTests {
         let plan = try await commands.execute(GetTask(task: "WORK-1"), as: .user)
         #expect(plan.status.name == "Done")
         #expect(plan.task.deadline == nil)
+        #expect(plan.task.priority == .urgent)
         #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.priority == .high)
         await client.disconnect()
         await server.stop()

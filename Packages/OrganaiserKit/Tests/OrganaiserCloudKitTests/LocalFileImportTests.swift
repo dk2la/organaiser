@@ -99,6 +99,6 @@ struct LocalFileImportTests {
     }
 
     private func titles(in app: CommandLayer) async throws -> [String] {
-        try await app.execute(ListBoard(), as: .user).columns.flatMap(\.tasks).map(\.title)
+        try await app.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks).map(\.title)
     }
 }

@@ -266,7 +266,7 @@ struct TaskSelectionModelTests {
             _ = try await commands.execute(CreateTask(title: title), as: .user)
         }
         func board() async throws -> [TaskGroupRows] {
-            try await commands.execute(ListBoard(), as: .user).columns.map {
+            try await commands.execute(ListTasks(.board()), as: .user).groups.map {
                 TaskGroupRows(id: $0.id, tasks: $0.tasks.map(\.id))
             }
         }
@@ -282,11 +282,11 @@ struct TaskSelectionModelTests {
             UpdateTasks(model.target.map { TaskUpdate(task: $0.uuidString, fields: done) }), as: .user)
         model.show(try await board(), as: .board)
         #expect(Set(model.target) == Set(chosen))
-        #expect(model.highlight?.group == Status.done.id.uuidString)
+        #expect(model.highlight?.group == "status:\(Status.done.id)")
 
         try await commands.execute(UndoLastChange(), as: .user)
         model.show(try await board(), as: .board)
         #expect(model.target == chosen)
-        #expect(model.highlight?.group == Status.backlog.id.uuidString)
+        #expect(model.highlight?.group == "status:\(Status.backlog.id)")
     }
 }

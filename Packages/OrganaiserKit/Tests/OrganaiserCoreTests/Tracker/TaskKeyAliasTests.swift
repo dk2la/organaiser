@@ -30,8 +30,8 @@ struct TaskKeyAliasTests {
     @Test func theOldKeyStillFindsTheMovedTask() async throws {
         let commands = try await setUp()
         _ = try await commands.execute(MoveTaskToProject(task: "ORG-3", projectKey: "WORK"), as: .user)
-        let board = try await commands.execute(ListBoard(projectKey: "WORK"), as: .user)
-        let done = try #require(board.columns.last?.status)
+        let board = try await commands.execute(ListTasks(.board(.project("WORK"))), as: .user)
+        let done = try #require(board.groups.last.flatMap(board.status(of:)))
 
         let moved = try await commands.execute(MoveTask(task: "org-3", statusID: done.id), as: .user)
 
@@ -58,8 +58,8 @@ struct TaskKeyAliasTests {
 
         #expect(loose.key.description == "T-1")
         #expect(loose.projectID == nil)
-        let untriaged = try await commands.execute(ListBoard(untriaged: true), as: .user)
-        #expect(untriaged.columns.flatMap(\.tasks).map(\.key.description) == ["T-1"])
+        let untriaged = try await commands.execute(ListTasks(.board(.project(nil))), as: .user)
+        #expect(untriaged.groups.flatMap(\.tasks).map(\.key.description) == ["T-1"])
     }
 
     @Test func aTaskTakesItsKeyFromItsNewProjectEvenWhenUntriagedFirst() async throws {

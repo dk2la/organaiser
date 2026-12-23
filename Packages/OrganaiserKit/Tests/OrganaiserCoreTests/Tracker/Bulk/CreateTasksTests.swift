@@ -59,7 +59,7 @@ struct CreateTasksTests {
         #expect(log.map(\.commandName) == ["create_tasks"])
         #expect(log.first?.actor == .agent(name: "Claude"))
         try await commands.execute(UndoChange(entryID: try #require(log.first).id), as: .user)
-        #expect(try await commands.execute(ListBoard(), as: .user).columns.allSatisfy { $0.tasks.isEmpty })
+        #expect(try await commands.execute(ListTasks(.board()), as: .user).groups.allSatisfy { $0.tasks.isEmpty })
     }
 
     @Test(arguments: [

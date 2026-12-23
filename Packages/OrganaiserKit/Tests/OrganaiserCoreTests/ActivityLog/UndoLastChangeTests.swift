@@ -5,7 +5,7 @@ import Testing
 /// `⌘Z` in the Tracker: undoes the user's own last Tracker change from this device.
 struct UndoLastChangeTests {
     private func titles(_ commands: CommandLayer) async throws -> [String] {
-        try await commands.execute(ListBoard(), as: .user).columns.flatMap(\.tasks).map(\.title)
+        try await commands.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks).map(\.title)
     }
 
     /// The message of the refusal; fails the test when the command does not refuse.

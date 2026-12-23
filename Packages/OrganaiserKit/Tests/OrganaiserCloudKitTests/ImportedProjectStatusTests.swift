@@ -187,7 +187,7 @@ struct ImportedProjectStatusTests {
     }
 
     private func tasksByStatus(_ app: CommandLayer) async throws -> [String: [String]] {
-        let columns = try await app.execute(ListBoard(projectKey: "WORK"), as: .user).columns
+        let columns = try await app.execute(ListTasks(.board(.project("WORK"))), as: .user).groups
         return Dictionary(uniqueKeysWithValues: columns.filter { !$0.tasks.isEmpty }.map {
             ($0.name, $0.tasks.map(\.title))
         })

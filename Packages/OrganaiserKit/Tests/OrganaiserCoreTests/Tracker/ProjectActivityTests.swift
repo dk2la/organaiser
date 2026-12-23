@@ -108,7 +108,7 @@ struct ProjectActivityTests {
         try await commands.execute(UndoChange(entryID: try #require(log.first).id), as: .user)
 
         #expect(try await commands.execute(ListProjects(), as: .user).isEmpty)
-        #expect(try await commands.execute(ListBoard(), as: .user).columns.allSatisfy { $0.tasks.isEmpty })
+        #expect(try await commands.execute(ListTasks(.board()), as: .user).groups.allSatisfy { $0.tasks.isEmpty })
     }
 
     @Test func anEmptyStarterTaskTitleIsAValidationErrorAndCreatesNothing() async throws {

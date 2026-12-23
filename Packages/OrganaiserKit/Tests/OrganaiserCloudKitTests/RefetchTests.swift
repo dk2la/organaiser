@@ -272,7 +272,7 @@ struct RefetchTests {
         #expect(try await store.file().hasImportedLocalFile)
         #expect(try await world.titles(app) == ["Before sync", "Call", "Drop", "Plan", "Write"])
         #expect(try await world.board(app, "WORK") == (try await world.board(world.other, "WORK")))
-        let imported = try #require(try await app.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        let imported = try #require(try await app.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
             .first { $0.title == "Before sync" })
         _ = try await app.execute(DeleteTask(task: imported.id.uuidString), as: .user)
         _ = try await app.execute(EmptyTrash(), as: .user)

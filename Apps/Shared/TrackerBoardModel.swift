@@ -16,7 +16,7 @@ enum BoardFilter: Hashable {
 final class TrackerBoardModel {
     let commands: CommandLayer
 
-    private(set) var board: Board?
+    private(set) var board: ViewResult?
     private(set) var projects: [Project] = []
     var filter: BoardFilter = .allTasks {
         didSet { _Concurrency.Task { await refresh() } }
@@ -43,11 +43,11 @@ final class TrackerBoardModel {
         return projects.first { $0.id == id }
     }
 
-    private var query: ListBoard {
+    private var query: ViewQuery {
         switch filter {
-        case .allTasks: ListBoard()
-        case .untriaged: ListBoard(untriaged: true)
-        case .project: ListBoard(projectKey: filteredProject?.key)
+        case .allTasks: .board()
+        case .untriaged: .board(.project(nil))
+        case .project(let id): .board(.project(id.uuidString))
         }
     }
 
@@ -58,7 +58,7 @@ final class TrackerBoardModel {
                 filter = .allTasks  // The Project is gone (e.g. undone on another device).
                 return
             }
-            board = try await commands.execute(query, as: .user)
+            board = try await commands.execute(ListTasks(query), as: .user)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -79,10 +79,11 @@ final class TrackerBoardModel {
 
     /// Moves a Task into a column (drag and drop). A column of a category stands for the first Status the
     /// Task's own set has there.
-    func move(_ taskID: OrganaiserCore.Task.ID, to column: BoardColumn) async {
+    func move(_ taskID: OrganaiserCore.Task.ID, to column: TaskGroup) async {
+        guard let board, let category = board.category(of: column) else { return }
         let task = taskID.uuidString
-        await run(column.status.map { MoveTask(task: task, statusID: $0.id) }
-            ?? MoveTask(task: task, category: column.category))
+        await run(board.status(of: column).map { MoveTask(task: task, statusID: $0.id) }
+            ?? MoveTask(task: task, category: category))
     }
 
     private func run(_ move: MoveTask) async {

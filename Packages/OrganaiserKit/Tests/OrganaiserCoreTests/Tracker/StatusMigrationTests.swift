@@ -57,7 +57,7 @@ struct StatusMigrationTests {
         let store = InMemoryTrackerStore(records: try OldTrackerData.records() + tasks.map { .task($0) })
         let commands = makeCommandLayer(store: store)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
 
         #expect(board.column(OldTrackerData.id(4))?.tasks == [tasks[0]])
         #expect(board.column(OldTrackerData.id(5))?.tasks == [tasks[1]])

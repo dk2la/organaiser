@@ -12,7 +12,7 @@ public enum CommandCatalog {
         MoveStatus.self,
         SetStatusCategory.self,
         DeleteStatus.self,
-        ListBoard.self,
+        ListTasks.self,
         CreateProject.self,
         RenameProject.self,
         ListProjects.self,

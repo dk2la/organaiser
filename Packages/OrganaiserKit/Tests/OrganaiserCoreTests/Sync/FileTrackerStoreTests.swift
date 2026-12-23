@@ -14,7 +14,7 @@ struct FileTrackerStoreTests {
 
         let after = CommandLayer(store: FileTrackerStore(file: file), clock: FixedWallClock(now: .now))
 
-        let tasks = try await after.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        let tasks = try await after.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
         #expect(tasks.map(\.title) == ["Survives"])
         #expect(try await after.execute(ListActivityLog(), as: .user).map(\.commandName) == ["create_task"])
         #expect(try await after.execute(CreateTask(title: "Next"), as: .user).key.description == "T-2")
@@ -27,7 +27,7 @@ struct FileTrackerStoreTests {
         let commands = CommandLayer(store: FileTrackerStore(file: file), clock: FixedWallClock(now: .now))
 
         let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(ListBoard(), as: .user)
+            try await commands.execute(ListTasks(.board()), as: .user)
         }
 
         guard case .storageFailed = error else {
