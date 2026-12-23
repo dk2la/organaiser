@@ -27,8 +27,8 @@ struct GitHubTransition: Hashable, Sendable {
 /// - What was old when it was linked is no news (see `GitHubLinker.add`).
 /// - News about a Task in Trash wait until it is restored.
 /// - A Task marked as a duplicate stays one, and a Status the user or an Agent chose later than GitHub stays
-///   too. A merge gives way only to somebody who closed or reopened the Task after it, not to a move between open
-///   Statuses.
+///   too. A merge that completes the Task gives way only to somebody who closed or reopened it after that, not to a
+///   move between open Statuses.
 struct GitHubTransitions {
     private struct Event {
         let kind: StatusRuleEvent
@@ -140,16 +140,16 @@ struct GitHubTransitions {
 
     private func move(_ task: Task, after event: Event) -> GitHubTransition.Move? {
         guard let status = status(of: task, after: event), status.id != state.status(of: task)?.id,
-              !state.isInDuplicate(task), !isDecided(task, since: event.cause.newsDate, against: event.kind)
+              !state.isInDuplicate(task), !isDecided(task, since: event.cause.newsDate, isCompleted: event.kind == .merged && status.category.isClosed)
         else { return nil }
         let entryID = event.cause.transitionID
         guard !state.activityLog.contains(where: { $0.id == entryID }) else { return nil }
         return GitHubTransition.Move(status: status.id, entryID: entryID)
     }
 
-    /// Whether the user or an Agent gave the Task another Status after `date`. Against a merge only
+    /// Whether the user or an Agent gave the Task another Status after `date`. When a merge completes the Task, only
     /// closing or reopening it counts.
-    private func isDecided(_ task: Task, since date: Date, against event: StatusRuleEvent) -> Bool {
+    private func isDecided(_ task: Task, since date: Date, isCompleted: Bool) -> Bool {
         for entry in state.activityLog.reversed() {
             guard entry.time > date else { return false }
             if case .automatic = entry.actor { continue }
@@ -159,7 +159,7 @@ struct GitHubTransitions {
                 guard let before = change.before?.task, let after = change.after?.task else { return false }
                 guard after.id == task.id, before.statusID != after.statusID, before.projectID == after.projectID
                 else { return false }
-                return event != .merged || isClosed(before) || isClosed(after)
+                return !isCompleted || isClosed(before) || isClosed(after)
             }
             if isMoved { return true }
         }
