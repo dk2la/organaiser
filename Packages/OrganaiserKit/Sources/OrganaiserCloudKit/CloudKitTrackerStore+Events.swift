@@ -110,9 +110,11 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             guard let current = try? loadedData() else { return }
             queueEverything(in: current, engine: engine)
             if current.holdsUploads { startFirstFetch() }
-        case .signOut, .switchAccounts:
-            // The data belongs to the previous account: remove it from this device.
-            deleteLocalData()
+        case .signOut:
+            // The data belongs to the previous account: remove it from this device. Nothing more will arrive.
+            deleteLocalData(isComplete: true)
+        case .switchAccounts:
+            deleteLocalData(isComplete: false)
         @unknown default:
             break
         }
@@ -127,7 +129,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
                 reuploadEverything(engine: engine)
             } else {
                 // The zone was deleted (e.g. the user removed the app's iCloud data).
-                deleteLocalData()
+                deleteLocalData(isComplete: false)
             }
         }
     }
@@ -207,7 +209,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         })
     }
 
-    private func deleteLocalData() {
+    /// `isComplete`: whether nothing follows from the server (see `RemoteChanges`). The command layer runs no rule for
+    /// sprints before that, and after signing out no fetch would ever tell it.
+    func deleteLocalData(isComplete: Bool) {
         guard let current = try? loadedData() else { return }
         var cleared = current
         cleared.removeAccountData()
@@ -215,6 +219,6 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         for source in ProblemSource.allCases where ![.localFile, .localFileImport].contains(source) {
             setProblem(nil, for: source)
         }
-        report(current.records.keys.map { .delete($0) })
+        report(RemoteChanges(current.records.keys.map { .delete($0) }, isComplete: isComplete))
     }
 }
