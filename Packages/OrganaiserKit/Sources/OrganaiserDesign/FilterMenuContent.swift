@@ -4,6 +4,7 @@ import OrganaiserCore
 struct FilterMenuContent: Equatable {
     let title: String
     let prompt: String
+    let sheetPrompt: String
     let text: String
     let entries: [FilterMenuModel.Entry]
     let highlightedID: FilterMenuModel.Entry.ID?
@@ -16,6 +17,7 @@ struct FilterMenuContent: Equatable {
     init(_ model: FilterMenuModel) {
         title = model.title
         prompt = model.prompt
+        sheetPrompt = model.sheetPrompt
         text = model.text
         entries = model.entries
         highlightedID = model.highlightedID

@@ -43,7 +43,7 @@ public struct FilterSheet: View {
     }
 
     private func field(_ shown: FilterMenuContent) -> some View {
-        TextField(shown.prompt, text: Binding { model.text } set: { model.edit($0) })
+        TextField(shown.sheetPrompt, text: Binding { model.text } set: { model.edit($0) })
             .font(TextRole.body.font)
             .autocorrectionDisabled()
             .submitLabel(.done)

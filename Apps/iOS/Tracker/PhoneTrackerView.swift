@@ -12,10 +12,8 @@ struct PhoneTrackerView: View {
     var body: some View {
         PhoneTrackerSearch(actions: actions) {
             if let result = tracker.result {
-                VStack(spacing: 0) {
-                    filterBar
-                    shown(result).frame(maxHeight: .infinity)
-                }
+                // An inset, so that the search field in the bar above still belongs to the list.
+                shown(result).safeAreaInset(edge: .top, spacing: 0) { filterBar }
             }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
@@ -48,6 +46,7 @@ struct PhoneTrackerView: View {
         } close: {
             actions.closeFilterMenu()
         }
+        .padding(.bottom, Spacing.xSmall)
         .background(ColorRole.background.color)
     }
 

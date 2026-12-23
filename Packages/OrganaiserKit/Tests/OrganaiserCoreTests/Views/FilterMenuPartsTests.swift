@@ -57,7 +57,7 @@ struct FilterMenuPartsTests {
         await menu.type("priority")
         menu.chooseHighlighted()
         #expect(menu.title == "Priority")
-        #expect(menu.canGoBack)
+        #expect(menu.canGoBack && !menu.offersSearch)
         menu.choose(try #require(menu.entries.first { $0.name == "High" }))
         menu.close()
 
