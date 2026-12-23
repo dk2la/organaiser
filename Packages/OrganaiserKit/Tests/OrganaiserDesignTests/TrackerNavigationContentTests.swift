@@ -101,5 +101,8 @@ struct TrackerNavigationContentTests {
             == "12 Tasks were closed a while ago and are not shown.")
         #expect(TrackerEmptyContent(view: .allTasks, hasFilter: true, hiddenClosedCount: 12).message
             == "12 Tasks pass the filter. They are closed and not shown.")
+        let sprint = TrackerViewID.sprint(2, project: UUID())
+        #expect(TrackerEmptyContent(view: sprint, sprint: .upcoming).systemImage == SprintPhase.upcoming.systemImage)
+        #expect(TrackerEmptyContent(view: sprint).systemImage == SprintPhase.current.systemImage)
     }
 }

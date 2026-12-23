@@ -47,7 +47,8 @@ struct PhoneTrackerView: View {
 
     private func emptyState(_ result: ViewResult) -> some View {
         let content = TrackerEmptyContent(
-            view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: result.hiddenClosedCount)
+            view: tracker.view, sprint: tracker.openSprint?.phase, hasFilter: tracker.options.hasFilter,
+            hiddenClosedCount: result.hiddenClosedCount)
         return ContentUnavailableView {
             Label(content.title, systemImage: content.systemImage)
         } description: {
