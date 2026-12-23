@@ -292,7 +292,7 @@ extension PropertyMenuModel {
         let choices: [Sprint?] = [nil] + sprints.filter { $0.phase != .past || values.contains($0.id) }
         let next = sprints.first { $0.phase == .upcoming }?.id
         return PropertyMenuModel(
-            prompt: AppAction.setSprint.title,
+            title: EditableProperty.sprint.name, prompt: AppAction.setSprint.title,
             entries: choices.map { sprint in
                 Entry(
                     choice: .sprint(sprint), name: sprint?.name ?? "No sprint",
