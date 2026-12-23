@@ -11,7 +11,7 @@ struct TaskSelectionModelTests {
         TaskGroupRows(id: id, tasks: tasks.map { ids[$0] })
     }
 
-    private func model(_ layout: TaskSelectionModel.Layout, _ groups: [TaskGroupRows]) -> TaskSelectionModel {
+    private func model(_ layout: ViewLayout, _ groups: [TaskGroupRows]) -> TaskSelectionModel {
         let model = TaskSelectionModel()
         model.show(groups, as: layout)
         return model

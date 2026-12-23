@@ -30,14 +30,8 @@ public struct ReadDate: Query {
     private static func label(for day: Day, today: Day) -> String {
         if day == today { return "Today" }
         if day == today.adding(days: 1) { return "Tomorrow" }
-        let date = "\(weekdays[day.daysAfterMonday]), \(months[day.month - 1]) \(day.day)"
-        return day.year == today.year ? date : "\(date), \(day.year)"
+        return day.name(today: today)
     }
-
-    private static let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    private static let months = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    ]
 }
 
 /// One day a text can mean.

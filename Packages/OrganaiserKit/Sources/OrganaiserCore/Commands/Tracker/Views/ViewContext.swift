@@ -14,13 +14,15 @@ struct ViewContext {
     /// The Statuses of `sets`, each set in board order.
     private(set) var statuses: [Status]
 
-    init(_ context: CommandContext) {
+    /// `includingTrash` also takes the Projects in Trash, to name what a stored view refers to.
+    init(_ context: CommandContext, includingTrash: Bool = false) {
         state = context.state
         now = context.now
         timeZone = context.timeZone
         firstWeekday = context.firstWeekday
         today = Day(containing: context.now, in: context.timeZone)
-        projects = context.state.orderedProjects
+        let trashed = includingTrash ? context.state.projects.values.filter(\.isInTrash) : []
+        projects = context.state.orderedProjects + trashed.sorted { $0.name < $1.name }
         sets = [nil] + projects.map(\.id)
         statuses = sets.flatMap(context.state.statuses(of:))
     }
@@ -30,6 +32,11 @@ struct ViewContext {
         sets = sets.filter { filter.canMatch([.project: $0.map { [$0.uuidString] } ?? []]) }
         projects = projects.filter { sets.contains($0.id) }
         statuses = statuses.filter { sets.contains($0.projectID) }
+    }
+
+    /// The name of the Project whose set of Statuses it is.
+    func nameOfSet(_ project: Project.ID?) -> String {
+        project.map { state.projects[$0]?.name ?? "" } ?? "No Project"
     }
 
     func day(of date: Date) -> Day { Day(containing: date, in: timeZone) }

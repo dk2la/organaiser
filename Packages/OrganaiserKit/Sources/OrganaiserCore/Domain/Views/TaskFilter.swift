@@ -17,6 +17,19 @@ public struct TaskFilter: Hashable, Codable, Sendable {
         self.groups = groups.isEmpty ? nil : groups
     }
 
+    /// The Tasks that pass every one of `filters`, in as few groups as possible, so it still reads well.
+    public static func every(of filters: [TaskFilter]) -> TaskFilter {
+        var result = TaskFilter()
+        for filter in filters {
+            let conditions = filter.conditions ?? [], groups = filter.groups ?? []
+            // How the parts are matched does not matter when there is only one.
+            let isFlat = filter.match.map { $0.known == .all } ?? true || conditions.count + groups.count < 2
+            result.conditions = (result.conditions ?? []) + (isFlat ? conditions : [])
+            result.groups = (result.groups ?? []) + (isFlat ? groups : [filter])
+        }
+        return TaskFilter(conditions: result.conditions ?? [], groups: result.groups ?? [])
+    }
+
     /// The Tasks of one Project, by its id or Project key; for nil the Tasks without a Project.
     public static func project(_ project: String?) -> TaskFilter {
         TaskFilter(conditions: [
@@ -52,13 +65,14 @@ extension TaskCondition: ArgumentsDescribing {
         "property": "The property of the Task to look at. text is its title, description and Task keys.",
         "operator": """
             project, status, statusCategory, priority and today take is (one of the values), isNot (none of them) \
-            and, except the two Statuses, hasNone (not set). deadline, plannedDate, created and completed take is, \
-            isNot, before and after (with one value) and, except created, hasNone. \
-            text takes includesAny, includesAll and includesNone.
+            and, except the two Statuses, hasNone (not set) and hasAny (set). \
+            deadline, plannedDate, created and completed take is, isNot, before and after (with one value) and, \
+            except created, hasNone and hasAny. text takes includesAny, includesAll and includesNone.
             """,
         "values": """
-            What to compare with; omit for hasNone. project: Project keys or ids. status: Status names or ids (a name \
-            means that Status in every Project). statusCategory and priority: their names, e.g. started or urgent. \
+            What to compare with; omit for hasNone and hasAny. project: Project keys or ids. status: Status names \
+            or ids (a name means that Status in every Project). \
+            statusCategory and priority: their names, e.g. started or urgent. \
             today (why an open Task needs attention today; the first that fits): overdue, dueToday, planned (for today \
             or earlier) or started. \
             Days: YYYY-MM-DD, or today, yesterday, tomorrow, thisWeek, lastWeek, nextWeek, thisMonth, lastMonth or \
@@ -80,6 +94,21 @@ public enum FilterOperator: String, Hashable, Codable, Sendable, CaseIterable {
     case after
     /// The property is not set.
     case hasNone
+    /// The property is set, to whatever value.
+    case hasAny
+
+    /// How many values a condition with the operator has.
+    enum ValueCount {
+        case zero, one, any
+    }
+
+    var valueCount: ValueCount {
+        switch self {
+        case .hasNone, .hasAny: .zero
+        case .before, .after: .one
+        case .isOneOf, .isNot, .includesAny, .includesAll, .includesNone: .any
+        }
+    }
 }
 
 /// A day or a range of days that moves with today.
@@ -93,6 +122,21 @@ enum RelativeDay: String, CaseIterable {
     case thisMonth
     case lastMonth
     case nextMonth
+
+    /// The name shown to the user, e.g. "This week".
+    var name: String {
+        switch self {
+        case .today: "Today"
+        case .yesterday: "Yesterday"
+        case .tomorrow: "Tomorrow"
+        case .thisWeek: "This week"
+        case .lastWeek: "Last week"
+        case .nextWeek: "Next week"
+        case .thisMonth: "This month"
+        case .lastMonth: "Last month"
+        case .nextMonth: "Next month"
+        }
+    }
 
     /// The days it stands for on `today`, when weeks start on `firstWeekday` (1 = Sunday).
     func days(today: Day, firstWeekday: Int) -> ClosedRange<Day> {

@@ -19,11 +19,6 @@ public struct TaskGroupRows: Hashable, Sendable, Identifiable {
 @MainActor
 @Observable
 public final class TaskSelectionModel {
-    public enum Layout: Hashable, Sendable {
-        case list
-        case board
-    }
-
     public enum Direction: Hashable, Sendable {
         case up, down, left, right // swiftlint:disable:this identifier_name
     }
@@ -42,7 +37,7 @@ public final class TaskSelectionModel {
     }
 
     public private(set) var groups: [TaskGroupRows] = []
-    public private(set) var layout: Layout = .list
+    public private(set) var layout: ViewLayout = .list
     public private(set) var highlight: Row?
     private var selected: Set<Task.ID> = []
     private var range: Range?
@@ -149,7 +144,7 @@ public final class TaskSelectionModel {
     /// Takes over the groups as they are shown now. The highlight follows its Task to another group; when the
     /// Task is gone, the nearest row of its group is highlighted, or else of the view. Tasks that are no
     /// longer shown leave the selection, so an action never changes a Task the user cannot see.
-    public func show(_ groups: [TaskGroupRows], as layout: Layout) {
+    public func show(_ groups: [TaskGroupRows], as layout: ViewLayout) {
         let oldRows = rows
         self.groups = groups
         self.layout = layout

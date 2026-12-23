@@ -25,31 +25,45 @@ extension TaskProperty {
     var definition: TaskPropertyDefinition {
         switch self {
         case .project:
-            TaskPropertyDefinition(name: "Project", nameOfNone: "No Project", values: .options(
+            TaskPropertyDefinition(name: "Project", nameOfNone: "No Project", visibility: .hidden, values: .options(
                 own: { task, context in context.project(of: task).map { [$0.id.uuidString] } ?? [] },
                 all: { context in
-                    context.projects.map { PropertyOption(id: $0.id.uuidString, name: $0.name, key: $0.key) }
+                    context.projects.map { project in
+                        PropertyOption(
+                            id: project.id.uuidString, name: project.name, key: project.key,
+                            detail: project.isInTrash ? "In Trash" : nil)
+                    }
                 }))
         case .status:
             TaskPropertyDefinition(name: "Status", values: .options(
                 own: { task, context in context.state.status(of: task).map { [$0.id.uuidString] } ?? [] },
                 all: { context in
                     context.statuses.map { status in
-                        PropertyOption(id: status.id.uuidString, name: status.name, implied: [
-                            .statusCategory: [status.category.rawValue],
-                            .project: status.projectID.map { [$0.uuidString] } ?? []
-                        ])
+                        PropertyOption(
+                            id: status.id.uuidString, name: status.name,
+                            detail: context.sets.count > 1 ? context.nameOfSet(status.projectID) : nil,
+                            icon: .status(status.category),
+                            implied: [
+                                .statusCategory: [status.category.rawValue],
+                                .project: status.projectID.map { [$0.uuidString] } ?? []
+                            ])
                     }
                 }))
         case .statusCategory:
-            TaskPropertyDefinition(name: "Status category", values: .options(
+            TaskPropertyDefinition(name: "Status category", visibility: .never, values: .options(
                 own: { task, context in context.state.status(of: task).map { [$0.category.rawValue] } ?? [] },
-                all: { _ in StatusCategory.allCases.map { PropertyOption(value: $0.rawValue, name: $0.name) } }))
+                all: { _ in
+                    StatusCategory.allCases.map {
+                        PropertyOption(value: $0.rawValue, name: $0.name, icon: .status($0))
+                    }
+                }))
         case .priority:
             TaskPropertyDefinition(name: "Priority", nameOfNone: "No priority", values: .options(
                 own: { task, _ in task.priority.map { [$0.rawValue] } ?? [] },
                 all: { _ in
-                    Priority.allCases.reversed().map { PropertyOption(value: $0.rawValue, name: $0.name) }
+                    Priority.allCases.reversed().map {
+                        PropertyOption(value: $0.rawValue, name: $0.name, icon: .priority($0))
+                    }
                 }))
         case .deadline:
             TaskPropertyDefinition(
@@ -59,13 +73,14 @@ extension TaskProperty {
                 name: "Planned date", nameOfNone: "No Planned date", values: .day { task, _ in task.plannedDate })
         case .created:
             TaskPropertyDefinition(
-                name: "Created", isGroupable: false, values: .day { task, context in context.day(of: task.createdAt) })
+                name: "Created", isGroupable: false, visibility: .hidden,
+                values: .day { task, context in context.day(of: task.createdAt) })
         case .completed:
             TaskPropertyDefinition(
-                name: "Completed", nameOfNone: "Not completed", isGroupable: false,
+                name: "Completed", nameOfNone: "Not completed", isGroupable: false, visibility: .hidden,
                 values: .day { task, context in task.doneAt.map(context.day(of:)) })
         case .today:
-            TaskPropertyDefinition(name: "Today", nameOfNone: "Not in Today", values: .options(
+            TaskPropertyDefinition(name: "Today", nameOfNone: "Not in Today", visibility: .never, values: .options(
                 own: { task, context in
                     context.state.status(of: task)
                         .flatMap { TodayGroup(of: task, in: $0.category, today: context.today) }
@@ -73,7 +88,7 @@ extension TaskProperty {
                 },
                 all: { _ in TodayGroup.allCases.map { PropertyOption(value: $0.rawValue, name: $0.name) } }))
         case .text:
-            TaskPropertyDefinition(name: "Text", isGroupable: false, values: .text { task, phrase in
+            TaskPropertyDefinition(name: "Text", isGroupable: false, visibility: .never, values: .text { task, phrase in
                 task.matches(every: [phrase])
             })
         }
@@ -82,6 +97,13 @@ extension TaskProperty {
 
 /// How views read a property of a Task.
 struct TaskPropertyDefinition {
+    /// Whether rows and cards show the property when the user has not chosen.
+    enum Visibility {
+        case shown, hidden
+        /// There is nothing to show, so it cannot be switched on either.
+        case never
+    }
+
     enum Values {
         /// Some of a known list of values, such as records. `own` gives the ids a Task has, `all` every value in
         /// the order of its group. `isList` when a Task can have several: it is then in the group of each.
@@ -99,6 +121,7 @@ struct TaskPropertyDefinition {
     /// The name of the group of Tasks without a value; nil when every Task has one.
     var nameOfNone: String?
     var isGroupable = true
+    var visibility = Visibility.shown
     var values: Values
 
     /// The operators that make sense for the property.
@@ -109,30 +132,6 @@ struct TaskPropertyDefinition {
         case .day: [.isOneOf, .isNot, .before, .after]
         case .text: [.includesAny, .includesAll, .includesNone]
         }
-        return nameOfNone == nil ? own : own + [.hasNone]
-    }
-}
-
-/// One of the values of a property such as Project or priority.
-struct PropertyOption {
-    /// The value in `TaskGroup.value` and in stored conditions.
-    var id: String
-    /// The name shown to the user.
-    var name: String
-    /// What an Agent gives besides the id and the name.
-    var key: String
-    /// The values a Task with this one has for other properties.
-    var implied: [TaskProperty: [String]]
-
-    init(id: String, name: String, key: String? = nil, implied: [TaskProperty: [String]] = [:]) {
-        self.id = id
-        self.name = name
-        self.key = key ?? name
-        self.implied = implied
-    }
-
-    /// A value of an enum: its raw value is both the id and what an Agent gives.
-    init(value: String, name: String) {
-        self.init(id: value, name: name, key: value)
+        return nameOfNone == nil ? own : own + [.hasNone, .hasAny]
     }
 }
