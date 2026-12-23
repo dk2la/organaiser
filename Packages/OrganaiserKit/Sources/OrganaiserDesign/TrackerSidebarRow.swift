@@ -7,6 +7,8 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     public var systemImage: String
     /// nil shows no count.
     public var count: Int?
+    /// How VoiceOver reads the count when it is not of Tasks.
+    private var spokenCount: String?
 
     public init(title: String, systemImage: String, count: Int? = nil) {
         self.title = title
@@ -29,6 +31,13 @@ public struct TrackerSidebarContent: Hashable, Sendable {
 
     public static func project(_ project: Project, count: Int? = nil) -> TrackerSidebarContent {
         TrackerSidebarContent(title: project.name, systemImage: "folder", count: count)
+    }
+
+    /// The Tasks written down but not created. Shown only while there are some.
+    public static func drafts(count: Int) -> TrackerSidebarContent {
+        var content = TrackerSidebarContent(title: "Drafts", systemImage: "square.and.pencil", count: count)
+        content.spokenCount = String(count)
+        return content
     }
 
     /// A view of the Tracker as the sidebar and the title of its screen name it.
@@ -54,7 +63,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     }
 
     /// What VoiceOver reads: "Today, 5 Tasks".
-    public var sentence: String { count.map { "\(title), \(TaskCount.text($0))" } ?? title }
+    public var sentence: String { count.map { "\(title), \(spokenCount ?? TaskCount.text($0))" } ?? title }
 }
 
 /// A row of the Tracker's sidebar: icon, title and, when known, the number of Tasks. `selected` is the view

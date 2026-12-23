@@ -26,16 +26,17 @@ struct TrackerNavigationContentTests {
 
     @Test func theBuiltInEntriesHaveNamesAndDistinctIcons() {
         let entries = [
-            TrackerSidebarContent.today(), .allTasks(), .withoutProject(), .project(Fixtures.project)
+            TrackerSidebarContent.today(), .allTasks(), .withoutProject(), .drafts(count: 1), .project(Fixtures.project)
         ]
 
-        #expect(entries.map(\.title) == ["Today", "All Tasks", "No Project", "Organaiser"])
+        #expect(entries.map(\.title) == ["Today", "All Tasks", "No Project", "Drafts", "Organaiser"])
         #expect(Set(entries.map(\.systemImage)).count == entries.count)
     }
 
     @Test func aSidebarRowReadsItsCount() {
         #expect(TrackerSidebarContent.today(count: 5).sentence == "Today, 5 Tasks")
         #expect(TrackerSidebarContent.allTasks().sentence == "All Tasks")
+        #expect(TrackerSidebarContent.drafts(count: 2).sentence == "Drafts, 2")
     }
 
     @Test func aViewIsNamedLikeItsSidebarRow() {

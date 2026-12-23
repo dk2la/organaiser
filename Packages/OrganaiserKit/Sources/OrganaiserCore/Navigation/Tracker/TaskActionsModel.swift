@@ -51,6 +51,8 @@ public final class TaskActionsModel {
     public private(set) var reveal: Reveal?
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
+    /// The dialog for a new Task over other apps. While it is open there is none here.
+    @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
@@ -211,13 +213,22 @@ public final class TaskActionsModel {
     /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
     /// from the group whose `+` was used.
     public func startNewTask(in group: TaskGroup? = nil) {
-        guard newTask == nil else { return }
+        let isInTracker = navigator.selectedArea == .tracker
+        openNewTask(.new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()))
+    }
+
+    /// Opens a draft in the dialog, to finish it.
+    public func open(_ draft: SavedDraft) { openNewTask(.draft(draft)) }
+
+    private func openNewTask(_ start: NewTaskModel.Start) {
+        guard newTask == nil, newTaskWindow?.newTask == nil else { return }
         closeMenu()
         page?.openMenu = nil
-        let isInTracker = navigator.selectedArea == .tracker
-        newTask = NewTaskModel(
-            .new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()), commands: tracker.commands,
-            unfinished: unfinishedTask)
+        newTask = makeNewTask(start)
+    }
+
+    func makeNewTask(_ start: NewTaskModel.Start) -> NewTaskModel {
+        NewTaskModel(start, commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     private func moveHighlight(_ direction: TaskSelectionModel.Direction) {
