@@ -11,7 +11,9 @@ struct PhoneTrackerView: View {
     private var tracker: TrackerModel { actions.tracker }
 
     var body: some View {
-        PhoneTrackerSearch(actions: actions) {
+        PhoneTrackerSearch(
+            actions: actions, keepsField: tracker.place.layout == .board || tracker.showsEmptyState
+        ) {
             if let result = tracker.result {
                 // An inset, so that the search field in the bar above still belongs to the list.
                 shown(result)

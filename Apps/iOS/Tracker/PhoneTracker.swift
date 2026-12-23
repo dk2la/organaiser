@@ -211,10 +211,14 @@ struct PhoneTrackerViews: View {
 struct PhoneTrackerSearch<Content: View>: View {
     private let actions: TaskActionsModel
     @Bindable private var search: TaskSearchModel
+    private let keepsField: Bool
     private let content: Content
 
-    init(actions: TaskActionsModel, @ViewBuilder content: () -> Content) {
+    /// - Parameter keepsField: the field always shows. Needed where no list can be pulled down to bring it out: beside
+    ///   what scrolls sideways, such as a board, iOS hides it for good.
+    init(actions: TaskActionsModel, keepsField: Bool = false, @ViewBuilder content: () -> Content) {
         self.actions = actions
+        self.keepsField = keepsField
         search = actions.tracker.search
         self.content = content()
     }
@@ -224,7 +228,9 @@ struct PhoneTrackerSearch<Content: View>: View {
             if search.isSearching { results } else { content }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .searchable(text: $search.text, prompt: "Search Tasks or keys")
+        .searchable(
+            text: $search.text, placement: .navigationBarDrawer(displayMode: keepsField ? .always : .automatic),
+            prompt: "Search Tasks or keys")
         .task(id: search.text) { await search.search() }
         .task { await search.followUpdates() }
     }
