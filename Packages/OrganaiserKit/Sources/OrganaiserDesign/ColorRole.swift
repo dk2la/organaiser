@@ -195,6 +195,10 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case trackerDateDue = "tracker-date-due"
     /// A Deadline within a week.
     case trackerDateSoon = "tracker-date-soon"
+    /// Behind the white symbols that a swiped row shows on the iPhone.
+    case trackerSwipeComplete = "tracker-swipe-complete"
+    case trackerSwipePlan = "tracker-swipe-plan"
+    case trackerSwipeTrash = "tracker-swipe-trash"
 }
 
 public extension ColorRole {
