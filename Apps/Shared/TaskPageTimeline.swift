@@ -159,10 +159,18 @@ private struct NewComment: View {
     @Bindable var model: TaskPageModel
     @FocusState private var isFocused: Bool
 
+    /// Whether it is just a line that invites to write, so that an empty page stays quiet.
+    private var isIdle: Bool { !isFocused && !model.canAddComment }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            CommentField(prompt: "Write a Comment…", text: $model.newComment, focus: $isFocused) { isFocused = false }
-            if isFocused || model.canAddComment {
+            HStack(alignment: .firstTextBaseline, spacing: TrackerMetrics.current.iconSpacing) {
+                TaskPropertyIconView(.symbol("text.bubble"))
+                CommentField(prompt: "Write a Comment…", text: $model.newComment, focus: $isFocused) {
+                    isFocused = false
+                }
+            }
+            if !isIdle {
                 HStack {
                     Spacer()
                     SendButton(title: "Comment", isFocused: isFocused) {
@@ -172,7 +180,7 @@ private struct NewComment: View {
                 }
             }
         }
-        .modifier(CommentCard(isFocused: isFocused))
+        .modifier(CommentCard(isFocused: isFocused, isPlain: isIdle))
         .contentShape(Rectangle())
         .onTapGesture { isFocused = true }
     }
@@ -196,14 +204,17 @@ private struct SendButton: View {
 /// The surface of a Comment.
 private struct CommentCard: ViewModifier {
     let isFocused: Bool
+    /// Leaves the frame and its room out.
+    var isPlain = false
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card)
         content
-            .padding(Spacing.large)
+            .padding(isPlain ? 0 : Spacing.large)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay {
                 shape.strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(ColorRole.trackerBorder.color))
+                    .opacity(isPlain ? 0 : 1)
                     .allowsHitTesting(false)
             }
     }

@@ -78,6 +78,8 @@ private struct TaskPageSubtaskRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // A drawn icon has no baseline: this puts its middle at the middle of the letters.
+            .alignmentGuide(.firstTextBaseline) { $0.height * 0.82 }
             .help(isClosed ? "Reopen" : "Complete")
             .accessibilityLabel("\(isClosed ? "Reopen" : "Complete") \(subtask.title)")
         } content: {
