@@ -23,6 +23,9 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// How much of its subtasks is done, by the id of the Task. Tasks without subtasks that count are not in it.
     var progress: [String: TaskProgress]
 
+    /// The Projects the filter asks for that are in Trash or no longer exist: the view cannot show their Tasks.
+    public var missingProjects: [MissingProject] = []
+
     /// Whether to mark `task` as blocked.
     public func isBlocked(_ task: Task) -> Bool { blockedTaskIDs.contains(task.id) }
 

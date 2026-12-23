@@ -6,18 +6,20 @@ public enum TrackerViewID: Hashable, Sendable {
     case withoutProject
     /// Kept by id, so the view stays open when the Project key changes.
     case project(Project.ID)
+    case saved(SavedView.ID)
 
-    /// What the view always filters by; the user cannot remove it.
+    /// What the view always filters by; the user cannot remove it. The filter of a Saved view is the user's own.
     var base: TaskFilter? {
         switch self {
         case .today: ViewQuery.today().filter
-        case .allTasks: nil
+        case .allTasks, .saved: nil
         case .withoutProject: .project(nil)
         case .project(let id): .project(id.uuidString)
         }
     }
 
     /// What the view looks like before the user changes anything: a list, grouped by Status, except for Today.
+    /// (A Saved view has settings of its own.)
     var settings: ViewSettings {
         guard self == .today else { return ViewSettings(query: ViewQuery(grouping: .status)) }
         var query = ViewQuery.today()

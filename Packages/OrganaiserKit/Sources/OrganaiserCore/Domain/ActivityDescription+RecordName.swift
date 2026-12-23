@@ -11,6 +11,8 @@ extension TrackerRecord {
         case .milestone(let milestone): "Milestone “\(milestone.name)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
+        case .savedView(let view): "Saved view “\(view.name)”"
+        case .taskDraft(let draft): "draft “\(draft.name)”"
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }

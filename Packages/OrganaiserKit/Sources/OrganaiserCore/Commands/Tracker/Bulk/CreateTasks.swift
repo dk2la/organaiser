@@ -22,34 +22,40 @@ public struct CreateTasks: Command, Hashable {
             throw .validation(field: "tasks", message: "Give at least one Task to create.")
         }
         var created: [Task] = []
-        try Self.create(tasks, at: "tasks", below: nil, in: &context, adding: &created)
+        try context.createTasks(tasks, at: "tasks", below: nil, adding: &created)
         return created
     }
+}
 
-    /// Creates `tasks`, each followed by its subtasks.
-    private static func create(
-        _ tasks: [NewTask], at path: String, below parent: Task?, in context: inout CommandContext,
-        adding created: inout [Task]
+extension CommandContext {
+    /// Creates `tasks`, each followed by its subtasks. `path` leads to them in the command's arguments, for errors.
+    mutating func createTasks(
+        _ tasks: [NewTask], at path: String, below parent: Task?, adding created: inout [Task]
     ) throws(CommandError) {
         for (index, new) in tasks.enumerated() {
             let path = "\(path)[\(index)]"
             let task: Task
             do throws(CommandError) {
-                if parent != nil, new.fields.parent != nil {
-                    throw .validation(field: "parent", message: """
-                        A Task listed in subtasks is a subtask of that Task: leave parent out.
-                        """)
-                }
-                task = try context.createTask(
-                    title: new.title, status: try new.fields.statusChoice(), note: new.note, properties: new.fields,
-                    parent: parent)
+                task = try createTask(new, below: parent)
             } catch {
                 let title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 throw .item(path: path, name: title, error: error)
             }
             created.append(task)
-            try create(new.subtasks ?? [], at: "\(path).subtasks", below: task, in: &context, adding: &created)
+            try createTasks(new.subtasks ?? [], at: "\(path).subtasks", below: task, adding: &created)
         }
+    }
+
+    /// Creates the Task without its subtasks, as a subtask of `parent` if there is one.
+    mutating func createTask(_ new: NewTask, below parent: Task? = nil) throws(CommandError) -> Task {
+        if parent != nil, new.fields.parent != nil {
+            throw .validation(field: "parent", message: """
+                A Task listed in subtasks is a subtask of that Task: leave parent out.
+                """)
+        }
+        return try createTask(
+            title: new.title, status: try new.fields.statusChoice(), note: new.note, properties: new.fields,
+            parent: parent)
     }
 }
 

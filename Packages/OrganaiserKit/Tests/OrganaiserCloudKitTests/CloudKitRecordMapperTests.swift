@@ -75,6 +75,20 @@ struct CloudKitRecordMapperTests {
         .relation(Relation(.blocks, from: UUID(), to: UUID())),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
+        .savedView(SavedView(
+            id: UUID(), name: "Hot", icon: .flame, isPinned: true,
+            settings: ViewSettings(
+                query: ViewQuery(
+                    filter: TaskFilter(conditions: [TaskCondition(.priority, .isOneOf, ["urgent"])]),
+                    grouping: .project),
+                layout: .board),
+            position: "SSm3kD1Q0T9wZ", createdAt: created)),
+        .savedView(SavedView(id: UUID(), name: "All", settings: ViewSettings(), position: "V", createdAt: created)),
+        .taskDraft(draft(#"""
+            {"agent":"Claude","description":"Q1","labels":["Bug"],"plannedDate":"2026-07-08","priority":"high",\#
+            "projectKey":"7E0C4B0E-6C5B-4B0C-9A57-0B6B0E7A3D11","title":"Report"}
+            """#)),
+        .taskDraft(draft(#"{"title":""}"#)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
@@ -173,6 +187,37 @@ struct CloudKitRecordMapperTests {
         try CloudKitRecordMapper.write(read, into: ckRecord)
 
         #expect(ckRecord["color"] as? String == "ultraviolet")
+    }
+
+    @Test func whatANewerVersionStoredInASavedViewStaysOnTheServer() throws {
+        let view = SavedView(id: UUID(), name: "Hot", settings: ViewSettings(), position: "V", createdAt: Self.created)
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .savedView(view))
+        let settings = #"{"density":2,"layout":"timeline","query":{"grouping":"mood","snoozed":true}}"#
+        ckRecord["settings"] = settings
+        ckRecord["icon"] = "hologram"
+
+        let read = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        try CloudKitRecordMapper.write(read, into: ckRecord)
+
+        #expect(ckRecord["settings"] as? String == settings)
+        #expect(ckRecord["icon"] as? String == "hologram")
+    }
+
+    @Test func whatANewerVersionStoredInADraftStaysOnTheServer() throws {
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .taskDraft(Self.draft(#"{"title":""}"#)))
+        let content = #"{"estimate":{"hours":3},"priority":"cosmic","title":"Report"}"#
+        ckRecord["content"] = content
+
+        let read = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        try CloudKitRecordMapper.write(read, into: ckRecord)
+
+        #expect(ckRecord["content"] as? String == content)
+    }
+
+    private static func draft(_ content: String) -> TaskDraft {
+        // swiftlint:disable:next force_try
+        let content = try! JSONDecoder().decode(TaskDraftContent.self, from: Data(content.utf8))
+        return TaskDraft(id: UUID(), content: content, createdAt: created, updatedAt: created)
     }
 
     @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {

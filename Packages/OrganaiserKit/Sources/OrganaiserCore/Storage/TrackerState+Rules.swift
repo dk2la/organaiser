@@ -42,6 +42,7 @@ extension TrackerState {
                 + "and each Project has its own Statuses now."
         }
         return epicProblem ?? repeatedLabelProblem ?? mutualBlockProblem ?? loopProblem
+            ?? repeatedSavedViewProblem
     }
 
     /// A Task below itself.

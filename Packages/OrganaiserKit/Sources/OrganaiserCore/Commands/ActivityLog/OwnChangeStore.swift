@@ -57,12 +57,14 @@ extension CommandLayer {
 
 extension ActivityEntry {
     /// Whether `UndoLastChange` undoes this change: made by the user, to a Task, a Project, a Status, a label, an
-    /// epic, a milestone, a Comment or a Relation. The app's own work on Captures also runs as the user, but
-    /// changes none of these.
+    /// epic, a milestone, a Comment, a Relation or a Saved view, or a draft that was removed. The app's own work on
+    /// Captures also runs as the user, but changes none of these.
     var isOwnTrackerChange: Bool {
         actor == .user && commandName != UndoLastChange.name && changes.contains { change in
             switch (change.after ?? change.before)?.id.kind {
-            case .task, .project, .status, .label, .epic, .milestone, .comment, .relation: true
+            case .task, .project, .status, .label, .epic, .milestone, .comment, .relation, .savedView: true
+            // Saving a draft is not undone: it would take away the text the user wanted to keep.
+            case .taskDraft: change.after == nil
             default: false
             }
         }

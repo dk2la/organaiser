@@ -61,8 +61,12 @@ How many Tasks of an Epic, a Milestone or a parent Task are completed, out of al
 _Avoid_: completion, percentage, burndown
 
 **Saved view**:
-A named set of filters over Tasks (e.g. "Work" for three Projects) that the user can open again.
+A named set of filters and display options over Tasks (e.g. "Work" for three Projects) that the user can open again on every device. Changes to an open one stay on the device until the user saves or resets them.
 _Avoid_: board (as a synonym), custom filter
+
+**Draft**:
+A Task that is written but not created: whatever was filled in when the user saved it for later. It syncs, but it is not a Task: it has no Task key and is in no view, search or count. Creating the Task removes it.
+_Avoid_: unfinished Task, template
 
 **Backlog**:
 The initial Status of a Project: Tasks not yet taken into work. New Tasks land here by default, including those without a Project.

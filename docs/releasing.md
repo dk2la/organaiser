@@ -70,7 +70,7 @@ TestFlight, App Store and Developer ID builds of Organaiser use the **Production
 
 Production schema changes are additive only: record types and fields can be added but never deleted or renamed, so review the diff before deploying.
 
-The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture` and `ConnectedAgent` with all their fields. Easy to miss, because they need an action of their own:
+The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView` and `TaskDraft` with all their fields. Easy to miss, because they need an action of their own:
 
 | Fields | How to give them a value |
 |---|---|
@@ -85,6 +85,8 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Project.closesParents`, `Project.closesSubtasks` | Create or change any Project |
 | `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
+| `SavedView` (all fields) | Create a Saved view with an icon other than the default |
+| `TaskDraft` (all fields) | Save a draft of a new Task, e.g. with `save_draft` |
 | `ConnectedAgent` (all fields) | Connect an Agent to the Mac app |
 | `Task.eventLinks`, `ActivityEntry.eventChanges` | Schedule a Task as an Event |
 | `Task.noteID`, `Capture.noteID` | Generate Tasks from a Note |

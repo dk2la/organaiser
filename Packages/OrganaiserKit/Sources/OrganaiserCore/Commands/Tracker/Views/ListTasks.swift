@@ -14,27 +14,9 @@ public struct ListTasks: Query {
         blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. A Task with a \
         parentID is a subtask: parents has the parents, also those the filter hides, and progress the completed and \
         the total number of subtasks (without canceled ones) by Task id. To find a Task by its \
-        text only, use search_tasks.
+        text only, use search_tasks. missingProjects has the Projects of the filter that are in Trash or gone.
         """
-    public static let argumentDescriptions = [
-        "filter": "Only Tasks that pass these conditions; omit for every Task.",
-        "grouping": """
-            The property to group by; omit for one group. A group has the value of the property as in a condition \
-            (no value for Tasks without one).
-            """,
-        "subgrouping": "A second property to divide each group by. The Tasks are then in the subgroups.",
-        "ordering": """
-            The order within a group: manual (default; the user's own order, which starts oldest first and changes \
-            with reorder_tasks; closed Tasks last, the latest closed first), priority (urgent first), deadline or \
-            plannedDate (earliest first), created or updated (latest first) or status (as on the board). \
-            Tasks without a value come last.
-            """,
-        "closed": """
-            How long completed and canceled Tasks show after closing: day, week (default), month, all or none. \
-            hiddenClosedCount says how many are left out.
-            """,
-        "showsEmptyGroups": "true also returns groups without Tasks, where the property has a fixed list of values."
-    ]
+    public static let argumentDescriptions = ViewQuery.argumentDescriptions
 
     /// In JSON its fields are the arguments of the command.
     public var query: ViewQuery
@@ -86,7 +68,8 @@ public struct ListTasks: Query {
             blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }),
             parents: Set(shown.compactMap(\.parentID)).compactMap { view.state.tasks[$0] }
                 .compactMap(view.state.summary(of:)),
-            progress: Self.progress(of: shown, in: view))
+            progress: Self.progress(of: shown, in: view),
+            missingProjects: view.state.missingProjects(of: query.filter))
     }
 
     /// The progress of the Tasks that have subtasks, by Task id.
