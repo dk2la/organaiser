@@ -29,6 +29,7 @@ struct OrganaiserMacApp: App {
         let actions = TaskActionsModel(
             tracker: TrackerModel(commands: commands, navigator: navigator),
             unfinishedTask: AppAdapters.current.unfinishedTask)
+        actions.copy = { Clipboard.copy($0) }
         _actions = State(initialValue: actions)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
@@ -52,6 +53,7 @@ struct OrganaiserMacApp: App {
         }
         _hotkeys = State(initialValue: hotkeys)
         AppDependencies.startCaptureQueue(commands: commands)
+        AppDependencies.startReadingGitHub(commands: commands)
         AppDependencies.startSprintRollover(commands: commands)
     }
 
@@ -155,6 +157,10 @@ struct OrganaiserCommands: Commands {
             Divider()
             item(.switchLayout)
                 .disabled(navigator?.selectedArea != .tracker)
+            ForEach([AppAction.addFilter, .displayOptions], id: \.self) { action in
+                Button(action.title) { actions.perform(action) }
+                    .disabled(navigator?.selectedArea != .tracker || navigator?.path.isEmpty == false)
+            }
             Divider()
         }
         CommandMenu("Go") {

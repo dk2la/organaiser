@@ -74,6 +74,9 @@ extension ViewOptionsModel {
         settings.query.ordering = ordering.value == Choice(.manual) ? nil : ordering.value
     }
 
+    /// Which closed Tasks the view shows; those a later version knows count as the default.
+    public var closedTasksShown: ClosedTasks { settings.query.closed?.known ?? .week }
+
     /// How long completed and canceled Tasks show.
     public var closedTasks: [DisplayOption<ClosedTasks>] {
         Self.options(ClosedTasks.allCases, current: settings.query.closed ?? Choice(.week), name: \.name)
@@ -155,6 +158,24 @@ extension TaskOrdering {
 }
 
 extension ClosedTasks {
+    /// Says how many closed Tasks a view leaves out, e.g. "3 Tasks completed more than a week ago"; nil for none.
+    /// - Parameter category: of the group they are in; nil when it has Tasks of several.
+    public func note(leavingOut count: Int, of category: StatusCategory?) -> String? {
+        guard count > 0 else { return nil }
+        let tasks = count == 1 ? "Task" : "Tasks"
+        let closed = switch category {
+        case .completed: "completed"
+        case .canceled: "canceled"
+        case .backlog, .unstarted, .started, nil: "closed"
+        }
+        return switch self {
+        case .day: "\(count) \(tasks) \(closed) more than a day ago"
+        case .week: "\(count) \(tasks) \(closed) more than a week ago"
+        case .month: "\(count) \(tasks) \(closed) more than a month ago"
+        case .hidden, .all: "\(count) \(closed) \(tasks) not shown"
+        }
+    }
+
     /// The name shown to the user.
     public var name: String {
         switch self {

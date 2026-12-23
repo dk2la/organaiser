@@ -111,7 +111,8 @@ struct CommandPaletteChangeTests {
         await screen.openPalette()
         #expect(palette.context == "T-2 Two")
         #expect(palette.sections[0].entries.map(\.title) == [
-            "Change Status…", "Set Priority…", "Move to Project…", "Set Planned Date…", "Set Deadline…", "Move to Trash"
+            "Change Status…", "Set Priority…", "Move to Project…", "Set Planned Date…", "Set Deadline…",
+            "Copy Branch Name", "Move to Trash"
         ])
         try await screen.chooseEntry("Set Priority…")
         try await screen.chooseEntry("High")

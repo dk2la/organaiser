@@ -46,17 +46,19 @@ public enum DeadlineUrgency: Hashable, Sendable {
 /// One property of a Task as a small value without a caption: an icon and a short text. Only properties
 /// that are set have one. Plain data; `TaskValueLabel` shows it.
 public struct TaskValue: Hashable, Sendable {
-    /// The properties in the order rows and cards show them. A property gets its value with a factory
-    /// next to `deadline`; labels, epics, subtasks and estimates have none yet.
+    /// The properties in the order rows and cards show them, the most pressing ones last: a row without room for
+    /// all leaves out the first ones. A property gets its value with a factory here or in TaskValue+Properties.swift.
     public enum Kind: Int, Hashable, Sendable, Comparable {
-        case earlierKeys, label, epic, subtasks, estimate, planned, deadline
+        case earlierKeys, parent, project, label, epic, milestone, sprint, created, completed, agent, subtasks,
+             estimate, blocked, planned, deadline
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
     }
 
     public var kind: Kind
+    /// Empty when the icon says it all.
     public var text: String
-    public var systemImage: String
+    public var icon: TaskPropertyIcon
     public var color: ColorRole
     /// The value in the middle of VoiceOver's sentence, such as "deadline tomorrow".
     public var spoken: String
@@ -66,9 +68,19 @@ public struct TaskValue: Hashable, Sendable {
     ) {
         self.kind = kind
         self.text = text
-        self.systemImage = systemImage
+        icon = .symbol(systemImage)
         self.color = color
         self.spoken = spoken
+    }
+
+    init(kind: Kind, text: String, icon: TaskPropertyIcon, spoken: String) {
+        self.init(kind: kind, text: text, systemImage: "", spoken: spoken)
+        self.icon = icon
+    }
+
+    /// The SF Symbol of a value that has one.
+    public var systemImage: String? {
+        if case .symbol(let name) = icon { name } else { nil }
     }
 
     /// The Task keys the Task had before, "was T-3", which tell why a search for one of them found it; nil when

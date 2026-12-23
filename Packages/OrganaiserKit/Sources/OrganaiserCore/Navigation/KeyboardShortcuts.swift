@@ -51,6 +51,8 @@ public enum AppAction: Hashable, Sendable {
     case moveToProject
     case setEpic
     case moveToTrash
+    /// Copies the name of a git branch for the Task (`Task.branchName`).
+    case copyBranchName
     /// The new-Task dialog: add a subtask, create the Task.
     case addSubtask
     case createTask
@@ -59,8 +61,10 @@ public enum AppAction: Hashable, Sendable {
     case moveDown
     case moveToTop
     case moveToBottom
-    /// The Tracker's screen: list or board, and search.
+    /// The Tracker's screen: list or board, what it shows and how, and search.
     case switchLayout
+    case addFilter
+    case displayOptions
     case search
     /// Undo the user's last Tracker change (`UndoLastChange`).
     case undo
@@ -74,8 +78,9 @@ public enum AppAction: Hashable, Sendable {
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-            .moveToProject, .setEpic, .moveToTrash, .addSubtask, .createTask,
-            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search, .undo
+            .moveToProject, .setEpic, .moveToTrash, .copyBranchName, .addSubtask, .createTask,
+            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
+            .search, .undo
         ]
     }
 
@@ -117,6 +122,7 @@ public enum AppAction: Hashable, Sendable {
         case .moveToProject: "Move to Project…"
         case .setEpic: "Set Epic…"
         case .moveToTrash: "Move to Trash"
+        case .copyBranchName: "Copy Branch Name"
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
         case .moveUp: "Move Up"
@@ -124,6 +130,8 @@ public enum AppAction: Hashable, Sendable {
         case .moveToTop: "Move to Top"
         case .moveToBottom: "Move to Bottom"
         case .switchLayout: "Switch Between List and Board"
+        case .addFilter: "Filter…"
+        case .displayOptions: "Display Options"
         case .search: "Search"
         case .undo: "Undo"
         }
@@ -169,6 +177,7 @@ public enum AppAction: Hashable, Sendable {
         case .moveToProject: return [.property("m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
         case .moveToTrash: return [.tracker(.delete, [.command])]
+        case .copyBranchName: return [.tracker(".", [.shift, .command])]
         case .addSubtask: return [.on([.dialog], "o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]
         case .moveUp: return [.overview(.upArrow, [.option])]
@@ -176,6 +185,8 @@ public enum AppAction: Hashable, Sendable {
         case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
         case .moveToBottom: return [.overview(.downArrow, [.option, .shift])]
         case .switchLayout: return [.overview("b", [.command])]
+        case .addFilter: return [.overview("f")]
+        case .displayOptions: return [.overview("v", [.shift])]
         case .search: return [.tracker("/")]
         case .undo: return [.tracker("z", [.command])]
         }

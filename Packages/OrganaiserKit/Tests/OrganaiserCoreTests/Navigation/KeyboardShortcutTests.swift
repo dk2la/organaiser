@@ -40,9 +40,12 @@ struct KeyboardShortcutTests {
         (.moveToTop, ["⌥⇧↑"]),
         (.moveToBottom, ["⌥⇧↓"]),
         (.switchLayout, ["⌘B"]),
+        (.addFilter, ["F"]),
+        (.displayOptions, ["⇧V"]),
         (.search, ["/"]),
         (.goToToday, ["G then M"]),
-        (.undo, ["⌘Z"])
+        (.undo, ["⌘Z"]),
+        (.copyBranchName, ["⇧⌘."])
     ])
     func actionsHaveTheKeysOfTheSpec(action: AppAction, keys: [String]) {
         #expect(action.readableKeys == keys)
