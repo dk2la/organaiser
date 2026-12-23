@@ -109,12 +109,16 @@ A link between two Tasks that both of them show: one blocks the other (which is 
 _Avoid_: link (that is an Event or a pull request), dependency, reference
 
 **Connected repository**:
-A repository on GitHub that a Project is connected to. The Mac app reads its pull requests and links them to the Tasks they name.
+A repository on GitHub that a Project is connected to. The Mac app reads its pull requests and links them to the Tasks they name. Where the user switches it on, its new issues become Tasks of the Project.
 _Avoid_: integration, repo, remote
 
 **Pull request link**:
 Shows on a Task a pull request that names it by its Task key, with the state it has on GitHub. It is made automatically; one the user or an Agent removed stays removed.
 _Avoid_: attachment, Relation (that is between two Tasks)
+
+**GitHub issue**:
+An issue of a connected repository that a Task follows, one way: what changes on GitHub changes on the Task, and nothing is written to GitHub. An edit of the Task stays until the same thing changes on GitHub.
+_Avoid_: ticket, synced Task, import
 
 **Status rule**:
 Says to which Status the Tasks of a Project go when something happens to their pull requests (drafted, opened, review requested, ready for merge, merged), for every target branch or for those that fit a pattern. Without one a Task goes to the first Started Status when its pull request opens and to the first Completed one when it merges.

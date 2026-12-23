@@ -24,7 +24,7 @@ public final class GitHubSettingsModel {
     /// Why the last change was not made, in user-facing English.
     public var errorMessage: String?
 
-    private let commands: CommandLayer
+    let commands: CommandLayer
     private let project: Project.ID
 
     public init(commands: CommandLayer, project: Project.ID) {
@@ -135,6 +135,7 @@ public final class GitHubSettingsModel {
         do {
             while try await commands.execute(RefreshGitHub(), as: .user).hasMore {}
             try await commands.applyStatusRules()
+            await commands.followGitHubIssues(as: .user)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -143,7 +144,7 @@ public final class GitHubSettingsModel {
 
     /// Runs `change` with the current Project key. Returns whether it worked.
     @discardableResult
-    private func change(_ change: (_ projectKey: String) async throws -> Void) async -> Bool {
+    func change(_ change: (_ projectKey: String) async throws -> Void) async -> Bool {
         do {
             let projects = try await commands.execute(ListProjects(), as: .user)
             guard let key = projects.first(where: { $0.id == project })?.key else { return false }

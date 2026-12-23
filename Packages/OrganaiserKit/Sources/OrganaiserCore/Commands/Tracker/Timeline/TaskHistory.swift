@@ -106,6 +106,7 @@ struct TaskHistory {
         switch change.after ?? change.before {
         case .comment(let comment) where comment.taskID == taskID: Self.part(for: change, in: entry)
         case .gitHubLink(let link) where link.taskID == taskID: change.gitHubWords
+        case .gitHubIssue(let link) where link.taskID == taskID: change.gitHubIssueWords
         case .relation(let relation): part(for: relation, change, in: entry)
         case .sprintResult(let result): change.after == nil ? nil : result.text(for: taskID)
         default: nil

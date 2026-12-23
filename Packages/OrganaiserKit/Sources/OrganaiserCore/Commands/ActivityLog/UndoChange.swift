@@ -78,9 +78,13 @@ public struct UndoChange: Command {
         let restorable = entry.changes.filter { change in
             // A link follows the pull request: only that it is there can be undone, not what GitHub says about it.
             if change.before?.gitHubLink != nil, change.after?.gitHubLink != nil { return false }
+            // What was read of an issue stays read: it does not become a Task again, and a change does not come back.
+            if change.after?.gitHubIssue != nil { return false }
             return (change.after ?? change.before)?.id.kind != .taskKeyCounter
         }
-        if restorable.isEmpty, entry.changes.contains(where: { $0.after?.gitHubLink != nil }) {
+        if restorable.isEmpty, entry.changes.contains(where: {
+            $0.after?.gitHubLink != nil || $0.after?.gitHubIssue != nil
+        }) {
             throw .cannotUndo("This only shows what happened on GitHub, so there is nothing to undo.")
         }
         return restorable
@@ -182,7 +186,7 @@ extension TrackerRecordID {
         case .sprintResult: "the sprint"
         case .comment: "the Comment"
         case .relation: "the Relation"
-        case .gitHubLink, .gitHubLinkRemoval: "the GitHub link"
+        case .gitHubLink, .gitHubLinkRemoval, .gitHubIssue: "the GitHub link"
         case .repository: "the connected repository"
         case .statusRule: "the Status rule"
         case .taskKeyCounter: "the Task key counter"

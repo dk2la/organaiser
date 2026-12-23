@@ -34,15 +34,20 @@ extension TaskActionsModel {
     /// Why the Tasks cannot be put into another order here; nil when they can.
     private func obstacle(to chosen: Set<Task.ID>) -> String? {
         if search.isSearching { return "Search results have no order of their own. Move the Task in a view." }
-        let ordering = tracker.options.settings.query.ordering
-        if let ordering, ordering.known != .manual {
-            let name = ordering.known?.name ?? "something else"
-            return "Tasks move by hand only in the Manual order. This view is ordered by \(name)."
-        }
+        if let orderingObstacle { return orderingObstacle }
         if !openGroups.contains(where: { $0.tasks.contains(where: chosen.contains) }) {
-            return "Closed Tasks are ordered by when they were closed."
+            return Self.closedTasksHaveNoOrder
         }
         return nil
+    }
+
+    static let closedTasksHaveNoOrder = "Closed Tasks are ordered by when they were closed."
+
+    /// Why nothing can be put into another order in a view with this ordering.
+    var orderingObstacle: String? {
+        guard let ordering = tracker.options.settings.query.ordering, ordering.known != .manual else { return nil }
+        let name = ordering.known?.name ?? "something else"
+        return "Tasks move by hand only in the Manual order. This view is ordered by \(name)."
     }
 
     /// The groups with only the open Tasks, which are in the Manual order; the closed ones follow them.

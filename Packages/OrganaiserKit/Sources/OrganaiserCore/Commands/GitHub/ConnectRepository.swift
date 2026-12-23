@@ -64,7 +64,7 @@ public struct ListRepositories: Query {
     public static let name = "list_repositories"
     public static let summary = """
         List the repositories on GitHub that a Project is connected to, or those of all Projects. refresh_github tells \
-        whether they can be read.
+        whether they can be read. issuesSince is there when new issues become Tasks (set_issue_sync).
         """
     public static let argumentDescriptions = [
         "projectKey": "The Project key (any case); omit for the repositories of all Projects."
@@ -84,7 +84,7 @@ public struct ListRepositories: Query {
     }
 }
 
-private extension GitHubRepository {
+extension GitHubRepository {
     static func valid(_ text: String) throws(CommandError) -> GitHubRepository {
         guard let name = GitHubRepository(text) else {
             throw .validation(

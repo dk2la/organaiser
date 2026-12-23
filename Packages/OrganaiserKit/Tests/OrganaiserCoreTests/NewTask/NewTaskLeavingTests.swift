@@ -171,6 +171,27 @@ struct NewTaskLeavingTests {
         #expect(again.title == "Report")
     }
 
+    /// The sheet of the iPhone can be swiped away only while that loses nothing.
+    @Test func theDialogCannotBeSwipedAwayWhileItHoldsTheOnlyCopy() async throws {
+        let saved = try await draft("Report")
+        let left = await bed.open()
+        left.title = "Buy milk"
+        #expect(left.canLeave)
+        left.leave()
+
+        // The text left earlier is not a draft yet, so the device has no room for a second one.
+        let model = NewTaskModel(.draft(saved), commands: bed.commands, unfinished: bed.store)
+        #expect(model.canLeave)
+        model.title = "Report 2"
+        #expect(!model.canLeave)
+        model.leave()
+        #expect(!model.isClosed)
+        #expect(model.isAskingToSaveDraft)
+        model.keepWriting()
+        await bed.load(model)
+        #expect(model.canLeave)
+    }
+
     // MARK: From the Tracker
 
     @Test func theViewAndTheGroupFillTheDialogIn() async throws {

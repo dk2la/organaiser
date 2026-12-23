@@ -2,15 +2,8 @@ extension ActivityEntry {
     /// E.g. `Linked pull request #12 “Fix the login” to Task T-1`; nil when the change is about something
     /// else.
     func gitHubSummary(of change: RecordChange) -> String? {
-        if let repository = (change.after ?? change.before)?.repository {
-            if let before = change.before?.repository, let after = change.after?.repository {
-                let isOn = after.commitsSince != nil
-                return before.commitsSince == nil && isOn || before.commitsSince != nil && !isOn
-                    ? "Switched \(isOn ? "on" : "off") linking the commits of “\(repository.repository)”"
-                    : "Changed the repository “\(repository.repository)”"
-            }
-            return "\(change.after == nil ? "Disconnected" : "Connected") the repository “\(repository.repository)”"
-        }
+        if let words = change.repositoryWords { return words }
+        if (change.after ?? change.before)?.gitHubIssue != nil { return issueSummary(of: change) }
         if let rule = (change.after ?? change.before)?.statusRule {
             return "\(change.after == nil ? "Removed" : change.before == nil ? "Set" : "Changed") \(rule.readableName)"
         }
@@ -27,6 +20,19 @@ extension ActivityEntry {
 }
 
 extension RecordChange {
+    /// What happened to a connected repository; nil for any other record.
+    fileprivate var repositoryWords: String? {
+        guard let repository = (after ?? before)?.repository else { return nil }
+        if let words = issueSyncWords { return words }
+        let name = "“\(repository.repository)”"
+        guard let before = before?.repository, let after = after?.repository else {
+            return "\(after == nil ? "Disconnected" : "Connected") the repository \(name)"
+        }
+        let isOn = after.commitsSince != nil
+        return (before.commitsSince != nil) != isOn
+            ? "Switched \(isOn ? "on" : "off") linking the commits of \(name)" : "Changed the repository \(name)"
+    }
+
     /// What happened to a GitHub link, from its Task's point of view; nil for any other record.
     var gitHubWords: String? {
         switch (before?.gitHubLink, after?.gitHubLink) {
