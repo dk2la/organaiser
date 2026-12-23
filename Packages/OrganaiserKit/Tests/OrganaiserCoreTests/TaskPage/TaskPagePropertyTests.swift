@@ -1,0 +1,100 @@
+import Foundation
+import OrganaiserCore
+import Testing
+
+/// The properties of the open Task: only what is set is listed, "Add" reaches the rest.
+@MainActor
+struct TaskPagePropertyTests {
+    private let friday = Day(year: 2027, month: 1, day: 15)
+
+    @Test func onlySetPropertiesAreListed() async throws {
+        let page = try await TaskPageTestbed()
+        #expect(page.model.setProperties == [.status])
+        #expect(page.model.addableProperties == [.priority, .project, .plannedDate, .deadline])
+
+        await page.model.set(.deadline, to: .day(friday))
+        await page.model.set(.priority, to: .priority(.high))
+
+        #expect(page.model.setProperties == [.status, .priority, .deadline])
+        #expect(page.model.addableProperties == [.project, .plannedDate])
+    }
+
+    @Test func eachPropertyIsSavedAtOnceWithItsOwnCommand() async throws {
+        let page = try await TaskPageTestbed(projectKey: "ORG")
+        let statuses = page.model.statuses
+        #expect(statuses.allSatisfy { $0.projectID != nil })
+
+        await page.model.set(.status, to: .status(statuses[2]))
+        await page.model.set(.priority, to: .priority(.urgent))
+        await page.model.set(.plannedDate, to: .day(friday))
+        await page.model.set(.deadline, to: .day(friday.adding(days: 1)))
+        await page.model.set(.project, to: .project(nil))
+
+        let task = try await page.stored()
+        #expect(task.priority == .urgent)
+        #expect(task.plannedDate == friday)
+        #expect(task.deadline == friday.adding(days: 1))
+        #expect(task.projectID == nil)
+        #expect(try await page.changes() == [
+            "move_task", "set_task_priority", "set_task_planned_date", "set_task_deadline", "move_task_to_project"
+        ])
+    }
+
+    @Test func removingAValueTakesThePropertyOffThePage() async throws {
+        let page = try await TaskPageTestbed()
+        await page.model.set(.deadline, to: .day(friday))
+        await page.model.set(.deadline, to: .day(nil))
+
+        #expect(page.model.setProperties == [.status])
+        #expect(try await page.stored().deadline == nil)
+    }
+
+    @Test func choosingTheSameValueChangesNothing() async throws {
+        let page = try await TaskPageTestbed()
+        await page.model.set(.status, to: .status(try #require(page.model.details?.status)))
+        await page.model.set(.priority, to: .priority(nil))
+        #expect(try await page.changes().isEmpty)
+    }
+
+    @Test func aTaskMovedToAnotherProjectShowsItsStatuses() async throws {
+        let page = try await TaskPageTestbed(projectKey: "ORG")
+        let project = try await page.commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
+        await page.model.refresh()
+        #expect(page.model.projects.map(\.key).contains("WORK"))
+
+        await page.model.set(.project, to: .project(project))
+
+        #expect(page.model.project == project)
+        #expect(page.model.statuses.allSatisfy { $0.projectID == project.id })
+        #expect(page.model.details?.task.key.description == "WORK-1")
+        #expect(page.model.earlierKeys == "ORG-1")
+    }
+
+    @Test func addLeadsToTheValuesOfTheChosenProperty() async throws {
+        let page = try await TaskPageTestbed()
+        page.model.openMenu = .add
+        let menu = page.model.menu(.add)
+        #expect(menu.entries.map(\.name) == ["Priority", "Project", "Planned date", "Deadline", "Schedule…"])
+
+        menu.text = "dead"
+        await page.model.choose(try #require(await menu.chooseHighlighted()), in: .add)
+        #expect(page.model.openMenu == .property(.deadline))
+        #expect(page.model.isAtAddControl(.property(.deadline)))
+
+        let dates = page.model.menu(.property(.deadline))
+        dates.text = "tomorrow"
+        await page.model.choose(try #require(await dates.chooseHighlighted()), in: .property(.deadline))
+        #expect(page.model.openMenu == nil)
+        #expect(try await page.stored().deadline == friday.adding(days: 1))
+        #expect(!page.model.isAtAddControl(.property(.deadline)))
+    }
+
+    @Test func theNoteTheTaskCameFromIsShown() async throws {
+        let commands = makeCommandLayer()
+        let note = try await commands.execute(CreateNote(title: "Meeting", body: "Call Ann"), as: .user)
+        let task = try await commands.execute(CreateTask(title: "Call Ann", note: note.id), as: .user)
+        let model = TaskPageModel(commands: commands, taskID: task.id)
+        await model.refresh()
+        #expect(model.details?.note == note)
+    }
+}

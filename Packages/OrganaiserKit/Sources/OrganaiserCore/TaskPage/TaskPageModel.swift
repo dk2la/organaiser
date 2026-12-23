@@ -1,0 +1,170 @@
+import Foundation
+import Observation
+
+/// One Task opened as a page and edited in place: what it shows and what the user can change there, shared by
+/// Mac and iPhone. There is no Save: a text is saved when its field is left, everything else at once, each with
+/// its own command, so every change can be undone on its own. The page follows changes from sync and Agents
+/// without touching what the user is typing.
+@MainActor
+@Observable
+public final class TaskPageModel {
+    public enum State: Hashable, Sendable {
+        case loading
+        case shown
+        /// Moved to Trash while it was open; `restore()` brings it back.
+        case inTrash
+        /// The Task no longer exists.
+        case gone
+    }
+
+    /// The Task's id: stays valid when its Task key changes.
+    public let taskID: Task.ID
+    let commands: CommandLayer
+
+    public internal(set) var state: State = .loading
+    /// The Task as stored, with its Status and the Note it came from; the last known one when it is in Trash.
+    public internal(set) var details: TaskDetails?
+    /// The Statuses the Task can have, in order: those of its own set.
+    public private(set) var statuses: [Status] = []
+    public private(set) var projects: [Project] = []
+    public var title = TextDraft()
+    public var description = TextDraft()
+    /// The open menu. A shortcut opens one by setting it.
+    public var openMenu: Menu?
+    /// Whether the user is asked for a calendar and a time for a new Event.
+    public var isScheduling = false
+    /// Why the last change was not saved, in user-facing English.
+    public var errorMessage: String?
+
+    /// Counts loads and saves; a load that is no longer the latest is dropped.
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var runningCommands = 0
+
+    public init(commands: CommandLayer, taskID: Task.ID) {
+        self.commands = commands
+        self.taskID = taskID
+    }
+
+    /// How commands refer to the Task.
+    var reference: String { taskID.uuidString }
+
+    // MARK: Loading
+
+    /// Shows the Task and keeps it up to date until the calling task is canceled.
+    public func follow() async {
+        let updates = await commands.updates()
+        await refresh()
+        for await _ in updates { await refresh() }
+    }
+
+    /// Takes over what is stored now.
+    public func refresh() async {
+        // A running command refreshes when it is done.
+        guard runningCommands == 0 else { return }
+        revision += 1
+        let revision = revision
+        do {
+            let details = try await commands.execute(GetTask(task: reference), as: .user)
+            let projects = try await commands.execute(ListProjects(), as: .user)
+            let projectKey = projects.first { $0.id == details.task.projectID }?.key
+            let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
+            guard revision == self.revision else { return }
+            (self.projects, self.statuses) = (projects, statuses)
+            show(details)
+        } catch {
+            guard revision == self.revision else { return }
+            switch error {
+            case .inTrash: state = .inTrash
+            case .notFound: state = .gone
+            default: errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func show(_ details: TaskDetails) {
+        self.details = details
+        state = .shown
+        title.receive(details.task.title)
+        description.receive(details.task.description ?? "")
+    }
+
+    // MARK: Changing
+
+    /// Runs a command of the user and shows its result. Returns nil when it failed; `errorMessage` says why, and
+    /// `onFailure` takes back what the page showed ahead of the command.
+    @discardableResult
+    func run<C: Command>(_ command: C, onFailure: () -> Void = {}) async -> C.Output? {
+        revision += 1
+        runningCommands += 1
+        var output: C.Output?
+        do {
+            output = try await commands.execute(command, as: .user)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+            onFailure()
+        }
+        runningCommands -= 1
+        await refresh()
+        return output
+    }
+
+    /// Saves the title when it changed. An empty one goes back to the stored title.
+    public func saveTitle() async {
+        guard let new = newTitle else {
+            title.takeStored()
+            return
+        }
+        let old = title.stored
+        title.saving(new)
+        await run(EditTask(task: reference, title: new)) { title.savingFailed(stored: old) }
+    }
+
+    /// Saves the description when it changed; an empty one is removed.
+    public func saveDescription() async {
+        guard let new = newDescription else {
+            description.takeStored()
+            return
+        }
+        let old = description.stored
+        description.saving(new)
+        await run(EditTask(task: reference, description: new)) { description.savingFailed(stored: old) }
+    }
+
+    /// Saves the texts the user has typed, e.g. as the page closes.
+    public func saveTexts() async {
+        await saveTitle()
+        await saveDescription()
+    }
+
+    /// The commands that would save what the user has typed, for an app that quits and cannot wait for this model.
+    public var unsavedCommands: [any Command] {
+        guard newTitle != nil || newDescription != nil else { return [] }
+        return [EditTask(task: reference, title: newTitle, description: newDescription)]
+    }
+
+    /// The title to save; nil when there is nothing to save. A title is one line.
+    private var newTitle: String? {
+        let text = title.text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return text.isEmpty || text == title.stored ? nil : text
+    }
+
+    /// The description to save; nil when there is nothing to save.
+    private var newDescription: String? {
+        let text = description.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text == description.stored ? nil : text
+    }
+
+    /// Takes the Task out of Trash.
+    public func restore() async {
+        await run(RestoreFromTrash(item: taskID))
+    }
+
+    /// Moves the Task to Trash. Returns whether it succeeded.
+    public func moveToTrash() async -> Bool {
+        await run(DeleteTask(task: reference)) != nil
+    }
+}
