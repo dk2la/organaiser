@@ -1,3 +1,4 @@
+#if os(macOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
@@ -8,16 +9,14 @@ enum TaskDetailPresentation {
     case sheet
     /// The Mac Tracker's detail pane next to the board, with Save and a close button in its header.
     case inspector(close: () -> Void)
-    /// Pushed onto the iPhone Tracker's navigation stack, with Save in the navigation bar.
-    case pushed
 }
 
 /// Edits one Task: title, description, Project, priority, Status, Deadline and Planned date, saved with
 /// Save; its Checklist items, whose changes are saved at once; and its scheduled Events (Schedule).
 /// Moving it to another Project gives it a new Task key; the old one stays valid as an alias.
 ///
-/// The Mac shows the prototype's detail pane (`.detail`: label/value field rows and section headers);
-/// the iPhone shows its grouped Task screen.
+/// It is the prototype's detail pane (`.detail`: label/value field rows and section headers). The iPhone has
+/// `PhoneTaskPage` instead.
 struct TaskDetailView: View {
     @State private var model: TaskDetailModel
     @Environment(\.dismiss) private var dismiss
@@ -42,20 +41,9 @@ struct TaskDetailView: View {
                             ToolbarItem(placement: .confirmationAction) { saveButton }
                         }
                 }
-                #if os(macOS)
                 .frame(minWidth: 420, minHeight: 580)
-                #endif
             case .inspector:
                 content(showsPaneActions: true)
-            case .pushed:
-                content(showsPaneActions: false)
-                    .navigationTitle(model.details?.task.key.description ?? "Task")
-                    #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                    #endif
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { saveButton }
-                    }
             }
         }
         .onChange(of: model.projectID) { _Concurrency.Task { await model.chosenProjectChanged() } }
@@ -67,16 +55,12 @@ struct TaskDetailView: View {
 
     @ViewBuilder
     private func content(showsPaneActions: Bool) -> some View {
-        #if os(macOS)
         MacTaskDetail(
             model: model,
             save: showsPaneActions ? { save() } : nil,
             close: showsPaneActions ? { close() } : nil,
             delete: { delete() }
         )
-        #else
-        PhoneTaskDetail(model: model, delete: { delete() })
-        #endif
     }
 
     private var saveButton: some View {
@@ -110,9 +94,8 @@ struct TaskDetailView: View {
     }
 }
 
-// MARK: - Mac
+// MARK: - The pane
 
-#if os(macOS)
 /// The prototype's Mac detail pane: a header with the Task key, the title, field rows with a label column,
 /// then sections for the description, Checklist items, the Calendar and where the Task came from.
 private struct MacTaskDetail: View {
@@ -268,110 +251,6 @@ private struct OptionalDateField: View {
             } else {
                 Text("None").foregroundStyle(ColorRole.textSecondary.color)
             }
-        }
-    }
-}
-#endif
-
-// MARK: - iPhone
-
-#if os(iOS)
-/// The prototype's iPhone Task screen: a grouped list with the fields, the Checklist items, the Calendar
-/// and where the Task came from.
-private struct PhoneTaskDetail: View {
-    @Bindable var model: TaskDetailModel
-    let delete: () -> Void
-
-    var body: some View {
-        Form {
-            Section {
-                TextField("Title", text: $model.title, axis: .vertical)
-                    .font(TextRole.title3.font.weight(.bold))
-                TextField("Description", text: $model.descriptionText, axis: .vertical)
-                    .lineLimit(3...10)
-            } header: {
-                if let aliases = model.aliasesText {
-                    Text("also \(aliases)").textCase(nil)
-                }
-            }
-            Section {
-                Picker("Status", selection: $model.statusID) {
-                    ForEach(model.statuses) { status in
-                        Text(status.name).tag(Optional(status.id))
-                    }
-                }
-                Picker("Project", selection: $model.projectID) {
-                    Text("None").tag(Project.ID?.none)
-                    ForEach(model.projects) { project in
-                        Text("\(project.name) (\(project.key))").tag(Optional(project.id))
-                    }
-                }
-                Picker("Priority", selection: $model.priority) {
-                    Text("None").tag(Priority?.none)
-                    ForEach(Priority.allCases, id: \.self) { priority in
-                        Text(priority.name).tag(Optional(priority))
-                    }
-                }
-                Toggle(isOn: $model.hasDeadline) { pillLabel("Deadline", pill: deadlinePill) }
-                if model.hasDeadline {
-                    DatePicker("Deadline day", selection: $model.deadlineDate, displayedComponents: .date)
-                }
-                Toggle(isOn: $model.hasPlannedDate) { pillLabel("Planned date", pill: plannedPill) }
-                if model.hasPlannedDate {
-                    DatePicker("Planned day", selection: $model.plannedDate, displayedComponents: .date)
-                }
-                if let note = model.details?.note {
-                    LabeledContent("From Note") {
-                        Label(note.title, systemImage: "note.text")
-                    }
-                }
-            } footer: {
-                Text("Changing the Project gives the Task a new Task key; the old one stays as an alias.")
-            }
-            Section {
-                ChecklistRows(model: model)
-            } header: {
-                SectionHeader("Checklist", trailing: model.details?.task.checklistProgress?.description)
-            } footer: {
-                if let key = model.lastPromotedTaskKey {
-                    Text("Promoted to Task \(key) in Backlog.")
-                }
-            }
-            TaskEventsSection(model: model, commands: model.commands)
-            if let captureSource = model.captureSource {
-                CaptureSourceSection(source: captureSource)
-            }
-            if let message = model.errorMessage {
-                Text(message).foregroundStyle(ColorRole.danger.color)
-            }
-            Section {
-                Button("Delete Task", role: .destructive, action: delete)
-                    .disabled(model.details == nil)
-            } footer: {
-                Text("Deleted Tasks go to Trash, where you can restore them.")
-            }
-        }
-        .formStyle(.grouped)
-    }
-
-    private var isClosed: Bool {
-        model.details?.status.category.isClosed ?? false
-    }
-
-    /// The saved Deadline as its pill (red when overdue, orange when due soon).
-    private var deadlinePill: PillContent? {
-        PillContent.deadline(model.details?.task.deadline, isClosed: isClosed, on: .current())
-    }
-
-    private var plannedPill: PillContent? {
-        PillContent.planned(model.details?.task.plannedDate, isClosed: isClosed, on: .current())
-    }
-
-    private func pillLabel(_ title: String, pill: PillContent?) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            if let pill { Pill(pill) }
         }
     }
 }

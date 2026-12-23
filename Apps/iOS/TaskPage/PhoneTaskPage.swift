@@ -1,0 +1,194 @@
+import OrganaiserCore
+import OrganaiserDesign
+import SwiftUI
+
+/// A Task as a page of the iPhone: the title, the set properties, the description and the Checklist items, each
+/// edited in place, on the same `TaskPageModel` as the Mac's page. A text is saved when its field is left, the rest
+/// at once.
+struct PhoneTaskPage: View {
+    @State private var model: TaskPageModel
+    @FocusState private var focus: PhoneTaskField?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    private let commands: CommandLayer
+
+    init(commands: CommandLayer, taskID: OrganaiserCore.Task.ID) {
+        self.commands = commands
+        _model = State(initialValue: TaskPageModel(commands: commands, taskID: taskID))
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(ColorRole.background.color)
+            .navigationTitle(model.details?.task.key.description ?? "Task")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .sheet(item: sheet) { sheet in
+                switch sheet {
+                case .menu(let menu):
+                    PropertySheet(menu) { choice in _Concurrency.Task { await model.choose(choice) } }
+                        .id(ObjectIdentifier(menu))  // Each step of "Add" is a new list.
+                case .schedule:
+                    ScheduleTaskView(
+                        title: model.details?.task.title ?? "", calendars: model.calendars,
+                        message: model.calendarMessage
+                    ) {
+                        await model.schedule(calendarID: $0, start: $1, end: $2)
+                    }
+                }
+            }
+            .onChange(of: focus) { old, _ in save(old) }
+            .onChange(of: scenePhase) { if scenePhase != .active { saveTexts() } }
+            .onDisappear { saveTexts() }
+            .task { await model.follow() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.state {
+        case .loading: Color.clear
+        case .shown: page
+        case .inTrash: inTrash
+        case .gone: ContentUnavailableView("This Task no longer exists", systemImage: "questionmark.square.dashed")
+        }
+    }
+
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                errorMessage
+                PhoneTaskTitle(model: model, focus: $focus)
+                PhoneTaskProperties(model: model, commands: commands)
+                    .padding(.top, Spacing.medium)
+                PhoneTaskDescription(model: model, focus: $focus)
+                    .padding(.top, Spacing.large)
+                PhoneTaskChecklist(model: model, focus: $focus)
+                    .padding(.top, TaskPageMetrics.sectionSpacing)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spacing.xLarge)
+            .padding(.top, Spacing.large)
+        }
+        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    // MARK: Around the page
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if model.state == .shown {
+            ToolbarItem(placement: .topBarTrailing) { menu }
+        }
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("Done") { focus = nil }
+        }
+    }
+
+    private var menu: some View {
+        Menu("More", systemImage: "ellipsis") {
+            Section(model.earlierKeys.map { "Earlier keys: \($0)" } ?? "") {
+                Button(TaskAction.copyKey.title, systemImage: TaskAction.copyKey.systemImage) {
+                    UIPasteboard.general.string = model.details?.task.key.description
+                }
+            }
+            Button(
+                TaskAction.moveToTrash.title, systemImage: TaskAction.moveToTrash.systemImage, role: .destructive
+            ) {
+                _Concurrency.Task {
+                    if await model.moveToTrash() { dismiss() }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var errorMessage: some View {
+        if let message = model.errorMessage {
+            HStack(spacing: Spacing.medium) {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(ColorRole.danger.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Dismiss", systemImage: "xmark") { model.errorMessage = nil }
+                    .labelStyle(.iconOnly)
+                    .frame(
+                        minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
+            }
+            .font(TextRole.callout.font)
+        }
+    }
+
+    private var inTrash: some View {
+        ContentUnavailableView {
+            Label("This Task is in Trash", systemImage: "trash")
+        } description: {
+            if let message = model.errorMessage { Text(message) }
+        } actions: {
+            Button("Restore") { _Concurrency.Task { await model.restore() } }
+        }
+    }
+
+    // MARK: Sheets
+
+    /// The menu of a property, or scheduling, which "Add" leads to. One sheet for both, so that it stays up between
+    /// the steps and only its content changes.
+    private enum Sheet: Identifiable {
+        case menu(PropertyMenuModel)
+        case schedule
+
+        var id: Int { 0 }
+    }
+
+    private var sheet: Binding<Sheet?> {
+        Binding {
+            if model.isScheduling { return .schedule }
+            return model.openMenu == nil ? nil : model.menuContent.map(Sheet.menu)
+        } set: { sheet in
+            guard sheet == nil else { return }
+            model.openMenu = nil
+            model.isScheduling = false
+        }
+    }
+
+    // MARK: Saving
+
+    /// Saves the field the user has just left.
+    private func save(_ field: PhoneTaskField?) {
+        _Concurrency.Task {
+            switch field {
+            case .title: await model.saveTitle()
+            case .description: await model.saveDescription()
+            case .item(let item): await model.saveItem(item)
+            case .newItem: await model.addItem()
+            case nil: break
+            }
+        }
+    }
+
+    private func saveTexts() {
+        _Concurrency.Task { await model.saveTexts() }
+    }
+}
+
+/// The fields of the page that can have the keyboard focus.
+enum PhoneTaskField: Hashable {
+    case title
+    case description
+    case item(ChecklistItem.ID)
+    case newItem
+}
+
+/// A Task in a sheet: opened from a Note, an Event or a Task link.
+struct TaskDetailView: View {
+    let commands: CommandLayer
+    let taskID: OrganaiserCore.Task.ID
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PhoneTaskPage(commands: commands, taskID: taskID)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                }
+        }
+    }
+}
