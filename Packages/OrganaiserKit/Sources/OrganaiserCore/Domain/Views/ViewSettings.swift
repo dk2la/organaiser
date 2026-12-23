@@ -101,6 +101,44 @@ extension ViewSettings {
     var showsEmptyGroupsByDefault: Bool { effectiveLayout == .board }
 }
 
+extension ViewSettings {
+    /// Whether both show the same: it makes no difference whether a default is stored or left out, nor in which
+    /// order properties were switched on.
+    func isSame(as other: ViewSettings) -> Bool { withoutDefaults == other.withoutDefaults }
+
+    private var withoutDefaults: ViewSettings {
+        var result = self
+        result.query.showsEmptyGroups = effectiveShowsEmptyGroups == showsEmptyGroupsByDefault
+            ? nil : effectiveShowsEmptyGroups
+        if layout?.known == .list { result.layout = nil }
+        if query.ordering?.known == .manual { result.query.ordering = nil }
+        if query.closed?.known == .week { result.query.closed = nil }
+        result.query.filter = query.filter?.withoutDefaults
+        result.shownProperties = Self.sorted(shownProperties)
+        result.hiddenProperties = Self.sorted(hiddenProperties)
+        return result
+    }
+
+    private static func sorted(_ names: [Choice<VisibleProperty>]?) -> [Choice<VisibleProperty>]? {
+        names.flatMap { $0.isEmpty ? nil : $0.sorted { $0.rawValue < $1.rawValue } }
+    }
+}
+
+private extension TaskFilter {
+    /// nil when it lets every Task pass.
+    var withoutDefaults: TaskFilter? {
+        var result = TaskFilter(conditions: conditions ?? [], groups: groups ?? [])
+        guard result != TaskFilter() else { return nil }
+        result.conditions = result.conditions?.map { condition in
+            var condition = condition
+            if condition.values?.isEmpty ?? false { condition.values = nil }
+            return condition
+        }
+        result.match = match?.known == .all ? nil : match
+        return result
+    }
+}
+
 /// How a view lays out its Tasks.
 public enum ViewLayout: String, Hashable, Codable, Sendable, CaseIterable {
     case list
