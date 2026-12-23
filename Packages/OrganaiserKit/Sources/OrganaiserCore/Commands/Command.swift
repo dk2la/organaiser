@@ -8,7 +8,7 @@ import Foundation
 /// logs itself: the command layer diffs the state,
 /// persists the changes and records one Activity log entry for every command that changed something.
 /// Commands are `Codable` so they can be logged, sent as MCP tool calls and held by Proposals.
-public protocol Command: Codable, Sendable {
+public protocol Command: Codable, Sendable, ArgumentDescribing {
     associatedtype Output: Sendable
 
     /// Stable snake_case name, used as the MCP tool name and in the Activity log, e.g. `create_task`.

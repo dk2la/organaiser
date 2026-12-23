@@ -75,8 +75,15 @@ enum JSONCoding {
 }
 
 extension ArgumentSchema {
-    /// The schema as JSON Schema, for a tool's `inputSchema`.
+    /// The schema as JSON Schema, for a tool's `inputSchema`, with the definitions it refers to.
     var jsonSchema: Value {
+        var schema = inlineJSONSchema.objectValue ?? [:]
+        let definitions = definitions
+        if !definitions.isEmpty { schema["$defs"] = .object(definitions.mapValues(\.inlineJSONSchema)) }
+        return .object(schema)
+    }
+
+    private var inlineJSONSchema: Value {
         switch self {
         case .string(let format):
             var schema: [String: Value] = ["type": "string"]
@@ -86,11 +93,11 @@ extension ArgumentSchema {
         case .number: return ["type": "number"]
         case .boolean: return ["type": "boolean"]
         case .oneOf(let values): return ["type": "string", "enum": .array(values.map(Value.string))]
-        case .array(let element): return ["type": "array", "items": element.jsonSchema]
+        case .array(let element): return ["type": "array", "items": element.inlineJSONSchema]
         case .object(let properties):
             var byName: [String: Value] = [:]
             for property in properties {
-                var schema = property.schema.jsonSchema.objectValue ?? [:]
+                var schema = property.schema.inlineJSONSchema.objectValue ?? [:]
                 if let description = property.description { schema["description"] = .string(description) }
                 byName[property.name] = .object(schema)
             }
@@ -98,6 +105,8 @@ extension ArgumentSchema {
             let required = properties.filter(\.isRequired).map(\.name)
             if !required.isEmpty { schema["required"] = .array(required.map(Value.string)) }
             return .object(schema)
+        case .definition(let name, _), .reference(let name):
+            return ["$ref": .string("#/$defs/\(name)")]
         }
     }
 
@@ -109,7 +118,7 @@ extension ArgumentSchema {
         case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
             let path = Self.path(context.codingPath)
             guard !path.isEmpty else { return "the arguments must be a JSON object" }
-            let expected = schema(at: context.codingPath).map { " must be \($0.expectation)" } ?? " is invalid"
+            let expected = schema(at: context.codingPath, in: definitions).map { " must be \($0.expectation)" } ?? " is invalid"
             return "“\(path)”" + expected
         @unknown default:
             return "the arguments are invalid"
@@ -122,13 +131,16 @@ extension ArgumentSchema {
             .replacingOccurrences(of: ".[", with: "[")
     }
 
-    private func schema(at keys: [any CodingKey]) -> ArgumentSchema? {
+    private func schema(at keys: [any CodingKey], in definitions: [String: ArgumentSchema]) -> ArgumentSchema? {
         guard let key = keys.first else { return self }
         switch self {
+        case .definition(let name, _), .reference(let name):
+            return definitions[name]?.schema(at: keys, in: definitions)
         case .object(let properties):
-            return properties.first { $0.name == key.stringValue }?.schema.schema(at: Array(keys.dropFirst()))
+            return properties.first { $0.name == key.stringValue }?.schema
+                .schema(at: Array(keys.dropFirst()), in: definitions)
         case .array(let element) where key.intValue != nil:
-            return element.schema(at: Array(keys.dropFirst()))
+            return element.schema(at: Array(keys.dropFirst()), in: definitions)
         default:
             return nil
         }
@@ -144,7 +156,7 @@ extension ArgumentSchema {
         case .boolean: "true or false"
         case .oneOf(let values): "one of: " + values.joined(separator: ", ")
         case .array: "a list"
-        case .object: "an object"
+        case .object, .definition, .reference: "an object"
         }
     }
 }
