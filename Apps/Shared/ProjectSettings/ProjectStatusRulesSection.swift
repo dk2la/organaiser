@@ -1,3 +1,4 @@
+#if os(macOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
@@ -83,9 +84,6 @@ struct ProjectStatusRulesSection: View {
             HStack {
                 TextField("Target branch", text: $model.newBranch, prompt: Text("main or release/*"))
                     .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
                     .onSubmit { run { await model.addBranch() } }
                 Button("Add") { run { await model.addBranch() } }
                     .disabled(model.newBranch.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -136,3 +134,4 @@ struct ProjectStatusRulesSection: View {
         _Concurrency.Task { await action() }
     }
 }
+#endif
