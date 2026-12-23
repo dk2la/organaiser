@@ -24,9 +24,11 @@ struct OrganaiserMacApp: App {
         self.commands = commands
         let navigator = AppNavigator(selectedArea: .calendar)
         _navigator = State(initialValue: navigator)
-        _actions = State(initialValue: TaskActionsModel(
+        let actions = TaskActionsModel(
             tracker: TrackerModel(commands: commands, navigator: navigator),
-            unfinishedTask: AppAdapters.current.unfinishedTask))
+            unfinishedTask: AppAdapters.current.unfinishedTask)
+        actions.copy = { NSPasteboard.general.setCopied($0) }
+        _actions = State(initialValue: actions)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)
@@ -38,6 +40,7 @@ struct OrganaiserMacApp: App {
         _captureWindow = State(initialValue: CaptureWindowController(
             model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands))))
         AppDependencies.startCaptureQueue(commands: commands)
+        AppDependencies.startReadingGitHub(commands: commands)
     }
 
     var body: some Scene {
