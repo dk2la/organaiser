@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the user has typed on the page of one Task, or of one epic, and not sent yet. Leaving the page never sends a Comment, so
-/// the text is kept on this device until it is sent or given up.
+/// What the user has typed on the page of one Task, or of one epic, and not sent yet. Leaving the page never sends a
+/// Comment, so the text is kept on this device until it is sent or given up.
 public struct CommentDrafts: Hashable, Codable, Sendable {
     /// The new Comment.
     public var new: String
