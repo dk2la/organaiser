@@ -125,6 +125,7 @@ extension NewTaskModel {
         if property == .project || form?.parent != nil { await fit() }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func set(_ property: EditableProperty, to choice: PropertyChoice) {
         switch choice {
         case .status(let status): content.fields.status = status.id.uuidString
@@ -140,6 +141,8 @@ extension NewTaskModel {
             (content.fields.epic, content.fields.milestone) = (epic?.id.uuidString, nil)
         case .day(let day):
             if property == .deadline { content.fields.deadline = day } else { content.fields.plannedDate = day }
+        case .milestone(let milestone):
+            (content.fields.epic, content.fields.milestone) = (milestone.epicID.uuidString, milestone.id.uuidString)
         case .category, .property, .schedule: break
         }
     }

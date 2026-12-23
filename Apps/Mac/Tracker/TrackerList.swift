@@ -7,7 +7,6 @@ struct TrackerList: View {
     private let context: TrackerItemContext
     private let place: TrackerPlace
     @State private var position: ScrollPosition
-    @State private var dropTarget: GroupPart.ID?
 
     init(actions: TaskActionsModel, result: ViewResult) {
         context = TrackerItemContext(actions: actions, result: result)
@@ -43,8 +42,9 @@ struct TrackerList: View {
             ForEach(context.rows(of: part)) { row in
                 TrackerItem(
                     row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .list)
-                    .background(dropTarget == part.id ? ColorRole.dropTarget.color : .clear)
-                    .dropsTasks(on: part, of: tracker, target: $dropTarget)
+                    .background(context.actions.dropMark?.fills(part) == true ? ColorRole.dropTarget.color : .clear)
+                    .showsDropLine(at: row.task.id, in: part, of: context.actions)
+                    .takesDrop(on: DropArea(part, .row(row.task.id)), of: context.actions)
             }
         }
         OlderTasksNote(group: group, context: context)
@@ -57,19 +57,31 @@ struct TrackerList: View {
         TrackerGroupHeader(
             context.header(of: subgroup), placement: .part, onAdd: context.addAction(for: part)
         )
-        .background(dropTarget == part.id ? ColorRole.dropTarget.color : .clear)
-        .dropsTasks(on: part, of: tracker, target: $dropTarget)
+        .background(isHeaderLit(of: part) ? ColorRole.dropTarget.color : .clear)
+        .takesDrop(on: DropArea(part, .header), of: context.actions)
     }
 
     private func header(of group: TaskGroup) -> some View {
         TrackerGroupHeader(
-            context.header(of: group), isDropTarget: dropTarget == group.id,
+            context.header(of: group), isDropTarget: isHeaderLit(of: GroupPart(group)),
             onAdd: context.addAction(for: GroupPart(group))
         )
         .padding(.top, Spacing.medium)
         // The rows pass behind the header, also behind the gap above it and its round corners.
         .background(ColorRole.background.color)
-        .dropsTasks(on: GroupPart(group), of: tracker, target: $dropTarget)
+        .showsFirstDropLine(in: GroupPart(group), of: context.actions, at: .bottom)
+        .takesDrop(on: DropArea(GroupPart(group), .header), of: context.actions)
+    }
+
+    private func isHeaderLit(of part: GroupPart) -> Bool {
+        context.actions.dropMark?.highlightsHeader(of: part) == true
+    }
+}
+
+private extension View {
+    /// Takes dragged Tasks, or says here why not.
+    func takesDrop(on area: DropArea, of actions: TaskActionsModel) -> some View {
+        showsDropRefusal(at: area, of: actions).dropsTasks(on: area, of: actions)
     }
 }
 

@@ -32,6 +32,24 @@ struct GitHubSettingsTests {
         #expect(settings.rows.isEmpty)
     }
 
+    @Test func newAndOlderIssuesAreSwitchedOnAndReadAtOnce() async throws {
+        let bed = try await GitHubBed()
+        await bed.set(try bed.issue(1, "Old", made: -90, minute: -90))
+        let settings = try await settings(bed)
+        let row = try #require(settings.rows.first)
+
+        await settings.setIssueSync(of: row, to: true)
+        #expect(settings.rows.first?.repository.issuesSince != nil)
+        #expect(try await bed.taken().isEmpty)
+        await settings.setIncludesOlderIssues(of: row, to: true)
+        #expect(try await bed.taken() == ["WORK-4 Old"])
+
+        await settings.setIssueSync(of: row, to: false)
+        #expect(settings.rows.first?.repository.issuesSince == nil)
+        #expect(settings.errorMessage == nil)
+        #expect(try await bed.taken() == ["WORK-4 Old"])
+    }
+
     @Test func whatIsNoRepositoryIsRefusedAndStaysToBeCorrected() async throws {
         let settings = try await settings(try await GitHubBed(connected: false))
 

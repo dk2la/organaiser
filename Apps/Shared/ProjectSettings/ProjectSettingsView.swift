@@ -49,7 +49,9 @@ struct ProjectSettingsView: View {
         ProjectGeneralSection(project: project, model: model)
         ProjectStatusSection(project: project, model: model)
         ProjectEstimateSection(project: project, model: model)
-        ProjectGitHubSection(project: project, model: model)
+        #if os(macOS)
+        ProjectGitHubSection(project: project, model: model)  // Set up on the Mac only, which reads GitHub.
+        #endif
         ProjectTrashSection(project: project, model: model, close: close)
     }
 
