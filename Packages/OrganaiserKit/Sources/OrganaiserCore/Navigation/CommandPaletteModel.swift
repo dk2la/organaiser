@@ -204,10 +204,12 @@ public final class CommandPaletteModel {
     }
 
     private func matches(_ search: MenuSearch) -> [Section] {
-        // An action is meant only when a word of it begins with the text; Tasks and Projects are looked for in full.
-        let actions = search.matches(
-            taskActions + AppAction.allCases.filter(actions.offers), insideWords: false, name: \.title,
-            others: \.otherWords)
+        let offered = taskActions + AppAction.allCases.filter(actions.offers)
+        // The key of an action, such as S, finds it first. Otherwise an action is meant only when a word of it begins
+        // with the text; Tasks and Projects are looked for in full.
+        let withKey = offered.filter { $0.singleKeys.contains(where: search.isExactly) }
+        let actions = withKey + search.matches(
+            offered.filter { !withKey.contains($0) }, insideWords: false, name: \.title, others: \.otherWords)
         return [
             Section(id: "key", title: "Task key", entries: found.tasks.withKey.map { [Self.entry($0)] } ?? []),
             Section(id: "actions", title: "Actions", entries: actions.map(Self.entry)),
@@ -314,5 +316,16 @@ public final class CommandPaletteModel {
         guard isOpen, opening == self.opening, hasSubject, openedStep == nil else { return }
         openedStep = menu
         if menu == nil { close() }  // There is nothing to choose, and a notice in the window says why.
+    }
+}
+
+private extension AppAction {
+    /// The characters that run the action when pressed alone.
+    var singleKeys: [String] {
+        shortcuts.compactMap { shortcut in
+            guard shortcut.keys.second == nil, shortcut.keys.first.modifiers.isEmpty,
+                  case .character(let character) = shortcut.keys.first.key else { return nil }
+            return String(character)
+        }
     }
 }

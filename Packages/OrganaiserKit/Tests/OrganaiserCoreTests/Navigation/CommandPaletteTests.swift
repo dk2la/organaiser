@@ -125,6 +125,30 @@ struct CommandPaletteTests {
         #expect(!screen.entries.contains("Search"))  // Only at the start of a word.
     }
 
+    @Test func theActionWithTheTypedKeyComesFirst() async throws {
+        try await screen.tasks("One")
+        await screen.press(.us(.downArrow))
+        await screen.openPalette(typing: "s")
+        #expect(screen.highlightedEntry == "Change Status…")
+        #expect(screen.entries.filter { $0 == "Change Status…" }.count == 1)
+        await screen.type("S ")
+        #expect(screen.highlightedEntry == "Change Status…")
+        await screen.type("ы")  // The same key with the Russian layout.
+        #expect(screen.highlightedEntry == "Change Status…")
+        await screen.type("c")  // Also when no word of its name begins with it.
+        #expect(screen.highlightedEntry == "New Task")
+        await screen.type("d")  // Not Set Deadline…, which needs Shift.
+        #expect(screen.highlightedEntry == "Set Planned Date…")
+        await screen.type("se")
+        #expect(screen.highlightedEntry == "Set Priority…")
+    }
+
+    @Test func aKeyFindsNoActionThatIsNotOffered() async throws {
+        try await screen.tasks("One")
+        await screen.openPalette(typing: "s")
+        #expect(!screen.entries.contains("Change Status…"))
+    }
+
     @Test func projectsAndSavedViewsOpen() async throws {
         let work = try await screen.bed.project("Office", "WORK")
         try await screen.tasks("One")

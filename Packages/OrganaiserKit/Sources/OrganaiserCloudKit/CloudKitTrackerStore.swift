@@ -31,6 +31,7 @@ import os
 /// traps, so the apps use `FileTrackerStore` in unsigned builds.
 public actor CloudKitTrackerStore: TrackerStore {
     private let containerIdentifier: String
+    private let readAccountStatus: @Sendable () async throws -> CKAccountStatus
     private let disk: SyncFileOnDisk
     let logger = Logger(subsystem: "com.dk2la.organaiser", category: "sync")
 
@@ -55,7 +56,18 @@ public actor CloudKitTrackerStore: TrackerStore {
     /// `localFile` is where `FileTrackerStore` kept the data of builds that did not sync: the first start
     /// imports it once and never changes it.
     public init(containerIdentifier: String, file: URL, importing localFile: URL? = nil) {
+        self.init(containerIdentifier: containerIdentifier, file: file, importing: localFile) {
+            try await CKContainer(identifier: containerIdentifier).accountStatus()
+        }
+    }
+
+    /// `accountStatus` stands in for iCloud's answer in tests.
+    init(
+        containerIdentifier: String, file: URL, importing localFile: URL? = nil,
+        accountStatus: @escaping @Sendable () async throws -> CKAccountStatus
+    ) {
         self.containerIdentifier = containerIdentifier
+        self.readAccountStatus = accountStatus
         self.disk = SyncFileOnDisk(url: file, localFile: localFile)
     }
 
@@ -86,7 +98,14 @@ public actor CloudKitTrackerStore: TrackerStore {
         return stream
     }
 
-    public func canRunAutomaticRules() async -> Bool { (try? loadedData())?.canRunAutomaticRules ?? false }
+    /// Asks iCloud for the account each time while this device waits for its first fetch, so signing in or out counts
+    /// at once.
+    public func canRunAutomaticRules() async -> Bool {
+        guard let file = try? loadedData() else { return false }
+        if file.canRunAutomaticRules { return true }
+        let account = await accountStatus()
+        return (try? loadedData())?.canRunAutomaticRules(account: account) ?? false
+    }
 
     /// The sync problem the user should know about, now and whenever it changes; nil when there is none.
     public func syncProblems() -> AsyncStream<SyncProblem?> {
@@ -132,7 +151,7 @@ public actor CloudKitTrackerStore: TrackerStore {
     private func fetchEverything(engine: CKSyncEngine) async -> Bool {
         if (try? loadedData())?.holdsUploads == true {
             // Without an account nothing is known about the server, so provisional records stay provisional.
-            guard (try? await container.accountStatus()) == .available else { return false }
+            guard await accountStatus() == .available else { return false }
         }
         zoneFetchFailed = false
         do {
@@ -291,6 +310,11 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     // MARK: Engine
 
+    /// `couldNotDetermine` also when asking failed.
+    private func accountStatus() async -> CKAccountStatus {
+        (try? await readAccountStatus()) ?? .couldNotDetermine
+    }
+
     private var container: CKContainer { CKContainer(identifier: containerIdentifier) }
 
     private func start() throws {
@@ -324,12 +348,14 @@ public actor CloudKitTrackerStore: TrackerStore {
     private func unsubscribe(_ id: UUID) {
         subscribers[id] = nil
     }
+}
 
+extension CloudKitTrackerStore {
     /// The CloudKit record to send for a local record: the last known server record
     /// (so the save carries its change tag) with the current values written over it.
     func ckRecord(for record: TrackerRecord) throws -> CKRecord {
         let recordID = CloudKitRecordMapper.recordID(for: record.id)
-        let ckRecord = data?.systemFields[recordID.recordName].flatMap(Self.record(fromSystemFields:))
+        let ckRecord = (try? loadedData())?.systemFields[recordID.recordName].flatMap(Self.record(fromSystemFields:))
             ?? CKRecord(recordType: CloudKitRecordMapper.schema(for: record.id.kind).recordType, recordID: recordID)
         try CloudKitRecordMapper.write(record, into: ckRecord)
         return ckRecord
