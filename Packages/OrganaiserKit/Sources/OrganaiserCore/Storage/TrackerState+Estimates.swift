@@ -1,3 +1,5 @@
+import Foundation
+
 /// Estimates and what they add up to.
 ///
 /// A Task stores points, whatever the scale of its Project is. Whether they show and what they are called follows from
@@ -46,10 +48,18 @@ protocol HoldsTasks {
 }
 
 extension TrackerState {
-    /// `output` without the estimates of Tasks whose Projects do not use them.
-    func withVisibleEstimates<Output>(_ output: Output) -> Output {
+    /// `output` without the estimates of Tasks whose Projects do not use them, and with the sprints they are in at
+    /// `now`, also when that follows from the command (see `CommandContext.joinSprints`).
+    func withVisibleValues<Output>(_ output: Output, at now: Date) -> Output {
         guard var result = output as? any HoldsTasks else { return output }
-        result.changeTasks(withVisibleEstimate)
+        var state = self
+        _ = state.rollOverSprints(at: now)
+        let sprints = SprintIndex(state, now: now)
+        result.changeTasks { task in
+            var task = withVisibleEstimate(task)
+            task.sprintID = sprints.sprint(of: tasks[task.id] ?? task)?.id
+            return task
+        }
         return result as? Output ?? output
     }
 }

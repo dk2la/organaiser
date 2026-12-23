@@ -41,6 +41,10 @@ extension CommandContext {
         )
         task.enter(status, at: now)
         try properties.applyProperties(to: &task, in: state)
+        if properties.sprint == nil, let parent = parent ?? given {
+            properties.sprint = sprint(sharedBy: parent, withNew: task)?.uuidString
+        }
+        try setSprint(of: &task, to: properties.sprint)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         task = state.add(task)
         return task
@@ -81,6 +85,7 @@ extension CommandContext {
         }
         if let choice = try fields.statusChoice() { try move(&task, to: choice) }
         try fields.applyProperties(to: &task, clearing: clearing, in: state)
+        try setSprint(of: &task, to: fields.sprint, clearing: clearing)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         state.tasks[task.id] = task
         if task.projectID != oldProject { moveSubtasks(of: task, from: oldProject, besides: settled) }
@@ -110,7 +115,7 @@ extension CommandContext {
     }
 
     /// Moves `task` into `project` (nil: out of its Project): it gets the next Task key there and the counterpart
-    /// of its Status and of its old Project's labels, and leaves its epic. It is not stored yet.
+    /// of its Status and of its old Project's labels, and leaves its epic and its sprint. It is not stored yet.
     private mutating func move(_ task: inout Task, to project: Project?) {
         guard task.projectID != project?.id else { return }
         if state.isInDuplicate(task) {
@@ -122,6 +127,7 @@ extension CommandContext {
         task.setLabels(state.labelIDs(of: task, movedTo: project?.id))
         task.epicID = nil
         task.milestoneID = nil
+        task.sprintID = nil
         task.projectID = project?.id
         task.rekey(to: state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix))
     }

@@ -136,8 +136,13 @@ struct ConditionTest {
         in context: ViewContext
     ) throws(CommandError) -> [Set<String>] {
         var result: [Set<String>] = []
+        let relative = property.relative?(context) ?? []
         for value in values {
             let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let option = relative.options(for: value).first {
+                result.append(Set(option.standsFor))
+                continue
+            }
             let found = options.options(for: value)
             if found.isEmpty, let id = property.lookUp?.find(value, context) {
                 result.append([id])
