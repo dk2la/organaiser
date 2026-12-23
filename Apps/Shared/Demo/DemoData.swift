@@ -9,8 +9,9 @@ enum DemoData {
             id: "personal", title: "Personal", color: CalendarColor(red: 0.2, green: 0.5, blue: 0.95), isWritable: true)
     ]
 
-    static func records(calendar: InMemoryCalendarStore, moreTasks: Int) async throws -> [TrackerRecord] {
-        let now = Date()
+    static func records(
+        calendar: InMemoryCalendarStore, moreTasks: Int, now: Date = Date()
+    ) async throws -> [TrackerRecord] {
         let clock = FixedWallClock(now: now.addingTimeInterval(-20 * 86_400), timeZone: .current)
         let store = InMemoryTrackerStore()
         let maker = DemoMaker(

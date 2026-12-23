@@ -42,7 +42,10 @@ extension TaskGroup {
         case .priority: Priority(rawValue: value).map { TaskFields(priority: $0) }
         case .deadline: Day(value).map { TaskFields(deadline: $0) }
         case .plannedDate: Day(value).map { TaskFields(plannedDate: $0) }
-        case .created, .completed, .today, .text, nil: nil
+        // Added to the others: a Task can be in several groups of labels.
+        case .label: TaskFields(addLabels: [value])
+        case .agent: TaskFields(agent: value)
+        case .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 
@@ -53,7 +56,9 @@ extension TaskGroup {
         case .priority: .priority
         case .deadline: .deadline
         case .plannedDate: .plannedDate
-        case .status, .statusCategory, .created, .completed, .today, .text, nil: nil
+        case .label: .labels
+        case .agent: .agent
+        case .status, .statusCategory, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 

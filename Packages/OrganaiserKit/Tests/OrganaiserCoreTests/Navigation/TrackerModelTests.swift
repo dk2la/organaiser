@@ -207,6 +207,26 @@ struct TrackerModelTests {
         #expect(try group("No priority").tasks.map(\.title).sorted() == ["Low", "Other"])
     }
 
+    @Test func aLabelGroupAddsItsLabelToDroppedAndNewTasks() async throws {
+        for name in ["Bug", "Idea"] { _ = try await bed.commands.execute(CreateLabel(name: name), as: .user) }
+        let task = try #require(UUID(uuidString: try await bed.task("Crash")))
+        for (title, label) in [("Old bug", "Bug"), ("Old idea", "Idea")] {
+            _ = try await bed.commands.execute(CreateTask(title: title, labels: [label]), as: .user)
+        }
+        tracker.open(.allTasks)
+        tracker.options.select(grouping: try #require(tracker.options.groupings.first { $0.name == "Label" }))
+        await tracker.refresh()
+
+        await tracker.drop([task], on: try group("Bug"))
+        await tracker.drop([task], on: try group("Idea"))
+        #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "Old bug"])
+        #expect(try group("Idea").tasks.map(\.title).sorted() == ["Crash", "Old idea"])
+        tracker.startNewTask(in: try group("Bug"))
+        tracker.newTask?.title = "New bug"
+        await tracker.createTask()
+        #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "New bug", "Old bug"])
+    }
+
     @Test func aTaskMovesToAnotherStatusOrToTrash() async throws {
         let task = try #require(UUID(uuidString: try await bed.task("Buy milk")))
         _ = await outline(of: .allTasks)
