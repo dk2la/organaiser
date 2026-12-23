@@ -47,7 +47,9 @@ enum AppDependencies {
     /// provider for queued audio, and queued audio kept in files on this device (Captures themselves are
     /// Tracker data and sync).
     static func makeCommandLayer() -> CommandLayer {
-        CommandLayer(store: trackerStore, calendar: calendarStore, clock: SystemWallClock(), capture: capturePipeline)
+        CommandLayer(
+            store: trackerStore, calendar: calendarStore, clock: SystemWallClock(), capture: capturePipeline,
+            ownChanges: UserDefaultsOwnChangeStore())
     }
 
     private static let capturePipeline = CapturePipeline(
