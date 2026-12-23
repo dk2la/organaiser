@@ -15,7 +15,8 @@ public protocol WallClock: Sendable {
 /// The real clock of the device.
 public struct SystemWallClock: WallClock {
     public init() {}
-    public var now: Date { Date() }
+    /// In milliseconds, like the dates in iCloud: then a record that comes back from there is still the same.
+    public var now: Date { Date().inMilliseconds }
     public var timeZone: TimeZone { .current }
     public var firstWeekday: Int { Calendar.current.firstWeekday }
     public var locale: Locale { .current }

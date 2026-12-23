@@ -44,7 +44,7 @@ public struct UndoChange: Command {
         for change in restorable {
             // A change always has a before or an after value.
             guard let id = (change.after ?? change.before)?.id else { continue }
-            guard current[id] == expected[id] else {
+            guard Self.isSame(current[id], expected[id]) else {
                 throw .cannotUndo("This change can no longer be undone: \(id.readableKind) was changed afterwards.")
             }
         }
@@ -74,6 +74,10 @@ public struct UndoChange: Command {
     }
 
     /// The changes that an undo takes back.
+    private static func isSame(_ current: TrackerRecord?, _ expected: TrackerRecord?) -> Bool {
+        if let current, let expected { current.isSame(as: expected) } else { current == expected }
+    }
+
     private static func restorable(_ entry: ActivityEntry) throws(CommandError) -> [RecordChange] {
         let restorable = entry.changes.filter { change in
             // A link follows the pull request: only that it is there can be undone, not what GitHub says about it.
