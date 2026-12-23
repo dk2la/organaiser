@@ -59,6 +59,7 @@ public struct UndoChange: Command {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         if let problem = context.state.missingLabelProblem(since: earlier)
+            ?? context.state.missingEpicProblem(since: earlier)
             ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
@@ -146,6 +147,8 @@ extension TrackerRecordID {
         case .project: "the Project"
         case .note: "the Note"
         case .label: "the label"
+        case .epic: "the epic"
+        case .milestone: "the milestone"
         case .comment: "the Comment"
         case .relation: "the Relation"
         case .taskKeyCounter: "the Task key counter"

@@ -6,6 +6,8 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case project(Project)
     case note(Note)
     case label(TaskLabel)
+    case epic(Epic)
+    case milestone(Milestone)
     case comment(Comment)
     case relation(Relation)
     case taskKeyCounter(TaskKeyCounter)
@@ -22,6 +24,8 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
         case .note(let note): TrackerRecordID(kind: .note, name: note.id.uuidString)
         case .label(let label): TrackerRecordID(kind: .label, name: label.id.uuidString)
+        case .epic(let epic): TrackerRecordID(kind: .epic, name: epic.id.uuidString)
+        case .milestone(let milestone): TrackerRecordID(kind: .milestone, name: milestone.id.uuidString)
         case .comment(let comment): TrackerRecordID(kind: .comment, name: comment.id.uuidString)
         case .relation(let relation): TrackerRecordID(kind: .relation, name: relation.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
@@ -38,6 +42,8 @@ extension TrackerRecord {
     var project: Project? { if case .project(let value) = self { value } else { nil } }
     var note: Note? { if case .note(let value) = self { value } else { nil } }
     var label: TaskLabel? { if case .label(let value) = self { value } else { nil } }
+    var epic: Epic? { if case .epic(let value) = self { value } else { nil } }
+    var milestone: Milestone? { if case .milestone(let value) = self { value } else { nil } }
     var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
@@ -63,6 +69,8 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case project
         case note
         case label
+        case epic
+        case milestone
         case comment
         case relation
         case taskKeyCounter

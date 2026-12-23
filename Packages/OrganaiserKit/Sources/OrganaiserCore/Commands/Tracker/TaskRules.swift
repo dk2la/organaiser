@@ -83,7 +83,7 @@ extension CommandContext {
     }
 
     /// Moves `task` into `project` (nil: out of its Project): it gets the next Task key there and the counterpart
-    /// of its Status and of its old Project's labels. It is not stored yet.
+    /// of its Status and of its old Project's labels, and leaves its epic. It is not stored yet.
     private mutating func move(_ task: inout Task, to project: Project?) {
         guard task.projectID != project?.id else { return }
         if state.isInDuplicate(task) {
@@ -93,6 +93,8 @@ extension CommandContext {
             task.enter(counterpart, at: now)
         }
         task.setLabels(state.labelIDs(of: task, movedTo: project?.id))
+        task.epicID = nil
+        task.milestoneID = nil
         task.projectID = project?.id
         task.rekey(to: state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix))
     }

@@ -30,6 +30,10 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     /// The ids of the Task's labels, set with `setLabels`; nil when it has none. An id can stand for a label that is
     /// not here (deleted, or not synced yet): read them with `TrackerState.labels(of:)`.
     public var labelIDs: [TaskLabel.ID]?
+    /// The ids of the Task's epic and of its milestone in it; nil when it has none. They can stand for ones that are
+    /// not here or do not fit together: read them with `TrackerState.epic(of:)` and `milestone(of:)`.
+    public var epicID: Epic.ID?
+    public var milestoneID: Milestone.ID?
     /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
     public var aliases: [TaskKey]?
     /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
@@ -69,7 +73,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         deletedWithProject: Bool? = nil,
         noteID: Note.ID? = nil,
         manualOrder: String? = nil,
-        agent: String? = nil
+        agent: String? = nil,
+        epicID: Epic.ID? = nil,
+        milestoneID: Milestone.ID? = nil
     ) {
         self.id = id
         self.key = key
@@ -92,6 +98,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.noteID = noteID
         self.manualOrder = manualOrder
         self.agent = agent
+        self.epicID = epicID
+        self.milestoneID = milestoneID
     }
 
     /// Whether the Task is in Trash.

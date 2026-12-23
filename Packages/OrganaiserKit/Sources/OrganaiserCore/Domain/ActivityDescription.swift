@@ -40,8 +40,10 @@ extension ActivityEntry {
         let tasksAddedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.task?.id
         })
+        let toldByOwner = changes.toldByTheirOwner
         let shown = changes.filter { change in
             let record = change.after ?? change.before
+            if let id = record?.id, toldByOwner.contains(id) { return false }
             if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
             if isToldByDuplicate(change) { return false }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
@@ -167,6 +169,7 @@ extension RecordChange {
                 (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
                     ? "Scheduled \(name)" : "Unscheduled \(name)"
             }
+        case (_?, _?) where reorderedEpicSummary != nil: reorderedEpicSummary
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -325,6 +328,8 @@ extension TrackerRecord {
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
         case .label(let label): "Label “\(label.name)”"
+        case .epic(let epic): "Epic “\(epic.name)”"
+        case .milestone(let milestone): "Milestone “\(milestone.name)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
@@ -339,7 +344,8 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
+        case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
+             .connectedAgent: false
         }
     }
 
@@ -357,7 +363,8 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
+        case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
+             .connectedAgent:
             return self
         }
     }
