@@ -47,11 +47,23 @@ public struct CommandContext: Sendable {
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
     /// Call `requireCalendarAccess()` before using it.
     public let calendar: any CalendarStore
+    /// The sprints, once a command asked for them (see `sprints()`).
+    var sprintIndex: SprintIndex?
+    /// The Tasks for which the command was asked for a sprint, or for none: no rule changes that.
+    var settledSprints: Set<Task.ID> = []
     /// The user's changes on this device that can still be undone, oldest first; only `UndoLastChange` uses it.
     var ownChanges: [ActivityEntry.ID] = []
     /// The Events this command created, changed or deleted, in order. Filled by `saveEvent` and
     /// `deleteEvent`; the command layer records them in the Activity log entry.
     public internal(set) var eventChanges: [EventChange] = []
+
+    /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
+    mutating func sprints() -> SprintIndex {
+        if let sprintIndex { return sprintIndex }
+        let index = SprintIndex(state, now: now)
+        sprintIndex = index
+        return index
+    }
 
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
@@ -84,8 +96,8 @@ public struct PreparationContext: Sendable {
     let capture: CapturePipeline?
     /// Reads GitHub; nil on a device that does not.
     let gitHub: GitHubReader?
-    /// Whether the device has everything that other devices stored (see `TrackerStore.isComplete`).
-    let isDataComplete: Bool
+    /// Whether the app may change data by a rule now (see `TrackerStore`).
+    let canRunAutomaticRules: Bool
 
     /// The Capture pipeline, or an error saying Capture is not set up.
     func requireCapture() throws(CommandError) -> CapturePipeline {

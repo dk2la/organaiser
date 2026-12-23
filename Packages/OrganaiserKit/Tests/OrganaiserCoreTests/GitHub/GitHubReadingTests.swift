@@ -73,12 +73,12 @@ struct GitHubReadingTests {
     }
 
     @Test func nothingIsReadBeforeEverythingArrivedFromICloud() async throws {
-        let bed = try await GitHubBed()
+        let records = try await GitHubBed().store.load()
+        let bed = try await GitHubBed(records: records, isSyncing: true)
         await bed.set(try bed.pullRequest(1, branch: "work-1"))
-        await bed.store.setComplete(false)
         await #expect(throws: CommandError.gitHub(.waitingForICloud)) { try await bed.refresh() }
         #expect(await bed.gitHub.requestCount == 0)
-        await bed.store.setComplete(true)
+        await bed.store.receiveRemote([])
         try await bed.refresh()
         #expect(try await bed.numbers("WORK-1") == [1])
     }

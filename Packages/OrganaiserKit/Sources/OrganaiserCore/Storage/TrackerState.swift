@@ -15,6 +15,9 @@ public struct TrackerState: Sendable, Equatable {
     /// Epics of Projects, and their milestones by their own ids (see `TrackerState+Epics`).
     public internal(set) var epics: [Epic.ID: Epic] = [:]
     public internal(set) var milestones: [Milestone.ID: Milestone] = [:]
+    /// How Projects plan in sprints, and what those that are over contained (see `TrackerState+Sprints`).
+    public internal(set) var sprintPlans: [SprintPlan.ID: SprintPlan] = [:]
+    public internal(set) var sprintResults: [Sprint.ID: SprintResult] = [:]
     /// Comments on Tasks. One whose Task is not here yet is kept, and is in no list.
     public internal(set) var comments: [Comment.ID: Comment] = [:]
     /// Relations between Tasks, also those with a Task in Trash (see `TrackerState+Relations`).
@@ -73,6 +76,8 @@ public struct TrackerState: Sendable, Equatable {
         for label in labels.values { insert(.label(label), into: &result) }
         for epic in epics.values { insert(.epic(epic), into: &result) }
         for milestone in milestones.values { insert(.milestone(milestone), into: &result) }
+        for plan in sprintPlans.values { insert(.sprintPlan(plan), into: &result) }
+        for sprint in sprintResults.values { insert(.sprintResult(sprint), into: &result) }
         for comment in comments.values { insert(.comment(comment), into: &result) }
         for relation in relations.values { insert(.relation(relation), into: &result) }
         for link in gitHubLinks.values { insert(.gitHubLink(link), into: &result) }
@@ -101,7 +106,8 @@ public struct TrackerState: Sendable, Equatable {
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
-        case .capture, .savedView, .taskDraft, .gitHubLink, .gitHubLinkRemoval, .repository:
+        case .sprintPlan, .sprintResult, .capture, .savedView, .taskDraft, .gitHubLink, .gitHubLinkRemoval,
+             .repository:
             setRecordBesideTasks(record, for: id)
         case .activityEntry, .connectedAgent: break
         }
@@ -110,6 +116,8 @@ public struct TrackerState: Sendable, Equatable {
     /// `setRecord` for the kinds that no Task refers to.
     private mutating func setRecordBesideTasks(_ record: TrackerRecord?, for id: TrackerRecordID) {
         switch id.kind {
+        case .sprintPlan: Self.set(&sprintPlans, name: id.name, to: record?.sprintPlan)
+        case .sprintResult: Self.set(&sprintResults, name: id.name, to: record?.sprintResult)
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
         case .savedView: Self.set(&savedViews, name: id.name, to: record?.savedView)
         case .taskDraft: Self.set(&taskDrafts, name: id.name, to: record?.taskDraft)

@@ -55,7 +55,7 @@ struct TrackerBoardView: View {
                 } label: {
                     Label("Go to Key", systemImage: "number")
                 }
-                .keyboardShortcut(.goToTaskKey)
+                .keyboardShortcut(.commandPalette)
                 .help("Open a Task by its Task key or an earlier key")
             }
             ToolbarItem {

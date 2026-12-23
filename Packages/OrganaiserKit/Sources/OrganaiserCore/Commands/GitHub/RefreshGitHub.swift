@@ -36,7 +36,7 @@ public struct RefreshGitHub: PreparedCommand {
 
     public func prepared(in context: PreparationContext) async throws(CommandError) -> Self {
         guard let gitHub = context.gitHub else { throw .gitHub(.onlyOnMac) }
-        guard context.isDataComplete else { throw .gitHub(.waitingForICloud) }
+        guard context.canRunAutomaticRules else { throw .gitHub(.waitingForICloud) }
         let names = context.state.repositoriesToRead
         var result = self
         result.pullRequests = await gitHub.read(names, isAsked: !isScheduled)

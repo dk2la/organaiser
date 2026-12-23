@@ -51,9 +51,15 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
             The milestone, by name (any case) or id: one of the given epic, otherwise of the epic the Task has. A Task \
             without an epic gets the epic of the milestone.
             """,
+        "sprint": """
+            The sprint of the Task's Project, which has to use sprints (list_sprints shows them, set_up_sprints \
+            switches them on): current, next or previous, or its name, number or id. Upcoming sprints can be given as \
+            far ahead as the Project plans; one that is over only takes Tasks that were finished in time.
+            """,
         "parent": """
             The Task key or id of the Task this one is a subtask of. A new subtask takes the Project, the priority \
-            and, in the same Project, the epic of its parent unless they are given; an existing Task keeps its own. \
+            and, in the same Project, the epic of its parent unless they are given, and its sprint too when its Status \
+            is Unstarted or Started; an existing Task keeps its own. \
             Subtasks can have subtasks, but a Task cannot be below itself.
             """
     ]
@@ -80,6 +86,8 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     /// The name or id of an epic of the Task's (new) Project, and of a milestone in it.
     public var epic: String?
     public var milestone: String?
+    /// `current`, `next` or `previous`, or the name, the number or the id of a sprint of the Task's (new) Project.
+    public var sprint: String?
     /// The Task key or id of the Task this one is a subtask of.
     public var parent: String?
 
@@ -87,7 +95,8 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
         description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
         labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, estimate: Int? = nil,
-        agent: String? = nil, epic: String? = nil, milestone: String? = nil, parent: String? = nil
+        agent: String? = nil, epic: String? = nil, milestone: String? = nil, sprint: String? = nil,
+        parent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -103,6 +112,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.agent = agent
         self.epic = epic
         self.milestone = milestone
+        self.sprint = sprint
         self.parent = parent
     }
 }
@@ -121,12 +131,14 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     /// Takes the milestone away too.
     case epic
     case milestone
+    case sprint
     /// Makes the Task no subtask any more.
     case parent
 }
 
 extension TaskFields {
-    /// Everything but the Project and the Status, which decide a Task's key and set (see `CommandContext`).
+    /// Everything but the Project and the Status, which decide a Task's key and set, and the sprint, which depends on
+    /// the time (see `CommandContext`).
     /// `task` is in its new Project already. `state` is there to look up what a property refers to.
     func applyProperties(
         to task: inout Task, clearing: Set<ClearableTaskField> = [], in state: TrackerState
