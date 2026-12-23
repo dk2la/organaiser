@@ -26,8 +26,11 @@ struct OrganaiserIOSApp: App {
         WindowGroup {
             IOSShell(commands: commands, notificationSettings: notificationSettings, actions: actions)
                 .opensTaskLinks(commands: commands)
-                // The Capture widget opens organaiser://capture.
-                .onOpenURL { url in CaptureLauncher.shared.open(url) }
+                // The widgets open organaiser://capture and organaiser://new-task.
+                .onOpenURL { url in
+                    CaptureLauncher.shared.open(url)
+                    NewTaskLauncher.shared.open(url)
+                }
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
                         _Concurrency.Task {
