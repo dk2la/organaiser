@@ -47,6 +47,8 @@ public final class NewTaskModel {
         var subtasks: [Subtask] = []
         /// The other fields. The Project is its id here, which stays the same when its key changes.
         var fields = TaskFields()
+        /// What the user chose to be without, although the parent has it ("No priority").
+        var cleared: [ClearableTaskField] = []
         var note: Note.ID?
     }
 
@@ -157,7 +159,7 @@ public final class NewTaskModel {
             repeat {
                 asked = content
                 form = try await commands.execute(PrepareNewTask(content.task(projectKey: nil)), as: .user)
-            } while content.fields != asked.fields
+            } while content.fields != asked.fields || content.cleared != asked.cleared
             var fitted = content
             fitted.take(form, askedFor: asked.subtasks)
             if content == saved { saved = fitted }
@@ -279,6 +281,7 @@ public final class NewTaskModel {
         next.fields.projectKey = content.fields.projectKey
         next.fields.labels = content.fields.labels
         next.fields.parent = content.fields.parent
+        next.cleared = content.cleared.filter { $0 == .projectKey }
         (draft, isRestored, leftOut, saved) = (nil, false, [], next)
         content = next
         await fit()
@@ -328,6 +331,7 @@ extension NewTaskModel.Content {
         subtasks = (task.subtasks ?? []).map { NewTaskModel.Subtask($0) }
         fields = task.fields
         fields.description = nil
+        cleared = task.clear ?? []
         note = task.note
     }
 
@@ -343,7 +347,8 @@ extension NewTaskModel.Content {
             return task
         }
         return NewTask(
-            title: NewTaskModel.oneLine(title), note: note, fields: fields, subtasks: subtasks.isEmpty ? nil : subtasks)
+            title: NewTaskModel.oneLine(title), note: note, fields: fields, clear: cleared.isEmpty ? nil : cleared,
+            subtasks: subtasks.isEmpty ? nil : subtasks)
     }
 
     /// Takes over the properties of `form`; the texts are the user's.
@@ -351,6 +356,7 @@ extension NewTaskModel.Content {
         fields = form.task.fields
         fields.description = nil
         fields.projectKey = form.project?.id.uuidString
+        cleared = form.task.clear ?? []
         note = form.task.note
         // The form has the subtasks that are filled in, in order.
         for (subtask, fitted) in zip(asked.filter(\.isFilledIn), form.task.subtasks ?? []) {

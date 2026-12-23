@@ -68,10 +68,7 @@ private struct TrackerMessages: View {
             banner(message, color: .danger) { tracker.errorMessage = nil }
         } else if let notice = actions.notice {
             banner(notice, color: .text) { actions.notice = nil }
-                .task(id: notice) {
-                    try? await _Concurrency.Task.sleep(for: .seconds(5))
-                    if !_Concurrency.Task.isCancelled { actions.notice = nil }
-                }
+                .goesAway(notice, of: actions)
         }
     }
 

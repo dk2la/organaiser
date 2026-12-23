@@ -29,6 +29,7 @@ struct MCPContractTests {
 
         let schema = createTask.inputSchema.objectValue
         #expect(schema?["required"] == ["title"])
+        #expect(schema?["additionalProperties"] == false)
         #expect(schema?["properties"]?.objectValue?["title"]?.objectValue?["type"] == "string")
         #expect(createTask.annotations.readOnlyHint == false)
         await client.disconnect()

@@ -48,14 +48,15 @@ extension CommandContext {
 
     /// Creates the Task without its subtasks, as a subtask of `parent` if there is one.
     mutating func createTask(_ new: NewTask, below parent: Task? = nil) throws(CommandError) -> Task {
-        if parent != nil, new.fields.parent != nil {
+        let clearing = Set(new.clear ?? [])
+        if parent != nil, new.fields.parent != nil || clearing.contains(.parent) {
             throw .validation(field: "parent", message: """
                 A Task listed in subtasks is a subtask of that Task: leave parent out.
                 """)
         }
         return try createTask(
             title: new.title, status: try new.fields.statusChoice(), note: new.note, properties: new.fields,
-            parent: parent)
+            clearing: clearing, parent: parent)
     }
 }
 
@@ -64,6 +65,10 @@ public struct NewTask: Hashable, Codable, Sendable, ArgumentsDescribing {
     public static let argumentDescriptions = TaskFields.argumentDescriptions.merging([
         "title": "The Task's title.",
         "note": "The id of the Note the Task comes from (as list_notes returns it); omit when it comes from no Note.",
+        "clear": """
+            The fields the Task is to be without, e.g. priority. It matters for a subtask, which takes some from its \
+            parent, and for the sprint, which some Projects fill in.
+            """,
         "subtasks": """
             Tasks to create as subtasks of this one, in order, each with fields and subtasks of its own.
             """
@@ -73,26 +78,31 @@ public struct NewTask: Hashable, Codable, Sendable, ArgumentsDescribing {
     /// The Note the Task comes from (it then lists the Task); nil for none.
     public var note: Note.ID?
     public var fields: TaskFields
+    /// The fields the Task is to be without, although it would take them from its parent; nil for none.
+    public var clear: [ClearableTaskField]?
     /// Created with the Task as its subtasks, in order; nil for none.
     public var subtasks: [NewTask]?
 
     public init(
-        title: String, note: Note.ID? = nil, fields: TaskFields = TaskFields(), subtasks: [NewTask]? = nil
+        title: String, note: Note.ID? = nil, fields: TaskFields = TaskFields(), clear: [ClearableTaskField]? = nil,
+        subtasks: [NewTask]? = nil
     ) {
         self.title = title
         self.note = note
         self.fields = fields
+        self.clear = clear
         self.subtasks = subtasks
     }
 
     private enum CodingKeys: String, CodingKey {
-        case title, note, subtasks
+        case title, note, clear, subtasks
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         title = try container.decode(String.self, forKey: .title)
         note = try container.decodeIfPresent(Note.ID.self, forKey: .note)
+        clear = try container.decodeIfPresent([ClearableTaskField].self, forKey: .clear)
         subtasks = try container.decodeIfPresent([NewTask].self, forKey: .subtasks)
         fields = try TaskFields(from: decoder)
     }
@@ -101,6 +111,7 @@ public struct NewTask: Hashable, Codable, Sendable, ArgumentsDescribing {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(title, forKey: .title)
         try container.encodeIfPresent(note, forKey: .note)
+        try container.encodeIfPresent(clear, forKey: .clear)
         try container.encodeIfPresent(subtasks, forKey: .subtasks)
         try fields.encode(to: encoder)
     }

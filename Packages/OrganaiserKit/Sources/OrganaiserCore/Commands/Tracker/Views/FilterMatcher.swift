@@ -41,7 +41,9 @@ indirect enum FilterMatcher {
     /// property with several values the Task may have others too, unless it is known to have none.
     func canMatch(_ known: [TaskProperty: [String]]) -> Bool {
         switch self {
-        case .condition(let property, let test): known[property].map(test.matches(ids:)) ?? true
+        case .condition(let property, let test):
+            known[property].map(test.matches(ids:)) ?? true
+                && known[.project].map(test.matches(projects:)) ?? true
         case .all(let parts): parts.allSatisfy { $0.canMatch(known) }
         case .any(let parts): parts.contains { $0.canMatch(known) }
         }
@@ -53,10 +55,17 @@ struct ConditionTest {
     private let test: (Task) -> Bool
     /// The test on the ids alone, empty when the property is not set; nil when only a Task can tell.
     private let idTest: (([String]) -> Bool)?
+    /// The ids of the Projects that Tasks passing it are from, "" for no Project; nil when they can be from any.
+    private let projects: Set<String>?
 
     func matches(_ task: Task) -> Bool { test(task) }
 
     func matches(ids: [String]) -> Bool { idTest?(ids) ?? true }
+
+    /// Whether a Task of this Project can pass, given as the ids of the property Project: empty for no Project.
+    func matches(projects ids: [String]) -> Bool {
+        projects.map { !$0.isDisjoint(with: ids.isEmpty ? [""] : ids) } ?? true
+    }
 
     init(
         _ condition: TaskCondition, on property: TaskProperty, in context: ViewContext
@@ -74,6 +83,8 @@ struct ConditionTest {
             let wanted = comparison.valueCount == .zero
                 ? [] : try Self.ids(for: values, among: all(context), of: definition, in: context)
             let idTest = Self.idTest(comparison, wanted)
+            projects = comparison == .isOneOf
+                ? definition.projects?(wanted.reduce(into: []) { $0.formUnion($1) }, context) : nil
             // With other values besides these a Task can still pass, but for the operators that rule values out.
             self.idTest = isList && !comparison.isNegative ? { !$0.isEmpty || idTest($0) } : idTest
             test = { idTest(ids($0, context)) }
@@ -86,10 +97,12 @@ struct ConditionTest {
                     The condition on \(definition.name) with “\(comparison.rawValue)” needs exactly one value.
                     """)
             }
+            projects = nil
             // Of a day only "not set" can be known without a Task.
             idTest = { !$0.isEmpty || Self.compare(nil, comparison, ranges) }
             test = { Self.compare(day($0, context), comparison, ranges) }
         case .text(let contains):
+            projects = nil
             idTest = nil
             test = { task in
                 switch comparison {

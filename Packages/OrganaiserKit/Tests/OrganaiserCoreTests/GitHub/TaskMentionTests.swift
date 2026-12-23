@@ -16,7 +16,7 @@ struct TaskMentionTests {
     @Test(arguments: [
         // A Task key in the branch, as written.
         PullRequestCase(branch: "org-12-login", expected: ["org-12 closing"]),
-        PullRequestCase(branch: "danila/fix-ORG-12-login", expected: ["ORG-12 closing"]),
+        PullRequestCase(branch: "sam/fix-ORG-12-login", expected: ["ORG-12 closing"]),
         PullRequestCase(branch: "feature/org-12_org-13", expected: ["org-12 closing", "org-13 closing"]),
         PullRequestCase(branch: "T-3", expected: ["T-3 closing"]),
         PullRequestCase(branch: "part-of-org-12", expected: ["org-12 closing"]),

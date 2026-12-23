@@ -167,6 +167,9 @@ struct TaskPropertyDefinition {
     var isOwnName = false
     /// Values that stand for others at the moment, such as the current sprint; nil when there are none.
     var relative: ((ViewContext) -> [PropertyOption])?
+    /// The ids of the Projects that Tasks with one of the values (given by id) are from, "" for no Project; nil when
+    /// they can be from any. Only for a property whose values belong to a Project.
+    var projects: ((Set<String>, ViewContext) -> Set<String>?)?
     var values: Values
 
     /// The operators that make sense for the property.

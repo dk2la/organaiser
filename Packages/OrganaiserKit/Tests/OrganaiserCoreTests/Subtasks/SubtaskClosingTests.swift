@@ -194,4 +194,24 @@ struct SubtaskClosingTests {
         try await bed.create(NewTask(title: "Late", fields: TaskFields(category: .completed, parent: "ORG-2")))
         #expect(try await bed.categories("ORG-2") == [.backlog])
     }
+
+    /// Moving a Status to a closed category closes the Tasks in it, so what closes with them does too.
+    @Test func aStatusThatBecomesCompletedClosesTheRelativesOfItsTasks() async throws {
+        let parents = try await tree(parents: true)
+        let review = try await parents.run(CreateStatus(name: "Review", category: .started, projectKey: "ORG"))
+        try await parents.close("ORG-5")
+        try await parents.close("ORG-3")
+        try await parents.run(MoveTask(task: "ORG-4", statusID: review.id))
+        try await parents.run(SetStatusCategory(statusID: review.id, category: .completed))
+        #expect(try await categories(parents) == [.completed, .completed, .completed, .completed, .completed])
+        #expect(try await parents.commands.statusName(of: "ORG-4") == "Review")
+        try await parents.undo()
+        #expect(try await parents.categories("ORG-1", "ORG-2", "ORG-4") == [.backlog, .backlog, .started])
+
+        let subtasks = try await tree(subtasks: true)
+        let dropped = try await subtasks.run(CreateStatus(name: "Dropped", category: .started, projectKey: "ORG"))
+        try await subtasks.run(MoveTask(task: "ORG-2", statusID: dropped.id))
+        try await subtasks.run(SetStatusCategory(statusID: dropped.id, category: .canceled))
+        #expect(try await categories(subtasks) == [.backlog, .canceled, .canceled, .canceled, .backlog])
+    }
 }

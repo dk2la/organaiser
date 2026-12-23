@@ -1,3 +1,4 @@
+#if os(macOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
@@ -5,13 +6,11 @@ import SwiftUI
 /// Where the Tasks of a Project go when something happens to their pull requests and commits, for every target branch
 /// and for branches of their own. Part of the GitHub settings; shown once a repository is connected.
 struct ProjectStatusRulesSection: View {
-    let project: Project
     let settings: ProjectSettingsModel
     let gitHub: GitHubSettingsModel
     @State private var model: StatusRulesModel
 
     init(project: Project, settings: ProjectSettingsModel, gitHub: GitHubSettingsModel) {
-        self.project = project
         self.settings = settings
         self.gitHub = gitHub
         _model = State(initialValue: StatusRulesModel(commands: settings.commands, project: project.id))
@@ -83,9 +82,6 @@ struct ProjectStatusRulesSection: View {
             HStack {
                 TextField("Target branch", text: $model.newBranch, prompt: Text("main or release/*"))
                     .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
                     .onSubmit { run { await model.addBranch() } }
                 Button("Add") { run { await model.addBranch() } }
                     .disabled(model.newBranch.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -109,7 +105,7 @@ struct ProjectStatusRulesSection: View {
                         + "branch as merged.")
                 }
             }
-            Toggle(isOn: startsWithBranchName) {
+            Toggle(isOn: settings.setting(\.startsWithBranchName, \.startsWithBranchName)) {
                 Text("Start a Task when its branch name is copied")
                 Text("It moves to the first Status in Started, unless it is there already.")
             }
@@ -124,15 +120,8 @@ struct ProjectStatusRulesSection: View {
         }
     }
 
-    private var startsWithBranchName: Binding<Bool> {
-        Binding {
-            project.startsWithBranchName
-        } set: { new in
-            run { await settings.change { $0.startsWithBranchName = new } }
-        }
-    }
-
     private func run(_ action: @escaping @MainActor () async -> Void) {
         _Concurrency.Task { await action() }
     }
 }
+#endif

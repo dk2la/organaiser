@@ -187,10 +187,8 @@ struct NewTaskModelTests {
         let model = await bed.open(.new(TaskFields(parent: "WORK-1")))
         #expect(model.form?.parent?.title == "Trip")
         #expect(model.values?.project == work)
-
-        // It cannot be without them: the dialog says so instead of creating something else than it shows.
-        try await model.set(.priority, typing: "no")
         #expect(model.values?.priority == .high)
+
         model.title = "Pack"
         await model.create()
         #expect(try await bed.details("WORK-1").subtasks.map(\.title) == ["Pack"])

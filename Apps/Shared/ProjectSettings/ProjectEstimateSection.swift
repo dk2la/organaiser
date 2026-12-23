@@ -9,7 +9,7 @@ struct ProjectEstimateSection: View {
 
     var body: some View {
         Section {
-            Toggle(isOn: setting(\.usesEstimates, \.usesEstimates)) {
+            Toggle(isOn: model.setting(\.usesEstimates, \.usesEstimates)) {
                 Text("Estimate Tasks")
                 Text("Sums and progress then count points. Switched off, Estimates are hidden and kept.")
             }
@@ -23,9 +23,11 @@ struct ProjectEstimateSection: View {
                     Text("Scale")
                     Text(settings.values.map(\.name).joined(separator: ", "))
                 }
-                Toggle("Two larger values", isOn: setting(\.extendsEstimates, \.extendsEstimates))
-                Toggle("Zero as a value", isOn: setting(\.allowsZeroEstimates, \.allowsZeroEstimates))
-                Toggle("Count a Task without an Estimate as 1", isOn: setting(\.countsUnestimated, \.countsUnestimated))
+                Toggle("Two larger values", isOn: model.setting(\.extendsEstimates, \.extendsEstimates))
+                Toggle("Zero as a value", isOn: model.setting(\.allowsZeroEstimates, \.allowsZeroEstimates))
+                Toggle(
+                    "Count a Task without an Estimate as 1",
+                    isOn: model.setting(\.countsUnestimated, \.countsUnestimated))
             }
         } header: {
             Text("Estimates")
@@ -38,16 +40,6 @@ struct ProjectEstimateSection: View {
         } set: { new in
             guard let scale = new.known else { return }
             _Concurrency.Task { await model.change { $0.estimateScale = scale } }
-        }
-    }
-
-    private func setting(
-        _ current: KeyPath<Project, Bool>, _ change: WritableKeyPath<SetProjectSettings, Bool?>
-    ) -> Binding<Bool> {
-        Binding {
-            project[keyPath: current]
-        } set: { new in
-            _Concurrency.Task { await model.change { $0[keyPath: change] = new } }
         }
     }
 }

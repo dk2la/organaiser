@@ -35,7 +35,13 @@ extension CommandContext {
         }
         guard relation.kind == .duplicate, state.originals(of: relation.taskID).isEmpty,
               var task = state.tasks[relation.taskID], state.isInDuplicate(task) else { return }
+        let doneAt = state.completionBeforeDuplicate(of: task)
         task.enter(try state.status(of: task, before: removed), at: now)
+        if task.doneAt != nil, let doneAt {
+            // It is not completed now, so it does not join the sprint of now either.
+            task.doneAt = doneAt
+            settledSprints.insert(task.id)
+        }
         state.tasks[task.id] = task
         state.placeAtTopOfGroup([task.id], now: now)
     }

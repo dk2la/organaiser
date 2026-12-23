@@ -29,6 +29,13 @@ public struct TaskItemContent: Hashable, Sendable {
         add(.deadline(task.deadline, isClosed: isClosed, on: days))
     }
 
+    /// A Task found by searching, with its earlier keys, one of which may have been typed.
+    public init(_ found: TaskSearchResult, on days: RelativeDays) {
+        // The Status is the only one of its set known here, so a Started one shows half full.
+        self.init(task: found.task, status: found.status, in: [found.status], on: days)
+        add(.earlierKeys(found.task.aliases ?? []))
+    }
+
     init(key: String, title: String, priority: PriorityGlyph?, status: StatusMark?) {
         self.key = key
         self.title = title
