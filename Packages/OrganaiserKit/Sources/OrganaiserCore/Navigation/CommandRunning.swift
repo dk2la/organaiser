@@ -10,25 +10,27 @@ protocol CommandRunning: AnyObject {
 extension CommandRunning {
     /// Runs `command` as the user, keeps its error for the screen and loads again, also after a failure: what the
     /// screen shows may be the reason for it. Returns nil when it failed.
-    /// - Parameter failed: runs before loading, so that a refused text counts as a change again.
+    /// - Parameters:
+    ///   - quietly: leaves out the error, for a text that is saved while the user is still in the middle of it.
+    ///   - failed: runs before loading, so that a refused text counts as a change again.
     @discardableResult
-    func output<C: Command>(of command: C, failed: () -> Void = {}) async -> C.Output? {
+    func output<C: Command>(of command: C, quietly: Bool = false, failed: () -> Void = {}) async -> C.Output? {
         var output: C.Output?
         do {
             output = try await commands.execute(command, as: .user)
             errorMessage = nil
         } catch {
-            errorMessage = error.message(forOne: true)
+            if !quietly { errorMessage = error.message(forOne: true) }
             failed()
         }
         await refresh()
         return output
     }
 
-    /// Like `output(of:failed:)`, and returns whether it succeeded.
+    /// Like `output(of:quietly:failed:)`, and returns whether it succeeded.
     @discardableResult
-    func run(_ command: some Command, failed: () -> Void = {}) async -> Bool {
-        await output(of: command, failed: failed) != nil
+    func run(_ command: some Command, quietly: Bool = false, failed: () -> Void = {}) async -> Bool {
+        await output(of: command, quietly: quietly, failed: failed) != nil
     }
 }
 

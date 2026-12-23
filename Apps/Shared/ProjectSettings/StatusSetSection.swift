@@ -3,7 +3,8 @@ import OrganaiserDesign
 import SwiftUI
 
 /// One set of Statuses by category, as a section of a form. The Mac edits them: add, rename, reorder, recategorize
-/// and delete; the only Status of a category can only be renamed. The iPhone only shows them.
+/// and delete; the only Status of a category can only be renamed. The iPhone only shows them. The page saves what is
+/// typed here when it closes (`savesTypedTexts(of:)`).
 struct StatusSetSection: View {
     @Bindable var model: StatusEditorModel
     /// The category a Status is being added to.
@@ -31,7 +32,6 @@ struct StatusSetSection: View {
             Text("Statuses are set up on the Mac.")
             #endif
         }
-        .savesTypedTexts(of: model)
     }
 
     private func header(_ category: StatusCategory) -> some View {

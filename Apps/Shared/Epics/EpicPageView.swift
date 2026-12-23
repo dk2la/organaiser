@@ -9,6 +9,7 @@ struct EpicPageView: View {
     @State private var width: CGFloat = 1000
     @State private var isDeleting = false
     @FocusState private var focus: EpicPageField?
+    @Environment(\.scenePhase) private var scenePhase
     private let actions: Actions
 
     /// What the page asks the app for.
@@ -154,15 +155,17 @@ struct EpicPageView: View {
             .foregroundStyle(ColorRole.text.color)
             .focused($focus, equals: .name)
             .onSubmit { focus = nil }
-            .endsOnReturn($model.name.text) { focus = nil }
+            .endsOnReturn($model.name.text, stored: model.name.stored) { focus = nil }
             .onKeyPress(.escape) {
                 focus = nil
                 return .handled
             }
     }
 
-    /// Saves the field the user has just left. The fields of milestones save themselves.
+    /// Saves the field the user has just left. The fields of milestones save themselves. A new milestone stays in its
+    /// field when that lost the focus because the user left the app.
     private func save(_ field: EpicPageField?) {
+        guard !scenePhase.isLeavingApp else { return }
         _Concurrency.Task {
             switch field {
             case .name: await model.saveName()
@@ -197,16 +200,7 @@ private struct EpicDescription: View {
                     .font(TextRole.body.font)
                     .lineSpacing(MarkdownStyle.lineSpacing)
                     .focused(focus, equals: .description)
-                    .onKeyPress(.return) {
-                        // Return is a new line here, not the end.
-                        #if os(macOS)
-                        NSApp.sendAction(
-                            #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil)
-                        return .handled
-                        #else
-                        return .ignored
-                        #endif
-                    }
+                    .startsNewLineOnReturn()
                     .onKeyPress(.escape) {
                         focus.wrappedValue = nil
                         return .handled

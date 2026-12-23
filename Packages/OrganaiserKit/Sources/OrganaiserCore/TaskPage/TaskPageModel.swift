@@ -165,16 +165,16 @@ public final class TaskPageModel: SavesTypedTexts {
 
     // MARK: Changing
 
-    /// Runs a command of the user and shows its result. Returns nil when it failed; `errorMessage` says why, and
-    /// `onFailure` takes back what the page showed ahead of the command.
+    /// Runs a command of the user and shows its result. Returns nil when it failed; `errorMessage` says why, unless
+    /// it runs `quietly`, and `onFailure` takes back what the page showed ahead of the command.
     @discardableResult
-    func run<C: Command>(_ command: C, onFailure: () -> Void = {}) async -> C.Output? {
+    func run<C: Command>(_ command: C, quietly: Bool = false, onFailure: () -> Void = {}) async -> C.Output? {
         do {
             let output = try await perform(command, onFailure: onFailure)
             errorMessage = nil
             return output
         } catch {
-            errorMessage = error.message(forOne: true)
+            if !quietly { errorMessage = error.message(forOne: true) }
             return nil
         }
     }
@@ -198,25 +198,29 @@ public final class TaskPageModel: SavesTypedTexts {
     }
 
     /// Saves the title when it changed. An empty one goes back to the stored title.
-    public func saveTitle() async {
+    public func saveTitle(leavingApp: Bool = false) async {
         guard let new = newTitle else {
-            title.takeStored()
+            if !leavingApp { title.takeStored() }
             return
         }
-        let old = title.stored
+        let before = title
         title.saving(new)
-        await run(EditTask(task: reference, title: new)) { title.savingFailed(stored: old) }
+        await run(EditTask(task: reference, title: new), quietly: leavingApp) {
+            title.savingFailed(new, before: before)
+        }
     }
 
     /// Saves the description when it changed; an empty one is removed.
-    public func saveDescription() async {
+    public func saveDescription(leavingApp: Bool = false) async {
         guard let new = newDescription else {
-            description.takeStored()
+            if !leavingApp { description.takeStored() }
             return
         }
-        let old = description.stored
+        let before = description
         description.saving(new)
-        await run(EditTask(task: reference, description: new)) { description.savingFailed(stored: old) }
+        await run(EditTask(task: reference, description: new), quietly: leavingApp) {
+            description.savingFailed(new, before: before)
+        }
     }
 
     /// Saves what the user has changed as they leave the app for a moment. A new Checklist item or subtask that is
@@ -224,9 +228,9 @@ public final class TaskPageModel: SavesTypedTexts {
     public func saveChangedTexts() async {
         keepsNewTexts = true
         keepUnsentTexts()
-        await saveTitle()
-        await saveDescription()
-        for item in checklist { await saveItem(item.id) }
+        await saveTitle(leavingApp: true)
+        await saveDescription(leavingApp: true)
+        for item in checklist { await saveItem(item.id, leavingApp: true) }
     }
 
     /// Saves the texts the user has typed as the page closes, and adds the new Checklist item and subtask.
@@ -245,8 +249,18 @@ public final class TaskPageModel: SavesTypedTexts {
         return texts + unsavedItemCommands + (newSubtasksCommand.map { [$0] } ?? [])
     }
 
+    public var forgetsKeptText: @Sendable (any Command) -> Void {
+        { [commentDrafts, taskID] command in
+            var kept = commentDrafts.load(of: taskID)
+            if command is AddChecklistItem { kept.newItem = nil }
+            if command is CreateTasks { kept.newSubtask = nil }
+            commentDrafts.save(kept, of: taskID)
+        }
+    }
+
     /// The title to save; nil when there is nothing to save. A title is one line.
     private var newTitle: String? {
+        guard title.hasChanges else { return nil }  // An Agent may have stored several lines.
         let text = title.text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -256,6 +270,7 @@ public final class TaskPageModel: SavesTypedTexts {
 
     /// The description to save; nil when there is nothing to save.
     private var newDescription: String? {
+        guard description.hasChanges else { return nil }
         let text = description.text.trimmed
         return text == description.stored ? nil : text
     }

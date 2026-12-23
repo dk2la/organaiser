@@ -51,10 +51,10 @@ public final class ProjectSettingsModel: SavesTypedTexts, CommandRunning {
     }
 
     /// Saves the name when its field is left. An empty one is taken back; a refused one stays.
-    public func saveName() async {
-        guard let project, let (name, before) = names.startSaving(projectID) else { return }
-        let succeeded = await run(RenameProject(projectKey: project.key, name: name))
-        names.endSaving(projectID, succeeded: succeeded, before: before)
+    public func saveName(leavingApp: Bool = false) async {
+        guard let project, let saving = names.startSaving(projectID, leavingApp: leavingApp) else { return }
+        let succeeded = await run(RenameProject(projectKey: project.key, name: saving.text), quietly: leavingApp)
+        names.endSaving(projectID, saving, succeeded: succeeded)
     }
 
     /// Without the Project key, which is changed only on request.
@@ -63,7 +63,7 @@ public final class ProjectSettingsModel: SavesTypedTexts, CommandRunning {
         return [RenameProject(projectKey: project.key, name: name)]
     }
 
-    public func saveChangedTexts() async { await saveName() }
+    public func saveChangedTexts() async { await saveName(leavingApp: true) }
     public func saveTexts() async { await saveName() }
 
     /// Whether the key field holds something else than the Project key.
@@ -95,7 +95,7 @@ public final class ProjectSettingsModel: SavesTypedTexts, CommandRunning {
     /// Runs `command` as the user, shows its error if it fails, and loads the Project again. Returns whether it
     /// succeeded.
     @discardableResult
-    public func run(_ command: some Command) async -> Bool {
-        await output(of: command) != nil
+    public func run(_ command: some Command, quietly: Bool = false) async -> Bool {
+        await output(of: command, quietly: quietly) != nil
     }
 }

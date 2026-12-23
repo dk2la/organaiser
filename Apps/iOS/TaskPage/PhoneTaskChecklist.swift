@@ -81,7 +81,7 @@ private struct PhoneChecklistRow: View {
     private var text: some View {
         let title = Binding { model.text(of: item.id) } set: { model.setText($0, of: item.id) }
         return TextField("Checklist item", text: title, axis: .vertical)
-            .endsOnReturn(title) { focus.wrappedValue = .newItem }
+            .endsOnReturn(title, stored: item.title) { focus.wrappedValue = .newItem }
             .font(TextRole.body.font)
             // A field cannot strike its text through: while a done item is not edited, a text stands in for it. The
             // field stays, clear, and takes the taps.

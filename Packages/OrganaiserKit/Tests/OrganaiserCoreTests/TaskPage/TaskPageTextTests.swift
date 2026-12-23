@@ -133,6 +133,29 @@ struct TaskPageTextTests {
         #expect(page.model.errorMessage == nil)
     }
 
+    @Test func leavingTheAppKeepsAnEmptyTitleAndShowsNoError() async throws {
+        let page = try await TaskPageTestbed(title: "Buy milk")
+        page.model.title.text = ""
+        await page.model.saveChangedTexts()
+        #expect(page.model.title.text.isEmpty)
+
+        page.model.title.text = "Buy bread "
+        await page.store.failNextApply(with: CocoaError(.fileWriteOutOfSpace))
+        await page.model.saveChangedTexts()
+        #expect(page.model.title.text == "Buy bread " && page.model.errorMessage == nil)
+        #expect(try await page.stored().title == "Buy milk")
+    }
+
+    @Test func aTitleOfSeveralLinesChangesOnlyWhenItIsEdited() async throws {
+        let page = try await TaskPageTestbed(title: "Buy milk")
+        _ = try await page.commands.execute(
+            EditTask(task: page.id.uuidString, title: "Buy milk\nand bread"), as: .agent(name: "Claude"))
+        await page.model.refresh()
+        #expect(page.model.unsavedCommands.isEmpty)
+        await page.model.saveTexts()
+        #expect(try await page.stored().title == "Buy milk\nand bread")
+    }
+
     @Test func theOpenPageFollowsChanges() async throws {
         let page = try await TaskPageTestbed(title: "Buy milk")
         let model = page.model

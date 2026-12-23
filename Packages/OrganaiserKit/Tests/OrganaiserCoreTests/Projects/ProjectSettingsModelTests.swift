@@ -99,6 +99,15 @@ struct ProjectSettingsModelTests {
         #expect(model.unsavedCommands.isEmpty)
     }
 
+    @Test func leavingTheAppWithAnEmptyNameLeavesItEmpty() async throws {
+        let model = try await open()
+        model.name = ""
+        await model.saveChangedTexts()
+        #expect(model.name.isEmpty && model.errorMessage == nil)
+        await model.saveName()
+        #expect(model.name == "Organaiser")
+    }
+
     @Test func estimatesAreSwitchedOnAndTheirScaleIsChosen() async throws {
         let model = try await open()
         #expect(model.project?.estimateSettings == nil)

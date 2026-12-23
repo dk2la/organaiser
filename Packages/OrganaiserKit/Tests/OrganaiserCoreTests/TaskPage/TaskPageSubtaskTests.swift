@@ -100,6 +100,28 @@ struct TaskPageSubtaskTests {
         #expect(third.newItem.isEmpty && third.newSubtask.isEmpty)
     }
 
+    @Test func keptTextsThatAreSavedAsTheAppQuitsAreNotThereAgain() async throws {
+        let page = try await page()
+        let drafts = InMemoryCommentDraftStore()
+        func open() async -> TaskPageModel {
+            let model = TaskPageModel(commands: page.commands, taskID: page.id, commentDrafts: drafts)
+            await model.refresh()
+            return model
+        }
+        let first = await open()
+        first.newItem = "Tickets"
+        first.newSubtask = "Book"
+        first.newComment = "Not sent"
+        await first.saveChangedTexts()
+        await first.savingBeforeQuitting?()
+
+        let second = await open()
+        #expect(second.checklist.map(\.title) == ["Tickets"])
+        #expect(second.subtasks.map(\.title) == ["Book"])
+        #expect(second.newItem.isEmpty && second.newSubtask.isEmpty)
+        #expect(second.newComment == "Not sent")
+    }
+
     @Test func leavingTheFieldOfTheFirstSubtaskEmptyHidesItAgain() async throws {
         let page = try await page()
         page.model.isAddingSubtask = true

@@ -128,6 +128,20 @@ struct StatusRuleOnceTests {
         }
     }
 
+    /// The rule completes nothing here, so it must not bring back a Task that was moved on.
+    @Test func aMergeThatLeadsToAnOpenStatusGivesWayToEveryLaterMove() async throws {
+        let bed = try await GitHubBed()
+        for name in ["Staging", "Verified"] { _ = try await bed.addStatus(name) }
+        try await bed.setRule(.merged, to: "Staging")
+        try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+        try await mergeUnread(bed)
+        for name in ["Staging", "Verified"] { try await bed.move("WORK-1", to: name) }
+        for _ in 0..<2 {
+            try await bed.poll()
+            #expect(try await bed.status("WORK-1") == "Verified")
+        }
+    }
+
     @Test func aTaskReopenedBeforeTheMergeIsCompleted() async throws {
         let bed = try await GitHubBed()
         try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
