@@ -44,6 +44,18 @@ _Avoid_: duplicate category
 A named, colored mark on Tasks, of which a Task can have several (e.g. Bug, Idea). A shared label works on every Task, a label of a Project only on the Tasks of that Project.
 _Avoid_: tag, category
 
+**Epic**:
+A larger piece of work that gathers Tasks of one Project, with a goal, a state of its own (Backlog, Planned, In Progress, Completed, Canceled), and optional start and target days. It is not a Task and has no Task key; a Task is in at most one.
+_Avoid_: project (that is a Project), initiative, theme
+
+**Milestone**:
+A stage of an Epic, with an optional day. A Task can be part of one, always of the Epic it is in.
+_Avoid_: phase, sub-epic, release
+
+**Progress**:
+How many Tasks of an Epic, a Milestone or a parent Task are completed, out of all that are not canceled.
+_Avoid_: completion rate, burndown
+
 **Saved view**:
 A named set of filters over Tasks (e.g. "Work" for three Projects) that the user can open again.
 _Avoid_: board (as a synonym), custom filter
