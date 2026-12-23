@@ -60,6 +60,9 @@ struct CloudKitRecordMapperTests {
             changes: [RecordChange(before: nil, after: .task(task))],
             relatedTasks: [RelatedTask(id: UUID(), key: TaskKey(prefix: "ORG", number: 41))])),
         .activityEntry(ActivityEntry(
+            id: UUID(), time: created, actor: .automatic(rule: .gitHub), commandName: "move_task", arguments: "{}",
+            changes: [])),
+        .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .user, commandName: "move_event",
             arguments: #"{"start":"2026-12-15T07:00:00Z"}"#, changes: [],
             eventChanges: [EventChange(
