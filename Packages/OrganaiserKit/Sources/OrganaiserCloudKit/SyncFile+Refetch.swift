@@ -39,6 +39,17 @@ extension SyncFile {
     /// Whether this device knew once what the server has, so that the app may change data by a rule.
     var canRunAutomaticRules: Bool { !needsRefetch && !provisional.awaitsFirstFetch }
 
+    /// The same for a device with this iCloud account. Without iCloud (no account, switched off for the app, or not
+    /// allowed on this device) no fetch will ever come, so what is here is everything. While there may be an account
+    /// (offline, not ready, or unknown) the rules wait, also after the user signed in later.
+    func canRunAutomaticRules(account: CKAccountStatus) -> Bool {
+        switch account {
+        case .noAccount, .restricted: true
+        case .available, .temporarilyUnavailable, .couldNotDetermine: canRunAutomaticRules
+        @unknown default: canRunAutomaticRules
+        }
+    }
+
     /// Call before a change on this device.
     mutating func noteEdit(of id: TrackerRecordID) {
         if needsRefetch, edits[id] == nil { edits[id] = Edit(base: records[id]) }

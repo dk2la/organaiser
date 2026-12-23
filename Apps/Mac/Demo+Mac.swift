@@ -22,7 +22,9 @@ extension Demo {
             case "today": tracker.open(.today)
             case "all": tracker.open(.allTasks)
             case "none": tracker.open(.withoutProject)
-            default: tracker.projects.first { $0.key == view }.map { tracker.open(.project($0.id)) }
+            default:
+                tracker.savedViews.first { $0.name == view }.map { tracker.open(.saved($0.id)) }
+                tracker.projects.first { $0.key == view }.map { tracker.open(.project($0.id)) }
             }
         }
         if value("layout") == "board" { tracker.options.setLayout(.board) }

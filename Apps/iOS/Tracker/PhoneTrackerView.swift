@@ -18,8 +18,10 @@ struct PhoneTrackerView: View {
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
-        .safeAreaInset(edge: .top, spacing: 0) { messages }
-        .navigationTitle(TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            PhoneTrackerMessages(actions: actions)
+        }
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .sheet(item: filterMenu) { menu in FilterSheet(menu) { actions.closeFilterMenu() } }
@@ -38,18 +40,26 @@ struct PhoneTrackerView: View {
         }
     }
 
+    private var title: String {
+        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+    }
+
     private var filterMenu: Binding<FilterMenuModel?> {
         Binding { actions.filterMenu } set: { if $0 == nil { actions.closeFilterMenu() } }
     }
 
+    /// The filter, with Save and Reset for a changed Saved view.
     private var filterBar: some View {
-        FilterBar(tracker.options, menu: actions.filterMenu) { step in
-            actions.openFilterMenu(at: step)
-        } close: {
-            actions.closeFilterMenu()
+        VStack(spacing: 0) {
+            MissingProjectsNotice(tracker: tracker)
+            FilterBar(
+                tracker.options, menu: actions.filterMenu, open: { actions.openFilterMenu(at: $0) },
+                close: { actions.closeFilterMenu() }, showsWithoutFilter: tracker.hasUnsavedViewChanges,
+                trailing: { SavedViewChanges(actions: actions).padding(.trailing, Spacing.xLarge) })
+            .padding(.bottom, Spacing.xSmall)
         }
-        .padding(.bottom, Spacing.xSmall)
-        .background(ColorRole.background.color)
+        .frame(maxWidth: .infinity)
+        .background((tracker.place.layout == .board ? ColorRole.surface : .background).color)
     }
 
     @ViewBuilder
@@ -101,39 +111,11 @@ struct PhoneTrackerView: View {
             Menu("More", systemImage: "ellipsis") {
                 Button("Display Options…", systemImage: "slider.horizontal.3") { actions.toggleDisplayOptions() }
                     .disabled(tracker.search.isSearching)
+                PhoneSavedViewActions(actions: actions)
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
             }
         }
-    }
-
-    /// Errors, and why an action did nothing; the latter goes away by itself.
-    @ViewBuilder private var messages: some View {
-        if let message = tracker.errorMessage {
-            banner(message, color: .danger) { tracker.errorMessage = nil }
-        } else if let notice = actions.notice {
-            banner(notice, color: .text) { actions.notice = nil }
-                .task(id: notice) {
-                    try? await _Concurrency.Task.sleep(for: .seconds(5))
-                    if !_Concurrency.Task.isCancelled { actions.notice = nil }
-                }
-        }
-    }
-
-    private func banner(_ text: String, color: ColorRole, close: @escaping () -> Void) -> some View {
-        HStack(spacing: Spacing.medium) {
-            Text(text)
-                .font(TextRole.callout.font)
-                .foregroundStyle(color.color)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Close", systemImage: "xmark", action: close)
-                .labelStyle(.iconOnly)
-                .frame(
-                    minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
-        }
-        .padding(.leading, Spacing.xLarge)
-        .padding(.trailing, Spacing.xSmall)
-        .background(ColorRole.trackerGroupHeader.color)
     }
 }

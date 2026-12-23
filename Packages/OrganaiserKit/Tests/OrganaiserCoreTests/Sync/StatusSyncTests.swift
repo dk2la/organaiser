@@ -92,6 +92,34 @@ struct StatusSyncTests {
         #expect(try await iPhone.taskTitles(in: "Backlog") == ["Check it"])
     }
 
+    @Test func aDeletionUndoneOnTwoDevicesGivesTheStatusTheSameFreeName() async throws {
+        let mac = try await deviceWithChangedStatuses()
+        let review = try await mac.status(named: "In Review")
+        _ = try await mac.commands.execute(CreateTask(title: "Check it", statusID: review.id), as: .user)
+        _ = try await mac.commands.execute(CreateStatus(name: "Doing", category: .started), as: .user)
+        _ = try await mac.commands.execute(DeleteStatus(statusID: review.id), as: .user)
+        let deletion = try #require(try await mac.commands.execute(ListActivityLog(), as: .user).first)
+        _ = try await mac.commands.execute(CreateStatus(name: "in review", category: .unstarted), as: .user)
+        let iPhone = Device()
+        await deliver(from: mac, to: iPhone)
+
+        // Both offline.
+        for device in [mac, iPhone] {
+            _ = try await device.commands.execute(UndoChange(entryID: deletion.id), as: .user)
+        }
+        let undone = try await mac.commands.execute(ListStatuses(), as: .user)
+        #expect(try await iPhone.commands.execute(ListStatuses(), as: .user) == undone)
+        await deliver(from: mac, to: iPhone)
+        await deliver(from: iPhone, to: mac)
+
+        for device in [mac, iPhone] {
+            let restarted = makeCommandLayer(store: device.store)
+            #expect(try await restarted.execute(ListStatuses(), as: .user) == undone)
+            #expect(try await device.status(named: "In Review 2").id == review.id)
+            #expect(try await device.taskTitles(in: "In Review 2") == ["Check it"])
+        }
+    }
+
     @Test func aTaskThatArrivesBeforeItsStatusKeepsIt() async throws {
         let mac = try await deviceWithChangedStatuses()
         let review = try await mac.status(named: "In Review")
