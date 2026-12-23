@@ -237,9 +237,9 @@ struct NewTaskModelTests {
 
     @Test func propertyKeysNeedControlWhileTyping() async throws {
         let model = await bed.open()
-        let p = PressedKey(keyCode: 35, character: "p")
-        #expect(!model.press(p, isEditingText: true))
-        #expect(model.press(p, isEditingText: false))
+        let priority = PressedKey(keyCode: 35, character: "p")
+        #expect(!model.press(priority, isEditingText: true))
+        #expect(model.press(priority, isEditingText: false))
         #expect(model.openMenu == .priority)
 
         let deadline = PressedKey(keyCode: 2, character: "d", typed: "D", modifiers: [.control, .shift])
@@ -262,8 +262,10 @@ struct NewTaskModelTests {
     }
 
     @Test func everyPropertyHasAPlaceInTheDialogAndAKeyThere() async throws {
+        _ = try await bed.project("Work", "WORK")
         try await bed.commands.label("Bug")
-        let model = await bed.open(.new(TaskFields(agent: "Claude")))
+        try await bed.commands.epic("Launch", in: "WORK")
+        let model = await bed.open(.new(TaskFields(projectKey: "WORK", agent: "Claude")))
         #expect(Set(model.properties + [.project]) == Set(EditableProperty.allCases))
         for property in EditableProperty.allCases {
             #expect(property.action.shortcuts.contains { $0.places.contains(.dialog) })

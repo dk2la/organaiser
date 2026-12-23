@@ -152,4 +152,21 @@ struct TaskPagePropertyTests {
         await bed.model.set(.agent, to: .agent(nil))
         #expect(bed.model.details?.task.agent == nil)
     }
+
+    @Test func theEpicOfTheProjectIsSetAndRemoved() async throws {
+        let bed = try await TaskPageTestbed(projectKey: "ORG")
+        #expect(!bed.model.addableProperties.contains(.epic))
+        let launch = try await bed.commands.epic("Launch")
+        await bed.model.refresh()
+        #expect(bed.model.addableProperties.contains(.epic))
+
+        bed.model.openMenu = .property(.epic)
+        let menu = try #require(bed.model.menuContent)
+        menu.text = "lau"
+        await bed.model.choose(try #require(await menu.chooseHighlighted()))
+        #expect(bed.model.details?.epic?.id == launch.id)
+        #expect(bed.model.setProperties.contains(.epic))
+        await bed.model.set(.epic, to: .epic(nil))
+        #expect(bed.model.details?.epic == nil)
+    }
 }

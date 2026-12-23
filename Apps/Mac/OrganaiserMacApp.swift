@@ -25,7 +25,8 @@ struct OrganaiserMacApp: App {
         let navigator = AppNavigator(selectedArea: .calendar)
         _navigator = State(initialValue: navigator)
         _actions = State(initialValue: TaskActionsModel(
-            tracker: TrackerModel(commands: commands, navigator: navigator)))
+            tracker: TrackerModel(commands: commands, navigator: navigator),
+            unfinishedTask: AppAdapters.current.unfinishedTask))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)
@@ -54,7 +55,7 @@ struct OrganaiserMacApp: App {
                     }
                 }
         }
-        .commands { OrganaiserCommands(tracker: actions.tracker) }
+        .commands { OrganaiserCommands(actions: actions) }
         Settings {
             TabView {
                 CaptureSettingsView(settings: captureSettings) {
@@ -118,14 +119,16 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
 /// The menu bar commands. Every shortcut comes from `AppAction`, the app's one list of shortcuts.
 struct OrganaiserCommands: Commands {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     @FocusedValue(\.appNavigator) private var navigator
     @FocusedValue(\.calendarNavigation) private var calendar
 
     var body: some Commands {
         // File: create items (replaces New Window: the app works in one window).
         CommandGroup(replacing: .newItem) {
-            request(.newTask, action: .newTask)
+            Button(AppAction.newTask.title) { actions.startNewTask() }
+                .keyboardShortcut(.newTask)
+                .disabled(navigator == nil)
             request(.newNote, action: .newNote)
             request(.newEvent, action: .newEvent)
         }
@@ -137,7 +140,7 @@ struct OrganaiserCommands: Commands {
                     .disabled(navigator == nil)
             }
             Divider()
-            Button(AppAction.switchLayout.title) { tracker.switchLayout() }
+            Button(AppAction.switchLayout.title) { actions.tracker.switchLayout() }
                 .keyboardShortcut(.switchLayout)
                 .disabled(navigator?.selectedArea != .tracker)
             Divider()

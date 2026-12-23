@@ -51,10 +51,7 @@ struct TrackerView: View {
                 Text("A Task's current key or any key it had before it moved.")
             }
             .onAreaRequest(navigator) { navigator in
-                if navigator.take(.newTask) {
-                    search.text = ""
-                    tracker.startNewTask()
-                } else if navigator.take(.goToTaskKey) {
+                if navigator.take(.goToTaskKey) {
                     keyToFind = ""
                     isGoingToKey = true
                 } else if navigator.take(.searchTasks) {
@@ -68,13 +65,8 @@ struct TrackerView: View {
             TrackerSearchResults(actions: actions)
         } else if let result = tracker.result {
             VStack(spacing: 0) {
-                if tracker.newTask != nil, tracker.newTaskGroup == nil {
-                    NewTaskRow(tracker: tracker, group: nil)
-                        .padding(.horizontal, Spacing.medium)
-                        .padding(.top, Spacing.medium)
-                }
                 if tracker.showsEmptyState {
-                    TrackerEmptyView(tracker: tracker, hiddenClosedCount: result.hiddenClosedCount)
+                    TrackerEmptyView(actions: actions, hiddenClosedCount: result.hiddenClosedCount)
                 } else if tracker.place.layout == .board {
                     TrackerBoard(actions: actions, result: result).id(tracker.place)
                 } else {
@@ -111,7 +103,7 @@ struct TrackerView: View {
             .help(help(.switchLayout))
         }
         ToolbarItem {
-            Button(AppAction.newTask.title, systemImage: "plus") { tracker.startNewTask() }
+            Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
                 .help(help(.newTask))
         }
         ToolbarItem {

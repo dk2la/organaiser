@@ -74,30 +74,8 @@ private final class NewTaskKeysView: NSView {
             moveFocus(modifiers.contains(.shift))
             return true
         default:
-            return model.press(PressedKey(inDialog: event), isEditingText: text != nil)
+            return model.press(PressedKey(event), isEditingText: text != nil)
         }
-    }
-}
-
-private extension PressedKey {
-    @MainActor
-    init(inDialog event: NSEvent) {
-        let pairs: [(NSEvent.ModifierFlags, KeyCombination.Modifier)] = [
-            (.command, .command), (.shift, .shift), (.option, .option), (.control, .control)
-        ]
-        self.init(
-            keyCode: event.keyCode,
-            character: event.characters(byApplyingModifiers: [])?.first,
-            typed: event.charactersIgnoringModifiers?.first,
-            modifiers: Set(pairs.filter { event.modifierFlags.contains($0.0) }.map(\.1)),
-            isLatinLayout: Self.isLatinLayoutActive)
-    }
-
-    /// Whether the active layout types Latin letters; for an input method such as Pinyin, the layout under it.
-    private static var isLatinLayoutActive: Bool {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let value = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsASCIICapable) else { return true }
-        return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(value).takeUnretainedValue())
     }
 }
 #endif

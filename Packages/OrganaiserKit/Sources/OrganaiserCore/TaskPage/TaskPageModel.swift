@@ -27,9 +27,10 @@ public final class TaskPageModel {
     /// The Statuses the Task can have, in order: those of its own set.
     public private(set) var statuses: [Status] = []
     public private(set) var projects: [Project] = []
-    /// The labels the Task can have, and the Agents Organaiser knows.
+    /// The labels the Task can have, the Agents Organaiser knows and the epics of the Project.
     public private(set) var labels: [TaskLabel] = []
     public private(set) var agents: [String] = []
+    public private(set) var epics: [EpicSummary] = []
     public var title = TextDraft()
     public var description = TextDraft()
     /// The text of the Checklist item being added.
@@ -96,15 +97,14 @@ public final class TaskPageModel {
         do {
             let details = try await commands.execute(GetTask(task: reference), as: .user)
             let projects = try await commands.execute(ListProjects(), as: .user)
-            let projectKey = projects.first { $0.id == details.task.projectID }?.key
-            let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
-            let properties = try await commands.execute(ListTaskProperties(), as: .user)
-            let labels = try await commands.execute(ListLabels(projectKey: projectKey), as: .user)
+            let project = projects.first { $0.id == details.task.projectID }
+            let statuses = try await commands.execute(ListStatuses(projectKey: project?.key), as: .user)
+            let labels = try await commands.labels(forTasksIn: project)
+            let agents = try await commands.agents()
+            let epics = try await commands.epics(of: project)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
-            // Without a Project the list has the labels of every Project.
-            self.labels = labels.filter { $0.projectID == nil || $0.projectID == details.task.projectID }
-            agents = properties[.agent]?.options.map(\.name) ?? []
+            (self.labels, self.agents, self.epics) = (labels, agents, epics)
             let isFirst = self.details == nil
             show(details)
             if isFirst { await findCaptureSource() }

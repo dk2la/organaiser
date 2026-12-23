@@ -11,6 +11,7 @@ public enum PropertyChoice: Hashable, Sendable {
     case label(TaskLabel, isOn: Bool)
     case agent(String?)
     case project(Project?)
+    case epic(EpicSummary?)
     case day(Day?)
     /// Goes on to the values of this property ("Add").
     case property(EditableProperty)
@@ -40,6 +41,7 @@ public final class PropertyMenuModel {
             case .label(let label, _): "label:\(label.id)"
             case .agent(let name): "agent:\(name ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
+            case .epic(let epic): "epic:\(epic?.id.uuidString ?? "")"
             case .day(let day): "day:\(day?.description ?? "")"
             case .property(let property): "property:\(property.rawValue)"
             case .schedule: "schedule"
@@ -219,10 +221,28 @@ extension PropertyMenuModel {
 
     /// - Parameter names: the Agents Organaiser knows.
     public static func agent(_ names: [String], current: String?) -> PropertyMenuModel {
+        agent(names, values: [current])
+    }
+
+    static func agent(_ names: [String], values: Set<String?>) -> PropertyMenuModel {
         let choices: [String?] = [nil] + names
         return PropertyMenuModel(
             prompt: AppAction.setAgent.title,
-            entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: $0 == current) })
+            entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: values == [$0]) })
+    }
+
+    /// - Parameter epics: those of the Task's Project. Closed ones are offered only while a Task is in them.
+    public static func epic(_ epics: [EpicSummary], current: EpicSummary?) -> PropertyMenuModel {
+        epic(epics, values: [current?.id])
+    }
+
+    static func epic(_ epics: [EpicSummary], values: Set<Epic.ID?>) -> PropertyMenuModel {
+        let choices: [EpicSummary?] = [nil] + epics.filter { !$0.state.isClosed || values.contains($0.id) }
+        return PropertyMenuModel(
+            prompt: AppAction.setEpic.title,
+            entries: choices.map {
+                Entry(choice: .epic($0), name: $0?.name ?? "No epic", isCurrent: values == [$0?.id])
+            })
     }
 
     public static func project(_ projects: [Project], current: Project?) -> PropertyMenuModel {

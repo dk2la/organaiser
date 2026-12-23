@@ -11,7 +11,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
 
     /// The icon of an entry in a property menu.
     /// - Parameter statuses: every Status of the menu, for the icon of a Started one.
-    public init(_ choice: PropertyChoice, statuses: [Status] = []) {
+    public init(_ choice: PropertyChoice, statuses: [Status] = []) { // swiftlint:disable:this cyclomatic_complexity
         self = switch choice {
         case .status(let status): .status(StatusMark(status, in: statuses))
         case .category(let category): .status(StatusMark(category))
@@ -21,6 +21,8 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .agent: TaskPropertyIcon(.agent)
         case .project(nil): .symbol("tray")
         case .project: .symbol("folder")
+        case .epic(nil): .symbol("xmark")
+        case .epic: TaskPropertyIcon(.epic)
         case .day(nil): .symbol("xmark")
         case .day: .symbol("calendar")
         case .property(let property): TaskPropertyIcon(property)
@@ -36,6 +38,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .labels: .symbol("tag")
         case .agent: .symbol("sparkles")
         case .project: .symbol("folder")
+        case .epic: .symbol("square.stack.3d.up")
         case .plannedDate: .symbol("sun.max")
         case .deadline: .symbol("calendar")
         }
@@ -59,6 +62,7 @@ public struct TaskPropertyContent: Hashable, Sendable {
         self.init(property, of: TaskPropertyValues(details, project: project), in: statuses, on: days)
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     public init?(
         _ property: EditableProperty, of values: TaskPropertyValues, in statuses: [Status], on days: RelativeDays
     ) {
@@ -84,6 +88,10 @@ public struct TaskPropertyContent: Hashable, Sendable {
         case .project:
             guard let project = values.project else { return nil }
             text = project.name
+        case .epic:
+            guard let epic = values.epic else { return nil }
+            text = ([epic.name] + (values.milestone.map { [$0.name] } ?? [])).joined(separator: " › ")
+            value = values.milestone.map { "\(epic.name), milestone \($0.name)" }
         case .plannedDate:
             guard let day = values.plannedDate else { return nil }
             text = days.short(day)

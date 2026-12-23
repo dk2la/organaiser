@@ -30,8 +30,10 @@ public struct PrepareNewTask: Query {
         }
         return NewTaskForm(
             task: task, dropped: dropped, project: project, parent: parent.flatMap(state.summary(of:)),
-            status: status, projects: state.orderedProjects, statuses: statuses, labels: state.labels(forTasksIn: project?.id),
-            agents: state.agentNames)
+            status: status, milestone: task.fields.milestone.flatMap(state.milestoneSummary),
+            projects: state.orderedProjects, statuses: statuses, labels: state.labels(forTasksIn: project?.id),
+            agents: state.agentNames,
+            epics: project.map { state.epics(of: $0.id).map(EpicSummary.init) } ?? [])
     }
 }
 
@@ -47,6 +49,8 @@ public struct NewTaskForm: Hashable, Sendable {
     public var parent: TaskSummary?
     /// The one the Task gets: the first Backlog Status unless another one is chosen.
     public var status: Status
+    /// The one the Task gets, which belongs to its epic.
+    public var milestone: MilestoneSummary?
 
     // MARK: To choose from
 
@@ -54,6 +58,14 @@ public struct NewTaskForm: Hashable, Sendable {
     public var statuses: [Status]
     public var labels: [TaskLabel]
     public var agents: [String]
+    /// Those of the Project, closed ones too.
+    public var epics: [EpicSummary]
+}
+
+extension TrackerState {
+    fileprivate func milestoneSummary(_ id: String) -> MilestoneSummary? {
+        UUID(uuidString: id).flatMap { milestones[$0] }.map(MilestoneSummary.init)
+    }
 }
 
 extension CommandContext {

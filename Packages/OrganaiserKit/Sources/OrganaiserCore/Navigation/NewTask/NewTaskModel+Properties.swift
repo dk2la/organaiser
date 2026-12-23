@@ -66,7 +66,7 @@ extension NewTaskModel {
     // MARK: Properties
 
     /// The properties of the row below the text, in order. The Project stands above the title.
-    static let row: [EditableProperty] = [.status, .priority, .labels, .plannedDate, .deadline, .agent]
+    static let row: [EditableProperty] = [.status, .priority, .labels, .epic, .plannedDate, .deadline, .agent]
 
     /// The properties to show: those the Project uses, and any that has a value.
     public var properties: [EditableProperty] {
@@ -79,6 +79,7 @@ extension NewTaskModel {
         switch property {
         case .labels: !form.labels.isEmpty
         case .agent: !form.agents.isEmpty
+        case .epic: form.epics.contains { !$0.state.isClosed }
         case .status, .priority, .project, .plannedDate, .deadline: true
         }
     }
@@ -93,6 +94,8 @@ extension NewTaskModel {
             status: status ?? form.status, priority: fields.priority,
             labels: form.labels.filter { labels.contains($0.id.uuidString) }, agent: fields.agent,
             project: form.projects.first { $0.id.uuidString == fields.projectKey },
+            epic: form.epics.first { $0.id.uuidString == fields.epic },
+            milestone: form.milestone.flatMap { $0.id.uuidString == fields.milestone ? $0 : nil },
             plannedDate: fields.plannedDate, deadline: fields.deadline)
     }
 
@@ -104,6 +107,7 @@ extension NewTaskModel {
         case .labels: .labels(form.labels, current: values.labels)
         case .agent: .agent(form.agents, current: values.agent)
         case .project: .project(form.projects, current: values.project)
+        case .epic: .epic(form.epics, current: values.epic)
         case .plannedDate: .day(.plannedDate, commands: commands, current: values.plannedDate)
         case .deadline: .day(.deadline, commands: commands, current: values.deadline)
         }
@@ -114,24 +118,30 @@ extension NewTaskModel {
         guard let property = openMenu else { return }
         if case .label = choice {} else { openMenu = nil }
         errorMessage = nil
-        switch (property, choice) {
-        case (_, .status(let status)): content.fields.status = status.id.uuidString
-        case (_, .priority(let priority)): content.fields.priority = priority
-        case (_, .label(let label, let isOn)):
+        set(property, to: choice)
+        if property == .project { leftOut = [] }
+        // Another Project has other Statuses and labels. A subtask takes the priority and the epic of its parent when
+        // it has none: show that at once.
+        if property == .project || form?.parent != nil { await fit() }
+    }
+
+    private func set(_ property: EditableProperty, to choice: PropertyChoice) {
+        switch choice {
+        case .status(let status): content.fields.status = status.id.uuidString
+        case .priority(let priority): content.fields.priority = priority
+        case .label(let label, let isOn):
             let others = (content.fields.labels ?? []).filter { $0 != label.id.uuidString }
             let labels = isOn ? others + [label.id.uuidString] : others
             content.fields.labels = labels.isEmpty ? nil : labels
-        case (_, .agent(let agent)): content.fields.agent = agent
-        case (.plannedDate, .day(let day)): content.fields.plannedDate = day
-        case (.deadline, .day(let day)): content.fields.deadline = day
-        case (_, .project(let project)):
-            content.fields.projectKey = project?.id.uuidString
-            leftOut = []
-            await fit()
-        case (_, .day), (_, .property), (_, .schedule): break
+        case .agent(let agent): content.fields.agent = agent
+        case .project(let project): content.fields.projectKey = project?.id.uuidString
+        case .epic(let epic):
+            guard epic?.id.uuidString != content.fields.epic else { return }
+            (content.fields.epic, content.fields.milestone) = (epic?.id.uuidString, nil)
+        case .day(let day):
+            if property == .deadline { content.fields.deadline = day } else { content.fields.plannedDate = day }
+        case .category, .property, .schedule: break
         }
-        // A subtask without a priority takes the one of its parent: show that at once.
-        if form?.parent != nil { await fit() }
     }
 
     // MARK: Keys

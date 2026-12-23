@@ -136,10 +136,51 @@ struct TaskActionsTests {
         #expect(screen.tracker.view == .today)
     }
 
-    @Test func cOpensTheFieldForANewTask() async {
+    @Test func cOpensTheDialogForANewTaskWhichThenHasEveryKey() async throws {
+        let work = try await screen.bed.project("Work", "WORK")
+        try await screen.bed.task("One", in: "WORK")
+        await screen.open(.project(work.id))
+        await screen.press(.us(.downArrow), .us("c"))
+        let dialog = try #require(actions.newTask)
+        await dialog.fit()
+        #expect(dialog.values?.project == work)
+
+        #expect(await !screen.press(.us("p")))
+        #expect(await !screen.press(.us(.escape)))
+        #expect(actions.menu == nil)
+        #expect(screen.highlighted == "One")
+        actions.startNewTask()
+        #expect(actions.newTask === dialog)
+        actions.newTask = nil
+        await screen.press(.us("p"))
+        #expect(actions.menu != nil)
+    }
+
+    @Test func aNewTaskIsFilledInFromItsGroupAndOutsideTheTrackerFromNothing() async throws {
+        try await screen.bed.task("Pay rent", deadline: .december(14))
+        await screen.open(.today)
+        actions.startNewTask(in: try #require(screen.tracker.groups.first { $0.name == "Due today" }))
+        let dialog = try #require(actions.newTask)
+        await dialog.fit()
+        #expect(dialog.values?.deadline == .december(14))
+        #expect(dialog.values?.plannedDate == nil)
+        actions.newTask = nil
+
+        screen.navigator.show(.calendar)
+        actions.startNewTask()
+        #expect(screen.navigator.selectedArea == .calendar)
+        await actions.newTask?.fit()
+        #expect(actions.newTask?.values?.plannedDate == nil)
+    }
+
+    @Test func textLeftInTheDialogIsThereTheNextTime() async throws {
         await screen.open(.allTasks)
-        await screen.press(.us("c"))
-        #expect(screen.navigator.request == .newTask)
+        actions.startNewTask()
+        actions.newTask?.title = "Buy milk"
+        actions.newTask?.leave()
+        actions.newTask = nil
+        actions.startNewTask()
+        #expect(actions.newTask?.title == "Buy milk")
     }
 
     @Test func onlyTheColumnOfTheHighlightScrollsAndOnlyOnce() async throws {
