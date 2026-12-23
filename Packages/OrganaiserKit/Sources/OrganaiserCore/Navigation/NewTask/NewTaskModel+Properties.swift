@@ -180,7 +180,8 @@ extension NewTaskModel {
     /// Opens what a pressed key stands for and returns true, or false for a key that goes on to the text or the view.
     ///
     /// The keys are those on a Task (`S`, `P`, `L` and so on). While a text has the focus these letters type, so
-    /// there they need Control: `⌃S`, `⌃P`, `⌃⇧D`. Keys with Command, such as `⇧⌘M`, are the same in both.
+    /// there they need Control: `⌃S`, `⌃L`, `⌃⇧D`. Keys with Command, such as `⇧⌘M`, are the same in both. `⌃A`, `⌃D`
+    /// and `⌃P` move the cursor and delete in every text of the Mac, so those properties have no key while typing.
     public func press(_ key: PressedKey, isEditingText: Bool) -> Bool {
         guard !isAskingToSaveDraft, !isCreating, let property = property(for: key, isEditingText: isEditingText),
               property == .project || properties.contains(property) else { return false }
@@ -192,16 +193,21 @@ extension NewTaskModel {
         var key = key
         if isEditingText, !key.modifiers.contains(.command) {
             guard key.modifiers.remove(.control) != nil else { return nil }
+            if key.combinations.contains(where: Self.textKeys.contains) { return nil }
         }
         var matcher = ShortcutMatcher()
         guard case .action(let action) = matcher.press(key, in: .dialog, at: 0) else { return nil }
         return EditableProperty.allCases.first { $0.action == action }
     }
 
+    /// The letters that edit a text together with Control.
+    private static let textKeys: Set<KeyCombination> = [KeyCombination("a"), KeyCombination("d"), KeyCombination("p")]
+
     /// The keys that open the menu of a property, for its tooltip: "P" or, while typing, "⌃P".
     public static func readableKeys(of property: EditableProperty, isEditingText: Bool = false) -> String? {
         guard let keys = property.action.shortcuts.first?.keys.first else { return nil }
         guard isEditingText, !keys.modifiers.contains(.command) else { return keys.description }
+        guard !textKeys.contains(keys) else { return nil }
         return KeyCombination(keys.key, keys.modifiers.union([.control])).description
     }
 }

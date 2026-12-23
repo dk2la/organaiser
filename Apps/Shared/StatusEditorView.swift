@@ -35,7 +35,10 @@ struct StatusEditorView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task(id: model.projectID) { await model.refresh() }
+            .task(id: model.projectID) {
+                await model.saveChangedTexts()  // Those of the Project shown until now.
+                await model.refresh()
+            }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 420)

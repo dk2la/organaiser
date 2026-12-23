@@ -148,13 +148,21 @@ struct EpicPageModelTests {
         await model.move(final, by: 1)
         #expect(outline(model) == ["Alpha: ", "Beta: ", "Final: "])
 
-        #expect(await model.rename(final, to: "Done") == "Done")
-        #expect(await model.rename(final, to: "beta") == "Done")
+        for (typed, name) in [(" Done ", "Done"), (" ", "Done"), ("beta", "Done")] {
+            model.milestoneNames[final] = typed
+            await model.saveName(of: final)
+            #expect(model.milestoneNames[final] == name)
+            #expect(model.details?.milestones.last?.milestone.name == name)
+        }
         #expect(model.errorMessage != nil)
         await model.set(day: friday, of: final)
-        await model.setDescription("All of it.", of: final)
+        model.milestoneDescriptions[final] = "All of it."
+        await model.saveDescription(of: final)
         #expect(model.details?.milestones.last?.milestone.day == friday)
         #expect(model.details?.milestones.last?.milestone.description == "All of it.")
+        model.milestoneDescriptions[final] = ""
+        await model.saveDescription(of: final)
+        #expect(model.details?.milestones.last?.milestone.description == nil)
         await model.set(day: nil, of: final)
         #expect(model.details?.milestones.last?.milestone.day == nil)
 
@@ -178,10 +186,35 @@ struct EpicPageModelTests {
     @Test func leavingTheFieldOfADeletedMilestoneIsNoError() async throws {
         let model = try await open()
         let beta = try #require(model.details?.milestones.last?.id)
+        model.milestoneNames[beta] = "Gamma"
         await model.delete(beta)
-        await model.rename(beta, to: "Gamma")
-        await model.setDescription("Late", of: beta)
+        await model.saveName(of: beta)
+        await model.saveDescription(of: beta)
         #expect(model.errorMessage == nil)
+    }
+
+    @Test func theTextsOfAMilestoneBeingTypedAreNeitherReplacedNorLost() async throws {
+        let model = try await open()
+        let beta = try #require(model.details?.milestones.last?.id)
+        model.milestoneNames[beta] = "Gam"
+        model.milestoneDescriptions[beta] = "Half a sen"
+        model.newMilestone = "Del"
+        _ = try await commands.execute(
+            EditMilestone(milestone: beta.uuidString, name: "Second", description: "From the Agent"),
+            as: .agent(name: "Claude"))
+        await model.refresh()
+        #expect(model.milestoneNames[beta] == "Gam")
+        #expect(model.milestoneDescriptions[beta] == "Half a sen")
+        #expect(model.unsavedCommands.count == 3)
+
+        // Leaving the app for a moment creates no milestone.
+        await model.saveChangedTexts()
+        #expect(outline(model) == ["Alpha: ", "Gam: "])
+        #expect(model.details?.milestones.last?.milestone.description == "Half a sen")
+        #expect(model.newMilestone == "Del")
+        await model.saveTexts()
+        #expect(outline(model) == ["Alpha: ", "Gam: ", "Del: "])
+        #expect(model.unsavedCommands.isEmpty)
     }
 
     // MARK: The list

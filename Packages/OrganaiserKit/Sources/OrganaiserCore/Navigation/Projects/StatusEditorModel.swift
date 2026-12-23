@@ -5,13 +5,15 @@ import Observation
 /// A thin wrapper: every change goes through the command layer.
 @MainActor
 @Observable
-public final class StatusEditorModel {
-    private let commands: CommandLayer
+public final class StatusEditorModel: SavesTypedTexts {
+    public let commands: CommandLayer
 
     public private(set) var projects: [Project] = []
     /// The Project whose Statuses are shown; nil for the Tasks without a Project.
     public var projectID: Project.ID?
     public private(set) var statuses: [Status] = []
+    /// The names as they stand in their fields.
+    public var names = TextDrafts<Status.ID>()
     public var newStatusName = ""
     public var newStatusCategory = StatusCategory.started
     /// The last command error (e.g. a duplicate name or deleting the only Status of a category), shown above the list.
@@ -30,7 +32,9 @@ public final class StatusEditorModel {
             if projectKey == nil { projectID = nil }  // The Project is gone.
             let shown = projectID
             let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
-            if projectID == shown { self.statuses = statuses }  // Else another Project was chosen meanwhile.
+            guard projectID == shown else { return }  // Another Project was chosen meanwhile.
+            self.statuses = statuses
+            names.receive(statuses.map { ($0.id, $0.name) })
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -43,14 +47,40 @@ public final class StatusEditorModel {
         for await _ in updates { await refresh() }
     }
 
+    /// Adds the Status in `newStatusName`. A refused name stays there.
     public func createStatus() async {
-        let command = CreateStatus(name: newStatusName, category: newStatusCategory, projectKey: projectKey)
-        if await run(command) { newStatusName = "" }
+        guard let command = creation else { return }
+        let name = newStatusName
+        newStatusName = ""  // At once: Return, leaving the field and closing the page can all ask for it.
+        if await !run(command), newStatusName.isEmpty { newStatusName = name }
     }
 
-    public func rename(_ status: Status, to name: String) async {
-        guard name != status.name else { return }
-        await run(RenameStatus(statusID: status.id, name: name))
+    private var creation: CreateStatus? {
+        newStatusName.trimmed.isEmpty
+            ? nil : CreateStatus(name: newStatusName, category: newStatusCategory, projectKey: projectKey)
+    }
+
+    /// Saves the name in the field of a Status. An empty one goes back to the stored one; a refused one stays.
+    public func saveName(of status: Status.ID) async {
+        guard let (name, before) = names.startSaving(status) else { return }
+        let succeeded = await run(RenameStatus(statusID: status, name: name))
+        names.endSaving(status, succeeded: succeeded, before: before)
+    }
+
+    public var unsavedCommands: [any Command] {
+        let edits: [any Command] = statuses.compactMap { status in
+            names.change(of: status.id).map { RenameStatus(statusID: status.id, name: $0) }
+        }
+        return edits + (creation.map { [$0] } ?? [])
+    }
+
+    public func saveChangedTexts() async {
+        for status in statuses { await saveName(of: status.id) }
+    }
+
+    public func saveTexts() async {
+        await saveChangedTexts()
+        await createStatus()
     }
 
     public func setCategory(of status: Status, to category: StatusCategory) async {

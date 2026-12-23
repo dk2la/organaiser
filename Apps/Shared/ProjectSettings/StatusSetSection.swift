@@ -31,6 +31,7 @@ struct StatusSetSection: View {
             Text("Statuses are set up on the Mac.")
             #endif
         }
+        .savesTypedTexts(of: model)
     }
 
     private func header(_ category: StatusCategory) -> some View {
@@ -42,7 +43,7 @@ struct StatusSetSection: View {
             Spacer()
             #if os(macOS)
             Button("Add a Status to \(category.name)", systemImage: "plus") {
-                model.newStatusName = ""
+                (model.newStatusName, model.newStatusCategory) = ("", category)
                 addingTo = category
                 isNamingNew = true
             }
@@ -81,7 +82,6 @@ struct StatusSetSection: View {
             return
         }
         _Concurrency.Task {
-            model.newStatusCategory = category
             await model.createStatus()
             if model.newStatusName.isEmpty { addingTo = nil }
         }
@@ -91,22 +91,19 @@ struct StatusSetSection: View {
 /// One Status: its icon, its name (edited in place) and a menu to move, recategorize or delete it.
 private struct StatusRow: View {
     let status: Status
-    let model: StatusEditorModel
-    @State private var name = ""
+    @Bindable var model: StatusEditorModel
     @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
             StatusIcon(StatusMark(status, in: model.statuses))
             #if os(macOS)
-            TextField("Name", text: $name)
+            TextField("Name", text: $model.names[status.id])
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .focused($isFocused)
                 .onSubmit(rename)
                 .onChange(of: isFocused) { if !isFocused { rename() } }
-                .onAppear { name = status.name }
-                .onChange(of: status.name) { name = status.name }
             menu
             #else
             Text(status.name)
@@ -116,11 +113,7 @@ private struct StatusRow: View {
     }
 
     private func rename() {
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else {
-            name = status.name
-            return
-        }
-        _Concurrency.Task { await model.rename(status, to: name) }
+        _Concurrency.Task { await model.saveName(of: status.id) }
     }
 
     private var menu: some View {

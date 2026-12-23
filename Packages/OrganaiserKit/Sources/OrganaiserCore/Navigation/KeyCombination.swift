@@ -83,6 +83,8 @@ public enum ShortcutPlace: Hashable, Sendable, CaseIterable {
     case board
     /// A Task opened from the list or board.
     case openTask
+    /// The other pages of the Tracker, such as an epic, the settings of a Project or the drafts.
+    case trackerPage
     /// A dialog, such as the one for a new Task.
     case dialog
     case calendar

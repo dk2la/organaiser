@@ -44,7 +44,10 @@ struct ShortcutSheet: View {
                         .accessibilityAddTraits(.isHeader)
                     ForEach(group.actionsWithKeys, id: \.self) { row($0) }
                     if group == .newTaskDialog, let keys = Self.exampleWhileTyping {
-                        Text("While you type, the keys that set a property need Control: \(keys) for the Status.")
+                        Text("""
+                            While you type, the keys that set a property need Control: \(keys) for the Status. \
+                            ⌃A, ⌃D and ⌃P edit the text, as everywhere on the Mac.
+                            """)
                             .font(TextRole.callout.font)
                             .foregroundStyle(ColorRole.trackerTextSecondary.color)
                     }

@@ -68,7 +68,7 @@ private struct DraftRow: View {
             #if os(macOS)
             Button(action: delete) { TaskPropertyIconView(.symbol("trash")) }
                 .buttonStyle(TrackerButtonStyle())
-                .opacity(isHovered ? 1 : 0)
+                .showsOnHover(isHovered)
                 .accessibilityLabel("Delete draft")
                 .help("Delete the draft. The Activity log can bring it back.")
             #endif

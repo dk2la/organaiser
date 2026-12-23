@@ -2,6 +2,12 @@ import OrganaiserCore
 import SwiftUI
 
 extension View {
+    /// Saves what the user has typed on this page, or this part of one, when it closes and when the app quits. On the
+    /// iPhone the changed texts are saved as the user leaves the app: it may end there without another word.
+    func savesTypedTexts(of model: some SavesTypedTexts) -> some View {
+        modifier(TypedTextsSaver(model: model))
+    }
+
     #if os(macOS)
     /// The app quits without closing its pages, so what was typed last on this one is saved here. Waiting does not
     /// block the command layer, which never needs the main thread; the limit is for a disk that does not answer.
@@ -30,5 +36,22 @@ extension View {
                 ? old : new.split(whereSeparator: \.isNewline).joined(separator: " ")
             if isReturn { onReturn() }
         }
+    }
+}
+
+private struct TypedTextsSaver<Model: SavesTypedTexts>: ViewModifier {
+    let model: Model
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onDisappear { _Concurrency.Task { await model.saveTexts() } }
+            #if os(macOS)
+            .savesBeforeQuitting(with: model.commands) { model.unsavedCommands }
+            #else
+            .onChange(of: scenePhase) {
+                if scenePhase != .active { _Concurrency.Task { await model.saveChangedTexts() } }
+            }
+            #endif
     }
 }

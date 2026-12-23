@@ -175,6 +175,22 @@ struct TaskPageTimelineTests {
         #expect(item.editedAt == clock.now)
     }
 
+    @Test func leavingTheFieldOfACommentKeepsWhatWasTyped() async throws {
+        try await run(CreateTask(title: "Plan"))
+        let comment = try await run(CreateComment(task: "T-1", text: "Two packs"))
+        let page = try await page()
+        page.edit(comment.id)
+        page.leaveEditing(comment.id)
+        #expect(!page.isEditing(comment.id))
+
+        page.edit(comment.id)
+        page.setText("Three packs", ofComment: comment.id)
+        page.leaveEditing(comment.id)
+        #expect(page.text(ofComment: comment.id) == "Three packs")
+        #expect(lines(page).last == "“Two packs”")
+        #expect(try await self.page().text(ofComment: comment.id) == "Three packs")
+    }
+
     @Test func anEditSurvivesLeavingThePageAndAChangeFromElsewhere() async throws {
         try await run(CreateTask(title: "Plan"))
         let comment = try await run(CreateComment(task: "T-1", text: "Two packs"))
@@ -226,6 +242,9 @@ struct TaskPageTimelineTests {
         #expect(UserDefaultsCommentDraftStore(defaults: defaults).load(of: task)
             == CommentDrafts(new: "Hello", edits: [comment: "Edited"]))
         #expect(store.load(of: UUID()) == CommentDrafts())
+        // As an earlier version wrote it.
+        defaults.set(Data(#"{"new":"Old","edits":[]}"#.utf8), forKey: "commentDrafts.\(task.uuidString)")
+        #expect(store.load(of: task) == CommentDrafts(new: "Old"))
         store.save(CommentDrafts(new: " "), of: task)
         #expect(store.load(of: task) == CommentDrafts())
     }

@@ -9,6 +9,7 @@ struct TaskPageSubtasks: View {
     /// Opens the page of a Task.
     let open: (OrganaiserCore.Task.ID) -> Void
     @FocusState private var isWriting: Bool
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         if model.showsSubtasks {
@@ -50,7 +51,7 @@ struct TaskPageSubtasks: View {
         .onChange(of: isWriting) { _, isWriting in
             if isWriting {
                 model.isAddingSubtask = true
-            } else {
+            } else if scenePhase == .active {  // Else the user left the app, not the field.
                 _Concurrency.Task { await model.leaveNewSubtask() }
             }
         }
