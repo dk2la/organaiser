@@ -138,6 +138,9 @@ private struct PhoneTaskDetail: View {
                     Text("Promoted to Task \(key) in Backlog.")
                 }
             }
+            if let links = model.details?.links, !links.isEmpty {
+                Section { TaskPagePullRequests(links: links, remove: model.removePullRequest) }
+            }
             TaskEventsSection(model: model, commands: model.commands)
             if let captureSource = model.captureSource {
                 CaptureSourceSection(source: captureSource)

@@ -120,6 +120,10 @@ final class TaskDetailModel {
         await loadEvents()
     }
 
+    func removePullRequest(_ link: GitHubLink) async {
+        _ = await runChecklistCommand(RemoveGitHubLink(link: link.id))
+    }
+
     func loadEvents() async {
         do {
             calendars = try await commands.execute(ListCalendars(), as: .user)

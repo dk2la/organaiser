@@ -87,7 +87,7 @@ struct TaskPageView: View {
                     TaskPageChecklist(model: model, focus: $focus)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
                     if !model.pullRequests.isEmpty {
-                        TaskPagePullRequests(model: model)
+                        TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
                             .padding(.top, TaskPageMetrics.sectionSpacing)
                     }
                 }

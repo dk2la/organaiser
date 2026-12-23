@@ -4,7 +4,9 @@ import SwiftUI
 
 /// The pull requests on GitHub that name the open Task; leave it out without any. For the Mac and the iPhone.
 struct TaskPagePullRequests: View {
-    let model: TaskPageModel
+    let links: [GitHubLink]
+    /// Removes the link for good.
+    let remove: (GitHubLink) async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -13,9 +15,9 @@ struct TaskPagePullRequests: View {
                 .foregroundStyle(ColorRole.text.color)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, Spacing.small)
-            ForEach(model.pullRequests) { link in
+            ForEach(links) { link in
                 PullRequestRow(link: link) {
-                    _Concurrency.Task { await model.removePullRequest(link) }
+                    _Concurrency.Task { await remove(link) }
                 }
             }
         }
