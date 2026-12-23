@@ -112,9 +112,9 @@ public struct TrackerState: Sendable, Equatable {
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
-        case .sprintPlan, .sprintResult, .capture, .savedView, .taskDraft, .gitHubLink, .gitHubLinkRemoval,
-             .gitHubIssue, .repository, .statusRule:
-            setRecordBesideTasks(record, for: id)
+        case .sprintPlan, .sprintResult, .capture, .savedView, .taskDraft: setRecordBesideTasks(record, for: id)
+        case .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .statusRule:
+            setGitHubRecord(record, for: id)
         case .activityEntry, .connectedAgent: break
         }
     }
@@ -127,6 +127,13 @@ public struct TrackerState: Sendable, Equatable {
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
         case .savedView: Self.set(&savedViews, name: id.name, to: record?.savedView)
         case .taskDraft: Self.set(&taskDrafts, name: id.name, to: record?.taskDraft)
+        default: break
+        }
+    }
+
+    /// `setRecord` for what is known of GitHub.
+    private mutating func setGitHubRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
+        switch id.kind {
         case .gitHubLink: Self.set(&gitHubLinks, name: id.name, to: record?.gitHubLink)
         case .gitHubLinkRemoval: Self.set(&gitHubLinkRemovals, name: id.name, to: record?.gitHubLinkRemoval)
         case .gitHubIssue: Self.set(&gitHubIssues, name: id.name, to: record?.gitHubIssue)
