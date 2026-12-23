@@ -27,6 +27,7 @@ public enum CommandCatalog {
         SetTaskDeadline.self,
         SetTaskPlannedDate.self,
         ListPlannedTasks.self,
+        ReadDate.self,
         MoveTaskToProject.self,
         ChangeProjectKey.self,
         AddChecklistItem.self,
