@@ -84,14 +84,11 @@ extension SyncFile {
         var outcome = Refetched()
         let before = Set(records.keys)
         let edited = Set(edits.keys.filter { !provisional.contains($0) })
-        let waiting = queued.union(refused).union(edited.map { CloudKitRecordMapper.recordID(for: $0).recordName })
+        let waiting = queued.union(edited.map { CloudKitRecordMapper.recordID(for: $0).recordName })
         // What the engine brought meanwhile is complete, and it brings what changes after that.
         for ckRecord in serverRecords where !delivered.contains(ckRecord.recordID.recordName) {
-            let isWaiting = waiting.contains(ckRecord.recordID.recordName)
-            // Deleted here: the deletion follows.
-            if isWaiting, record(for: ckRecord.recordID) == nil { continue }
             do {
-                _ = try receive(ckRecord, hasPendingSave: isWaiting)
+                _ = try receive(ckRecord, queued: waiting)
             } catch {
                 outcome.skipped.append((ckRecord.recordID, error))
             }

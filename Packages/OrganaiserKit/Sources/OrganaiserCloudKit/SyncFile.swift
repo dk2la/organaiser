@@ -18,6 +18,9 @@ struct SyncFile: Codable {
     /// Whether the file of the builds that did not sync was brought in. Saved together with its records,
     /// so that Tasks deleted later do not come back.
     private(set) var hasImportedLocalFile = false
+    /// Names of the files that were set aside and are in `records` again (see `SyncFile+Account`): one that could not
+    /// be removed is not brought back a second time.
+    var broughtBack: Set<String> = []
     /// The record types and fields every record here was read with. When this version knows more, it has to
     /// fetch everything again (see `SyncFile+Refetch`).
     var knownFields = CloudKitRecordMapper.knownFields
@@ -34,7 +37,7 @@ struct SyncFile: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case records, systemFields, engineState, provisional, refused, unreadable, hasImportedLocalFile
-        case knownFields, edits
+        case broughtBack, knownFields, edits
     }
 
     init() {}
@@ -50,6 +53,7 @@ struct SyncFile: Codable {
         refused = try container.decodeIfPresent(Set<String>.self, forKey: .refused) ?? []
         unreadable = try container.decodeIfPresent(Set<TrackerRecordID>.self, forKey: .unreadable) ?? []
         hasImportedLocalFile = try container.decodeIfPresent(Bool.self, forKey: .hasImportedLocalFile) ?? false
+        broughtBack = try container.decodeIfPresent(Set<String>.self, forKey: .broughtBack) ?? []
         // This version stores records without the fields only a newer one knows.
         knownFields = (try container.decodeIfPresent(Set<String>.self, forKey: .knownFields) ?? Self.oldestFields)
             .intersection(CloudKitRecordMapper.knownFields)
@@ -102,6 +106,16 @@ struct SyncFile: Codable {
     }
 
     // MARK: Changes from the server
+
+    /// Takes in a record the server has. `queued` are the names of the records with a change that waits to be sent.
+    /// Returns the copy that was kept, or nil when the record was deleted here: the deletion wins and follows, and
+    /// the other devices remove the record too.
+    mutating func receive(_ ckRecord: CKRecord, queued: Set<String>) throws -> TrackerRecord? {
+        let name = ckRecord.recordID.recordName
+        let isWaiting = queued.contains(name) || refused.contains(name)
+        if isWaiting, record(for: ckRecord.recordID) == nil { return nil }
+        return try receive(ckRecord, hasPendingSave: isWaiting)
+    }
 
     /// Stores a record from the server and returns the copy that was kept.
     /// `hasPendingSave`: a local edit is waiting to be sent, so it is newer than what the server has.
@@ -172,8 +186,8 @@ struct SyncFile: Codable {
         return archiver.encodedData
     }
 
-    /// The data belongs to an iCloud account that is no longer used here. The local file stays imported:
-    /// its Tasks went to that account.
+    /// The data belongs to an iCloud account that is no longer used here, or was deleted there. The local file stays
+    /// imported (but see `SyncFileOnDisk.leave`).
     mutating func removeAccountData() {
         records = [:]
         systemFields = [:]
@@ -190,6 +204,12 @@ struct SyncFile: Codable {
     mutating func uploaded(_ recordID: CKRecord.ID) {
         refused.remove(recordID.recordName)
         if let id = CloudKitRecordMapper.trackerRecordID(for: recordID) { provisional.serverHas(id) }
+    }
+
+    /// The server does not have the record any more. Should it come back here, it is a new one.
+    mutating func deletionUploaded(_ recordID: CKRecord.ID) {
+        uploaded(recordID)
+        systemFields[recordID.recordName] = nil
     }
 
     struct FailedUpload {

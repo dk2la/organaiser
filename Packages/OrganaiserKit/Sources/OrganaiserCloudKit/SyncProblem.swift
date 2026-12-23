@@ -51,6 +51,17 @@ public struct SyncProblem: Hashable, Sendable {
             + "The file was left as it is. (\(error.localizedDescription))")
     }
 
+    /// What the account the user left never got could not be kept.
+    static func setAside(_ error: any Error) -> SyncProblem {
+        SyncProblem(message: "Changes that had not reached iCloud could not be kept for your account. "
+            + "(\(error.localizedDescription))")
+    }
+
+    static func setAsideUnreadable(_ file: URL, _ error: any Error) -> SyncProblem {
+        SyncProblem(message: "Changes from before you signed out of iCloud could not be read from "
+            + "\(file.lastPathComponent). The file was left as it is. (\(error.localizedDescription))")
+    }
+
     static let unsupportedRecord = SyncProblem(
         message: "Some changes could not be prepared for iCloud. They stay on this device and are sent again later.")
 

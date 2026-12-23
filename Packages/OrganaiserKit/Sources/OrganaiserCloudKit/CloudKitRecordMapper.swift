@@ -56,6 +56,8 @@ enum CloudKitRecordMapper {
     struct Schema {
         let recordType: String
         let fields: [Field]
+        /// The field for a file with the values of other fields that are too long for a record (see `LargeValues`).
+        var largeValues: String?
     }
 
     static func schema(for kind: TrackerRecordID.Kind) -> Schema { kind.schema }
@@ -64,7 +66,8 @@ enum CloudKitRecordMapper {
     /// that a later version knows more (`SyncFile.needsRefetch`).
     static let knownFields = Set(TrackerRecordID.Kind.allCases.flatMap { kind in
         let schema = schema(for: kind)
-        return schema.fields.map { "\(schema.recordType).\($0.name)" }
+        let names = schema.fields.map(\.name) + [schema.largeValues].compactMap(\.self)
+        return names.map { "\(schema.recordType).\($0)" }
     })
 
     // MARK: Record IDs
@@ -100,9 +103,14 @@ enum CloudKitRecordMapper {
         if let undeclared = object.keys.sorted().first(where: { !declared.contains($0) }) {
             throw MappingError.undeclaredField(kind: kind, field: undeclared)
         }
+        var values: [String: any CKRecordValue] = [:]
         for field in written {
-            ckRecord[field.name] = try ckValue(object[field.name], as: field, recordType: recordSchema.recordType)
+            values[field.name] = try ckValue(object[field.name], as: field, recordType: recordSchema.recordType)
         }
+        if let largeValues = recordSchema.largeValues {
+            ckRecord[largeValues] = try LargeValues.moveToFile(from: &values, of: ckRecord.recordID)
+        }
+        for field in written { ckRecord[field.name] = values[field.name] }
     }
 
     /// The Tracker record a CloudKit record holds.
@@ -113,8 +121,11 @@ enum CloudKitRecordMapper {
         }
         let recordSchema = schema(for: kind)
         var object: [String: Any] = [:]
+        let asset = recordSchema.largeValues.flatMap { ckRecord[$0] as? CKAsset }
+        let large = try asset.map(LargeValues.read) ?? [:]
         for field in recordSchema.fields {
-            object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: recordSchema.recordType)
+            let value = large[field.name].map { $0 as NSString } ?? ckRecord[field.name]
+            object[field.name] = try jsonValue(value, as: field, recordType: recordSchema.recordType)
         }
         return try kind.decode(JSONSerialization.data(withJSONObject: object))
     }

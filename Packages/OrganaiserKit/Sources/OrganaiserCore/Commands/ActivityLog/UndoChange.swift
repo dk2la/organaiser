@@ -45,7 +45,7 @@ public struct UndoChange: Command {
         for change in restorable {
             // A change always has a before or an after value.
             guard let id = (change.after ?? change.before)?.id else { continue }
-            guard current[id] == expected[id] else {
+            guard Self.isSame(current[id], expected[id]) else {
                 throw .cannotUndo("This change can no longer be undone: \(id.readableKind) was changed afterwards.")
             }
         }
@@ -56,7 +56,7 @@ public struct UndoChange: Command {
         // Only a problem the undo itself introduces counts; one that sync brought in already does not.
         let earlier = context.state
         let earlierViolation = earlier.ruleViolation
-        context.state = context.state.replacing(restorable, with: \.before)
+        context.state = context.state.replacing(restorable, with: \.before, closingAt: context.now)
         context.state.giveFreeNamesToReturnedStatuses(since: earlier)
         // Checked before touching the calendar, which has no rollback.
         if let problem = context.state.ruleViolation, problem != earlierViolation {
@@ -67,12 +67,17 @@ public struct UndoChange: Command {
             ?? context.state.missingEpicProblem(since: earlier)
             ?? context.state.missingParentProblem(since: earlier)
             ?? context.state.sprintProblem(since: earlier, undoing: entry, at: context.now)
-            ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
+            ?? Self.lostTask(from: earlier, to: context.state, undoing: entry)
+            ?? Self.leftInProject(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         context.state.keepRepositoryIDs(of: earlier)
         context.state.keepUndoneLinksRemoved(since: earlier, at: context.now)
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
+    }
+
+    private static func isSame(_ current: TrackerRecord?, _ expected: TrackerRecord?) -> Bool {
+        if let current, let expected { current.isSame(as: expected) } else { current == expected }
     }
 
     /// The changes that an undo takes back.
@@ -99,6 +104,28 @@ public struct UndoChange: Command {
     ) -> String? {
         lostTaskOfRelation(from: earlier, to: state, undoing: entry) ?? lostTaskOfComment(from: earlier, to: state)
             ?? lostTaskOfLink(from: earlier, to: state)
+    }
+
+    /// Why the undo would take a Project away from what was added to it since, or nil. Statuses that the app added by
+    /// itself go with the Project. Tasks, Notes, labels, epics and sprints are in `TrackerState.ruleViolation`.
+    private static func leftInProject(
+        from earlier: TrackerState, to state: TrackerState, undoing entry: ActivityEntry
+    ) -> String? {
+        let removed = Set(earlier.projects.keys).subtracting(state.projects.keys)
+        guard !removed.isEmpty else { return nil }
+        let known = Set(entry.changes.compactMap { ($0.after ?? $0.before)?.id })
+        let statuses = earlier.statuses.values.filter { status in
+            status.projectID.map(removed.contains) ?? false && !status.isDefault
+                && !known.contains(TrackerRecord.status(status).id)
+        }
+        if let name = statuses.map(\.name).min() {
+            return "the Project has Statuses added since, such as “\(name)”."
+        }
+        if let name = state.repositories.values.filter({ removed.contains($0.projectID) }).map(\.repository).min() {
+            return "the Project is connected to the repository \(name)."
+        }
+        return state.statusRules.values.filter { removed.contains($0.projectID) }.map(\.readableName).min()
+            .map { "the Project has \($0)." }
     }
 
     private static func lostTaskOfLink(from earlier: TrackerState, to state: TrackerState) -> String? {

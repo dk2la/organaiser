@@ -105,16 +105,19 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
 
     private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange, engine: CKSyncEngine) {
         switch change.changeType {
-        case .signIn:
+        case .signIn(let user):
+            enter(user)
             // Upload what was created on this device while no account was signed in.
             guard let current = try? loadedData() else { return }
             queueEverything(in: current, engine: engine)
             if current.holdsUploads { startFirstFetch() }
-        case .signOut:
+        case .signOut(let user):
             // The data belongs to the previous account: remove it from this device. Nothing more will arrive.
-            deleteLocalData(isComplete: true)
-        case .switchAccounts:
-            deleteLocalData(isComplete: false)
+            leave(user, isComplete: true)
+        case .switchAccounts(let previous, let user):
+            leave(previous, isComplete: false)
+            enter(user)
+            if (try? loadedData())?.holdsUploads == true { startFirstFetch() }
         @unknown default:
             break
         }
@@ -129,7 +132,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
                 reuploadEverything(engine: engine)
             } else {
                 // The zone was deleted (e.g. the user removed the app's iCloud data).
-                deleteLocalData(isComplete: false)
+                deleteLocalData()
             }
         }
     }
@@ -138,16 +141,13 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         _ changes: CKSyncEngine.Event.FetchedRecordZoneChanges, engine: CKSyncEngine
     ) {
         guard var updated = try? loadedData() else { return }
-        let pendingSaves = Set(engine.state.pendingRecordZoneChanges.compactMap { change -> String? in
-            if case .saveRecord(let id) = change { return id.recordName }
-            return nil
-        })
+        let queued = Set(engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName })
         var reported: [TrackerChange] = []
         for modification in changes.modifications {
             let ckRecord = modification.record
-            let hasPendingSave = pendingSaves.contains(ckRecord.recordID.recordName)
             do {
-                reported.append(.save(try updated.receive(ckRecord, hasPendingSave: hasPendingSave)))
+                guard let kept = try updated.receive(ckRecord, queued: queued) else { continue }
+                reported.append(.save(kept))
             } catch {
                 logError("Skipped \(ckRecord.recordID.recordName)", error)
                 setProblem(.unreadableRecord, for: .unreadableRecord)
@@ -166,17 +166,23 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             updated.systemFields[record.recordID.recordName] = SyncFile.systemFields(of: record)
             updated.uploaded(record.recordID)
         }
-        for recordID in sent.deletedRecordIDs { updated.uploaded(recordID) }
-
         // A record that is already gone from the server needs no deletion.
         let failedDeletes = sent.failedRecordDeletes.filter { ![.unknownItem, .zoneNotFound].contains($0.value.code) }
+        let gone = sent.failedRecordDeletes.keys.filter { failedDeletes[$0] == nil }
+        for recordID in sent.deletedRecordIDs + gone { updated.deletionUploaded(recordID) }
+        for recordID in sent.savedRecords.map(\.recordID) + sent.failedRecordSaves.map(\.record.recordID) {
+            LargeValues.removeFile(of: recordID)
+        }
+
         let failures = sent.failedRecordSaves.map { ($0.record.recordID, $0.error) }
             + failedDeletes.map { ($0.key, $0.value) }
         for (recordID, error) in failures { logError("Could not upload \(recordID.recordName)", error) }
         let batchSize = sent.savedRecords.count + sent.failedRecordSaves.count
             + sent.deletedRecordIDs.count + sent.failedRecordDeletes.count
         let outcome = updated.uploadFailed(failures, batchSize: batchSize)
-        if let limit = outcome.batchLimit { batchLimit = min(batchLimit, limit) }
+        batchLimit = UploadBatch.limit(
+            after: batchLimit, rejected: outcome.batchLimit,
+            hasSent: !(sent.savedRecords.isEmpty && sent.deletedRecordIDs.isEmpty))
 
         saveLogging(updated)
         if outcome.needsZone {
@@ -209,16 +215,44 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         })
     }
 
+    /// The user signed out of the account or uses another one now (see `SyncFile+Account`).
+    func leave(_ account: CKRecord.ID, isComplete: Bool) {
+        guard let current = try? loadedData() else { return }
+        let left = disk.leave(account, current)
+        replaceData(with: left.file, isComplete: isComplete)
+        setProblem(left.problem, for: .setAside)
+    }
+
+    /// The user signed in to the account: brings back what it never got.
+    func enter(_ account: CKRecord.ID) {
+        guard var current = try? loadedData() else { return }
+        let entered = disk.enter(account, &current)
+        do {
+            try save(current)
+            disk.removeSetAside(in: current)
+        } catch {
+            saveLogging(current)  // Reports it. The files stay, for the next time.
+        }
+        if let problem = entered.problem { setProblem(problem, for: .setAside) }
+        report(entered.broughtBack.map { .save($0) })
+    }
+
+    private func deleteLocalData() {
+        guard var cleared = try? loadedData() else { return }
+        cleared.removeAccountData()
+        replaceData(with: cleared, isComplete: false)
+    }
+
     /// `isComplete`: whether nothing follows from the server (see `RemoteChanges`). The command layer runs no rule for
     /// sprints before that, and after signing out no fetch would ever tell it.
-    func deleteLocalData(isComplete: Bool) {
+    private func replaceData(with file: SyncFile, isComplete: Bool) {
         guard let current = try? loadedData() else { return }
-        var cleared = current
-        cleared.removeAccountData()
-        saveLogging(cleared)
+        saveLogging(file)
         for source in ProblemSource.allCases where ![.localFile, .localFileImport].contains(source) {
             setProblem(nil, for: source)
         }
-        report(RemoteChanges(current.records.keys.map { .delete($0) }, isComplete: isComplete))
+        let removed = current.records.keys.filter { file.records[$0] == nil }
+        report(RemoteChanges(
+            removed.map { .delete($0) } + file.records.values.map { .save($0) }, isComplete: isComplete))
     }
 }

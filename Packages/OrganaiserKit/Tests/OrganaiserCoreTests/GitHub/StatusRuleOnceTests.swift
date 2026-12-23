@@ -94,8 +94,9 @@ struct StatusRuleOnceTests {
     @Test func aMoveByHandAfterTheMergeDoesNotKeepTheTaskOpen() async throws {
         let bed = try await GitHubBed()
         try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+        _ = try await bed.addStatus("In Review")
         try await mergeUnread(bed)
-        try await bed.move("WORK-1", to: "To Do")
+        try await bed.move("WORK-1", to: "In Review")
         try await bed.poll()
         #expect(try await bed.links("WORK-1").first?.state.known == .merged)
         #expect(try await bed.status("WORK-1") == "Done")
@@ -110,6 +111,20 @@ struct StatusRuleOnceTests {
         for _ in 0..<2 {
             try await bed.poll()
             #expect(try await bed.status("WORK-1") == "To Do")
+        }
+    }
+
+    /// Closing it otherwise is a decision about the Task, unlike moving it on.
+    @Test(arguments: [("Canceled", StatusCategory.canceled), ("Shipped", .completed)])
+    func aTaskClosedByHandAfterTheMergeStaysAsItWasClosed(status: String, category: StatusCategory) async throws {
+        let bed = try await GitHubBed()
+        if category == .completed { _ = try await bed.addStatus(status, in: category) }
+        try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+        try await mergeUnread(bed)
+        try await bed.move("WORK-1", to: status)
+        for _ in 0..<2 {
+            try await bed.poll()
+            #expect(try await bed.status("WORK-1") == status)
         }
     }
 

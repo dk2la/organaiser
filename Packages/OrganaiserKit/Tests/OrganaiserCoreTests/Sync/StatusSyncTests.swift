@@ -58,7 +58,7 @@ struct StatusSyncTests {
         #expect(try await iPhone.statusNames() == ["Backlog", "Next", "In Review", "Waiting", "Shipped", "Canceled"])
     }
 
-    @Test func aTaskInADefaultStatusThatICloudDoesNotHaveMovesToBacklog() async throws {
+    @Test func aDefaultStatusThatICloudDoesNotHaveStaysWhileATaskIsInIt() async throws {
         let mac = try await deviceWithChangedStatuses()
         let iPhone = Device()
         let inProgress = try await iPhone.status(named: "In Progress")
@@ -67,12 +67,13 @@ struct StatusSyncTests {
         try await iPhone.waitForUpdate { await deliver(from: mac, to: iPhone) }
         try await mac.waitForUpdate { await deliver(from: iPhone, to: mac) }
 
+        let names: Set = ["Backlog", "Next", "In Progress", "In Review", "Shipped", "Canceled"]
         for device in [mac, iPhone] {
-            #expect(try await device.taskTitles(in: "Backlog") == ["Paused"])
+            #expect(try await device.taskTitles(in: "In Progress") == ["Paused"])
+            #expect(Set(try await device.statusNames()) == names)
         }
         let restarted = makeCommandLayer(store: iPhone.store)
-        let board = try await restarted.execute(ListTasks(.board()), as: .user)
-        #expect(board.groups[0].tasks.map(\.title) == ["Paused"])
+        #expect(try await restarted.statusName(of: "T-1") == "In Progress")
     }
 
     @Test func aTaskWhoseStatusTheOtherDeviceDeletedMovesToBacklog() async throws {

@@ -22,6 +22,13 @@ enum UploadBatch {
         count > 1 ? count / 2 : nil
     }
 
+    /// The limit for the next batch: `rejected` when the last one was too large, and otherwise higher again, since the
+    /// records that made it too large may be sent.
+    static func limit(after current: Int, rejected: Int?, hasSent: Bool) -> Int {
+        if let rejected { return min(current, rejected) }
+        return hasSent ? min(recordLimit, current * 2) : current
+    }
+
     static func recordID(of change: CKSyncEngine.PendingRecordZoneChange) -> CKRecord.ID {
         switch change {
         case .saveRecord(let id), .deleteRecord(let id): id

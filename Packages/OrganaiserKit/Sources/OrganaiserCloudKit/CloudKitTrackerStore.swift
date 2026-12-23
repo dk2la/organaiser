@@ -32,7 +32,7 @@ import os
 public actor CloudKitTrackerStore: TrackerStore {
     private let containerIdentifier: String
     private let readAccountStatus: @Sendable () async throws -> CKAccountStatus
-    private let disk: SyncFileOnDisk
+    let disk: SyncFileOnDisk
     let logger = Logger(subsystem: "com.dk2la.organaiser", category: "sync")
 
     private var data: SyncFile?
@@ -50,7 +50,7 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     /// Where a problem comes from, most important first.
     enum ProblemSource: CaseIterable {
-        case localFile, localFileImport, upload, zone, fetch, unreadableRecord
+        case localFile, localFileImport, setAside, upload, zone, fetch, unreadableRecord
     }
 
     /// `localFile` is where `FileTrackerStore` kept the data of builds that did not sync: the first start
@@ -291,7 +291,7 @@ public actor CloudKitTrackerStore: TrackerStore {
         return loaded.file
     }
 
-    private func save(_ updated: SyncFile) throws {
+    func save(_ updated: SyncFile) throws {
         try disk.save(updated)
         data = updated
     }
