@@ -29,7 +29,8 @@ struct OrganaiserMacApp: App {
         let actions = TaskActionsModel(
             tracker: TrackerModel(
                 commands: commands, navigator: navigator, unsavedViews: AppAdapters.current.unsavedViews),
-            unfinishedTask: AppAdapters.current.unfinishedTask)
+            unfinishedTask: AppAdapters.current.unfinishedTask,
+            commentDrafts: AppAdapters.current.commentDrafts)
         actions.copy = { Clipboard.copy($0) }
         _actions = State(initialValue: actions)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"

@@ -13,7 +13,7 @@ public final class TaskActionsModel {
 
     /// A property menu open over the list or board.
     public struct OpenMenu {
-        let property: EditableProperty
+        let purpose: Purpose
         /// The Tasks it changes, as they were when it opened.
         let tasks: [Task]
         /// The row it opens next to.
@@ -65,6 +65,8 @@ public final class TaskActionsModel {
     /// The dialog for a new Task over other apps. While it is open there is none here.
     @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
+    /// Where this device keeps Comments that are written but not sent.
+    @ObservationIgnored public let commentDrafts: any CommentDraftStore
     /// Puts a text on the clipboard; the app sets it.
     @ObservationIgnored public var copy: @MainActor (String) -> Void = { _ in }
 
@@ -76,14 +78,18 @@ public final class TaskActionsModel {
     @ObservationIgnored var dropArea: DropArea?
     @ObservationIgnored var isInLowerHalf = false
     @ObservationIgnored var matcher = ShortcutMatcher()
-    @ObservationIgnored private let unfinishedTask: any UnfinishedTaskStore
+    @ObservationIgnored let unfinishedTask: any UnfinishedTaskStore
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
     @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
 
-    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device; the default forgets it when
-    /// the app quits.
-    public init(tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore()) {
+    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device, and `commentDrafts` unsent
+    /// Comments; the defaults forget them when the app quits.
+    public init(
+        tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore(),
+        commentDrafts: any CommentDraftStore = InMemoryCommentDraftStore()
+    ) {
+        self.commentDrafts = commentDrafts
         self.tracker = tracker
         self.unfinishedTask = unfinishedTask
     }
@@ -216,7 +222,7 @@ public final class TaskActionsModel {
         case .moveToTrash: moveToTrash(on: row)
         case .copyBranchName: copyBranchName(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
-        default: return false
+        default: return performOnConnections(action, row: row)
         }
         return true
     }
@@ -237,47 +243,6 @@ public final class TaskActionsModel {
         default: return false
         }
         return true
-    }
-
-    /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
-    /// from the group whose `+` was used.
-    public func startNewTask(in group: TaskGroup? = nil) {
-        startNewTask(in: group.map { GroupPart($0) })
-    }
-
-    /// The same from the `+` of a group or of a part of one.
-    public func startNewTask(in part: GroupPart?) {
-        let showsView = navigator.selectedArea == .tracker && !tracker.showsViewList
-        openNewTask(.new(showsView ? tracker.newTaskFields(in: part) : TaskFields()))
-    }
-
-    /// Opens the dialog when `launcher` has a request from outside the app, and takes the request. Nothing is filled
-    /// in: the user does not see which view is open. A dialog that is open already stays, ready to write.
-    public func startNewTask(ifRequestedBy launcher: NewTaskLauncher) {
-        guard launcher.takePendingStart() else { return }
-        if let newTask, !newTask.isClosed {
-            newTask.openMenu = nil
-            newTask.keepWriting()
-        } else {
-            newTask = nil
-            openNewTask(.new())
-        }
-    }
-
-    /// Opens a draft in the dialog, to finish it.
-    public func open(_ draft: SavedDraft) { openNewTask(.draft(draft)) }
-
-    private func openNewTask(_ start: NewTaskModel.Start) {
-        guard newTask == nil, newTaskWindow?.newTask == nil else { return }
-        palette.close()
-        closeMenu()
-        closeViewMenus()
-        page?.openMenu = nil
-        newTask = makeNewTask(start)
-    }
-
-    func makeNewTask(_ start: NewTaskModel.Start) -> NewTaskModel {
-        NewTaskModel(start, commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     func moveHighlight(_ direction: TaskSelectionModel.Direction) {

@@ -11,6 +11,9 @@ extension TaskActionsModel {
         var groups: [[AppAction]] = []
         if !isOnPage, targetCount(on: row) == 1 { groups.append(isPeeking ? [.openTask] : [.openTask, .peek]) }
         groups.append(properties(on: row).map(\.action))
+        // A subtask belongs to one Task; several can be linked to another one together.
+        let isOne = isOnPage || targetCount(on: row) == 1
+        groups.append(ActionGroup.connections.actions.filter { isOne || $0 != .addSubtask })
         if !isOnPage, !search.isSearching { groups.append(ActionGroup.order.actions) }
         groups.append([.copyBranchName])
         groups.append([.moveToTrash])
@@ -54,13 +57,13 @@ extension TaskActionsModel {
         // For Tasks: `taskActions(on:)` has them.
         case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
              .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash, .moveUp, .moveDown, .moveToTop,
-             .moveToBottom: false
+             .moveToBottom, .addSubtask, .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: false
         // They make sense only as keys.
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false
         // Buttons of a screen or a dialog, which `perform` does not reach.
         case .showToday, .showPrevious, .showNext, .editNote, .saveNote, .makeProposals, .toggleRecording,
-             .addSubtask, .createTask: false
+             .createTask: false
         }
     }
 

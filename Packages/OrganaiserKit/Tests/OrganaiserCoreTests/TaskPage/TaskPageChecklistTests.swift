@@ -105,9 +105,8 @@ struct TaskPageChecklistTests {
         await page.model.promoteItem(item)
 
         #expect(page.model.checklist.isEmpty)
-        let promoted = try #require(page.model.promotedTask)
-        #expect(promoted.title == "Buy eggs")
-        #expect(promoted.key.description == "T-2")
+        #expect(page.model.subtasks.map(\.title) == ["Buy eggs"])
+        #expect(page.model.subtasks.map(\.key.description) == ["T-2"])
     }
 
     @Test func unfinishedItemsAreSavedAsThePageCloses() async throws {

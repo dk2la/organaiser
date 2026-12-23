@@ -59,7 +59,7 @@ struct MacShell: View {
         case .task(let id):
             TaskPageView(
                 commands: commands, taskID: id, presentation: .page(back: { navigator.goBack() }),
-                openNote: { navigator.open(note: $0) }
+                commentDrafts: actions.commentDrafts, openNote: { navigator.open(note: $0) }
             )
             .id(id)
             .showsTrackerMessages(of: actions)

@@ -27,7 +27,10 @@ extension TaskActionsModel {
 
     /// Gives the Tasks of `menu` what was chosen in it.
     func choose(_ choice: PropertyChoice, in menu: ValueMenu) {
-        if let page = menu.page {
+        if case .newLabel(let new) = choice {
+            guard let page = menu.page else { return makeLabel(new, for: menu.tasks, in: menu.content) }
+            enqueue { await page.makeLabel(new, in: menu.content) }
+        } else if let page = menu.page {
             enqueue { await page.set(menu.property, to: choice) }
         } else {
             change(menu.property, of: menu.tasks, to: choice)
@@ -58,7 +61,7 @@ extension TaskActionsModel {
             let tasks = self.tasks(tasks)
             guard !tasks.isEmpty, let content = await content(for: property, of: tasks), isOpeningMenu else { return }
             if tasks.count > 1 { content.prompt = Self.prompt(for: property, count: tasks.count) }
-            menu = OpenMenu(property: property, tasks: tasks, row: row, content: content)
+            menu = OpenMenu(purpose: .property(property), tasks: tasks, row: row, content: content)
         }
         return true
     }
@@ -74,7 +77,7 @@ extension TaskActionsModel {
     }
 
     /// The highlighted row; without one the first of the Tasks, which then is highlighted.
-    private func menuRow(for tasks: [Task.ID]) -> Row? {
+    func menuRow(for tasks: [Task.ID]) -> Row? {
         if selection.highlight == nil, let first = tasks.first,
            let group = selection.groups.first(where: { $0.tasks.contains(first) }) {
             selection.highlight(first, in: group.id)
@@ -92,8 +95,14 @@ extension TaskActionsModel {
     /// Gives the Tasks of the open menu what was chosen in it.
     public func choose(_ choice: PropertyChoice) {
         guard let menu else { return }
+        guard case .property(let property) = menu.purpose else {
+            self.menu = nil
+            if case .connection(let connection) = menu.purpose { connect(connection, menu.tasks, to: choice) }
+            return
+        }
+        if case .newLabel(let new) = choice { return makeLabel(new, for: menu.tasks, in: menu.content) }
         if case .label = choice {} else { self.menu = nil }  // The menu of labels stays for more.
-        change(menu.property, of: menu.tasks, to: choice)
+        change(property, of: menu.tasks, to: choice)
     }
 
     /// Changes the Tasks as one change. Those that have the value already stay as they are, and those that
@@ -109,6 +118,21 @@ extension TaskActionsModel {
         }
     }
 
+    /// Makes the label and puts it on the Tasks. The menu stays open and lists it.
+    private func makeLabel(_ new: NewLabel, for tasks: [Task], in menu: PropertyMenuModel) {
+        enqueue { [self] in
+            do {
+                let label = try await tracker.commands.execute(new.command, as: .user)
+                menu.add(label)
+                await run(UpdateTasks(self.tasks(tasks.map(\.id)).map {
+                    TaskUpdate(task: $0.id.uuidString, fields: TaskFields(addLabels: [label.id.uuidString]))
+                }))
+            } catch {
+                tracker.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     // swiftlint:disable:next cyclomatic_complexity
     private func has(_ choice: PropertyChoice, _ task: Task, _ property: EditableProperty) -> Bool {
         switch choice {
@@ -117,13 +141,13 @@ extension TaskActionsModel {
         case .priority(let priority): task.priority == priority
         case .project(let project): task.projectID == project?.id
         // The menu stayed open, so the Tasks may have changed since.
-        case .label: false
+        case .label, .newLabel: false
         case .agent(let agent): task.agent == agent
         case .epic(let epic): task.epicID == epic?.id && task.milestoneID == nil
         case .milestone(let milestone): task.milestoneID == milestone.id
         case .sprint(let sprint): task.sprintID == sprint?.id
         case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
-        case .property, .schedule: true
+        default: true
         }
     }
 
@@ -168,16 +192,16 @@ extension TaskActionsModel {
     /// The labels that all the Tasks can have. Those that all of them have are marked.
     private func labelMenu(of tasks: [Task]) async -> PropertyMenuModel? {
         await menu(for: .labels) { () async throws(CommandError) in
-            let labels = try await tracker.commands.labels(forTasksIn: sharedProject(of: tasks))
+            let project = sharedProject(of: tasks)
+            let labels = try await tracker.commands.labels(forTasksIn: project)
             let current = labels.filter { label in tasks.allSatisfy { $0.labelIDs?.contains(label.id) ?? false } }
-            return labels.isEmpty ? nil : .labels(labels, current: current)
+            return .labels(labels, current: current, project: project)
         }
     }
 
     private func agentMenu(of tasks: [Task]) async -> PropertyMenuModel? {
         await menu(for: .agent) { () async throws(CommandError) in
-            let agents = try await tracker.commands.agents()
-            return agents.isEmpty ? nil : .agent(agents, values: Set(tasks.map(\.agent)))
+            .agent(try await tracker.commands.agents(), values: Set(tasks.map(\.agent)))
         }
     }
 
@@ -229,23 +253,20 @@ extension TaskActionsModel {
 
     private static func nothingToChoose(for property: EditableProperty) -> String {
         switch property {
-        case .labels: "There are no labels yet."
-        case .agent: "No Agent has worked in Organaiser yet."
         case .epic: "The Project has no open epics."
         case .sprint: "The Task is not in a Project with sprints."
-        case .status, .priority, .project, .plannedDate, .deadline: "There is nothing to choose from."
+        case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: "There is nothing to choose from."
         }
     }
 
-    /// The properties to offer in the menu of a Task: labels, the epic and the sprint only where they are in use.
+    /// The properties to offer in the menu of a Task: the epic and the sprint only where they are in use.
     public func properties(for task: Task.ID) -> [EditableProperty] {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in
             switch property {
-            case .labels: tracker.result?.labels.isEmpty == false
             case .epic: tracker.result?.epics.contains { $0.projectID == projectID && !$0.state.isClosed } == true
             case .sprint: projectID.map(tracker.usesSprints) ?? false
-            case .status, .priority, .agent, .project, .plannedDate, .deadline: true
+            case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
             }
         }
     }
@@ -271,7 +292,7 @@ extension PropertyChoice {
             Self.values(
                 day.map { property == .deadline ? TaskFields(deadline: $0) : TaskFields(plannedDate: $0) },
                 or: property == .deadline ? .deadline : .plannedDate)
-        case .property, .schedule: nil
+        default: nil
         }
     }
 

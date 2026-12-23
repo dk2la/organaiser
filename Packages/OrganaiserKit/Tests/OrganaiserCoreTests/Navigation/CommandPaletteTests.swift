@@ -23,9 +23,10 @@ struct CommandPaletteTests {
         await screen.openPalette()
         #expect(palette.context == "T-1 One")
         #expect(outline == [
-            "Actions: Open, Peek, Change Status…, Set Priority…, Set Agent…, Move to Project…, "
-                + "Set Planned Date…, Set Deadline…, Move Up, Move Down, Move to Top, Move to Bottom, "
-                + "Copy Branch Name, Move to Trash",
+            "Actions: Open, Peek, Change Status…, Set Priority…, Set Labels…, Set Agent…, Move to Project…, "
+                + "Set Planned Date…, Set Deadline…, Set Parent Task…, Mark as Blocked by…, Mark as Blocking…, "
+                + "Mark as Related to…, Mark as Duplicate of…, Add Subtask, "
+                + "Move Up, Move Down, Move to Top, Move to Bottom, Copy Branch Name, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
             "Saved Views: Save as View",
@@ -197,7 +198,9 @@ struct CommandPaletteTests {
         try await screen.tasks("One", "Two", "Three")
         try screen.select("One", "Two")
         #expect(actions.taskActions(on: try screen.row("Three")) == [
-            [.openTask, .peek], [.changeStatus, .setPriority, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
+            [.openTask, .peek],
+            [.changeStatus, .setPriority, .setLabels, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
+            [.setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask],
             [.moveUp, .moveDown, .moveToTop, .moveToBottom], [.copyBranchName], [.moveToTrash]
         ])
         #expect(actions.taskActions(on: try screen.row("One")).first?.first == .changeStatus)

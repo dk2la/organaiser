@@ -18,6 +18,14 @@ public enum ActorMarker {
         }
     }
 
+    /// The pill for whoever wrote a Comment or made a change. A Comment from GitHub was brought by an automatic change
+    /// but is the word of a person there: "octocat (GitHub)".
+    public static func pill(for item: TimelineItem) -> PillContent {
+        guard let author = item.gitHubAuthor?.trimmingCharacters(in: .whitespacesAndNewlines), !author.isEmpty
+        else { return pill(for: item.actor) }
+        return PillContent(text: "\(author) (GitHub)", style: .neutral, systemImage: "person")
+    }
+
     private static func agentLabel(_ name: String?) -> String {
         guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
             return "Agent"

@@ -59,8 +59,8 @@ struct NewTaskModelTests {
 
     @Test func whatNobodyUsesIsNotShown() async throws {
         let model = await bed.open()
-        #expect(model.properties == [.status, .priority, .plannedDate, .deadline])
-        #expect(!model.press(PressedKey(keyCode: 37, character: "l"), isEditingText: false))
+        #expect(model.properties == [.status, .priority, .labels, .plannedDate, .deadline])
+        #expect(!model.press(PressedKey(keyCode: 0, character: "a"), isEditingText: false))
     }
 
     @Test func aChosenValueCanBeRemoved() async throws {

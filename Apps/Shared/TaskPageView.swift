@@ -6,9 +6,8 @@ import SwiftUI
 /// A Task as a full page of the Mac Tracker: title, description and Checklist items on the left, the set
 /// properties on the right (below the title in a narrow window). Everything is edited in place: a text is
 /// saved when its field is left, the rest at once (see `TaskPageModel`).
-///
-/// Subtasks go between the Checklist items and the end of the text column; comments and the timeline after
-/// them. Labels, relations, epic, sprint, estimate, Agent and pull requests go into `TaskPageProperties`.
+/// Below the text come the subtasks and the timeline, beside it the Relations; each shows only when there is something
+/// in it.
 struct TaskPageView: View {
     enum Presentation {
         /// The whole screen; `back` returns to where the Task was opened from.
@@ -24,17 +23,19 @@ struct TaskPageView: View {
     private let presentation: Presentation
     /// Takes the actions of the keyboard to this page while it is shown.
     @Environment(TaskActionsModel.self) private var actions: TaskActionsModel?
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
     /// Opens the Note the Task came from; nil shows it without a link.
     private let openNote: ((Note.ID) -> Void)?
 
     init(
         commands: CommandLayer, taskID: OrganaiserCore.Task.ID, presentation: Presentation,
-        openNote: ((Note.ID) -> Void)? = nil
+        commentDrafts: any CommentDraftStore, openNote: ((Note.ID) -> Void)? = nil
     ) {
         self.commands = commands
         self.presentation = presentation
         self.openNote = openNote
-        _model = State(initialValue: TaskPageModel(commands: commands, taskID: taskID))
+        _model = State(initialValue: TaskPageModel(
+            commands: commands, taskID: taskID, commentDrafts: commentDrafts))
     }
 
     private var showsSidebar: Bool { TaskPageMetrics.showsSidebar(width: width) }
@@ -78,14 +79,27 @@ struct TaskPageView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     errorMessage
+                    if let parent = model.parent {
+                        TaskPageParent(parent: parent, model: model, open: open)
+                            .padding(.bottom, Spacing.xSmall)
+                    }
                     TaskPageTitle(model: model, focus: $focus)
                     if !showsSidebar {
                         properties(.belowTitle).padding(.top, Spacing.large)
+                        if !model.relations.isEmpty {
+                            TaskPageRelations(model: model, open: open)
+                                .padding(.leading, -Spacing.medium)
+                                .padding(.top, Spacing.large)
+                        }
                     }
                     TaskPageDescription(model: model, focus: $focus)
                         .padding(.top, Spacing.xLarge)
                     TaskPageChecklist(model: model, focus: $focus)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
+                    if model.showsSubtasks {
+                        TaskPageSubtasks(model: model, open: open)
+                            .padding(.top, TaskPageMetrics.sectionSpacing)
+                    }
                     if let issue = model.details?.issue {
                         TaskPageIssue(issue: issue)
                             .padding(.top, TaskPageMetrics.sectionSpacing)
@@ -94,6 +108,8 @@ struct TaskPageView: View {
                         TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
                             .padding(.top, TaskPageMetrics.sectionSpacing)
                     }
+                    TaskPageTimeline(model: model)
+                        .padding(.top, TaskPageMetrics.sectionSpacing)
                 }
                 .frame(maxWidth: TaskPageMetrics.textWidth, alignment: .leading)
                 .padding(.horizontal, showsSidebar ? TaskPageMetrics.textInset : TaskPageMetrics.narrowTextInset)
@@ -103,15 +119,20 @@ struct TaskPageView: View {
             if showsSidebar {
                 Divider()
                 ScrollView {
-                    properties(.sidebar)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Spacing.medium)
-                        .padding(.vertical, Spacing.xLarge)
+                    VStack(alignment: .leading, spacing: Spacing.xLarge) {
+                        properties(.sidebar)
+                        TaskPageRelations(model: model, open: open)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.medium)
+                    .padding(.vertical, Spacing.xLarge)
                 }
                 .frame(width: TaskPageMetrics.sidebarWidth)
             }
         }
     }
+
+    private func open(_ task: OrganaiserCore.Task.ID) { navigator?.open(task: task) }
 
     private func properties(_ placement: TaskPageProperties.Placement) -> some View {
         TaskPageProperties(model: model, commands: commands, placement: placement, openNote: openNote)
@@ -213,6 +234,7 @@ private struct TaskPageHeader: View {
                     .help(model.earlierKeys.map { "Earlier keys that still work: \($0)" } ?? "Task key")
                     .layoutPriority(1)
             }
+            if model.isBlocked { TaskPageBlockedMark().padding(.leading, Spacing.medium) }
             Spacer(minLength: Spacing.medium)
             if case .peek(_, let open) = presentation {
                 button(

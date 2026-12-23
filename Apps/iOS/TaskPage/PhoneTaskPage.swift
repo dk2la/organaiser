@@ -2,19 +2,26 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// A Task as a page of the iPhone: the title, the set properties, the description and the Checklist items, each
-/// edited in place, on the same `TaskPageModel` as the Mac's page. A text is saved when its field is left, the rest
-/// at once.
+/// A Task as a page of the iPhone: the title, the set properties, the Relations, the description, the Checklist items,
+/// the subtasks and the timeline, on the same `TaskPageModel` as the Mac's page. A text is saved when its field is
+/// left, the rest at once.
 struct PhoneTaskPage: View {
     @State private var model: TaskPageModel
     @FocusState private var focus: PhoneTaskField?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     private let commands: CommandLayer
+    /// Opens the page of another Task over this one.
+    private let open: (OrganaiserCore.Task.ID) -> Void
 
-    init(commands: CommandLayer, taskID: OrganaiserCore.Task.ID) {
+    init(
+        commands: CommandLayer, taskID: OrganaiserCore.Task.ID, commentDrafts: any CommentDraftStore,
+        open: @escaping (OrganaiserCore.Task.ID) -> Void
+    ) {
         self.commands = commands
-        _model = State(initialValue: TaskPageModel(commands: commands, taskID: taskID))
+        self.open = open
+        _model = State(initialValue: TaskPageModel(
+            commands: commands, taskID: taskID, commentDrafts: commentDrafts))
     }
 
     var body: some View {
@@ -57,13 +64,23 @@ struct PhoneTaskPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 errorMessage
+                if let parent = model.parent { TaskPageParent(parent: parent, model: model, open: open) }
                 PhoneTaskTitle(model: model, focus: $focus)
                 PhoneTaskProperties(model: model, commands: commands)
                     .padding(.top, Spacing.medium)
+                if !model.relations.isEmpty {
+                    TaskPageRelations(model: model, open: open)
+                        .padding(.leading, -Spacing.medium)
+                        .padding(.top, Spacing.medium)
+                }
                 PhoneTaskDescription(model: model, focus: $focus)
                     .padding(.top, Spacing.large)
                 PhoneTaskChecklist(model: model, focus: $focus)
                     .padding(.top, TaskPageMetrics.sectionSpacing)
+                if model.showsSubtasks {
+                    TaskPageSubtasks(model: model, open: open)
+                        .padding(.top, TaskPageMetrics.sectionSpacing)
+                }
                 if let issue = model.details?.issue {
                     TaskPageIssue(issue: issue)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
@@ -72,6 +89,8 @@ struct PhoneTaskPage: View {
                     TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
                 }
+                TaskPageTimeline(model: model)
+                    .padding(.top, TaskPageMetrics.sectionSpacing)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.xLarge)
@@ -84,12 +103,24 @@ struct PhoneTaskPage: View {
     // MARK: Around the page
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if model.isBlocked, let key = model.details?.task.key.description {
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: Spacing.medium) {
+                    Text(key).font(TextRole.headline.font)
+                    TaskPageBlockedMark()
+                }
+            }
+        }
         if model.state == .shown {
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
         ToolbarItemGroup(placement: .keyboard) {
             Spacer()
-            Button("Done") { focus = nil }
+            // The fields of the subtasks and the Comments keep their focus themselves.
+            Button("Done") {
+                UIApplication.shared.sendAction(
+                    #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
         }
     }
 
@@ -193,13 +224,23 @@ struct TaskDetailView: View {
     let commands: CommandLayer
     let taskID: OrganaiserCore.Task.ID
     @Environment(\.dismiss) private var dismiss
+    /// The Tasks opened from this one.
+    @State private var path: [OrganaiserCore.Task.ID] = []
 
     var body: some View {
-        NavigationStack {
-            PhoneTaskPage(commands: commands, taskID: taskID)
+        NavigationStack(path: $path) {
+            page(taskID)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 }
+                .navigationDestination(for: OrganaiserCore.Task.ID.self) { page($0) }
+        }
+    }
+
+    private func page(_ id: OrganaiserCore.Task.ID) -> some View {
+        PhoneTaskPage(commands: commands, taskID: id, commentDrafts: AppAdapters.current.commentDrafts) { other in
+            // Back to a page that is open already instead of opening it twice.
+            path = other == taskID ? [] : path.prefix { $0 != other } + [other]
         }
     }
 }
