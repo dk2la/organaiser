@@ -9,6 +9,7 @@ import Foundation
 /// What the migration of older data changed does not count (see `TrackerState.migrate`).
 /// Task key counters are never rolled back: Task key numbers are never reused.
 /// It also refuses when restoring would break a Tracker rule (see `TrackerState.ruleViolation`).
+/// A Status that comes back gets a free name when another one of its set has its name by now.
 ///
 /// Events live in the external calendar, which has no undo: their changes are undone by a compensating
 /// change through the calendar boundary (delete a created Event, save the old details, re-create a deleted
@@ -55,11 +56,13 @@ public struct UndoChange: Command {
         let earlier = context.state
         let earlierViolation = earlier.ruleViolation
         context.state = context.state.replacing(restorable, with: \.before)
+        context.state.giveFreeNamesToReturnedStatuses(since: earlier)
         // Checked before touching the calendar, which has no rollback.
         if let problem = context.state.ruleViolation, problem != earlierViolation {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
-        if let problem = context.state.missingLabelProblem(since: earlier)
+        if let problem = context.state.takenStatusNameProblem(since: earlier)
+            ?? context.state.missingLabelProblem(since: earlier)
             ?? context.state.missingEpicProblem(since: earlier)
             ?? context.state.missingParentProblem(since: earlier)
             ?? context.state.sprintProblem(since: earlier, undoing: entry, at: context.now)
