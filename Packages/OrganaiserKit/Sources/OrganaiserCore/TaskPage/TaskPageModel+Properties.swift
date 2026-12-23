@@ -1,0 +1,95 @@
+extension TaskPageModel {
+    /// A menu of the page.
+    public enum Menu: Hashable, Sendable {
+        case property(EditableProperty)
+        /// The one control that reaches everything that is not set.
+        case add
+    }
+
+    /// The properties to list: those with a value.
+    public var setProperties: [EditableProperty] {
+        guard let task = details?.task else { return [] }
+        return EditableProperty.allCases.filter { $0.isSet(in: task) }
+    }
+
+    /// The properties "Add" offers.
+    public var addableProperties: [EditableProperty] {
+        guard let task = details?.task else { return [] }
+        return EditableProperty.allCases.filter { !$0.isSet(in: task) }
+    }
+
+    /// The Project the Task is in.
+    public var project: Project? {
+        projects.first { $0.id == details?.task.projectID }
+    }
+
+    /// The Task's earlier keys, e.g. "ORG-3, T-1"; nil when it never had another one.
+    public var earlierKeys: String? {
+        guard let aliases = details?.task.aliases, !aliases.isEmpty else { return nil }
+        return aliases.map(\.description).joined(separator: ", ")
+    }
+
+    // MARK: Menus
+
+    /// Whether `menu` opens at the Add control: also for a property that is not listed, which a shortcut can open.
+    public func isAtAddControl(_ menu: Menu) -> Bool {
+        switch menu {
+        case .add: true
+        case .property(let property): !setProperties.contains(property)
+        }
+    }
+
+    func menu(_ menu: Menu) -> PropertyMenuModel {
+        let task = details?.task
+        return switch menu {
+        case .add: .add(addableProperties)
+        case .property(.status): .status(statusesWithCurrent, current: details?.status)
+        case .property(.priority): .priority(current: task?.priority)
+        case .property(.project): .project(projects, current: project)
+        case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
+        case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
+        }
+    }
+
+    /// Duplicate is a Status nobody chooses, but the menu of a duplicate shows that the Task is in it.
+    private var statusesWithCurrent: [Status] {
+        guard let current = details?.status, !statuses.contains(where: { $0.id == current.id }) else { return statuses }
+        return statuses + [current]
+    }
+
+    /// Carries out what was chosen in the open menu: closes it and saves the value, or goes on to the next step.
+    public func choose(_ choice: PropertyChoice) async {
+        guard let openMenu else { return }
+        switch (openMenu, choice) {
+        case (.add, .property(let property)):
+            self.openMenu = .property(property)
+        case (.add, .schedule):
+            self.openMenu = nil
+            isScheduling = true
+        case (.property(let property), _):
+            self.openMenu = nil
+            await set(property, to: choice)
+        case (.add, _):
+            self.openMenu = nil
+        }
+    }
+
+    /// Gives a property a value, or removes it. Does nothing when the Task has that value.
+    public func set(_ property: EditableProperty, to choice: PropertyChoice) async {
+        guard let task = details?.task else { return }
+        switch (property, choice) {
+        case (.status, .status(let status)) where status.id != task.statusID:
+            await run(MoveTask(task: reference, statusID: status.id))
+        case (.priority, .priority(let priority)) where priority != task.priority:
+            await run(SetTaskPriority(task: reference, priority: priority))
+        case (.project, .project(let project)) where project?.id != task.projectID:
+            await run(MoveTaskToProject(task: reference, projectKey: project?.key))
+        case (.plannedDate, .day(let day)) where day != task.plannedDate:
+            await run(SetTaskPlannedDate(task: reference, plannedDate: day))
+        case (.deadline, .day(let day)) where day != task.deadline:
+            await run(SetTaskDeadline(task: reference, deadline: day))
+        default:
+            break
+        }
+    }
+}
