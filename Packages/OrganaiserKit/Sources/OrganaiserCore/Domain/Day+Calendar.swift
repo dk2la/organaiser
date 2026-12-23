@@ -22,4 +22,15 @@ extension Day {
         while !result.isValid, result.day > 28 { result.day -= 1 }
         return result
     }
+
+    /// The date as menus show it: "Fri, Dec 25", or "Fri, Jan 1, 2027" when the year is not this one.
+    func name(today: Day) -> String {
+        let date = "\(Self.weekdayNames[daysAfterMonday]), \(Self.monthNames[month - 1]) \(day)"
+        return year == today.year ? date : "\(date), \(year)"
+    }
+
+    private static let weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    private static let monthNames = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    ]
 }

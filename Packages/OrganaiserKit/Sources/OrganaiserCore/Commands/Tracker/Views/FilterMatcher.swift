@@ -135,18 +135,15 @@ struct ConditionTest {
         var result: [Set<String>] = []
         for value in values {
             let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            func matching(_ field: KeyPath<PropertyOption, String>) -> Set<String> {
-                Set(options.filter { $0[keyPath: field].caseInsensitiveCompare(value) == .orderedSame }.map(\.id))
-            }
-            let found = [matching(\.id), matching(\.key), matching(\.name)].first { !$0.isEmpty }
-            guard found != nil || UUID(uuidString: value) != nil else {
+            let found = options.options(for: value)
+            guard !found.isEmpty || UUID(uuidString: value) != nil else {
                 var message = "There is no \(name) “\(value)”."
                 var keys: [String] = []
                 for option in options where !keys.contains(option.key) { keys.append(option.key) }
                 if !keys.isEmpty { message += " Use one of: \(keys.joined(separator: ", "))." }
                 throw .validation(field: "filter", message: message)
             }
-            result.append(found ?? [])
+            result.append(Set(found.map(\.id)))
         }
         return result
     }

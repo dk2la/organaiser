@@ -66,6 +66,29 @@ extension ViewSettings: Codable {
     }
 }
 
+extension ViewSettings {
+    /// What to ask `ListTasks` for. `base` is what the view starts with, e.g. its Project: a Task has to pass
+    /// both. A board has columns, so without a grouping it is grouped by Status, and it shows empty ones.
+    public func query(within base: TaskFilter? = nil) -> ViewQuery {
+        var result = query
+        if let base { result.filter = .every(of: [base] + (query.filter.map { [$0] } ?? [])) }
+        result.grouping = effectiveGrouping
+        result.showsEmptyGroups = effectiveShowsEmptyGroups
+        return result
+    }
+
+    /// The layout to show; one from a later version shows as a list.
+    public var effectiveLayout: ViewLayout { layout?.known ?? .list }
+
+    var effectiveGrouping: Choice<TaskGrouping>? {
+        query.grouping ?? (effectiveLayout == .board ? TaskGrouping(.status).map { Choice($0) } : nil)
+    }
+
+    var effectiveShowsEmptyGroups: Bool { query.showsEmptyGroups ?? showsEmptyGroupsByDefault }
+
+    var showsEmptyGroupsByDefault: Bool { effectiveLayout == .board }
+}
+
 /// How a view lays out its Tasks.
 public enum ViewLayout: String, Hashable, Codable, Sendable, CaseIterable {
     case list

@@ -17,6 +17,19 @@ public struct TaskFilter: Hashable, Codable, Sendable {
         self.groups = groups.isEmpty ? nil : groups
     }
 
+    /// The Tasks that pass every one of `filters`, in as few groups as possible, so it still reads well.
+    public static func every(of filters: [TaskFilter]) -> TaskFilter {
+        var result = TaskFilter()
+        for filter in filters {
+            let conditions = filter.conditions ?? [], groups = filter.groups ?? []
+            // How the parts are matched does not matter when there is only one.
+            let isFlat = filter.match.map { $0.known == .all } ?? true || conditions.count + groups.count < 2
+            result.conditions = (result.conditions ?? []) + (isFlat ? conditions : [])
+            result.groups = (result.groups ?? []) + (isFlat ? groups : [filter])
+        }
+        return TaskFilter(conditions: result.conditions ?? [], groups: result.groups ?? [])
+    }
+
     /// The Tasks of one Project, by its id or Project key; for nil the Tasks without a Project.
     public static func project(_ project: String?) -> TaskFilter {
         TaskFilter(conditions: [
@@ -106,6 +119,21 @@ enum RelativeDay: String, CaseIterable {
     case thisMonth
     case lastMonth
     case nextMonth
+
+    /// The name shown to the user, e.g. "This week".
+    var name: String {
+        switch self {
+        case .today: "Today"
+        case .yesterday: "Yesterday"
+        case .tomorrow: "Tomorrow"
+        case .thisWeek: "This week"
+        case .lastWeek: "Last week"
+        case .nextWeek: "Next week"
+        case .thisMonth: "This month"
+        case .lastMonth: "Last month"
+        case .nextMonth: "Next month"
+        }
+    }
 
     /// The days it stands for on `today`, when weeks start on `firstWeekday` (1 = Sunday).
     func days(today: Day, firstWeekday: Int) -> ClosedRange<Day> {
