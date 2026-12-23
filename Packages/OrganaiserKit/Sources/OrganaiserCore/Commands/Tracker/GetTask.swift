@@ -59,12 +59,16 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var timeline: TaskTimeline
 
     public init(
-        task: Task, status: Status, labels: [TaskLabel] = [], note: Note? = nil, relations: [TaskRelation] = [],
-        isBlocked: Bool = false, timeline: TaskTimeline = TaskTimeline()
+        task: Task, status: Status, labels: [TaskLabel] = [], parent: TaskSummary? = nil,
+        subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
+        relations: [TaskRelation] = [], isBlocked: Bool = false, timeline: TaskTimeline = TaskTimeline()
     ) {
         self.task = task
         self.status = status
         self.labels = labels
+        self.parent = parent
+        self.subtasks = subtasks
+        self.progress = progress
         self.note = note
         self.relations = relations
         self.isBlocked = isBlocked
