@@ -19,7 +19,7 @@ public struct FontSpec: Hashable, Sendable {
     }
 }
 
-/// The type scale (ADR 0004): the system font with Dynamic Type text styles, plus monospace for
+/// The type scale: the system font with Dynamic Type text styles, plus monospace for
 /// Task keys and code. Views use `role.font`.
 public enum TextRole: CaseIterable, Sendable {
     case largeTitle, title, title2, title3, headline, body, callout, subheadline, footnote, caption, caption2

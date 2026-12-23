@@ -1,4 +1,4 @@
-/// The storage boundary for Tracker data (ADR 0001). The command layer depends only on this;
+/// The storage boundary for Tracker data. The command layer depends only on this;
 /// CloudKit (or a later own backend) lives behind it in an adapter.
 public protocol TrackerStore: Sendable {
     /// Every stored record.

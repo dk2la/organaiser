@@ -11,7 +11,7 @@
 #    annotated tag vX.Y.Z and publishes the GitHub Release with the notes and
 #    the Mac zip.
 #
-# Secrets and variables are listed in docs/plan.md. A missing one fails the
+# Secrets and variables are listed in docs/releasing.md. A missing one fails the
 # run before anything is built.
 name: Release
 
@@ -80,7 +80,7 @@ jobs:
           for name in APPLE_TEAM_ID DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD \
                       APP_STORE_CONNECT_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing repository secret or variable $name (see docs/plan.md)"
+              echo "::error::Missing repository secret or variable $name (see docs/releasing.md)"
               missing=1
             fi
           done
@@ -212,7 +212,7 @@ jobs:
           for name in APPLE_TEAM_ID IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD \
                       APP_STORE_CONNECT_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing repository secret or variable $name (see docs/plan.md)"
+              echo "::error::Missing repository secret or variable $name (see docs/releasing.md)"
               missing=1
             fi
           done

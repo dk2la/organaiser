@@ -3,7 +3,7 @@ import Foundation
 import OrganaiserCore
 import os
 
-/// The production storage adapter (ADR 0001): Tracker data in a local file, synced with the
+/// The production storage adapter: Tracker data in a local file, synced with the
 /// user's private CloudKit database through `CKSyncEngine`.
 ///
 /// It is local-first: `apply` saves to the file and returns at once; the engine sends the

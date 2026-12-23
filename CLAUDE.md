@@ -1,11 +1,11 @@
 # Working in this repo
 
-Organaiser: a personal organizer for macOS and iOS (Calendar, Tracker, Notes, voice Capture, Agent access over MCP). Vocabulary is in `GLOSSARY.md`, decisions in `docs/adr/`, the roadmap in `docs/plan.md`.
+Organaiser: a personal organizer for macOS and iOS (Calendar, Tracker, Notes, voice Capture, Agent access over MCP). Vocabulary is in `GLOSSARY.md`, specs and plans in GitHub Issues, the release setup in `docs/releasing.md`.
 
 ## Language
 
 - Talk to the owner in the language they write in.
-- Everything written to the repo is in English: code, comments, docs, glossary, ADRs, commit messages, branch names, PR descriptions, release notes. The app UI is English only.
+- Everything written to the repo is in English: code, comments, docs, glossary, commit messages, branch names, PR descriptions, release notes. The app UI is English only.
 
 ## Git flow
 
@@ -33,7 +33,7 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 ## Releases
 
 - Every merge into `master` is a release. On the release branch, bump `MARKETING_VERSION` in `project.yml` (own commit "Set the version to X.Y.Z", patch bump unless told otherwise) and add release notes in `docs/release-notes/vX.Y.Z.md`.
-- If the release adds or changes CloudKit record types or fields, the owner deploys the schema to Production before the release branch is merged: TestFlight builds use Production (`docs/plan.md`, "Release checklist: CloudKit schema").
+- If the release adds or changes CloudKit record types or fields, the owner deploys the schema to Production before the release branch is merged: TestFlight builds use Production (`docs/releasing.md`, "Release checklist: CloudKit schema").
 - Release notes say what changed for someone using Organaiser, grouped as Added, Changed and Fixed, with the pull request numbers; leave out internal refactors.
 - The Release workflow builds only a version that has no tag yet; it tags `vX.Y.Z`, publishes the GitHub Release with those notes, ships the Mac build (Developer ID, notarized) and uploads the iOS build to TestFlight.
 - After a release or hotfix, merge `master` back into `develop` through a pull request so the two do not drift.
@@ -52,7 +52,7 @@ Claude has full access to every branch, `master` included (merge, push, tag), an
 ## Secrets and configuration
 
 - The repository is public. Nothing secret is ever committed: no keys, certificates, tokens or personal data.
-- Everything CI needs lives in GitHub repository secrets (sensitive) or variables (non-sensitive); `docs/plan.md` lists them. Workflows fail loudly when one is missing instead of shipping a broken build.
+- Everything CI needs lives in GitHub repository secrets (sensitive) or variables (non-sensitive); `docs/releasing.md` lists them. Workflows fail loudly when one is missing instead of shipping a broken build.
 - Local-only values go into gitignored files (e.g. `*.local.xcconfig`), never into tracked files.
 - Users' own API keys (OpenRouter, STT) are entered in the app and stored in the Keychain, never in the repo or CI.
 
@@ -68,4 +68,4 @@ The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the repo root. See `docs/agents/domain.md`.

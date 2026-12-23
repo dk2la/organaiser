@@ -2,7 +2,7 @@
 
 A personal organizer for macOS and iOS: plan your time, track what needs doing and keep valuable ideas — by hand, by voice, or through an AI agent.
 
-> Status: early development. The apps show empty Calendar, Tracker and Notes areas; a throwaway HTML prototype lives in [`prototype/`](prototype/). See the [plan](docs/plan.md).
+> Status: early development. The apps show empty Calendar, Tracker and Notes areas; a throwaway HTML prototype lives in [`prototype/`](prototype/).
 
 ## What it does
 
@@ -36,15 +36,14 @@ The Mac app hosts an MCP server, so an Agent such as Claude can read and change 
 
 Good to know:
 
-- **It works only while the Mac app is running** and Agent access is on. When the app is closed or the Mac sleeps, the Agent cannot reach your organizer (by design: ADR 0001).
+- **It works only while the Mac app is running** and Agent access is on. When the app is closed or the Mac sleeps, the Agent cannot reach your organizer.
 - The server listens on `127.0.0.1` only: other devices on your network cannot reach it, and requests from web pages are refused. It has no password, so any app running on your Mac can use it while it is on.
 - If port 47821 is taken by another app, Settings shows an error instead of turning on.
 
 ## Docs
 
-- [Plan and milestones](docs/plan.md)
 - [Glossary](GLOSSARY.md) — the words we use and what they mean
-- [Architecture decisions](docs/adr/)
+- [Releasing](docs/releasing.md): secrets, the Release workflow and the CloudKit steps
 - [Contributing / how we work](CLAUDE.md) — git flow, CI, releases
 
 ## Development
@@ -78,4 +77,4 @@ Requirements: Xcode, and `brew install xcodegen swiftlint actionlint gitleaks`.
 | `./run.sh run-ios` | Builds and launches the iOS app in a simulator |
 | `./run.sh version` | Prints `MARKETING_VERSION` from `project.yml` (the Release workflow uses it) |
 
-Several subcommands can run in one call, e.g. `./run.sh prechecks test build`. CI (`.github/workflows/ci.yml`) runs the same subcommands: `lint`, `actionlint` and `secrets` on `ubuntu-latest`; `test`, `build-mac`, `build-ios` and `test-ios` on `macos-latest`. Releases are built only by `.github/workflows/release.yml` on every push to `master`; see [the plan](docs/plan.md#release-workflow).
+Several subcommands can run in one call, e.g. `./run.sh prechecks test build`. CI (`.github/workflows/ci.yml`) runs the same subcommands: `lint`, `actionlint` and `secrets` on `ubuntu-latest`; `test`, `build-mac`, `build-ios` and `test-ios` on `macos-latest`. Releases are built only by `.github/workflows/release.yml` on every push to `master`; see [Releasing](docs/releasing.md#release-workflow).

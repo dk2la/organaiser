@@ -2,8 +2,8 @@
 import PackageDescription
 
 // Shared code for the macOS and iOS apps: the domain model and the command
-// layer (ADR 0002). The app targets in project.yml stay thin wrappers over it.
-// OrganaiserMCP is the Agent's way in (ADR 0001): an MCP server over the command
+// layer. The app targets in project.yml stay thin wrappers over it.
+// OrganaiserMCP is the Agent's way in: an MCP server over the command
 // layer, linked only into the Mac app.
 let package = Package(
     name: "OrganaiserKit",
@@ -24,10 +24,10 @@ let package = Package(
     targets: [
         .target(name: "OrganaiserCore"),
         .testTarget(name: "OrganaiserCoreTests", dependencies: ["OrganaiserCore"]),
-        // The production storage adapter (ADR 0001): the only code that imports CloudKit.
+        // The production storage adapter: the only code that imports CloudKit.
         .target(name: "OrganaiserCloudKit", dependencies: ["OrganaiserCore"]),
         .testTarget(name: "OrganaiserCloudKitTests", dependencies: ["OrganaiserCloudKit"]),
-        // The MCP server for Agents (ADR 0001): linked only into the Mac app.
+        // The MCP server for Agents: linked only into the Mac app.
         .target(
             name: "OrganaiserMCP",
             dependencies: [
@@ -46,7 +46,7 @@ let package = Package(
                 .product(name: "MCP", package: "swift-sdk")
             ]
         ),
-        // The design layer (ADR 0004): tokens and shared styles for both apps and the widgets.
+        // The design layer: tokens and shared styles for both apps and the widgets.
         // Uses OrganaiserCore only for domain types; imports no CloudKit, MCP or EventKit.
         .target(name: "OrganaiserDesign", dependencies: ["OrganaiserCore"]),
         .testTarget(name: "OrganaiserDesignTests", dependencies: ["OrganaiserDesign"])

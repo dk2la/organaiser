@@ -1,7 +1,7 @@
 import Foundation
 import OrganaiserDesign
 
-/// The design tokens of the signed-off prototype (`prototype/organizer-mvp.prototype.html`, ADR 0004),
+/// The design tokens of the signed-off prototype (`prototype/organizer-mvp.prototype.html`),
 /// read straight from its CSS custom properties: the independent source of truth the palette is checked against.
 struct PrototypeTokens {
     /// Token name (without the leading `--`) to its value, per block.

@@ -50,7 +50,7 @@ targets:
         product: OrganaiserCore
       - package: OrganaiserKit
         product: OrganaiserCloudKit
-      # The MCP server for Agents (ADR 0001) is Mac-only: keep it out of the iOS target.
+      # The MCP server for Agents is Mac-only: keep it out of the iOS target.
       - package: OrganaiserKit
         product: OrganaiserMCP
       - package: OrganaiserKit
@@ -73,7 +73,7 @@ targets:
       configs:
         # CloudKit sync (#7): the same entitlements plus iCloud and push. The Developer ID release
         # is signed without the provisioning profile the iCloud entitlement needs, so for now only
-        # Debug builds sync (see docs/plan.md, "CloudKit sync is not in the Mac release yet").
+        # Debug builds sync (see docs/releasing.md, "CloudKit sync is not in the Mac release yet").
         Debug:
           CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac-CloudKit.entitlements
           ORGANAISER_CLOUDKIT: YES

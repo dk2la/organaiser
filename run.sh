@@ -83,7 +83,7 @@ sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)
 ' "$wanted"
 }
 
-# The design guard rail (ADR 0004): no raw Color(...), UIColor(...) or NSColor(...) initializer
+# The design guard rail: no raw Color(...), UIColor(...) or NSColor(...) initializer
 # (no_raw_color) and no .system(size:) font (no_fixed_size_font) in code outside
 # Sources/OrganaiserDesign/.
 # Tools/design_lint.py checks it, not a SwiftLint custom rule: CI's Linux SwiftLint has no
