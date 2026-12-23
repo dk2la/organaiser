@@ -72,7 +72,7 @@ enum CloudKitRecordMapper {
                 .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
                 .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
-                .string("manualOrder")
+                .string("manualOrder"), .json("labelIDs")
             ])
         case .project:
             Schema(recordType: "Project", fields: [
@@ -82,6 +82,11 @@ enum CloudKitRecordMapper {
             Schema(recordType: "Note", fields: [
                 .string("id"), .string("title"), .string("body"), .string("projectID"), .date("createdAt"),
                 .date("updatedAt"), .date("deletedAt"), .bool("deletedWithProject")
+            ])
+        case .label:
+            Schema(recordType: "Label", fields: [
+                .string("id"), .string("name"), .string("color"), .string("projectID"), .date("createdAt"),
+                .string("mergedInto")
             ])
         case .taskKeyCounter:
             Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
@@ -112,6 +117,7 @@ enum CloudKitRecordMapper {
         case .task(let value): return try encoder.encode(value)
         case .project(let value): return try encoder.encode(value)
         case .note(let value): return try encoder.encode(value)
+        case .label(let value): return try encoder.encode(value)
         case .taskKeyCounter(let value): return try encoder.encode(value)
         case .activityEntry(let value): return try encoder.encode(value)
         case .capture(let value): return try encoder.encode(value)
@@ -125,6 +131,7 @@ enum CloudKitRecordMapper {
         case .task: return .task(try decoder.decode(Task.self, from: data))
         case .project: return .project(try decoder.decode(Project.self, from: data))
         case .note: return .note(try decoder.decode(Note.self, from: data))
+        case .label: return .label(try decoder.decode(TaskLabel.self, from: data))
         case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
         case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
         case .capture: return .capture(try decoder.decode(Capture.self, from: data))

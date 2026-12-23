@@ -10,6 +10,8 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var tasks: [Task.ID: Task] = [:]
     public internal(set) var projects: [Project.ID: Project] = [:]
     public internal(set) var notes: [Note.ID: Note] = [:]
+    /// All labels by id, also those merged into another one (see `TrackerState+Labels`).
+    public internal(set) var labels: [TaskLabel.ID: TaskLabel] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
@@ -26,6 +28,7 @@ public struct TrackerState: Sendable, Equatable {
             case .task(let task): tasks[task.id] = task
             case .project(let project): projects[project.id] = project
             case .note(let note): notes[note.id] = note
+            case .label(let label): labels[label.id] = label
             case .taskKeyCounter(let counter): taskKeyCounters[counter.prefix] = counter
             case .activityEntry(let entry): activityLog.append(entry)
             case .capture(let capture): captures[capture.id] = capture
@@ -55,6 +58,7 @@ public struct TrackerState: Sendable, Equatable {
         for task in tasks.values { insert(.task(task), into: &result) }
         for project in projects.values { insert(.project(project), into: &result) }
         for note in notes.values { insert(.note(note), into: &result) }
+        for label in labels.values { insert(.label(label), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         for capture in captures.values { insert(.capture(capture), into: &result) }
         return result
@@ -68,6 +72,7 @@ public struct TrackerState: Sendable, Equatable {
         case .task: Self.set(&tasks, name: id.name, to: record?.task)
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note: Self.set(&notes, name: id.name, to: record?.note)
+        case .label: Self.set(&labels, name: id.name, to: record?.label)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
         case .activityEntry: break

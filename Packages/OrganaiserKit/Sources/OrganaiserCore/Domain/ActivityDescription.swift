@@ -19,14 +19,15 @@ extension ActivityEntry {
 }
 
 extension ActivityEntry {
-    /// The record changes without the Statuses that come and go with their Project, Projects first, so deleting a
-    /// Project reads "Moved Project … to Trash, …".
+    /// The record changes without the Statuses and labels that come and go with their Project, Projects first, so
+    /// deleting a Project reads "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
         })
         let shown = changes.filter { change in
-            guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
+            let record = change.after ?? change.before
+            guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
         return shown.enumerated().sorted { lhs, rhs in
@@ -136,6 +137,8 @@ extension RecordChange {
             TrackerRecord.task(after).readableName.map { "Reordered \($0)" }
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.relabeledOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Changed the labels of \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
             before.rekeyedSummary(to: after)
         case (.project(let before)?, .project(let after)?) where before.key != after.key:
@@ -183,6 +186,13 @@ extension Event {
 }
 
 private extension Task {
+    /// Whether `other` is this Task with other labels and nothing else changed.
+    func relabeledOnly(to other: Task) -> Bool {
+        var relabeled = self
+        relabeled.labelIDs = other.labelIDs
+        return labelIDs != other.labelIDs && relabeled == other
+    }
+
     /// Whether `other` is this Task with other Event links (scheduled or unscheduled) and nothing else changed.
     func relinkedOnly(to other: Task) -> Bool {
         var relinked = self
@@ -292,6 +302,7 @@ extension TrackerRecord {
         case .task(let task): "Task \(task.key) “\(task.title)”"
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
+        case .label(let label): "Label “\(label.name)”"
         case .capture(let capture): capture.readableName
         case .taskKeyCounter, .activityEntry: nil
         }
@@ -305,7 +316,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture: false
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture: false
         }
     }
 
@@ -323,7 +334,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture:
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture:
             return self
         }
     }

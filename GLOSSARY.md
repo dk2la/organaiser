@@ -36,6 +36,10 @@ _Avoid_: stage, phase, column (as a model term)
 The fixed meaning of a Status, whatever its name: Backlog, Unstarted, Started, Completed or Canceled. Several Statuses can share one; views across Projects group Tasks by it.
 _Avoid_: role, status type
 
+**Label**:
+A named, colored mark on Tasks, of which a Task can have several (e.g. Bug, Idea). A shared label works on every Task, a label of a Project only on the Tasks of that Project.
+_Avoid_: tag, category
+
 **Saved view**:
 A named set of filters over Tasks (e.g. "Work" for three Projects) that the user can open again.
 _Avoid_: board (as a synonym), custom filter

@@ -22,7 +22,7 @@ public struct GetProject: Query {
             .filter { $0.projectID == project.id && !$0.isInTrash }
             .map { ($0, position[$0.statusID] ?? .max, ManualOrder(of: $0)) }
             .sorted { ($0.1, $0.2) < ($1.1, $1.2) }
-            .map(\.0)
+            .map { context.state.withVisibleLabels($0.0) }
         let notes = context.state.notes.values
             .filter { $0.projectID == project.id && !$0.isInTrash }
             .sorted(by: Note.mostRecentlyChangedFirst)

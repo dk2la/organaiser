@@ -36,7 +36,7 @@ private extension CKSyncEngine.PendingRecordZoneChange {
         return switch CloudKitRecordMapper.trackerRecordID(for: recordID)?.kind {
         case .status: 0
         case .project, .taskKeyCounter: 1
-        case .note: 2
+        case .note, .label: 2
         case .task, .capture: 3
         case .activityEntry, nil: 4
         }

@@ -32,7 +32,7 @@ extension CommandContext {
             noteID: source?.id
         )
         task.enter(status, at: now)
-        try properties.applyProperties(to: &task)
+        try properties.applyProperties(to: &task, in: state)
         task = state.add(task)
         return task
     }
@@ -64,7 +64,7 @@ extension CommandContext {
             move(&task, to: nil)
         }
         if let choice = try fields.statusChoice() { try move(&task, to: choice) }
-        try fields.applyProperties(to: &task, clearing: clearing)
+        try fields.applyProperties(to: &task, clearing: clearing, in: state)
         state.tasks[task.id] = task
         return task
     }
@@ -76,13 +76,14 @@ extension CommandContext {
     }
 
     /// Moves `task` into `project` (nil: out of its Project): it gets the next Task key there and the counterpart
-    /// of its Status. It is not stored yet.
+    /// of its Status and of its old Project's labels. It is not stored yet.
     private mutating func move(_ task: inout Task, to project: Project?) {
         guard task.projectID != project?.id else { return }
         if let status = state.status(of: task),
            let counterpart = state.statuses(of: project?.id).counterpart(of: status) {
             task.enter(counterpart, at: now)
         }
+        task.setLabels(state.labelIDs(of: task, movedTo: project?.id))
         task.projectID = project?.id
         task.rekey(to: state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix))
     }
