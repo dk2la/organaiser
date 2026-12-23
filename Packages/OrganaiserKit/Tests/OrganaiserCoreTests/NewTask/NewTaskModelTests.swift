@@ -261,6 +261,24 @@ struct NewTaskModelTests {
         #expect(NewTaskModel.readableKeys(of: .project, isEditingText: true) == "⇧⌘M")
     }
 
+    @Test(arguments: [
+        PressedKey(keyCode: 0, character: "a", modifiers: [.control]),
+        PressedKey(keyCode: 2, character: "d", modifiers: [.control]),
+        PressedKey(keyCode: 35, character: "p", modifiers: [.control]),
+        PressedKey(keyCode: 2, character: "в", modifiers: [.control], isLatinLayout: false)
+    ])
+    func controlAndALetterThatEditsTextStaysWithTheText(_ key: PressedKey) async throws {
+        let model = await bed.open(.new(TaskFields(agent: "Claude")))
+        #expect(!model.press(key, isEditingText: true))
+        #expect(model.openMenu == nil)
+        var single = key
+        single.modifiers = []
+        #expect(model.press(single, isEditingText: false))
+        for property in [EditableProperty.priority, .agent, .plannedDate] {
+            #expect(NewTaskModel.readableKeys(of: property, isEditingText: true) == nil)
+        }
+    }
+
     @Test func everyPropertyHasAPlaceInTheDialogAndAKeyThere() async throws {
         _ = try await bed.project("Work", "WORK")
         try await bed.commands.label("Bug")

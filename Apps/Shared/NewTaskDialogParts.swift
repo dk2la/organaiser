@@ -227,9 +227,10 @@ private struct NewTaskMenuButton<Label: View>: View {
 
     /// The name and the key, with and without the focus in a text.
     private var help: String {
-        let keys = NewTaskModel.readableKeys(of: property)
-        let whileTyping = NewTaskModel.readableKeys(of: property, isEditingText: true)
-        guard let keys, let whileTyping else { return property.name }
+        guard let keys = NewTaskModel.readableKeys(of: property) else { return property.name }
+        guard let whileTyping = NewTaskModel.readableKeys(of: property, isEditingText: true) else {
+            return "\(property.name) (\(keys), outside the texts)"
+        }
         return keys == whileTyping
             ? "\(property.name) (\(keys))" : "\(property.name) (\(keys), while typing \(whileTyping))"
     }
