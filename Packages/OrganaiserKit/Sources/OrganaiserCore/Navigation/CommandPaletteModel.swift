@@ -224,6 +224,13 @@ public final class CommandPaletteModel {
                 Entry(
                     id: "project:\($0.id)", target: .view(.project($0.id)), title: $0.name, detail: $0.key)
             }),
+            Section(id: "sprints", title: "Sprints", entries: tracker.projects.flatMap { project in
+                tracker.sprints(of: project.id).map {
+                    Entry(
+                        id: "sprint:\($0.id)", target: .view(.sprint($0.number, project: project.id)), title: $0.name,
+                        detail: "\(project.name), \($0.dates)")
+                }
+            }),
             Section(id: "views", title: "Views", entries: [
                 Entry(id: "view:all", target: .view(.allTasks), title: "All Tasks"),
                 Entry(id: "view:none", target: .view(.withoutProject), title: "No Project")

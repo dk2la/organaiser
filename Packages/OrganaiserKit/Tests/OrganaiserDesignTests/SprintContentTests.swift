@@ -11,11 +11,12 @@ struct SprintContentTests {
             phase: phase)
     }
 
-    @Test func theSidebarNamesTheSprintAndItsDays() {
+    @Test func theSidebarSaysWhenTheSprintEndsOrStarts() {
         let content = TrackerSidebarContent.sprint(sprint(.current))
         #expect(content.title == "Sprint 4")
-        #expect(content.detail == "Dec 14 – 27")
-        #expect(content.sentence == "Sprint 4, Dec 14 – 27")
+        #expect(content.detail == "until Dec 27")
+        #expect(content.sentence == "Sprint 4, until Dec 27")
+        #expect(TrackerSidebarContent.sprint(sprint(.upcoming)).detail == "from Dec 14")
         #expect(content.systemImage != TrackerSidebarContent.sprint(sprint(.upcoming)).systemImage)
     }
 

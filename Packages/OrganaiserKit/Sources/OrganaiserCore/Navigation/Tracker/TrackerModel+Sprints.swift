@@ -18,10 +18,10 @@ extension TrackerModel {
     }
 
     /// Goes on from the view of a sprint to its Project when that no longer uses sprints, or to Today when it is gone.
-    /// Returns whether it did.
+    /// What is open over it stays, such as the settings where the user switched them off. Returns whether it did.
     func leaveProjectWithoutSprints() -> Bool {
         guard case .sprint(_, let project) = view, !usesSprints(project) else { return false }
-        open(projects.contains { $0.id == project } ? .project(project) : .today)
+        show(projects.contains { $0.id == project } ? .project(project) : .today)
         return true
     }
 }

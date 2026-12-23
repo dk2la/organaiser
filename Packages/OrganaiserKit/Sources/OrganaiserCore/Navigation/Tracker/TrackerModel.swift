@@ -63,12 +63,17 @@ public final class TrackerModel {
 
     /// Opens a view, with the options and at the scroll position it was left in. Closes the open Task and the search.
     public func open(_ view: TrackerViewID) {
+        show(view)
+        navigator.closeScreens(over: .tracker)
+        search.text = ""
+    }
+
+    /// Shows a view below whatever is open over it.
+    func show(_ view: TrackerViewID) {
         let options = optionsOfViews[view] ?? newOptions(of: view)
         optionsOfViews[view] = options
         self.view = view
         self.options = options
-        navigator.closeScreens(over: .tracker)
-        search.text = ""
     }
 
     /// Shows the same Tasks as a board instead of a list, or the other way round.

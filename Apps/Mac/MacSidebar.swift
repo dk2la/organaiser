@@ -38,6 +38,7 @@ struct MacSidebar: View {
                     ForEach(tracker.sprints(of: project.id)) { sprint in
                         view(.sprint(sprint.number, project: project.id), as: .sprint(sprint))
                             .padding(.leading, Spacing.large)
+                            .help(sprint.dates)
                             .accessibilityHint(project.name)
                     }
                 }

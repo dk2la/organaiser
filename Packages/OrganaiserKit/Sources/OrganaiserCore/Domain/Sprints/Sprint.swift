@@ -27,6 +27,11 @@ public struct Sprint: Identifiable, Hashable, Codable, Sendable {
     /// Its days, e.g. "Dec 14 – 27".
     public var dates: String { startDay.name(through: endDay) }
 
+    /// The day that matters now, for narrow places: "until Dec 27", or "from Dec 28" for one that has not started.
+    public var nextDate: String {
+        phase == .upcoming ? "from \(startDay.monthAndDay)" : "until \(endDay.monthAndDay)"
+    }
+
     public static func name(_ number: Int) -> String { "Sprint \(number)" }
 
     /// The id of the sprint: the same on every device. Stored Tasks depend on it, so it must never change.

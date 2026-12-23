@@ -7,7 +7,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     public var systemImage: String
     /// nil shows no count.
     public var count: Int?
-    /// A few words at the end of the row, such as the days of a sprint.
+    /// A few words at the end of the row, such as when a sprint ends.
     public var detail: String?
 
     public init(title: String, systemImage: String, count: Int? = nil, detail: String? = nil) {
@@ -53,9 +53,9 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         }
     }
 
-    /// A sprint below its Project, with its days.
+    /// A sprint below its Project, with the day it ends or starts.
     public static func sprint(_ sprint: Sprint) -> TrackerSidebarContent {
-        TrackerSidebarContent(title: sprint.name, systemImage: sprint.phase.systemImage, detail: sprint.dates)
+        TrackerSidebarContent(title: sprint.name, systemImage: sprint.phase.systemImage, detail: sprint.nextDate)
     }
 
     /// Another part of the app, in the same sidebar.
@@ -63,7 +63,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         TrackerSidebarContent(title: area.title, systemImage: area.systemImage)
     }
 
-    /// What VoiceOver reads: "Today, 5 Tasks" or "Sprint 4, Dec 14 – 27".
+    /// What VoiceOver reads: "Today, 5 Tasks" or "Sprint 4, until Dec 27".
     public var sentence: String {
         [title, count.map(TaskCount.text), detail].compactMap(\.self).joined(separator: ", ")
     }

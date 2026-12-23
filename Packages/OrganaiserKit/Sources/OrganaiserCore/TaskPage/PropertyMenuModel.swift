@@ -33,6 +33,8 @@ public final class PropertyMenuModel {
         public var detail: String?
         /// Whether the Task has this value now.
         public var isCurrent = false
+        /// What else finds the entry.
+        fileprivate var otherWords: [String] = []
 
         public var id: String {
             switch choice {
@@ -270,11 +272,11 @@ extension PropertyMenuModel {
         return PropertyMenuModel(
             prompt: AppAction.setSprint.title,
             entries: choices.map { sprint in
-                let place = sprint?.phase == .current ? "Current" : sprint?.id == next ? "Next" : nil
-                return Entry(
+                Entry(
                     choice: .sprint(sprint), name: sprint?.name ?? "No sprint",
-                    detail: sprint.map { [place, $0.dates].compactMap(\.self).joined(separator: ", ") },
-                    isCurrent: values == [sprint?.id])
+                    detail: sprint?.phase == .current ? sprint?.nextDate : sprint?.dates,
+                    isCurrent: values == [sprint?.id],
+                    otherWords: sprint?.phase == .current ? ["Current"] : sprint?.id == next ? ["Next"] : [])
             })
     }
 
@@ -289,7 +291,7 @@ extension PropertyMenuModel {
             entries: choices.map {
                 Entry(
                     choice: .project($0), name: $0?.name ?? "No Project", detail: $0?.key,
-                    isCurrent: values == [$0?.id])
+                    isCurrent: values == [$0?.id], otherWords: $0.map { [$0.key] } ?? [])
             })
     }
 
@@ -316,16 +318,5 @@ extension PropertyMenuModel {
             entries: properties.map {
                 Entry(choice: .property($0), name: $0.name, detail: $0.action.readableKeys.first)
             } + [Entry(choice: .schedule, name: "Schedule…")])
-    }
-}
-
-private extension PropertyMenuModel.Entry {
-    /// What else finds the entry: the Project key, or "current" and the days of a sprint.
-    var otherWords: [String] {
-        switch choice {
-        case .project(let project?): [project.key]
-        case .sprint(_?): detail.map { [$0] } ?? []
-        default: []
-        }
     }
 }

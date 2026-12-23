@@ -36,7 +36,7 @@ struct SprintPropertyTests {
         #expect(actions.menu?.content.prompt == "Set Sprint of 2 Tasks…")
         #expect(entries == ["No sprint", "Sprint 1", "Sprint 2", "Sprint 3"])
         #expect(actions.menu?.content.entries.map(\.detail) == [
-            nil, "Current, Dec 14 – 20", "Next, Dec 21 – 27", "Dec 28 – Jan 3"
+            nil, "until Dec 20", "Dec 21 – 27", "Dec 28 – Jan 3"
         ])
         #expect(current == ["No sprint"])
         try await screen.choose("Sprint 2")
@@ -104,6 +104,15 @@ struct SprintPropertyTests {
         await actions.palette.chooseHighlighted()
         await actions.settle()
         #expect(try await sprint("WORK-1") == "Sprint 1")
+    }
+
+    @Test func thePaletteOpensASprint() async throws {
+        try await setUp()
+        actions.perform(.commandPalette)
+        actions.palette.text = "sprint 2"
+        await actions.palette.chooseHighlighted()
+        let work = try #require(screen.tracker.projects.first { $0.key == "WORK" })
+        #expect(screen.tracker.view == .sprint(2, project: work.id))
     }
 
     // MARK: On the Task page
