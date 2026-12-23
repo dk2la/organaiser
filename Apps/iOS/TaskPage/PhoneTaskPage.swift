@@ -128,7 +128,8 @@ struct PhoneTaskPage: View {
         Menu("More", systemImage: "ellipsis") {
             Section(model.earlierKeys.map { "Earlier keys: \($0)" } ?? "") {
                 Button("Copy Task Key", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = model.details?.task.key.description
+                    guard let key = model.details?.task.key.description else { return }
+                    Clipboard.copy(key)
                 }
                 Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
                     guard let task = model.details?.task else { return }

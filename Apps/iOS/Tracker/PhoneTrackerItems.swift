@@ -96,7 +96,7 @@ struct PhoneTaskActions: View {
 
     private var copyKey: some View {
         Section {
-            Button("Copy Task Key", systemImage: "doc.on.doc") { UIPasteboard.general.string = key.description }
+            Button("Copy Task Key", systemImage: "doc.on.doc") { Clipboard.copy(key.description) }
         }
     }
 
