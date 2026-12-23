@@ -108,7 +108,7 @@ private struct GitHubTokenSection: View {
     var body: some View {
         Section {
             if let masked = model.maskedToken, !isReplacing {
-                FieldRow("Token") {
+                LabeledContent("Token") {
                     Text(masked).font(TextRole.code.font)
                 }
                 HStack {
@@ -125,11 +125,6 @@ private struct GitHubTokenSection: View {
                     if isReplacing { Button("Cancel", action: close) }
                 }
                 .buttonStyle(.borderless)
-            }
-            if model.needsToken, model.maskedToken == nil {
-                Label("Without a token no repository is read.", systemImage: "exclamationmark.triangle")
-                    .font(TextRole.callout.font)
-                    .foregroundStyle(ColorRole.pillDueSoonText.color)
             }
         } header: {
             Text("GitHub token")
