@@ -36,6 +36,9 @@ extension SyncFile {
     /// Whether nothing may be uploaded before everything the server has was fetched.
     var holdsUploads: Bool { needsRefetch || provisional.awaitsFetch }
 
+    /// Whether this device knew once what the server has, so that the app may change data by a rule.
+    var canRunAutomaticRules: Bool { !needsRefetch && !provisional.awaitsFirstFetch }
+
     /// Call before a change on this device.
     mutating func noteEdit(of id: TrackerRecordID) {
         if needsRefetch, edits[id] == nil { edits[id] = Edit(base: records[id]) }

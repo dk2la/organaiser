@@ -17,12 +17,13 @@ public struct GetProject: Query {
     public func execute(in context: inout CommandContext) throws(CommandError) -> ProjectDetails {
         let project = try context.state.requireProject(withKey: projectKey)
         let statuses = context.state.shownStatuses(of: project.id)
+        let sprints = context.sprints()
         let position = Dictionary(uniqueKeysWithValues: statuses.enumerated().map { ($1.id, $0) })
         let tasks = context.state.tasks.values
             .filter { $0.projectID == project.id && !$0.isInTrash }
             .map { ($0, position[$0.statusID] ?? .max, ManualOrder(of: $0)) }
             .sorted { ($0.1, $0.2) < ($1.1, $1.2) }
-            .map { context.state.withVisibleReferences($0.0) }
+            .map { context.state.withVisibleReferences($0.0, sprints: sprints) }
         let notes = context.state.notes.values
             .filter { $0.projectID == project.id && !$0.isInTrash }
             .sorted(by: Note.mostRecentlyChangedFirst)

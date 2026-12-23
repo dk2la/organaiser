@@ -19,6 +19,9 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// The epics Tasks of the view can be in, and their milestones, both in the user's order.
     public var epics: [EpicSummary]
     public var milestones: [MilestoneSummary]
+    /// The sprints Tasks of the view can be in, by Project and number, without past ones that no Task shown is in; nil
+    /// when no Project of the view uses sprints.
+    public var sprints: [Sprint]?
     /// The Tasks shown that an open Task blocks.
     public var blockedTaskIDs: Set<Task.ID>
     /// The Tasks that Tasks of the view are subtasks of, also those the view does not show; in no particular order.
@@ -78,6 +81,24 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// The milestone of `task`.
     public func milestone(of task: Task) -> MilestoneSummary? {
         task.milestoneID.flatMap { id in milestones.first { $0.id == id } }
+    }
+
+    /// The sprint of `task`.
+    public func sprint(of task: Task) -> Sprint? {
+        task.sprintID.flatMap { id in sprints?.first { $0.id == id } }
+    }
+
+    /// The sprint `group` stands for; nil when the Tasks are not grouped by sprint.
+    public func sprint(of group: TaskGroup) -> Sprint? {
+        group.property == .sprint ? sprints?.first { $0.id.uuidString == group.value } : nil
+    }
+
+    /// Whether Tasks of the view can be in a sprint, so that there is something to show about sprints.
+    public var usesSprints: Bool { sprints != nil }
+
+    /// Whether `task` can be in a sprint: its Project uses them.
+    public func usesSprints(_ task: Task) -> Bool {
+        sprints?.contains { $0.projectID == task.projectID } ?? false
     }
 
     /// The Statuses `task` can move to: those of its own set without the reserved Duplicate.

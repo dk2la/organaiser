@@ -15,7 +15,7 @@ struct CloudKitRecordMapperTests {
         plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
         manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID(), estimate: 8,
-        parentID: UUID())
+        sprintID: UUID(), parentID: UUID())
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -70,6 +70,24 @@ struct CloudKitRecordMapperTests {
             day: Day(year: 2027, month: 1, day: 15), manualOrder: "SSm3kD1Q9wZa", createdAt: created)),
         .milestone(Milestone(
             id: UUID(), name: "Final", epicID: UUID(), manualOrder: "SSm3kD1Rab12", createdAt: created)),
+        .sprintPlan(SprintPlan(
+            projectID: UUID(), rhythms: [
+                SprintRhythm(
+                    firstNumber: 1, lastNumber: 3, firstDay: Day(year: 2026, month: 12, day: 14), weeks: 2,
+                    cooldownWeeks: 1, timeZone: "Europe/Moscow", stoppedAt: created),
+                SprintRhythm(
+                    firstNumber: 4, firstDay: Day(year: 2027, month: 3, day: 1), weeks: 1, cooldownWeeks: 0,
+                    timeZone: "Asia/Tokyo")
+            ],
+            upcomingSprints: 5, addsStarted: true, addsCompleted: true)),
+        .sprintPlan(SprintPlan(projectID: UUID(), rhythms: [])),
+        .sprintResult(SprintResult(
+            number: 3, projectID: UUID(), startDay: Day(year: 2026, month: 12, day: 14),
+            endDay: Day(year: 2026, month: 12, day: 27), recordedAt: created, isInPoints: true,
+            tasks: [
+                SprintTask(id: UUID(), amount: 5, outcome: .completed),
+                SprintTask(id: UUID(), amount: 3, outcome: .rolledOver, wasStarted: true)
+            ])),
         .comment(Comment(
             id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
             editedAt: created.addingTimeInterval(60))),
@@ -273,17 +291,6 @@ struct CloudKitRecordMapperTests {
         let content = try! JSONDecoder().decode(TaskDraftContent.self, from: Data(content.utf8))
         return TaskDraft(id: UUID(), content: content, createdAt: created, updatedAt: created)
     }
-
-    @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {
-        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .task(Self.task))
-        var reopened = Self.task
-        reopened.doneAt = nil
-
-        try CloudKitRecordMapper.write(.task(reopened), into: ckRecord)
-
-        #expect(ckRecord["doneAt"] == nil)
-        #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .task(reopened))
-    }
 }
 
 /// The Status `role` of earlier versions: read to find the category, never written.
@@ -338,6 +345,17 @@ private extension TrackerRecord {
 }
 
 extension CloudKitRecordMapperTests {
+    @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .task(Self.task))
+        var reopened = Self.task
+        reopened.doneAt = nil
+
+        try CloudKitRecordMapper.write(.task(reopened), into: ckRecord)
+
+        #expect(ckRecord["doneAt"] == nil)
+        #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .task(reopened))
+    }
+
     @Test func trashFieldsAreReadableCloudKitFields() throws {
         let deletedAt = Self.created.addingTimeInterval(120)
         let task = Task(

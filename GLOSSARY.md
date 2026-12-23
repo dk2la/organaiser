@@ -60,6 +60,14 @@ _Avoid_: phase, sub-epic, release
 How much of an Epic, a Milestone or a parent Task is completed, out of all its Tasks that are not canceled. It counts Tasks, or the points of their Estimates where the Project uses them. Of a parent Task only its direct subtasks count.
 _Avoid_: completion, percentage, burndown
 
+**Sprint**:
+A stretch of one to eight weeks for which a Project plans Tasks. Only Projects that switch sprints on have them; they are numbered and follow each other by themselves, with an optional cooldown in between. A Sprint never changes the Planned date or the Deadline of a Task. While sprints are switched off, past ones can still be read and the Tasks keep theirs hidden.
+_Avoid_: cycle, iteration
+
+**Rollover**:
+What happens when a Sprint ends: its open Tasks go on to the next one, except those in Backlog, which leave it. The app does it by itself; what the Sprint contained and completed is recorded and stays.
+_Avoid_: carry-over, migration
+
 **Estimate**:
 How large a Task is, as a value on the scale its Project chose: exponential, Fibonacci, linear or T-shirt sizes. Every value counts as a number of points, and points add up across Tasks. Only Projects that switch estimates on have them; a Task without one counts as 1 point unless the Project leaves such Tasks out.
 _Avoid_: story points, size, effort, duration

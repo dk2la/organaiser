@@ -41,6 +41,7 @@ struct OrganaiserMacApp: App {
             model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands))))
         AppDependencies.startCaptureQueue(commands: commands)
         AppDependencies.startReadingGitHub(commands: commands)
+        AppDependencies.startSprintRollover(commands: commands)
     }
 
     var body: some Scene {
@@ -53,12 +54,18 @@ struct OrganaiserMacApp: App {
                 .environment(navigator)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
-                        _Concurrency.Task { await AppDependencies.syncNow() }
+                        _Concurrency.Task {
+                            await AppDependencies.syncNow()
+                            try? await commands.rollOverSprints()
+                        }
                         _Concurrency.Task { await AppDependencies.processCaptureQueue(commands: commands) }
                     }
                 }
         }
-        .commands { OrganaiserCommands(actions: actions) }
+        .commands {
+            OrganaiserCommands(actions: actions)
+            TaskCommands(actions: actions)
+        }
         Settings {
             TabView {
                 CaptureSettingsView(settings: captureSettings) {
@@ -129,26 +136,28 @@ struct OrganaiserCommands: Commands {
     var body: some Commands {
         // File: create items (replaces New Window: the app works in one window).
         CommandGroup(replacing: .newItem) {
-            Button(AppAction.newTask.title) { actions.startNewTask() }
-                .keyboardShortcut(.newTask)
-                .disabled(navigator == nil)
-            request(.newNote, action: .newNote)
-            request(.newEvent, action: .newEvent)
+            item(.newTask)
+            item(.newNote)
+            item(.newEvent)
         }
         // View: switch Areas, in sidebar order.
         CommandGroup(before: .sidebar) {
             ForEach(Area.allCases) { area in
-                Button(area.title) { navigator?.show(area) }
-                    .keyboardShortcut(.showArea(area))
-                    .disabled(navigator == nil)
+                item(.showArea(area))
             }
             Divider()
-            Button(AppAction.switchLayout.title) { actions.tracker.switchLayout() }
-                .keyboardShortcut(.switchLayout)
+            item(.switchLayout)
                 .disabled(navigator?.selectedArea != .tracker)
             Divider()
         }
         CommandMenu("Go") {
+            Button(AppAction.commandPalette.title) {
+                // Under a sheet the palette would be out of reach.
+                if NSApp.keyWindow?.sheetParent == nil { actions.perform(.commandPalette) }
+            }
+            .keyboardShortcut(.commandPalette)
+            .disabled(navigator == nil)
+            Divider()
             Button(AppAction.showToday.title) { calendar?.showToday() }
                 .keyboardShortcut(.showToday)
                 .disabled(calendar == nil)
@@ -158,13 +167,14 @@ struct OrganaiserCommands: Commands {
             Button("\(AppAction.showNext.title) \(calendar?.unit ?? "Week")") { calendar?.showNext() }
                 .keyboardShortcut(.showNext)
                 .disabled(calendar == nil)
-            Divider()
-            request(.goToTaskKey, action: .goToTaskKey)
+        }
+        CommandGroup(replacing: .help) {
+            item(.showShortcuts).badge(AppAction.showShortcuts.readableKeys.first.map { Text($0) })
         }
     }
 
-    private func request(_ request: AreaRequest, action: AppAction) -> some View {
-        Button(action.title) { navigator?.perform(request) }
+    private func item(_ action: AppAction) -> some View {
+        Button(action.title) { actions.perform(action) }
             .keyboardShortcut(action)
             .disabled(navigator == nil)
     }

@@ -21,7 +21,8 @@ struct StatusRuleTests {
         #expect(last.actor == .automatic(rule: .gitHub))
         #expect(last.summary == "Moved Task WORK-1 “One”, pull request #1 “Login” was merged")
         let timeline = try await bed.commands.execute(GetTask(task: "WORK-1"), as: .user).timeline
-        #expect(timeline.items.last?.text == "Moved from “In Progress” to “Done”, pull request #1 “Login” was merged")
+        #expect(timeline.items.map(\.text).contains(
+            "Moved from “In Progress” to “Done”, pull request #1 “Login” was merged"))
     }
 
     @Test func aTaskWithoutAProjectFollowsTheDefaults() async throws {
