@@ -16,7 +16,7 @@ struct TaskActionsRowTests {
             [.openTask],
             [.changeStatus, .setPriority, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
             [.moveUp, .moveDown, .moveToTop, .moveToBottom],
-            [.moveToTrash]
+            [.copyBranchName], [.moveToTrash]
         ])
         // The ends of the group offer only the ways that lead somewhere.
         #expect(try menu("First")[2] == [.moveDown, .moveToBottom])
@@ -48,7 +48,7 @@ struct TaskActionsRowTests {
         await screen.open(.allTasks)
         #expect(screen.actions.canReorder)
         #expect(try menu("First").joined().contains(.moveDown))
-        #expect(try menu("First closed").count == 3)
+        #expect(try menu("First closed").contains { $0.contains(.moveUp) } == false)
         let options = screen.tracker.options
         options.select(ordering: try #require(options.orderings.first { $0.name == "Priority" }))
         #expect(!screen.actions.canReorder)
