@@ -44,7 +44,7 @@ public struct ProgressRing: View {
         let line = size / 7
         ZStack {
             Circle().inset(by: line / 2)
-                .stroke(ColorRole.trackerHighlight.color, lineWidth: line)
+                .stroke(ColorRole.trackerTextSecondary.color.opacity(0.35), lineWidth: line)
             Circle().inset(by: line / 2)
                 .trim(from: 0, to: content.fraction)
                 .stroke(ColorRole.trackerStatusCompleted.color, style: StrokeStyle(lineWidth: line, lineCap: .round))

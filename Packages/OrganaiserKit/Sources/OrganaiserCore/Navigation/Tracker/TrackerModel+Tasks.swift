@@ -19,7 +19,7 @@ extension TrackerModel {
         switch view {
         case .project(let id):
             fields.projectKey = projects.first { $0.id == id }?.key
-        case .epic(let id):
+        case .epic(let id, _):
             let ofEpic = newTaskFields(inEpic: id)
             fields.projectKey = ofEpic.projectKey
             // A milestone brings its epic.

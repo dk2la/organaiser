@@ -69,7 +69,7 @@ struct MacShell: View {
             openTask: { navigator.open(task: $0) },
             newTask: { actions.startNewTask(with: $0) },
             showTasks: {
-                tracker.open(.epic(id))
+                tracker.open(.epic(id, in: $0))
                 navigator.showStart(of: .tracker)
             },
             openEpics: { navigator.open(.epics($0)) },

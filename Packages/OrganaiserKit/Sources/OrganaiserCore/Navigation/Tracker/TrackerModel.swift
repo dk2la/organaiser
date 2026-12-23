@@ -165,10 +165,9 @@ public final class TrackerModel {
 
     private func refreshEpics() async throws(CommandError) {
         let epics = try await commands.execute(ListEpics(), as: .user).map { EpicSummary($0.epic) }
-        if case .epic(let id) = view, !epics.contains(where: { $0.id == id }) {
+        if case .epic(let id, let project) = view, !epics.contains(where: { $0.id == id }) {
             // The epic is gone: on to its Project, where its Tasks are, unless that is gone too.
-            let project = projects.first { project in self.epics.contains { $0.id == id && $0.projectID == project.id } }
-            open(project.map { .project($0.id) } ?? .today)
+            open(projects.contains { $0.id == project } ? .project(project) : .today)
         }
         if epics != self.epics { self.epics = epics }
     }

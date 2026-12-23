@@ -110,7 +110,7 @@ struct TrackerView: View {
         }
         ToolbarItem {
             // Today and All Tasks have no Statuses of their own.
-            if case .epic(let id) = tracker.view {
+            if case .epic(let id, _) = tracker.view {
                 Button("Epic Page", systemImage: "square.stack.3d.up") { navigator.open(.epic(id)) }
                     .help("Open the page of the epic")
             } else if project != nil || tracker.view == .withoutProject {

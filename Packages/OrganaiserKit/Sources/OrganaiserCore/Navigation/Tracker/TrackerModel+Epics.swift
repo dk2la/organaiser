@@ -13,8 +13,7 @@ extension TrackerModel {
             case .task, .note: continue
             }
         }
-        guard case .epic(let id) = view else { return nil }
-        return project(ofEpic: id)
+        return if case .epic(_, let project) = view { project } else { nil }
     }
 
     /// What a new Task gets to be in the epic.

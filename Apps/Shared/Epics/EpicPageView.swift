@@ -17,7 +17,7 @@ struct EpicPageView: View {
         /// Opens the dialog for a new Task with these values.
         var newTask: (TaskFields) -> Void
         /// Shows the Tasks of the epic as a view of the Tracker.
-        var showTasks: () -> Void
+        var showTasks: (Project.ID) -> Void
         /// Shows all epics of the Project.
         var openEpics: (Project.ID) -> Void
         var close: () -> Void
@@ -64,7 +64,9 @@ struct EpicPageView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem {
-            Button("Show as View", systemImage: "list.bullet", action: actions.showTasks)
+            Button("Show as View", systemImage: "list.bullet") {
+                if let project = model.project { actions.showTasks(project.id) }
+            }
                 .help("Show the Tasks as a list or a board, with filters and the keyboard")
                 .disabled(model.state != .shown)
         }

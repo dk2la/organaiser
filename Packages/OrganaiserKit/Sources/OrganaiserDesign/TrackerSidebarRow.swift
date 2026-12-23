@@ -43,7 +43,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         case .project(let id):
             projects.first { $0.id == id }.map { .project($0) }
                 ?? TrackerSidebarContent(title: "Project", systemImage: "folder")
-        case .epic(let id):
+        case .epic(let id, _):
             TrackerSidebarContent(title: epics.first { $0.id == id }?.name ?? "Epic", systemImage: Self.epicImage)
         // Its own name and icon come with the screens of Saved views.
         case .saved: TrackerSidebarContent(title: "Saved view", systemImage: "line.3.horizontal.decrease")

@@ -71,7 +71,7 @@ extension TrackerModel {
         case .allTasks: "All Tasks"
         case .withoutProject: "No Project"
         case .project(let id): projects.first { $0.id == id }?.name ?? "Project"
-        case .epic(let id): epics.first { $0.id == id }?.name ?? "Epic"
+        case .epic(let id, _): epics.first { $0.id == id }?.name ?? "Epic"
         case .saved(let id): savedView(id)?.name ?? "View"
         }
     }

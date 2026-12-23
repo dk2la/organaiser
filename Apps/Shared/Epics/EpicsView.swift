@@ -81,7 +81,7 @@ struct EpicsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 0)
+        .environment(\.defaultMinListRowHeight, 1)
     }
 
     private func rows(_ epics: [EpicDetails]) -> some View {
