@@ -57,7 +57,6 @@ struct ChecklistItemRow: View {
         }
         .onChange(of: item.title) { _, newValue in title = newValue }
         .contextMenu { actions }
-        #if os(iOS)
         .swipeActions(edge: .trailing) {
             Button("Remove", systemImage: "trash", role: .destructive) {
                 _Concurrency.Task { await model.remove(item) }
@@ -66,7 +65,6 @@ struct ChecklistItemRow: View {
                 _Concurrency.Task { await model.promote(item) }
             }
         }
-        #endif
     }
 
     @ViewBuilder private var actions: some View {

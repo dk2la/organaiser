@@ -7,7 +7,6 @@ import SwiftUI
 struct MacSidebar: View {
     let navigator: AppNavigator
     let tracker: TrackerModel
-    @Binding var path: NavigationPath
     let startCapture: () -> Void
     @State private var hotkey = CaptureHotkeyHint()
 
@@ -18,8 +17,7 @@ struct MacSidebar: View {
                     SidebarButton(
                         content: .area(area), isSelected: navigator.selectedArea == area
                     ) {
-                        path = NavigationPath()
-                        navigator.show(area)
+                        navigator.showStart(of: area)
                     }
                 }
                 header("Tracker")
@@ -27,7 +25,7 @@ struct MacSidebar: View {
                 view(.allTasks)
                 view(.withoutProject)
                 header("Projects") {
-                    Button("New Project", systemImage: "plus") { showProjects(.all) }
+                    Button("New Project", systemImage: "plus") { showProjects(.projects) }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .help("Create or edit Projects")
@@ -54,16 +52,14 @@ struct MacSidebar: View {
             content: .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
             isSelected: navigator.selectedArea == .tracker && tracker.view == view
         ) {
-            path = NavigationPath()
             tracker.open(view)
             navigator.show(.tracker)
         }
     }
 
-    private func showProjects(_ route: ProjectRoute) {
-        navigator.show(.tracker)
-        // After the switch to the Tracker, which starts from its own screen.
-        _Concurrency.Task { path = NavigationPath([route]) }
+    private func showProjects(_ route: AppRoute) {
+        navigator.showStart(of: .tracker)
+        navigator.open(route)
     }
 
     private func header(_ title: String, @ViewBuilder trailing: () -> some View = { EmptyView() }) -> some View {

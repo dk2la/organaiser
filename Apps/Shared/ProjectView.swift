@@ -83,7 +83,7 @@ struct ProjectView: View {
                         Text("No Notes in this Project yet.").foregroundStyle(ColorRole.textSecondary.color)
                     }
                     ForEach(details.notes) { note in
-                        NavigationLink(value: NoteRoute(id: note.id)) {
+                        NavigationLink(value: AppRoute.note(note.id)) {
                             NoteRow(note: note, project: nil)
                         }
                     }
@@ -108,9 +108,11 @@ struct ProjectView: View {
         } message: {
             Text("The Project, its Tasks and its Notes go to Trash. Restoring the Project brings them all back.")
         }
-        .navigationDestination(for: NoteRoute.self) { route in
-            NoteView(commands: commands, noteID: route.id)
+        #if os(iOS)
+        .navigationDestination(for: AppRoute.self) { route in
+            if case .note(let id) = route { NoteView(commands: commands, noteID: id) }
         }
+        #endif
         .task {
             await model.refresh()
             await model.followUpdates()

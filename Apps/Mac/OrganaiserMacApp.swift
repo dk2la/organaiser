@@ -10,7 +10,7 @@ struct OrganaiserMacApp: App {
     @Environment(\.scenePhase) private var scenePhase
     private let commands: CommandLayer
     /// Where the user is. Kept here, not in the window, so closing and reopening the window keeps the place.
-    @State private var navigator = AppNavigator(selectedArea: .calendar)
+    @State private var navigator: AppNavigator
     @State private var tracker: TrackerModel
     @State private var captureSettings = AppDependencies.makeCaptureSettings()
     @State private var agentAccess: AgentAccessModel
@@ -21,7 +21,9 @@ struct OrganaiserMacApp: App {
     init() {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
-        _tracker = State(initialValue: TrackerModel(commands: commands))
+        let navigator = AppNavigator(selectedArea: .calendar)
+        _navigator = State(initialValue: navigator)
+        _tracker = State(initialValue: TrackerModel(commands: commands, navigator: navigator))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)
@@ -42,6 +44,7 @@ struct OrganaiserMacApp: App {
                 .task { await Demo.current?.show(navigator, tracker) }
                 #endif
                 .opensTaskLinks(commands: commands)
+                .environment(navigator)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
                         _Concurrency.Task { await AppDependencies.syncNow() }

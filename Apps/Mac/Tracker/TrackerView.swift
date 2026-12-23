@@ -40,7 +40,6 @@ struct TrackerView: View {
             } message: {
                 Text("A Task's current key or any key it had before it moved.")
             }
-            .openTask(of: tracker)
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.newTask) {
                     search.text = ""
@@ -109,7 +108,7 @@ struct TrackerView: View {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Edit Statuses…") { isShowingStatuses = true }
                     if let project {
-                        NavigationLink("Edit Project…", value: ProjectRoute.project(key: project.key))
+                        NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
                     }
                 }
                 .menuIndicator(.hidden)
@@ -134,23 +133,6 @@ struct TrackerView: View {
             .background(ColorRole.card.color, in: RoundedRectangle(cornerRadius: Radius.card))
             .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorRole.trackerBorder.color) }
             .padding(Spacing.large)
-        }
-    }
-}
-
-private extension View {
-    /// Shows the Task that is open in `tracker`. The only place that does: #98 puts the Task view here.
-    func openTask(of tracker: TrackerModel) -> some View {
-        inspector(isPresented: Binding(
-            get: { tracker.openTask != nil }, set: { if !$0 { tracker.closeTask() } }
-        )) {
-            if let task = tracker.openTask {
-                TaskDetailView(
-                    commands: tracker.commands, taskID: task, presentation: .inspector { tracker.closeTask() }
-                )
-                .id(task)
-                .inspectorColumnWidth(min: 300, ideal: 350, max: 480)
-            }
         }
     }
 }

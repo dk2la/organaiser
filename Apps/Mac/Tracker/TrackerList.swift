@@ -87,8 +87,8 @@ struct TrackerSearchResults: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(search.results) { result in
-                        SearchResultRow(result: result, days: days, isOpen: tracker.openTask == result.id) {
-                            tracker.open(task: result.id)
+                        SearchResultRow(result: result, days: days) {
+                            tracker.navigator.open(task: result.id)
                         }
                     }
                 }
@@ -101,13 +101,12 @@ struct TrackerSearchResults: View {
 private struct SearchResultRow: View {
     let result: TaskSearchResult
     let days: RelativeDays
-    let isOpen: Bool
     let open: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: open) {
-            TaskRow(content, state: isOpen ? .highlighted : isHovered ? .hovered : [])
+            TaskRow(content, state: isHovered ? .hovered : [])
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

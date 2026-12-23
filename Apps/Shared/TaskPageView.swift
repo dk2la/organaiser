@@ -44,6 +44,7 @@ struct TaskPageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
+        .navigationTitle(model.details?.task.key.description ?? "Task")
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in save(old) }
         .onDisappear { _Concurrency.Task { await model.saveTexts() } }

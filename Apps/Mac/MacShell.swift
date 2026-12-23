@@ -6,47 +6,51 @@ import SwiftUI
 /// Its `AppNavigator` lets the menu commands switch Areas and create items.
 struct MacShell: View {
     let commands: CommandLayer
-    @Bindable var navigator: AppNavigator
+    let navigator: AppNavigator
     let tracker: TrackerModel
     /// Opens the Capture window and starts recording.
     let startCapture: () -> Void
-    @State private var path = NavigationPath()
 
     var body: some View {
         NavigationSplitView {
-            MacSidebar(navigator: navigator, tracker: tracker, path: $path, startCapture: startCapture)
+            MacSidebar(navigator: navigator, tracker: tracker, startCapture: startCapture)
                 .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
         } detail: {
-            if let selection = navigator.selectedArea {
-                // A stack per Area, so screens such as Projects can open further screens.
-                NavigationStack(path: $path) {
-                    AreaView(area: selection, commands: commands)
-                        .navigationDestination(for: ProjectRoute.self) { route in
-                            switch route {
-                            case .all: ProjectListView(commands: commands)
-                            case .project(let key): ProjectView(commands: commands, projectKey: key)
-                            }
-                        }
+            if let area = navigator.selectedArea {
+                // A stack per Area: a Task or a Project opens over it, and going back finds it as it was.
+                NavigationStack(path: Binding {
+                    navigator.path(over: area)
+                } set: {
+                    navigator.setPath($0, over: area)
+                }) {
+                    AreaView(area: area, commands: commands)
+                        .navigationDestination(for: AppRoute.self) { screen(for: $0) }
                 }
-                .id(selection)
+                .id(area)
             }
         }
         .environment(navigator)
         .environment(tracker)
         .focusedSceneValue(\.appNavigator, navigator)
-        .onChange(of: navigator.selectedArea) { path = NavigationPath() }
-        .onChange(of: navigator.request) {
-            // A new item or Go to Task Key starts from the Area's own screen.
-            if navigator.request != nil { path = NavigationPath() }
-        }
         .keepsUpToDate(tracker)
     }
-}
 
-/// The screens to create and edit Projects, opened over the Tracker.
-enum ProjectRoute: Hashable {
-    case all
-    case project(key: String)
+    @ViewBuilder
+    private func screen(for route: AppRoute) -> some View {
+        switch route {
+        case .projects: ProjectListView(commands: commands)
+        case .project(let key): ProjectView(commands: commands, projectKey: key)
+        case .note(let id): NoteView(commands: commands, noteID: id)
+        case .task(let id):
+            TaskPageView(
+                commands: commands, taskID: id, back: { navigator.goBack() },
+                openNote: { navigator.open(note: $0) }
+            )
+            .id(id)
+            // The page has its own way back, next to the Project and the Task key.
+            .navigationBarBackButtonHidden()
+        }
+    }
 }
 
 private extension View {

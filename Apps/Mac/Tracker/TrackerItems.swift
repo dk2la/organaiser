@@ -69,12 +69,10 @@ struct TrackerItem: View {
     }
 
     private var state: TrackerItemState {
-        var state: TrackerItemState = isHovered ? .hovered : []
-        if tracker.openTask == task.id { state.insert(.highlighted) }
-        return state
+        isHovered ? .hovered : []
     }
 
-    private func open() { tracker.open(task: task.id) }
+    private func open() { tracker.navigator.open(task: task.id) }
 }
 
 /// The note under a group of closed Tasks about those closed too long ago to show.
