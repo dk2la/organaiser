@@ -37,13 +37,25 @@ extension CommandContext {
         return task
     }
 
-    /// Changes the Task `reference` refers to. It moves to its new Project first, so a Status is one of that
-    /// Project's; without a Status it takes the counterpart of its current one there.
+    /// Changes the Task `reference` refers to, and puts it at the top of its new group when its Status changes.
     mutating func updateTask(
         _ reference: String, title: String? = nil, fields: TaskFields = TaskFields(),
         clearing: Set<ClearableTaskField> = []
     ) throws(CommandError) -> Task {
-        var task = try state.task(referencedBy: reference)
+        let current = try state.task(referencedBy: reference)
+        let task = try changeTask(current.id, title: title, fields: fields, clearing: clearing)
+        guard fields.changesStatus, task.statusID != current.statusID else { return task }
+        state.placeAtTopOfGroup([task.id], now: now)
+        return state.tasks[task.id] ?? task
+    }
+
+    /// Changes a Task and leaves its place in the Manual order alone. It moves to its new Project first, so a Status is one of that
+    /// Project's; without a Status it takes the counterpart of its current one there.
+    mutating func changeTask(
+        _ id: Task.ID, title: String? = nil, fields: TaskFields = TaskFields(),
+        clearing: Set<ClearableTaskField> = []
+    ) throws(CommandError) -> Task {
+        var task = try state.task(referencedBy: id.uuidString)
         if let title { task.title = try Self.validTitle(title) }
         let projectKey = try clearing.value(of: .projectKey, given: fields.projectKey, current: nil)
         if let projectKey {

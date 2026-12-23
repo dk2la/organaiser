@@ -51,6 +51,25 @@ extension TrackerState {
         }
     }
 
+    /// Puts Tasks that just got another Status at the top of their new group.
+    ///
+    /// The order is one for the whole Tracker, so that means: right above the first other Task of the same Status
+    /// category in any Project. They are then first in a view by Status and in one by Status category, and stay
+    /// near their group in a view without groups. When they are above it already, or the group is empty, they
+    /// stay where they are. So do closed Tasks: views show the latest closed first.
+    mutating func placeAtTopOfGroup(_ ids: Set<Task.ID>, now: Date) {
+        for (category, group) in Dictionary(grouping: ids, by: { tasks[$0].flatMap(status(of:))?.category }) {
+            guard let category, !category.isClosed else { continue }
+            let others = tasks.values.filter { task in
+                !ids.contains(task.id) && !task.isInTrash && status(of: task)?.category == category
+            }
+            guard let first = others.min(by: { ManualOrder(of: $0) < ManualOrder(of: $1) }) else { continue }
+            let top = ManualOrder(of: first)
+            let areAbove = group.allSatisfy { tasks[$0].map { ManualOrder(of: $0) < top } ?? true }
+            if !areAbove { place(Set(group), at: .before(first), now: now) }
+        }
+    }
+
     private mutating func put(_ id: Task.ID, between low: String?, and high: String?, now: Date) -> String? {
         let text: String? = switch (low, high) {
         case (let low?, let high?): OrderText.between(low, high, for: id)
