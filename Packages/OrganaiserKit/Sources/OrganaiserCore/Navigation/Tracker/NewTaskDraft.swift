@@ -29,26 +29,31 @@ struct GroupValues {
 extension TaskGroup {
     /// What puts a Task into the group; nil when that is not one value, as in the Today list.
     func values(projects: [Project]) -> GroupValues? {
+        guard let value else { return clearedField.map { GroupValues(clear: [$0]) } }
+        return fields(for: value, projects: projects).map { GroupValues(fields: $0) }
+    }
+
+    private func fields(for value: String, projects: [Project]) -> TaskFields? {
         switch property {
         case .project:
-            guard let value else { return GroupValues(clear: [.projectKey]) }
-            return projects.first { $0.id.uuidString == value }
-                .map { GroupValues(fields: TaskFields(projectKey: $0.key)) }
-        case .status:
-            return value.map { GroupValues(fields: TaskFields(status: $0)) }
-        case .statusCategory:
-            return value.flatMap(StatusCategory.init(rawValue:)).map { GroupValues(fields: TaskFields(category: $0)) }
-        case .priority:
-            guard let value else { return GroupValues(clear: [.priority]) }
-            return Priority(rawValue: value).map { GroupValues(fields: TaskFields(priority: $0)) }
-        case .deadline:
-            guard let value else { return GroupValues(clear: [.deadline]) }
-            return Day(value).map { GroupValues(fields: TaskFields(deadline: $0)) }
-        case .plannedDate:
-            guard let value else { return GroupValues(clear: [.plannedDate]) }
-            return Day(value).map { GroupValues(fields: TaskFields(plannedDate: $0)) }
-        case .created, .completed, .today, .text, nil:
-            return nil
+            projects.first { $0.id.uuidString == value }.map { TaskFields(projectKey: $0.key) }
+        case .status: TaskFields(status: value)
+        case .statusCategory: StatusCategory(rawValue: value).map { TaskFields(category: $0) }
+        case .priority: Priority(rawValue: value).map { TaskFields(priority: $0) }
+        case .deadline: Day(value).map { TaskFields(deadline: $0) }
+        case .plannedDate: Day(value).map { TaskFields(plannedDate: $0) }
+        case .created, .completed, .today, .text, nil: nil
+        }
+    }
+
+    /// The field that the Tasks in the group without a value do not have.
+    private var clearedField: ClearableTaskField? {
+        switch property {
+        case .project: .projectKey
+        case .priority: .priority
+        case .deadline: .deadline
+        case .plannedDate: .plannedDate
+        case .status, .statusCategory, .created, .completed, .today, .text, nil: nil
         }
     }
 

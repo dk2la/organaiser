@@ -28,19 +28,11 @@ enum AppDependencies {
         #endif
     }
 
-    static let trackerStore: any TrackerStore = syncsWithICloud
-        ? CloudKitTrackerStore(
-            containerIdentifier: cloudKitContainer,
-            file: dataDirectory.appending(path: cloudKitEnvironment.syncFileName),
-            importing: localTrackerFile)
-        : FileTrackerStore(file: localTrackerFile)
-
-    /// Where builds without sync keep the Tracker data. The first start of a build that syncs imports it.
-    private static var localTrackerFile: URL { dataDirectory.appending(path: "Tracker.json") }
+    private static let adapters = AppAdapters.current
 
     /// The user's calendars through EventKit. One per app: the command layer reads Events through it,
     /// and the Calendar screen uses it to ask for access and to hear about changes.
-    static let calendarStore: any CalendarStore = EventKitCalendarStore()
+    static let calendarStore = adapters.calendarStore
 
     /// The command layer the app runs on, with the Capture pipeline its Capture commands use: the user's
     /// OpenRouter key from the Keychain, the chosen model from the device's preferences, the chosen STT
@@ -48,15 +40,15 @@ enum AppDependencies {
     /// Tracker data and sync).
     static func makeCommandLayer() -> CommandLayer {
         CommandLayer(
-            store: trackerStore, calendar: calendarStore, clock: SystemWallClock(), capture: capturePipeline,
-            ownChanges: UserDefaultsOwnChangeStore())
+            store: adapters.trackerStore, calendar: adapters.calendarStore, clock: SystemWallClock(),
+            capture: capturePipeline, ownChanges: adapters.ownChanges)
     }
 
     private static let capturePipeline = CapturePipeline(
-        llm: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
-        preferences: UserDefaultsCapturePreferencesStore(),
+        llm: OpenRouterCaptureLLM(secrets: adapters.secrets),
+        preferences: adapters.capturePreferences,
         transcriber: makeSpeechTranscriber(),
-        audio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")))
+        audio: adapters.captureAudio)
 
     /// The Capture screens' service over this app's command layer.
     static func makeCaptureService(commands: CommandLayer) -> CaptureService {
@@ -87,43 +79,35 @@ enum AppDependencies {
 
     /// The STT adapter for the chosen provider; the key is read from the Keychain when recording starts.
     static func makeSpeechTranscriber() -> any SpeechTranscriber {
-        switch UserDefaultsCapturePreferencesStore().load().sttProvider {
-        case .elevenLabsScribeRealtime: ElevenLabsSpeechTranscriber(secrets: KeychainSecretStore())
+        switch adapters.capturePreferences.load().sttProvider {
+        case .elevenLabsScribeRealtime: ElevenLabsSpeechTranscriber(secrets: adapters.secrets)
         }
     }
 
-    /// Whether this device shows the morning notification until the user chooses: the iPhone does, the Mac
-    /// does not, so it does not come twice.
-    private static var showsMorningNotificationByDefault: Bool {
-        #if os(iOS)
-        true
-        #else
-        false
-        #endif
+    /// The Capture settings of this device.
+    @MainActor
+    static func makeCaptureSettings() -> CaptureSettingsModel {
+        CaptureSettingsModel(secrets: adapters.secrets, preferences: adapters.capturePreferences)
     }
 
     /// Keeps the morning Planned-date notifications in step with the Tracker data. Call `run()` once at launch.
     static func makePlannedDateNotifier(commands: CommandLayer) -> PlannedDateNotifier {
         PlannedDateNotifier(
             commands: commands,
-            scheduler: UserNotificationScheduler(),
+            scheduler: adapters.notifications,
             clock: SystemWallClock(),
-            timeStore: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault))
+            timeStore: adapters.notificationTime)
     }
 
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.
     static func syncNow() async {
-        await (trackerStore as? CloudKitTrackerStore)?.syncNow()
+        await (adapters.trackerStore as? CloudKitTrackerStore)?.syncNow()
     }
 
     /// The sync problem to show the user, now and whenever it changes; nil when there is none.
     /// Ends at once in a build that does not sync.
     static func syncProblems() async -> AsyncStream<SyncProblem?> {
-        guard let store = trackerStore as? CloudKitTrackerStore else { return AsyncStream { $0.finish() } }
+        guard let store = adapters.trackerStore as? CloudKitTrackerStore else { return AsyncStream { $0.finish() } }
         return await store.syncProblems()
-    }
-
-    private static var dataDirectory: URL {
-        URL.applicationSupportDirectory.appending(path: "com.dk2la.organaiser", directoryHint: .isDirectory)
     }
 }

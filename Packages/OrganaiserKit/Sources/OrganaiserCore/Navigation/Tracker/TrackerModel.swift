@@ -97,6 +97,13 @@ public final class TrackerModel {
     /// The groups in the order shown: sections of the list or columns of the board.
     public var groups: [TaskGroup] { result?.groups ?? [] }
 
+    /// Whether a message takes the place of the groups. The columns of an empty board still take new Tasks, except
+    /// those of Today, which are too different for a Task to start in.
+    public var showsEmptyState: Bool {
+        guard let result, result.groups.allSatisfy(\.allTasks.isEmpty), newTaskGroup == nil else { return false }
+        return place.layout == .list || view == .today
+    }
+
     /// What decides which Tasks the screen shows. When it changes, call `refresh()`.
     public struct Request: Hashable, Sendable {
         var place: TrackerPlace

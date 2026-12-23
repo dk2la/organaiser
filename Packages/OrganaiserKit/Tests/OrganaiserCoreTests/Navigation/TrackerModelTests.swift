@@ -85,6 +85,17 @@ struct TrackerModelTests {
         #expect(tracker.outline == ["Planned for today: From an Agent"])
     }
 
+    @Test func aMessageTakesThePlaceOfAnEmptyListButNotOfABoardThatTakesTasks() async {
+        #expect(!tracker.showsEmptyState)  // Not loaded yet.
+        for view in [TrackerViewID.today, .allTasks] {
+            _ = await outline(of: view)
+            #expect(tracker.showsEmptyState)
+            tracker.switchLayout()
+            await tracker.refresh()
+            #expect(tracker.showsEmptyState == (view == .today))
+        }
+    }
+
     // MARK: Keeping the place
 
     @Test func eachViewKeepsItsLayoutAndScrollPosition() async {

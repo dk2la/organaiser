@@ -40,7 +40,7 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        if AppDependencies.syncsWithICloud { application.registerForRemoteNotifications() }
+        if AppDependencies.syncsWithICloud, AppAdapters.isLive { application.registerForRemoteNotifications() }
         return true
     }
 }
@@ -50,7 +50,7 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
 struct IOSShell: View {
     let commands: CommandLayer
     let notificationSettings: NotificationSettingsModel
-    @State private var selectedTab = IOSTab.area(Area.iPhoneTabs[0])
+    @State private var selectedTab = IOSTab.start
     private let captureLauncher = CaptureLauncher.shared
 
     var body: some View {
@@ -88,7 +88,7 @@ struct IOSShell: View {
 private struct MoreView: View {
     let commands: CommandLayer
     let notificationSettings: NotificationSettingsModel
-    @State private var captureSettings = CaptureSettingsModel.live()
+    @State private var captureSettings = AppDependencies.makeCaptureSettings()
 
     var body: some View {
         List {
@@ -122,4 +122,12 @@ private struct MoreView: View {
 enum IOSTab: Hashable {
     case area(Area)
     case more
+
+    /// The tab a fresh start opens.
+    static var start: IOSTab {
+        #if DEBUG
+        if let area = Demo.current?.area { return Area.iPhoneTabs.contains(area) ? .area(area) : .more }
+        #endif
+        return .area(Area.iPhoneTabs[0])
+    }
 }
