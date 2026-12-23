@@ -18,40 +18,26 @@ struct TrackerList: View {
     private var tracker: TrackerModel { context.tracker }
 
     var body: some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                    ForEach(context.result.groups) { group in
-                        Section {
-                            rows(of: group)
-                        } header: {
-                            header(of: group)
-                        }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                ForEach(context.result.groups) { group in
+                    Section {
+                        rows(of: group)
+                    } header: {
+                        header(of: group)
                     }
                 }
-                .padding(.horizontal, Spacing.medium)
-                .padding(.bottom, Spacing.large)
             }
-            .revealsHighlight(of: context.actions, position: $position)
-            .scrollPosition($position)
-            .remembersScroll(of: place, column: nil, in: tracker)
-            // The header of a group stays in sight when its first rows do not, and the field opens above them.
-            .task(id: tracker.newTaskGroup) {
-                guard tracker.newTaskGroup != nil else { return }
-                // The field can be scrolled to only once it is laid out.
-                try? await _Concurrency.Task.sleep(for: .milliseconds(20))
-                reader.scrollTo(NewTaskRow.scrollID, anchor: .center)
-            }
+            .padding(.horizontal, Spacing.medium)
+            .padding(.bottom, Spacing.large)
         }
+        .revealsHighlight(of: context.actions, position: $position)
+        .scrollPosition($position)
+        .remembersScroll(of: place, column: nil, in: tracker)
     }
 
     @ViewBuilder
     private func rows(of group: TaskGroup) -> some View {
-        if tracker.newTask != nil, tracker.newTaskGroup == group.id {
-            NewTaskRow(tracker: tracker, group: group.id)
-                .padding(.vertical, Spacing.xSmall)
-                .id(NewTaskRow.scrollID)
-        }
         ForEach(context.rows(of: group)) { row in
             TrackerItem(
                 row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .list)

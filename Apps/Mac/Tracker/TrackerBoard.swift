@@ -63,9 +63,6 @@ private struct TrackerColumn: View {
                 .padding(.vertical, Spacing.xSmall)
             ScrollView {
                 LazyVStack(spacing: Spacing.small) {
-                    if tracker.newTask != nil, tracker.newTaskGroup == group.id {
-                        NewTaskRow(tracker: tracker, group: group.id)
-                    }
                     ForEach(context.rows(of: group)) { row in
                         TrackerItem(
                             row: row.id, content: context.content(of: row.task), actions: context.actions,
@@ -81,10 +78,6 @@ private struct TrackerColumn: View {
             .scrollIndicators(.never)
             .scrollPosition($position)
             .remembersScroll(of: place, column: group.id, in: tracker)
-            // The new Task's field opens at the top of its column.
-            .onChange(of: tracker.newTaskGroup) { _, newTaskGroup in
-                if newTaskGroup == group.id { position.scrollTo(edge: .top) }
-            }
         }
         .padding(.horizontal, Spacing.xSmall)
         .frame(maxHeight: .infinity, alignment: .top)

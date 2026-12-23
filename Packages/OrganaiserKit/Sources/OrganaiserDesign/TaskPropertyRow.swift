@@ -1,3 +1,4 @@
+import OrganaiserCore
 import SwiftUI
 
 /// Draws a `TaskPropertyIcon` in the room every icon of the Tracker takes.
@@ -17,6 +18,7 @@ public struct TaskPropertyIconView: View {
             switch icon {
             case .status(let mark): StatusIcon(mark)
             case .priority(let glyph): PriorityIcon(glyph)
+            case .labels(let colors): LabelDots(colors)
             case .symbol(let name):
                 Image(systemName: name)
                     .font(TrackerMetrics.current.valueFont.font)
@@ -24,7 +26,30 @@ public struct TaskPropertyIconView: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(width: size, height: size)
+        .frame(minWidth: size, minHeight: size, maxHeight: size)
+    }
+}
+
+/// The colors of labels as overlapping dots, three at most.
+private struct LabelDots: View {
+    private let colors: [LabelColor]
+    @ScaledMetric(relativeTo: .body) private var size = TrackerMetrics.current.iconSize * 0.64
+
+    init(_ colors: [LabelColor]) {
+        self.colors = Array(colors.prefix(3))
+    }
+
+    var body: some View {
+        HStack(spacing: -size / 3) {
+            ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
+                Circle()
+                    .fill(color.role.color)
+                    // The surface shows around each dot, so two of the same color stay apart.
+                    .overlay { Circle().strokeBorder(ColorRole.background.color, lineWidth: colors.count > 1 ? 1 : 0) }
+                    .frame(width: size, height: size)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -101,6 +126,41 @@ public struct TrackerButtonStyle: ButtonStyle {
                 .padding(.horizontal, Spacing.medium)
                 .frame(minHeight: max(TrackerMetrics.current.minimumTarget, 28))
                 .background { if let fill { shape.fill(fill.color) } }
+                .contentShape(shape)
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+/// A property in the new-Task dialog: a small button with a thin border, the icon alone while nothing is set.
+public struct TrackerChipStyle: ButtonStyle {
+    private let isOpen: Bool
+
+    /// - Parameter isOpen: whether its menu is open.
+    public init(isOpen: Bool = false) {
+        self.isOpen = isOpen
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        Surface(configuration: configuration, isOpen: isOpen)
+    }
+
+    private struct Surface: View {
+        let configuration: Configuration
+        let isOpen: Bool
+        @State private var isHovered = false
+
+        private var fill: ColorRole? {
+            isOpen || configuration.isPressed ? .trackerHighlight : isHovered ? .trackerHover : nil
+        }
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Radius.control)
+            configuration.label
+                .padding(.horizontal, Spacing.medium)
+                .frame(minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
+                .background { if let fill { shape.fill(fill.color) } }
+                .overlay { shape.strokeBorder(ColorRole.trackerBorder.color) }
                 .contentShape(shape)
                 .onHover { isHovered = $0 }
         }

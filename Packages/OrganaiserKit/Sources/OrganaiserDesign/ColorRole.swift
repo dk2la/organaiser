@@ -195,6 +195,16 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case trackerDateDue = "tracker-date-due"
     /// A Deadline within a week.
     case trackerDateSoon = "tracker-date-soon"
+    /// The dot of a label, by its `LabelColor`.
+    case trackerLabelGray = "tracker-label-gray"
+    case trackerLabelRed = "tracker-label-red"
+    case trackerLabelOrange = "tracker-label-orange"
+    case trackerLabelYellow = "tracker-label-yellow"
+    case trackerLabelGreen = "tracker-label-green"
+    case trackerLabelTeal = "tracker-label-teal"
+    case trackerLabelBlue = "tracker-label-blue"
+    case trackerLabelPurple = "tracker-label-purple"
+    case trackerLabelPink = "tracker-label-pink"
 }
 
 public extension ColorRole {

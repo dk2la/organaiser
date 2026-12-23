@@ -8,14 +8,30 @@ extension TaskPageModel {
 
     /// The properties to list: those with a value.
     public var setProperties: [EditableProperty] {
-        guard let task = details?.task else { return [] }
-        return EditableProperty.allCases.filter { $0.isSet(in: task) }
+        guard let values else { return [] }
+        // One whose menu is open keeps its place, also when its last label is taken off there.
+        return EditableProperty.allCases.filter {
+            $0.isSet(in: values) || (openMenu == .property($0) && !openedAtAddControl)
+        }
     }
 
     /// The properties "Add" offers.
     public var addableProperties: [EditableProperty] {
-        guard let task = details?.task else { return [] }
-        return EditableProperty.allCases.filter { !$0.isSet(in: task) }
+        guard let values else { return [] }
+        return EditableProperty.allCases.filter { !$0.isSet(in: values) && hasChoices(for: $0) }
+    }
+
+    /// The values of the properties, set or not.
+    public var values: TaskPropertyValues? { details.map { TaskPropertyValues($0, project: project) } }
+
+    /// Without any label, Agent or epic there is nothing to set.
+    func hasChoices(for property: EditableProperty) -> Bool {
+        switch property {
+        case .labels: !labels.isEmpty
+        case .agent: !agents.isEmpty
+        case .epic: epics.contains { !$0.state.isClosed }
+        case .status, .priority, .project, .plannedDate, .deadline: true
+        }
     }
 
     /// The Project the Task is in.
@@ -33,7 +49,8 @@ extension TaskPageModel {
 
     /// Whether `menu` opens at the Add control: also for a property that is not listed, which a shortcut can open.
     public func isAtAddControl(_ menu: Menu) -> Bool {
-        switch menu {
+        guard menu != openMenu else { return openedAtAddControl }
+        return switch menu {
         case .add: true
         case .property(let property): !setProperties.contains(property)
         }
@@ -45,7 +62,10 @@ extension TaskPageModel {
         case .add: .add(addableProperties)
         case .property(.status): .status(statusesWithCurrent, current: details?.status)
         case .property(.priority): .priority(current: task?.priority)
+        case .property(.labels): .labels(labels, current: details?.labels ?? [])
+        case .property(.agent): .agent(agents, current: task?.agent)
         case .property(.project): .project(projects, current: project)
+        case .property(.epic): .epic(epics, current: values?.epic)
         case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
         case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
         }
@@ -66,6 +86,8 @@ extension TaskPageModel {
         case (.add, .schedule):
             self.openMenu = nil
             isScheduling = true
+        case (.property(let property), .label):
+            await set(property, to: choice)
         case (.property(let property), _):
             self.openMenu = nil
             await set(property, to: choice)
@@ -82,6 +104,9 @@ extension TaskPageModel {
             await run(MoveTask(task: reference, statusID: status.id))
         case (.priority, .priority(let priority)) where priority != task.priority:
             await run(SetTaskPriority(task: reference, priority: priority))
+        case (.labels, .label): await update(property, to: choice)
+        case (.agent, .agent(let agent)) where agent != task.agent: await update(property, to: choice)
+        case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id: await update(property, to: choice)
         case (.project, .project(let project)) where project?.id != task.projectID:
             await run(MoveTaskToProject(task: reference, projectKey: project?.key))
         case (.plannedDate, .day(let day)) where day != task.plannedDate:
@@ -91,5 +116,10 @@ extension TaskPageModel {
         default:
             break
         }
+    }
+
+    private func update(_ property: EditableProperty, to choice: PropertyChoice) async {
+        guard let change = choice.change(of: property) else { return }
+        await run(UpdateTasks([TaskUpdate(task: reference, fields: change.fields, clear: change.clear)]))
     }
 }

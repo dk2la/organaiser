@@ -154,6 +154,8 @@ extension TaskFilter {
             case .priority: fields.priority = Priority(rawValue: value)
             case .label: fields.addLabels = (fields.addLabels ?? []) + values
             case .agent: fields.agent = value
+            case .epic: fields.epic = value
+            case .milestone: fields.milestone = value
             default: break
             }
         }

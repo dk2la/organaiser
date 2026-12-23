@@ -36,6 +36,7 @@ struct MacShell: View {
         .environment(actions)
         .focusedSceneValue(\.appNavigator, navigator)
         .keepsUpToDate(tracker)
+        .newTaskDialog(Bindable(actions).newTask)
         .sendsKeys(to: actions)
     }
 

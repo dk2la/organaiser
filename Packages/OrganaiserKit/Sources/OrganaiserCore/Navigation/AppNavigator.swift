@@ -2,7 +2,6 @@ import Observation
 
 /// Something a menu command asks an Area to do once it is shown.
 public enum AreaRequest: Hashable, Sendable {
-    case newTask
     case newNote
     case newEvent
     case goToTaskKey
@@ -12,7 +11,7 @@ public enum AreaRequest: Hashable, Sendable {
     /// The Area that handles the request.
     public var area: Area {
         switch self {
-        case .newTask, .goToTaskKey, .searchTasks: .tracker
+        case .goToTaskKey, .searchTasks: .tracker
         case .newNote: .notes
         case .newEvent: .calendar
         }

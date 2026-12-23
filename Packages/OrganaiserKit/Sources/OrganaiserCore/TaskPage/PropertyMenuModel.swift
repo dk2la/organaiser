@@ -7,7 +7,11 @@ public enum PropertyChoice: Hashable, Sendable {
     /// For Tasks of several Projects, whose Statuses differ: each gets the first of its own in the category.
     case category(StatusCategory)
     case priority(Priority?)
+    /// Puts the label on the Task or takes it off. The menu stays open for more.
+    case label(TaskLabel, isOn: Bool)
+    case agent(String?)
     case project(Project?)
+    case epic(EpicSummary?)
     case day(Day?)
     /// Goes on to the values of this property ("Add").
     case property(EditableProperty)
@@ -22,7 +26,7 @@ public enum PropertyChoice: Hashable, Sendable {
 @Observable
 public final class PropertyMenuModel {
     public struct Entry: Hashable, Sendable, Identifiable {
-        public let choice: PropertyChoice
+        public fileprivate(set) var choice: PropertyChoice
         public var name: String
         /// A Project key, the date of "Tomorrow", or a shortcut.
         public var detail: String?
@@ -34,7 +38,10 @@ public final class PropertyMenuModel {
             case .status(let status): "status:\(status.id)"
             case .category(let category): "category:\(category.rawValue)"
             case .priority(let priority): "priority:\(priority?.rawValue ?? "")"
+            case .label(let label, _): "label:\(label.id)"
+            case .agent(let name): "agent:\(name ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
+            case .epic(let epic): "epic:\(epic?.id.uuidString ?? "")"
             case .day(let day): "day:\(day?.description ?? "")"
             case .property(let property): "property:\(property.rawValue)"
             case .schedule: "schedule"
@@ -51,7 +58,7 @@ public final class PropertyMenuModel {
         didSet { if text != oldValue { textChanged() } }
     }
 
-    private let fixedEntries: [Entry]
+    private var fixedEntries: [Entry]
     /// Days to offer: near ones while the text is empty, otherwise what the text can mean.
     private var dayEntries: [Entry] = []
     private var highlight = MenuHighlight<Entry.ID>()
@@ -98,6 +105,19 @@ public final class PropertyMenuModel {
     public func chooseHighlighted() async -> PropertyChoice? {
         await settle()
         return entries.first { $0.id == highlightedID }?.choice
+    }
+
+    /// Call it with every choice made here. When the Task can have several of the values, the menu then stays open
+    /// and this marks the entry and empties the field for the next one. Returns whether to keep the menu open.
+    @discardableResult
+    public func keepsOpen(after choice: PropertyChoice) -> Bool {
+        guard case .label(let label, let isOn) = choice,
+              let index = fixedEntries.firstIndex(where: { $0.choice == choice }) else { return false }
+        fixedEntries[index].choice = .label(label, isOn: !isOn)
+        fixedEntries[index].isCurrent = isOn
+        text = ""
+        highlight.set(fixedEntries[index].id)
+        return true
     }
 
     /// Waits until the days for the typed text are there.
@@ -185,6 +205,43 @@ extension PropertyMenuModel {
             prompt: AppAction.setPriority.title,
             entries: choices.map {
                 Entry(choice: .priority($0), name: $0?.name ?? "No priority", isCurrent: values == [$0])
+            })
+    }
+
+    /// - Parameter labels: those the Task can have. All it has can be chosen together.
+    public static func labels(_ labels: [TaskLabel], current: [TaskLabel]) -> PropertyMenuModel {
+        let current = Set(current.map(\.id))
+        return PropertyMenuModel(
+            prompt: AppAction.setLabels.title,
+            entries: labels.map {
+                let isOn = current.contains($0.id)
+                return Entry(choice: .label($0, isOn: !isOn), name: $0.name, isCurrent: isOn)
+            })
+    }
+
+    /// - Parameter names: the Agents Organaiser knows.
+    public static func agent(_ names: [String], current: String?) -> PropertyMenuModel {
+        agent(names, values: [current])
+    }
+
+    static func agent(_ names: [String], values: Set<String?>) -> PropertyMenuModel {
+        let choices: [String?] = [nil] + names
+        return PropertyMenuModel(
+            prompt: AppAction.setAgent.title,
+            entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: values == [$0]) })
+    }
+
+    /// - Parameter epics: those of the Task's Project. Closed ones are offered only while a Task is in them.
+    public static func epic(_ epics: [EpicSummary], current: EpicSummary?) -> PropertyMenuModel {
+        epic(epics, values: [current?.id])
+    }
+
+    static func epic(_ epics: [EpicSummary], values: Set<Epic.ID?>) -> PropertyMenuModel {
+        let choices: [EpicSummary?] = [nil] + epics.filter { !$0.state.isClosed || values.contains($0.id) }
+        return PropertyMenuModel(
+            prompt: AppAction.setEpic.title,
+            entries: choices.map {
+                Entry(choice: .epic($0), name: $0?.name ?? "No epic", isCurrent: values == [$0?.id])
             })
     }
 

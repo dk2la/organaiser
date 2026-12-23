@@ -276,10 +276,9 @@ struct TrackerModelSavedViewTests {
     }
 
     private func create(_ title: String) async throws {
-        tracker.startNewTask()
-        tracker.newTask?.title = title
-        await tracker.createTask()
-        #expect(tracker.newTask?.errorMessage == nil)
+        _ = try await bed.commands.execute(
+            CreateTasks([NewTask(title: title, fields: tracker.newTaskFields())]), as: .user)
+        await tracker.refresh()
     }
 
     private func open(_ view: SavedView) async {
