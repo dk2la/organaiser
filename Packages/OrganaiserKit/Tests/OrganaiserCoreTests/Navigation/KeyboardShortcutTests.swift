@@ -3,45 +3,102 @@ import Testing
 
 struct KeyboardShortcutTests {
     @Test func commandAndANumberSwitchToTheAreasInSidebarOrder() {
-        let shortcuts = Area.allCases.map { AppAction.showArea($0).shortcut.description }
+        let shortcuts = Area.allCases.flatMap { AppAction.showArea($0).readableKeys }
         #expect(shortcuts == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
     }
 
-    @Test func newTaskNoteAndEventShareCommandN() {
-        #expect(AppAction.newTask.shortcut.description == "⌘N")
-        #expect(AppAction.newNote.shortcut.description == "⇧⌘N")
-        #expect(AppAction.newEvent.shortcut.description == "⌥⌘N")
+    /// The keys of the spec (issue #76, "Keyboard and palette") for the features that exist so far.
+    @Test(arguments: [
+        (AppAction.newTask, ["⌘N", "C"]),
+        (.newNote, ["⇧⌘N"]),
+        (.newEvent, ["⌥⌘N"]),
+        (.goToTaskKey, ["⌘K"]),
+        (.changeStatus, ["S"]),
+        (.setPriority, ["P"]),
+        (.setDeadline, ["⇧D"]),
+        (.setPlannedDate, ["D"]),
+        (.moveToProject, ["⇧⌘M"]),
+        (.moveToTrash, ["⌘⌫"]),
+        (.highlightPrevious, ["↑", "K"]),
+        (.highlightNext, ["↓", "J"]),
+        (.highlightPreviousColumn, ["←"]),
+        (.highlightNextColumn, ["→"]),
+        (.toggleSelection, ["X"]),
+        (.extendSelection, ["⇧X"]),
+        (.selectAll, ["⌘A"]),
+        (.clearSelection, ["Esc"]),
+        (.openTask, ["↩"]),
+        (.peek, ["Space"]),
+        (.moveUp, ["⌥↑"]),
+        (.moveDown, ["⌥↓"]),
+        (.moveToTop, ["⌥⇧↑"]),
+        (.moveToBottom, ["⌥⇧↓"]),
+        (.switchLayout, ["⌘B"]),
+        (.search, ["/"]),
+        (.goToToday, ["G then M"]),
+        (.undo, ["⌘Z"])
+    ])
+    func actionsHaveTheKeysOfTheSpec(action: AppAction, keys: [String]) {
+        #expect(action.readableKeys == keys)
     }
 
-    @Test func noTwoActionsShareAShortcut() {
-        var seen: [KeyCombination: AppAction] = [:]
-        for action in AppAction.allCases {
-            if let other = seen[action.shortcut] {
-                Issue.record("\(action.title) and \(other.title) both use \(action.shortcut)")
+    @Test func noTwoActionsClashWhereBothApply() {
+        let shortcuts = AppAction.allCases.flatMap { action in action.shortcuts.map { (action, $0) } }
+        for (index, (action, shortcut)) in shortcuts.enumerated() {
+            for (other, otherShortcut) in shortcuts[(index + 1)...] where shortcut.clashes(with: otherShortcut) {
+                Issue.record("\(action.title) (\(shortcut.keys)) clashes with \(other.title) (\(otherShortcut.keys))")
             }
-            seen[action.shortcut] = action
         }
     }
 
-    @Test func noActionTakesAStandardMacShortcut() {
+    @Test func shortcutsClashOnlyInTheSamePlaceAndAlsoWhenOneBeginsWithTheOther() {
+        let relation = KeySequence(KeyCombination("m"), KeyCombination("b"))
+        let inList = ActionShortcut(relation, in: [.list, .board])
+
+        #expect(inList.clashes(with: ActionShortcut(relation, in: [.board])))
+        #expect(!inList.clashes(with: ActionShortcut(relation, in: [.calendar])))
+        #expect(inList.clashes(with: ActionShortcut(KeySequence(KeyCombination("m")), in: [.list])))
+        #expect(ActionShortcut(KeySequence(KeyCombination("m")), in: [.list]).clashes(with: inList))
+        #expect(!inList.clashes(with: ActionShortcut(KeySequence(KeyCombination("b")), in: [.list])))
+        #expect(!inList.clashes(with: ActionShortcut(KeySequence(KeyCombination("m", [.command])), in: [.list])))
+    }
+
+    @Test func noActionTakesAStandardMacShortcutForSomethingElse() {
         let standard: Set<String> = [
-            "⌘Q", "⌘W", "⌘H", "⌥⌘H", "⌘M", "⌘,", "⌘Z", "⇧⌘Z", "⌘X", "⌘C", "⌘V", "⌘A",
-            "⌘F", "⌘G", "⇧⌘G", "⌘P", "⌘O", "⌃⌘S", "⌃⌘F", "⌘`", "⌘?"
+            "⌘Q", "⌘W", "⌥⌘W", "⌘H", "⌥⌘H", "⌘M", "⌥⌘M", "⌘,", "⌘Z", "⇧⌘Z", "⌘X", "⌘C", "⌘V", "⌘A",
+            "⌘F", "⌘G", "⇧⌘G", "⌘P", "⌘O", "⌃⌘S", "⌃⌘F", "⌘`", "⌘?", "⌃⌘Q", "⇧⌘Q", "⌘Space", "⌃⌘Space",
+            "⇧⌘3", "⇧⌘4", "⇧⌘5", "⌥⌘Esc"
         ]
+        // These do in the Tracker what the Mac means by them.
+        let sameMeaning: [AppAction: String] = [.undo: "⌘Z", .selectAll: "⌘A"]
         for action in AppAction.allCases {
-            #expect(!standard.contains(action.shortcut.description), "\(action.title) takes \(action.shortcut)")
+            for keys in action.readableKeys where standard.contains(keys) {
+                #expect(sameMeaning[action] == keys, "\(action.title) takes \(keys)")
+            }
         }
     }
 
-    @Test func everyActionHasATitle() {
+    @Test func everyActionHasAUniqueTitleAndAShortcutThatAppliesSomewhere() {
         for action in AppAction.allCases {
             #expect(!action.title.isEmpty)
+            #expect(!action.shortcuts.isEmpty)
+            #expect(action.shortcuts.allSatisfy { !$0.places.isEmpty })
         }
+        #expect(Set(AppAction.allCases.map(\.title)).count == AppAction.allCases.count)
+    }
+
+    @Test func aMenuShowsOnlyKeysWithCommandSoItNeverTakesATypedLetter() {
+        #expect(AppAction.newTask.menuKeys?.description == "⌘N")
+        #expect(AppAction.moveToTrash.menuKeys?.description == "⌘⌫")
+        #expect(AppAction.changeStatus.menuKeys == nil)
+        #expect(AppAction.moveUp.menuKeys == nil)
+        #expect(AppAction.goToToday.menuKeys == nil)
     }
 
     @Test func shortcutsReadTheWayMacMenusShowThem() {
-        #expect(KeyCombination(.leftArrow).description == "⌘←")
-        #expect(KeyCombination(.return).description == "⌘↩")
-        #expect(KeyCombination("k", [.control, .option, .shift]).description == "⌃⌥⇧⌘K")
+        #expect(KeyCombination(.leftArrow, [.command]).description == "⌘←")
+        #expect(KeyCombination(.return, [.command]).description == "⌘↩")
+        #expect(KeyCombination("k", [.control, .option, .shift, .command]).description == "⌃⌥⇧⌘K")
+        #expect(KeySequence(KeyCombination("m"), KeyCombination("b")).description == "M then B")
     }
 }

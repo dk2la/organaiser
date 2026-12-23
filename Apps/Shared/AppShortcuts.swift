@@ -4,7 +4,8 @@ import SwiftUI
 extension KeyCombination {
     /// The SwiftUI form of the shortcut.
     var keyboardShortcut: KeyboardShortcut {
-        var eventModifiers: EventModifiers = .command
+        var eventModifiers: EventModifiers = []
+        if modifiers.contains(.command) { eventModifiers.insert(.command) }
         if modifiers.contains(.control) { eventModifiers.insert(.control) }
         if modifiers.contains(.option) { eventModifiers.insert(.option) }
         if modifiers.contains(.shift) { eventModifiers.insert(.shift) }
@@ -12,16 +13,21 @@ extension KeyCombination {
         case .character(let character): KeyEquivalent(character)
         case .leftArrow: .leftArrow
         case .rightArrow: .rightArrow
+        case .upArrow: .upArrow
+        case .downArrow: .downArrow
         case .return: .return
+        case .space: .space
+        case .escape: .escape
+        case .delete: .delete
         }
         return KeyboardShortcut(keyEquivalent, modifiers: eventModifiers)
     }
 }
 
 extension View {
-    /// Gives a control the action's shortcut from `AppAction`, the app's one list of shortcuts.
+    /// Gives a control the action's shortcut with Command from `AppAction`, the app's one list of shortcuts.
     func keyboardShortcut(_ action: AppAction) -> some View {
-        keyboardShortcut(action.shortcut.keyboardShortcut)
+        keyboardShortcut(action.menuKeys?.keyboardShortcut)
     }
 
     /// The action's shortcut on a screen button whose Mac shortcut lives in the menu bar instead
