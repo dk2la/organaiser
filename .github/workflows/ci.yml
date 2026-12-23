@@ -81,8 +81,31 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: ./run.sh secrets
 
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request's merge commit and its parents
+      - name: Check whether only Markdown files changed
+        id: diff
+        if: github.event_name == 'pull_request'
+        run: |
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          echo "$files"
+          if [ -n "$files" ] && ! grep -qv '\.md$' <<< "$files"; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
   macos:
     name: macOS build and tests
+    # A skipped job counts as passed for branch protection. If "changes" fails, build anyway.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -96,6 +119,9 @@ jobs:
 
   ios:
     name: iOS build and tests
+    # A skipped job counts as passed for branch protection. If "changes" fails, build anyway.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
