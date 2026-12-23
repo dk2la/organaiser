@@ -10,7 +10,8 @@ public struct ListTasks: Query {
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
         Statuses of all of them, to look up the statusID of a Task, and labels the labels to look up \
-        its labelIDs. blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. To find a Task by its \
+        its labelIDs; epics and milestones do the same for its epicID and milestoneID. \
+        blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. To find a Task by its \
         text only, use search_tasks.
         """
     public static let argumentDescriptions = [
@@ -64,14 +65,16 @@ public struct ListTasks: Query {
             // A Task without a closing time (data from before it was recorded) counts as just closed.
             let shows = !status.category.isClosed
                 || closedSince.map { (task.closedAt ?? .distantFuture) >= $0 } ?? false
-            if shows { shown.append(view.state.withVisibleLabels(task)) } else { hidden.append(task) }
+            if shows { shown.append(view.state.withVisibleReferences(task)) } else { hidden.append(task) }
         }
         shown = TaskSorter(ordering ?? .manual, in: view).sorted(shown)
+        let epics = view.epics
         let grouper = TaskGrouper(context: view, filter: filter, showsEmptyGroups: query.showsEmptyGroups ?? false)
         return ViewResult(
             today: view.today, groups: grouper.groups(of: shown, hidden: hidden, by: properties[...]),
             count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses,
-            labels: view.labels,
+            labels: view.labels, epics: epics.map(EpicSummary.init),
+            milestones: epics.flatMap { view.state.milestones(of: $0.id) }.map(MilestoneSummary.init),
             blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }))
     }
 

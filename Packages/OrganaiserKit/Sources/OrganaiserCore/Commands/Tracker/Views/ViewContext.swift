@@ -32,6 +32,9 @@ struct ViewContext {
     /// The labels that Tasks of `sets` can have, by name.
     var labels: [TaskLabel] { state.labels(ofProjects: Set(projects.map(\.id))) }
 
+    /// The epics of `projects`, each Project's in the user's order.
+    var epics: [Epic] { projects.flatMap { state.epics(of: $0.id) } }
+
     /// Leaves only the sets that Tasks passing `filter` can be from.
     mutating func narrow(to filter: FilterMatcher) {
         sets = sets.filter { filter.canMatch([.project: $0.map { [$0.uuidString] } ?? []]) }
