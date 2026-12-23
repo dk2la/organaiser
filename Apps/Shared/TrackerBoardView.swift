@@ -3,13 +3,13 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The Tracker board: a field to create a Task and one column per Status,
-/// filtered by Project or by untriaged Tasks, with a way to the Projects. Its search field finds any
+/// The Tracker board: a field to create a Task and one column per Status of the shown Project (or of the
+/// untriaged Tasks), or per Status category for all Tasks, with a way to the Projects. Its search field finds any
 /// Task (including old completed ones) and shows the results instead of the columns.
 struct TrackerBoardView: View {
     @State private var model: TrackerBoardModel
     @State private var search: TaskSearchModel
-    @State private var isEditingStatuses = false
+    @State private var isShowingStatuses = false
     /// The Task whose detail view is open.
     @State private var openTask: TaskSelection?
     @State private var isGoingToKey = false
@@ -67,13 +67,17 @@ struct TrackerBoardView: View {
                 }
             }
             ToolbarItem {
-                Button("Edit Statuses", systemImage: "slider.horizontal.3") { isEditingStatuses = true }
+                #if os(macOS)
+                Button("Edit Statuses", systemImage: "slider.horizontal.3") { isShowingStatuses = true }
+                #else
+                Button("Statuses", systemImage: "list.bullet") { isShowingStatuses = true }
+                #endif
             }
         }
-        .sheet(isPresented: $isEditingStatuses) {
+        .sheet(isPresented: $isShowingStatuses) {
             _Concurrency.Task { await model.refresh() }
         } content: {
-            StatusEditorView(commands: commands)
+            StatusEditorView(commands: commands, projectID: model.shownProjectID)
         }
         .alert("Go to Key", isPresented: $isGoingToKey) {
             TextField("Task key, e.g. ORG-12", text: $keyToFind)
@@ -131,6 +135,7 @@ struct TrackerBoardView: View {
             projects: model.projects,
             selectedTaskID: openTask?.id,
             move: { taskID, statusID in _Concurrency.Task { await model.move(taskID, to: statusID) } },
+            drop: { taskID, column in _Concurrency.Task { await model.move(taskID, to: column) } },
             open: { task in openTask = TaskSelection(id: task.id) },
             delete: { task in _Concurrency.Task { await model.delete(task.id) } }
         )
