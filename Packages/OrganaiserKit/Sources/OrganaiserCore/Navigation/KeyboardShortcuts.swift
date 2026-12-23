@@ -177,6 +177,27 @@ extension AppAction {
     }
 }
 
+extension AppAction {
+    /// Whether its keys with Command belong to a menu item or a button, which runs it also while the user types.
+    /// The keys of the other actions reach them through `TaskActionsModel` alone.
+    var hasMenuItem: Bool {
+        switch self {
+        case .showArea, .newTask, .newNote, .newEvent, .goToTaskKey, .showToday, .showPrevious, .showNext,
+             .editNote, .saveNote, .makeProposals, .toggleRecording, .switchLayout: true
+        default: false
+        }
+    }
+
+    /// Whether holding the key down runs it again and again. Anything else would happen many times by accident.
+    var repeatsWhileHeld: Bool {
+        switch self {
+        case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
+             .extendSelectionUp, .extendSelectionDown, .moveUp, .moveDown: true
+        default: false
+        }
+    }
+}
+
 extension ActionShortcut {
     fileprivate static func on(
         _ places: Set<ShortcutPlace>, _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []

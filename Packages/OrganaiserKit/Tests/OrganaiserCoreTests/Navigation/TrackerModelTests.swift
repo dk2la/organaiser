@@ -126,11 +126,11 @@ struct TrackerModelTests {
 
     @Test func openingAViewClosesTheTaskAndTheSearch() {
         let task = UUID()
-        tracker.open(task: task)
-        #expect(tracker.openTask == task)
+        tracker.navigator.open(task: task)
+        #expect(tracker.navigator.openTask == task)
         tracker.search.text = "milk"
         tracker.open(.allTasks)
-        #expect(tracker.openTask == nil)
+        #expect(tracker.navigator.openTask == nil)
         #expect(!tracker.search.isSearching)
     }
 
@@ -150,7 +150,7 @@ struct TrackerModelTests {
     @Test func aTaskOpensByItsKeyOrAnEarlierOne() async throws {
         let id = try await bed.task("Buy milk")
         await tracker.openTask(withKey: " t-1 ")
-        #expect(tracker.openTask?.uuidString == id)
+        #expect(tracker.navigator.openTask?.uuidString == id)
         await tracker.openTask(withKey: "T-9")
         #expect(tracker.errorMessage == "No Task has the key “T-9”.")
     }
