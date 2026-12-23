@@ -74,8 +74,19 @@ extension CommandContext {
         _ id: Task.ID, title: String? = nil, fields: TaskFields = TaskFields(),
         clearing: Set<ClearableTaskField> = [], settled: Set<Task.ID> = []
     ) throws(CommandError) -> Task {
+        let old = try state.task(referencedBy: id.uuidString)
+        let task = try changeTaskAlone(id, title: title, fields: fields, clearing: clearing)
+        if fields.parent != nil { try state.checkParent(of: id) }
+        if task.projectID != old.projectID { moveSubtasks(of: task, from: old.projectID, besides: settled) }
+        return task
+    }
+
+    /// Changes a Task without what follows for others: whoever calls it checks its parent (`checkParent(of:)`) and
+    /// moves its subtasks along (`moveSubtasks(of:from:besides:)`) once all changes are made.
+    mutating func changeTaskAlone(
+        _ id: Task.ID, title: String?, fields: TaskFields, clearing: Set<ClearableTaskField>
+    ) throws(CommandError) -> Task {
         var task = try state.task(referencedBy: id.uuidString)
-        let oldProject = task.projectID
         if let title { task.title = try Self.validTitle(title) }
         let projectKey = try clearing.value(of: .projectKey, given: fields.projectKey, current: nil)
         if let projectKey {
@@ -88,12 +99,11 @@ extension CommandContext {
         try setSprint(of: &task, to: fields.sprint, clearing: clearing)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         state.tasks[task.id] = task
-        if task.projectID != oldProject { moveSubtasks(of: task, from: oldProject, besides: settled) }
         return task
     }
 
     /// Moves the subtasks of `task` at every depth that are in the Project it left to its new one, in Manual order.
-    private mutating func moveSubtasks(of task: Task, from old: Project.ID?, besides settled: Set<Task.ID>) {
+    mutating func moveSubtasks(of task: Task, from old: Project.ID?, besides settled: Set<Task.ID>) {
         let project = task.projectID.flatMap { state.projects[$0] }
         let subtasks = TaskTree(state).allSubtasks(of: task.id, besides: settled)
             .compactMap { state.tasks[$0] }.filter { $0.projectID == old }
