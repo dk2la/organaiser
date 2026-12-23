@@ -6,6 +6,8 @@ extension TaskActionsModel {
         case screen
         /// Text that is being edited in the main window.
         case text
+        /// A button or another control of the main window that has the keyboard focus.
+        case control
         /// Something else: a dialog, a menu, another window, or the main window while it is in the background.
         case elsewhere
     }
@@ -13,7 +15,7 @@ extension TaskActionsModel {
     /// Where the user is, which decides what the keys do.
     var keyPlace: ShortcutPlace {
         if navigator.openTask != nil { return .openTask }
-        guard navigator.path.isEmpty else { return .elsewhere }
+        guard navigator.path.isEmpty else { return navigator.selectedArea == .tracker ? .trackerPage : .elsewhere }
         return switch navigator.selectedArea {
         case .tracker: selection.layout == .list ? .list : .board
         case .calendar: .calendar
@@ -30,7 +32,8 @@ extension TaskActionsModel {
     public func press(
         _ key: PressedKey, isRepeat: Bool = false, target: KeyTarget = .screen, at time: Double
     ) -> Bool {
-        guard target == .screen, newTask == nil else {
+        let isForControl = target == .control && Self.controlKeys.contains { key.combinations.contains($0) }
+        guard target == .screen || target == .control, !isForControl, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
             // From one field of the page to that for a subtask.
             guard target == .text, newTask == nil, activePage != nil, !hasOpenMenu,
@@ -55,6 +58,12 @@ extension TaskActionsModel {
             return perform(action)
         }
     }
+
+    /// What presses the control that has the focus, or changes what it shows.
+    private static let controlKeys: [KeyCombination] = [
+        KeyCombination(.space), KeyCombination(.return), KeyCombination(.upArrow), KeyCombination(.downArrow),
+        KeyCombination(.leftArrow), KeyCombination(.rightArrow)
+    ]
 
     private var hasOpenMenu: Bool {
         menu != nil || isOpeningMenu || filterMenu != nil || isShowingDisplayOptions || palette.isOpen

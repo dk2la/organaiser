@@ -44,5 +44,5 @@ extension TaskActionsModel {
     }
 
     /// Whether the user looks at a list or board, not at a Task or another Area.
-    var isInOverview: Bool { navigator.selectedArea == .tracker && navigator.path.isEmpty }
+    public var isInOverview: Bool { navigator.selectedArea == .tracker && navigator.path.isEmpty }
 }

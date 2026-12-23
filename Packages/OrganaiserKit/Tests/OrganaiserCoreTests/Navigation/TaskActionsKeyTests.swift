@@ -39,7 +39,52 @@ struct TaskActionsKeyTests {
         }
         screen.navigator.showStart(of: .tracker)
         screen.navigator.open(.projects)
-        #expect(await !screen.press(.us("s")))
+        for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command]), .us(.escape)] {
+            #expect(await !screen.press(key))
+        }
+    }
+
+    @Test(arguments: [AppRoute.projects, .epics(UUID()), .epic(UUID()), .projectSettings(UUID()), .drafts])
+    func everyPageOfTheTrackerHasTheKeysThatAreAboutNoTask(_ page: AppRoute) async throws {
+        try await oneTask()
+        screen.navigator.showStart(of: .tracker)
+        screen.navigator.open(page)
+        #expect(await screen.press(.us("z", [.command])))
+        #expect(screen.tracker.groups.flatMap(\.tasks).map(\.title) == ["One"])
+        #expect(await screen.press(.us("c")))
+        #expect(actions.newTask != nil)
+        actions.newTask = nil
+        #expect(await screen.press(.us("/")))
+        #expect(screen.navigator.take(.searchTasks))
+        #expect(screen.navigator.path.isEmpty)
+    }
+
+    @Test func theLayoutChangesOnlyWhereItIsSeen() async throws {
+        try await oneTask()
+        let task = try #require(screen.tracker.groups.first?.tasks.first)
+        for route in [AppRoute.task(task.id), .epic(UUID())] {
+            screen.navigator.open(route)
+            #expect(!actions.perform(.switchLayout))
+            #expect(!actions.isInOverview)
+            screen.navigator.goBack()
+        }
+        await screen.press(.us("c"))
+        #expect(!actions.perform(.switchLayout))
+        actions.newTask = nil
+        #expect(screen.tracker.place.layout == .list)
+        #expect(actions.perform(.switchLayout))
+        #expect(screen.tracker.place.layout == .board)
+    }
+
+    @Test func aFocusedButtonKeepsTheKeysThatPressIt() async throws {
+        try await oneTask()
+        for key in [PressedKey.us(.space), .us(.return), .us(.downArrow), .us(.upArrow)] {
+            #expect(!actions.press(key, target: .control, at: 0))
+        }
+        #expect(screen.highlighted == "One")
+        #expect(actions.peekedTask == nil && screen.navigator.path.isEmpty)
+        #expect(actions.press(.us("x"), target: .control, at: 1))
+        #expect(screen.selected == ["One"])
     }
 
     @Test func theMenuBarKeepsItsKeys() async throws {

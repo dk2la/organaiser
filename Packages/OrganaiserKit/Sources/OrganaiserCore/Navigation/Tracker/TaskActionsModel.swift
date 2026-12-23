@@ -235,10 +235,14 @@ public final class TaskActionsModel {
         case .goToToday:
             tracker.open(.today)
             navigator.show(.tracker)
-        case .switchLayout: tracker.switchLayout()
-        case .addFilter, .displayOptions:
-            guard isInOverview else { return false }
-            if action == .addFilter { openFilterMenu() } else { toggleDisplayOptions() }
+        case .switchLayout, .addFilter, .displayOptions:
+            // Not behind a page or the dialog, where the user would not see it happen.
+            guard isInOverview, newTask == nil else { return false }
+            switch action {
+            case .switchLayout: if !search.isSearching { tracker.switchLayout() }
+            case .addFilter: openFilterMenu()
+            default: toggleDisplayOptions()
+            }
         case .undo: undo()
         default: return false
         }
