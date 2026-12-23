@@ -15,7 +15,7 @@ struct TaskActionsRowTests {
         #expect(try menu("Second") == [
             [.openTask],
             [.changeStatus, .setPriority, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
-            [.moveUp, .moveToTop, .moveDown, .moveToBottom],
+            [.moveUp, .moveDown, .moveToTop, .moveToBottom],
             [.moveToTrash]
         ])
         // The ends of the group offer only the ways that lead somewhere.
@@ -27,7 +27,6 @@ struct TaskActionsRowTests {
         for title in ["First", "Second", "Third"] { try await screen.bed.task(title) }
         await screen.open(.allTasks)
         for action in try menu("Second").joined() {
-            #expect(action.systemImage != nil, "\(action.title)")
             #expect(screen.actions.perform(action, on: try screen.row("Second")), "\(action.title)")
             screen.navigator.closeScreens(over: .tracker)
             screen.actions.closeMenu()
@@ -160,7 +159,7 @@ struct TaskActionsRowTests {
     }
 
     private func menu(_ title: String) throws -> [[AppAction]] {
-        screen.actions.menuActions(for: try screen.row(title))
+        screen.actions.touchActions(on: try screen.row(title))
     }
 
     private func group(_ name: String) throws -> TaskGroup {

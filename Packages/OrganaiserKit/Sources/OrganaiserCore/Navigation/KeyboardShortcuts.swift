@@ -9,8 +9,10 @@ public enum AppAction: Hashable, Sendable {
     case newTask
     case newNote
     case newEvent
-    /// Open a Task by its Task key (Go menu); opens the Tracker.
-    case goToTaskKey
+    /// Find any action, Task, Project or view (Go menu), also a Task by its Task key.
+    case commandPalette
+    /// The sheet with every shortcut (Help menu).
+    case showShortcuts
     /// Open the Tracker's Today list.
     case goToToday
     /// Calendar navigation (Go menu), while the Calendar is shown.
@@ -65,7 +67,7 @@ public enum AppAction: Hashable, Sendable {
 
     public static var allCases: [AppAction] {
         Area.allCases.map(AppAction.showArea) + [
-            .newTask, .newNote, .newEvent, .goToTaskKey, .goToToday,
+            .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
             .showToday, .showPrevious, .showNext,
             .editNote, .saveNote, .makeProposals, .toggleRecording,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
@@ -84,7 +86,8 @@ public enum AppAction: Hashable, Sendable {
         case .newTask: "New Task"
         case .newNote: "New Note"
         case .newEvent: "New Event"
-        case .goToTaskKey: "Go to Task Key…"
+        case .commandPalette: "Command Palette…"
+        case .showShortcuts: "Keyboard Shortcuts"
         case .goToToday: "Go to Today"
         case .showToday: "Today"
         case .showPrevious: "Previous"
@@ -135,11 +138,9 @@ public enum AppAction: Hashable, Sendable {
         case .newTask: return [.anywhere("n", [.command]), .tracker("c")]
         case .newNote: return [.anywhere("n", [.shift, .command])]
         case .newEvent: return [.anywhere("n", [.option, .command])]
-        case .goToTaskKey: return [.anywhere("k", [.command])]
-        case .goToToday:
-            return [ActionShortcut(
-                KeySequence(KeyCombination("g"), KeyCombination("m")),
-                in: Set(ShortcutPlace.allCases).subtracting([.dialog]))]
+        case .commandPalette: return [.anywhere("k", [.command])]
+        case .showShortcuts: return [.outsideDialogs("?")]
+        case .goToToday: return [.outsideDialogs("g", then: "m")]
         case .showToday: return [.on([.calendar], "t", [.command])]
         case .showPrevious: return [.on([.calendar], .leftArrow, [.command])]
         case .showNext: return [.on([.calendar], .rightArrow, [.command])]
@@ -187,6 +188,14 @@ extension AppAction {
         shortcuts.map(\.keys.description)
     }
 
+    /// What a button for the action says when the pointer rests on it, e.g. "Change Status (S)".
+    public var tooltip: String {
+        ([name] + readableKeys.prefix(1).map { "(\($0))" }).joined(separator: " ")
+    }
+
+    /// The title without the dots of a menu item that asks for more.
+    public var name: String { title.hasSuffix("…") ? String(title.dropLast()) : title }
+
     /// The keys for a menu item or a button: those with Command. A single key such as `S` is left to
     /// `ShortcutMatcher`, which knows whether the user is typing.
     public var menuKeys: KeyCombination? {
@@ -196,10 +205,11 @@ extension AppAction {
 
 extension AppAction {
     /// Whether its keys with Command belong to a menu item or a button, which runs it also while the user types.
-    /// The keys of the other actions reach them through `TaskActionsModel` alone.
-    var hasMenuItem: Bool {
+    /// The keys of the other actions reach them through `TaskActionsModel` alone: a menu that lists such an action
+    /// only shows them (`readableKeys`), or it would take `⌘⌫` and single letters from the text being typed.
+    public var hasMenuItem: Bool {
         switch self {
-        case .showArea, .newTask, .newNote, .newEvent, .goToTaskKey, .showToday, .showPrevious, .showNext,
+        case .showArea, .newTask, .newNote, .newEvent, .commandPalette, .showToday, .showPrevious, .showNext,
              .editNote, .saveNote, .makeProposals, .toggleRecording, .switchLayout: true
         default: false
         }
@@ -228,6 +238,15 @@ extension ActionShortcut {
         on(Set(ShortcutPlace.allCases), key, modifiers)
     }
 
+    /// Single keys and two-key shortcuts that work wherever the user is not typing.
+    fileprivate static func outsideDialogs(
+        _ first: KeyCombination.Key, then second: KeyCombination.Key? = nil
+    ) -> ActionShortcut {
+        ActionShortcut(
+            KeySequence(KeyCombination(first), second.map { KeyCombination($0) }),
+            in: Set(ShortcutPlace.allCases).subtracting([.dialog]))
+    }
+
     /// On the list and the board.
     fileprivate static func overview(
         _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
@@ -247,28 +266,5 @@ extension ActionShortcut {
         _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
     ) -> ActionShortcut {
         on([.list, .board, .openTask, .dialog], key, modifiers)
-    }
-}
-
-extension AppAction {
-    /// The SF Symbol in the menu of a Task; nil for an action that is not in it.
-    public var systemImage: String? {
-        switch self {
-        case .openTask: "arrow.up.forward"
-        case .changeStatus: "circle.dashed"
-        case .setPriority: "cellularbars"
-        case .setLabels: "tag"
-        case .setAgent: "sparkles"
-        case .setEpic: "square.stack.3d.up"
-        case .moveToProject: "folder"
-        case .setPlannedDate: "sun.max"
-        case .setDeadline: "calendar"
-        case .moveUp: "arrow.up"
-        case .moveDown: "arrow.down"
-        case .moveToTop: "arrow.up.to.line"
-        case .moveToBottom: "arrow.down.to.line"
-        case .moveToTrash: "trash"
-        default: nil
-        }
     }
 }

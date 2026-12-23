@@ -6,6 +6,8 @@ public struct PropertyOption: Hashable, Sendable, Identifiable {
     public var id: String
     /// Ids that stand for it too, e.g. of a label merged into this one.
     var otherIDs: [String] = []
+    /// The ids it stands for at the moment, for one that is no value of a Task itself, such as the current sprint.
+    var standsFor: [String] = []
     /// The name shown to the user.
     public var name: String
     /// What an Agent gives besides the id and the name, e.g. the Project key.

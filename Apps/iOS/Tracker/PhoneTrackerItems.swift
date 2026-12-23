@@ -65,15 +65,15 @@ private struct PressedCardStyle: ButtonStyle {
     }
 }
 
-/// The menu of a long press: `TaskActionsModel.menuActions(for:)`, the same list as for the Mac's right-click menu,
-/// and copying the Task key. A property opens its sheet.
+/// The menu of a long press: `TaskActionsModel.touchActions(on:)`, the list of the Mac's right-click menu, and
+/// copying the Task key. A property opens its sheet.
 struct PhoneTaskActions: View {
     let row: TaskActionsModel.Row
     let key: TaskKey
     let actions: TaskActionsModel
 
     var body: some View {
-        ForEach(actions.menuActions(for: row), id: \.self) { section in
+        ForEach(actions.touchActions(on: row), id: \.self) { section in
             if section.contains(.moveToTrash) { copyKey }
             if section.contains(.moveUp) || section.contains(.moveDown) {
                 Menu("Reorder", systemImage: "arrow.up.arrow.down") { buttons(section) }
@@ -92,8 +92,17 @@ struct PhoneTaskActions: View {
     private func buttons(_ section: [AppAction]) -> some View {
         ForEach(section, id: \.self) { action in
             Button(role: action == .moveToTrash ? .destructive : nil) { actions.perform(action, on: row) } label: {
-                Label(action.title, systemImage: action.systemImage ?? "circle")
+                Label(action.title, systemImage: symbol(of: action))
             }
+        }
+    }
+
+    /// A system menu shows only SF Symbols, not the app's own icons of Status and Priority.
+    private func symbol(of action: AppAction) -> String {
+        switch TaskPropertyIcon(action) {
+        case .symbol(let name): name
+        case .priority: "cellularbars"
+        case .status, .labels: "circle.dashed"
         }
     }
 }

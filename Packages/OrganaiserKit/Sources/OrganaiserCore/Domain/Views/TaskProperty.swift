@@ -12,6 +12,7 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case label
     case epic
     case milestone
+    case sprint
     case estimate
     case deadline
     case plannedDate
@@ -79,6 +80,7 @@ extension TaskProperty {
         case .label: .label
         case .epic: .epic
         case .milestone: .milestone
+        case .sprint: .sprint
         case .estimate: .estimate
         case .deadline:
             TaskPropertyDefinition(
@@ -160,6 +162,8 @@ struct TaskPropertyDefinition {
     var lookUp: LookUp?
     /// Whether a value found that way is its own name, not a record that is missing.
     var isOwnName = false
+    /// Values that stand for others at the moment, such as the current sprint; nil when there are none.
+    var relative: ((ViewContext) -> [PropertyOption])?
     var values: Values
 
     /// The operators that make sense for the property.

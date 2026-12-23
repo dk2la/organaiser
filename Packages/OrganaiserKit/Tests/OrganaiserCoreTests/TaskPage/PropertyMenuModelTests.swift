@@ -36,6 +36,18 @@ struct PropertyMenuModelTests {
         #expect(await menu.chooseHighlighted() == nil)
     }
 
+    @Test func aTextTypedWithTheRussianLayoutMeansTheSameKeys() async {
+        let menu = PropertyMenuModel.priority(current: nil)
+        menu.text = "гкп"
+        #expect(names(menu) == ["Urgent"])
+
+        let days = PropertyMenuModel.day(.deadline, commands: commands, current: nil)
+        days.text = "ещвфн"
+        #expect(await days.chooseHighlighted() == .day(friday))
+        days.text = "завтра"
+        #expect(await days.chooseHighlighted() == .day(friday.adding(days: 1)))
+    }
+
     @Test func statusesAreListedInTheirOrder() async throws {
         let statuses = try await commands.statuses()
         let menu = PropertyMenuModel.status(statuses, current: statuses[1])

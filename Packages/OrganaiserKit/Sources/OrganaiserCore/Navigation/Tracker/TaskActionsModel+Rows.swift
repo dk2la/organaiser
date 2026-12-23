@@ -4,10 +4,11 @@ import Foundation
 extension TaskActionsModel {
     // MARK: The menu of a row
 
-    /// The actions for the Task of `row`, in sections: the right-click menu of the Mac and the long press of the
-    /// iPhone. It leaves out what would do nothing there. Run them with `perform(_:on:)`.
-    public func menuActions(for row: Row) -> [[AppAction]] {
-        [[.openTask], properties(for: row.task).map(\.action), steps(for: row), [.moveToTrash]].filter { !$0.isEmpty }
+    /// The menu of a long press: `taskActions(on:)` without what does nothing on a touch screen, which is peeking
+    /// and the steps that lead nowhere. Run them with `perform(_:on:)`.
+    public func touchActions(on row: Row) -> [[AppAction]] {
+        let useless = Set(ActionGroup.order.actions).subtracting(steps(for: row)).union([.peek])
+        return taskActions(on: row).map { $0.filter { !useless.contains($0) } }.filter { !$0.isEmpty }
     }
 
     /// The ways to another place in the Manual order that lead somewhere.
