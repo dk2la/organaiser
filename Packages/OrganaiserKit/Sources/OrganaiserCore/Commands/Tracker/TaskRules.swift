@@ -1,0 +1,117 @@
+import Foundation
+
+/// How a command names the Status to put a Task in.
+enum StatusChoice: Hashable, Sendable {
+    case id(Status.ID)
+    case nameOrID(String)
+    /// The first Status of the category; a Task that already is in the category stays where it is.
+    case category(StatusCategory)
+}
+
+/// Creating and changing one Task: the rules all commands share.
+extension CommandContext {
+    /// Creates a Task in a Project (nil: without one) and a Status (nil: Backlog), with the next Task key.
+    mutating func createTask(
+        title: String, projectKey: String?, status: StatusChoice?, note: Note.ID?, properties: TaskFields
+    ) throws(CommandError) -> Task {
+        let title = try Self.validTitle(title)
+        let project = try projectKey.map { key throws(CommandError) in try state.requireProject(withKey: key) }
+        let status = if let status {
+            try state.status(status, forTaskIn: project?.id)
+        } else {
+            try state.backlog(of: project?.id)
+        }
+        let source = try note.map { id throws(CommandError) in try state.requireNote(id) }
+        var task = Task(
+            id: newID(),
+            key: state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix),
+            title: title,
+            statusID: status.id,
+            createdAt: now,
+            projectID: project?.id,
+            noteID: source?.id
+        )
+        task.enter(status, at: now)
+        try properties.applyProperties(to: &task)
+        state.tasks[task.id] = task
+        return task
+    }
+
+    /// Changes the Task `reference` refers to. It moves to its new Project first, so a Status is one of that
+    /// Project's; without a Status it takes the counterpart of its current one there.
+    mutating func updateTask(
+        _ reference: String, title: String? = nil, fields: TaskFields = TaskFields(),
+        clearing: Set<ClearableTaskField> = []
+    ) throws(CommandError) -> Task {
+        var task = try state.task(referencedBy: reference)
+        if let title { task.title = try Self.validTitle(title) }
+        let projectKey = try clearing.value(of: .projectKey, given: fields.projectKey, current: nil)
+        if let projectKey {
+            move(&task, to: try state.requireProject(withKey: projectKey))
+        } else if clearing.contains(.projectKey) {
+            move(&task, to: nil)
+        }
+        if let choice = try fields.statusChoice() { try move(&task, to: choice) }
+        try fields.applyProperties(to: &task, clearing: clearing)
+        state.tasks[task.id] = task
+        return task
+    }
+
+    /// Moves `task` to another Status of its set. It is not stored yet.
+    func move(_ task: inout Task, to choice: StatusChoice) throws(CommandError) {
+        let status = try state.status(choice, forTaskIn: task.projectID, current: task.statusID)
+        if task.statusID != status.id { task.enter(status, at: now) }
+    }
+
+    /// Moves `task` into `project` (nil: out of its Project): it gets the next Task key there and the counterpart
+    /// of its Status. It is not stored yet.
+    private mutating func move(_ task: inout Task, to project: Project?) {
+        guard task.projectID != project?.id else { return }
+        if let status = state.status(of: task),
+           let counterpart = state.statuses(of: project?.id).counterpart(of: status) {
+            task.enter(counterpart, at: now)
+        }
+        task.projectID = project?.id
+        task.rekey(to: state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix))
+    }
+
+    private static func validTitle(_ title: String) throws(CommandError) -> String {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw .validation(field: "title", message: "A Task needs a title.") }
+        return title
+    }
+}
+
+private extension TrackerState {
+    /// The Status `choice` means for a Task of the Project (nil: without a Project) that is in `current`.
+    func status(
+        _ choice: StatusChoice, forTaskIn projectID: Project.ID?, current: Status.ID? = nil
+    ) throws(CommandError) -> Status {
+        switch choice {
+        case .id(let id):
+            return try status(withID: id, forTaskIn: projectID)
+        case .nameOrID(let text):
+            return try status(named: text, forTaskIn: projectID)
+        case .category(let category):
+            if let status = current.flatMap({ statuses[$0] }), status.category == category { return status }
+            guard let first = statuses(in: category, of: projectID).first else {
+                throw .notFound("A Status in the category \(category.name)")
+            }
+            return first
+        }
+    }
+
+    private func status(named text: String, forTaskIn projectID: Project.ID?) throws(CommandError) -> Status {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let set = statuses(of: projectID)
+        if let named = set.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return named }
+        if let id = UUID(uuidString: name) { return try status(withID: id, forTaskIn: projectID, field: "status") }
+        let owner = if let key = projectID.flatMap({ projects[$0]?.key }) {
+            "Project \(key) has"
+        } else {
+            "Tasks without a Project have"
+        }
+        let names = set.map { "“\($0.name)”" }.joined(separator: ", ")
+        throw .validation(field: "status", message: "\(owner) no Status “\(name)”. The Statuses are \(names).")
+    }
+}

@@ -46,35 +46,9 @@ public struct CreateTask: Command, Hashable {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else {
-            throw .validation(field: "title", message: "A Task needs a title.")
-        }
-        for (field, day) in [("deadline", deadline), ("plannedDate", plannedDate)] {
-            if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
-        }
-        let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
-        let status = if let statusID {
-            try context.state.status(withID: statusID, forTaskIn: project?.id)
-        } else {
-            try context.state.backlog(of: project?.id)
-        }
-        let source = try note.map { id throws(CommandError) in try context.state.requireNote(id) }
-
-        var task = Task(
-            id: context.newID(),
-            key: context.state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix),
-            title: title,
-            statusID: status.id,
-            createdAt: context.now,
-            projectID: project?.id,
-            deadline: deadline,
-            plannedDate: plannedDate,
-            noteID: source?.id
-        )
-        task.enter(status, at: context.now)
-        context.state.tasks[task.id] = task
-        return task
+        try context.createTask(
+            title: title, projectKey: projectKey, status: statusID.map(StatusChoice.id), note: note,
+            properties: TaskFields(deadline: deadline, plannedDate: plannedDate))
     }
 }
 

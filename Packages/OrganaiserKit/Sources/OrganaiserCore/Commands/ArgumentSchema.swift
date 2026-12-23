@@ -48,6 +48,12 @@ extension ArgumentSchemaProviding where Self: CaseIterable & RawRepresentable, R
     public static var schemaPlaceholder: Self { Array(allCases)[0] }
 }
 
+/// An object argument that describes its properties: a `Command`, or a type nested in its arguments.
+public protocol ArgumentsDescribing {
+    /// A description per property, keyed by JSON name.
+    static var argumentDescriptions: [String: String] { get }
+}
+
 /// Why a schema could not be derived. The description says how to fix the argument type.
 public struct ArgumentSchemaError: Error, CustomStringConvertible, Sendable {
     public let description: String
@@ -56,10 +62,17 @@ public struct ArgumentSchemaError: Error, CustomStringConvertible, Sendable {
 extension ArgumentSchema {
     /// The arguments of `type` (usually a `Command`) as an object schema.
     public static func arguments(of type: any Decodable.Type) throws(ArgumentSchemaError) -> ArgumentSchema {
-        let descriptions = (type as? any Command.Type)?.argumentDescriptions ?? [:]
-        guard case .object(var properties) = try probe(type, path: String(describing: type)).schema else {
+        let schema = try probe(type, path: String(describing: type)).schema
+        guard case .object = schema else {
             throw ArgumentSchemaError(description: "\(type) must decode from a JSON object.")
         }
+        return schema
+    }
+
+    /// The schema with the descriptions that `type` gives its properties.
+    private func described(by type: any Decodable.Type) -> ArgumentSchema {
+        guard case .object(var properties) = self,
+              let descriptions = (type as? any ArgumentsDescribing.Type)?.argumentDescriptions else { return self }
         for index in properties.indices {
             properties[index].description = descriptions[properties[index].name]
         }
@@ -80,7 +93,7 @@ extension ArgumentSchema {
             let value = try T(from: decoder)
             if let error = decoder.recorder.error { throw error }
             // A type without fields (a command without arguments) decodes nothing.
-            return Probe(decoder.recorder.schema ?? .object([]), value)
+            return Probe((decoder.recorder.schema ?? .object([])).described(by: type), value)
         } catch let error as ArgumentSchemaError {
             throw error
         } catch {

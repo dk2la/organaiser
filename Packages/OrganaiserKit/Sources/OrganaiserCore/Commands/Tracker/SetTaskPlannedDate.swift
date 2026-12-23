@@ -20,12 +20,7 @@ public struct SetTaskPlannedDate: Command, Hashable {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        var edited = try context.state.task(referencedBy: task)
-        if let plannedDate, !plannedDate.isValid {
-            throw .validation(field: "plannedDate", message: "\(plannedDate) is not a valid day.")
-        }
-        edited.plannedDate = plannedDate
-        context.state.tasks[edited.id] = edited
-        return edited
+        try context.updateTask(
+            task, fields: TaskFields(plannedDate: plannedDate), clearing: plannedDate == nil ? [.plannedDate] : [])
     }
 }

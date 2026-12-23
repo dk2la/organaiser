@@ -16,9 +16,7 @@ public struct SetTaskPriority: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        var edited = try context.state.task(referencedBy: task)
-        edited.priority = priority
-        context.state.tasks[edited.id] = edited
-        return edited
+        try context.updateTask(
+            task, fields: TaskFields(priority: priority), clearing: priority == nil ? [.priority] : [])
     }
 }

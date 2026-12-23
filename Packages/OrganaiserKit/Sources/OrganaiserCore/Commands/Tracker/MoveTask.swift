@@ -37,23 +37,15 @@ public struct MoveTask: Command {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
         var task = try context.state.task(referencedBy: task)
-        let status = try target(for: task, in: context.state)
-        guard task.statusID != status.id else { return task }
-        task.enter(status, at: context.now)
+        try context.move(&task, to: try choice())
         context.state.tasks[task.id] = task
         return task
     }
 
-    private func target(for task: Task, in state: TrackerState) throws(CommandError) -> Status {
+    private func choice() throws(CommandError) -> StatusChoice {
         switch (statusID, category) {
-        case (let statusID?, nil):
-            return try state.status(withID: statusID, forTaskIn: task.projectID)
-        case (nil, let category?):
-            if let current = state.statuses[task.statusID], current.category == category { return current }
-            guard let first = state.statuses(in: category, of: task.projectID).first else {
-                throw .notFound("A Status in the category \(category.name)")
-            }
-            return first
+        case (let statusID?, nil): return .id(statusID)
+        case (nil, let category?): return .category(category)
         default:
             throw .validation(field: "statusID", message: "Give either a statusID or a category, and not both.")
         }
