@@ -33,7 +33,9 @@ struct TaskItemSourceTests {
                 others: [try #require(tasks.first { $0.title == "Bare" }).key.description]), as: .user)
     }
 
-    private func content(of title: String, _ settings: ViewSettings, in view: TrackerViewID = .allTasks) async throws -> TaskItemContent {
+    private func content(
+        of title: String, _ settings: ViewSettings, in view: TrackerViewID = .allTasks
+    ) async throws -> TaskItemContent {
         let query = await ViewOptionsModel(commands: commands, settings: settings).query
         let result = try await commands.execute(ListTasks(query), as: .user)
         let projects = try await commands.execute(ListProjects(), as: .user)
