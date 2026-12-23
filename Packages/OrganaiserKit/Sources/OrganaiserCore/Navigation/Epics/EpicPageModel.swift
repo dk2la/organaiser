@@ -189,6 +189,12 @@ public final class EpicPageModel: SavesTypedTexts, CommandRunning {
         return texts + names + descriptions + added
     }
 
+    public var forgetsKeptText: @Sendable (any Command) -> Void {
+        { [drafts, epicID] command in
+            if command is CreateMilestone { drafts.save(CommentDrafts(), of: epicID) }
+        }
+    }
+
     /// An epic without a start day gets today when it goes In Progress.
     public func set(state: EpicState) async {
         guard state != details?.epic.state else { return }

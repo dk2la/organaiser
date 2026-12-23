@@ -239,6 +239,31 @@ struct EpicPageModelTests {
         #expect(await reopen().newMilestone.isEmpty)
     }
 
+    @Test func aKeptMilestoneThatIsAddedAsTheAppQuitsIsNotThereAgain() async throws {
+        let id = try await open().epicID
+        let drafts = InMemoryCommentDraftStore()
+        func reopen() async -> EpicPageModel {
+            let model = EpicPageModel(commands: commands, epicID: id, drafts: drafts)
+            await model.refresh()
+            return model
+        }
+        let first = await reopen()
+        first.newMilestone = "Alpha"
+        await first.saveTexts()  // Refused: there is one already.
+        let second = await reopen()
+        #expect(second.newMilestone == "Alpha")
+        // Refused as the app quits, it stays kept.
+        await second.savingBeforeQuitting?()
+        #expect(await reopen().newMilestone == "Alpha")
+
+        second.newMilestone = "Gamma"
+        await second.savingBeforeQuitting?()
+        let third = await reopen()
+        #expect(outline(third) == ["Alpha: ", "Beta: ", "Gamma: "])
+        #expect(third.newMilestone.isEmpty)
+        #expect(third.savingBeforeQuitting == nil)
+    }
+
     // MARK: The list
 
     @Test func closedEpicsStandApartAndMovingSkipsThem() async throws {

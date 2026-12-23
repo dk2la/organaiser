@@ -245,6 +245,15 @@ public final class TaskPageModel: SavesTypedTexts {
         return texts + unsavedItemCommands + (newSubtasksCommand.map { [$0] } ?? [])
     }
 
+    public var forgetsKeptText: @Sendable (any Command) -> Void {
+        { [commentDrafts, taskID] command in
+            var kept = commentDrafts.load(of: taskID)
+            if command is AddChecklistItem { kept.newItem = nil }
+            if command is CreateTasks { kept.newSubtask = nil }
+            commentDrafts.save(kept, of: taskID)
+        }
+    }
+
     /// The title to save; nil when there is nothing to save. A title is one line.
     private var newTitle: String? {
         let text = title.text.split(whereSeparator: \.isNewline)

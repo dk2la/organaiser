@@ -11,14 +11,12 @@ extension View {
     #if os(macOS)
     /// The app quits without closing its pages, so what was typed last on this one is saved here. Waiting does not
     /// block the command layer, which never needs the main thread; the limit is for a disk that does not answer.
-    /// - Parameter unsaved: the commands that save it, read when the app quits.
-    func savesBeforeQuitting(with commands: CommandLayer, _ unsaved: @escaping () -> [any Command]) -> some View {
+    func savesBeforeQuitting(_ model: some SavesTypedTexts) -> some View {
         onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            let unsaved = unsaved()
-            guard !unsaved.isEmpty else { return }
+            guard let save = model.savingBeforeQuitting else { return }
             let saved = DispatchSemaphore(value: 0)
             _Concurrency.Task.detached {
-                for command in unsaved { _ = try? await commands.execute(command, as: .user) }
+                await save()
                 saved.signal()
             }
             _ = saved.wait(timeout: .now() + 2)
@@ -47,7 +45,7 @@ private struct TypedTextsSaver<Model: SavesTypedTexts>: ViewModifier {
         content
             .onDisappear { _Concurrency.Task { await model.saveTexts() } }
             #if os(macOS)
-            .savesBeforeQuitting(with: model.commands) { model.unsavedCommands }
+            .savesBeforeQuitting(model)
             #else
             .onChange(of: scenePhase) {
                 if scenePhase != .active { _Concurrency.Task { await model.saveChangedTexts() } }
