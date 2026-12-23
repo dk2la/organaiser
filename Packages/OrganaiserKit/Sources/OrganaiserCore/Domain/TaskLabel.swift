@@ -8,7 +8,7 @@ public struct TaskLabel: Identifiable, Hashable, Codable, Sendable {
     public var name: String
     private var colorName: String
     /// The Project whose Tasks can have the label; nil for a shared one.
-    public let projectID: Project.ID?
+    public internal(set) var projectID: Project.ID?
     public let createdAt: Date
     /// The label that took this one over, because two devices made the same one while offline. Such a label is not
     /// shown; Tasks that have it show the other one. nil for every other label.

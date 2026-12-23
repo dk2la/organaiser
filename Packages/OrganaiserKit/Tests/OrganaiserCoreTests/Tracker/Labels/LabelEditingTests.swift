@@ -130,6 +130,47 @@ struct LabelEditingTests {
         #expect(try await commands.labels(of: "T-1") == ["Bug"])
     }
 
+    // MARK: Moving between shared and a Project
+
+    @Test func aLabelMovesToAProjectAndBackWithoutChangingTasks() async throws {
+        let commands = try await CommandLayer.withLabels()
+        _ = try await commands.execute(CreateTask(title: "Sketch", projectKey: "ORG", labels: ["Idea"]), as: .user)
+        _ = try await commands.execute(CreateTask(title: "Letter", labels: ["Idea"]), as: .user)
+
+        let moved = try await commands.execute(EditLabel(label: "Idea", newProjectKey: "org"), as: .user)
+
+        #expect(try await commands.labelNames() == ["Bug", "ORG Design", "WORK Design", "ORG Idea"])
+        #expect(try await commands.labels(of: "ORG-1") == ["Idea"])
+        // It is a label of another Project now, which this Task cannot have.
+        #expect(try await commands.labels(of: "T-1").isEmpty)
+
+        let shared = try await commands.execute(
+            EditLabel(label: "Idea", projectKey: "ORG", makesShared: true), as: .user)
+        #expect(shared.id == moved.id)
+        #expect(shared.projectID == nil)
+        #expect(try await commands.labels(of: "T-1") == ["Idea"])
+    }
+
+    @Test func movingALabelIsRefusedWhereItsNameIsTaken() async throws {
+        let commands = try await CommandLayer.withLabels()
+        try await commands.label("Bug", in: "ORG")
+
+        await #expect(throws: CommandError.validation(
+            field: "name", message: "There is already a label named “Bug” in Project ORG.")) {
+            try await commands.execute(EditLabel(label: "Bug", newProjectKey: "ORG"), as: .user)
+        }
+        await #expect(throws: CommandError.validation(
+            field: "newProjectKey", message: "Give the Project the label moves to or makesShared, not both.")) {
+            try await commands.execute(
+                EditLabel(label: "Idea", newProjectKey: "ORG", makesShared: true), as: .user)
+        }
+        // With another name it fits.
+        _ = try await commands.execute(EditLabel(label: "Bug", name: "Defect", newProjectKey: "ORG"), as: .user)
+        #expect(try await commands.labelNames().contains("ORG Defect"))
+        try await commands.undoLastEntry()
+        #expect(try await commands.labelNames().prefix(2) == ["Bug", "ORG Bug"])
+    }
+
     // MARK: Projects in Trash
 
     @Test func theLabelsOfAProjectGoToTrashWithItAndComeBack() async throws {
