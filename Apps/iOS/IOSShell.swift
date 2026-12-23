@@ -11,6 +11,7 @@ struct IOSShell: View {
     let actions: TaskActionsModel
     @State private var selectedTab = IOSTab.start
     private let captureLauncher = CaptureLauncher.shared
+    private let newTaskLauncher = NewTaskLauncher.shared
 
     private var tracker: TrackerModel { actions.tracker }
 
@@ -31,8 +32,16 @@ struct IOSShell: View {
         // A Capture started from the Capture button, Siri, the Action Button, a widget or Control Center:
         // show the Capture tab, whose screen starts recording.
         .onChange(of: captureLauncher.hasPendingStart, initial: true) {
-            if captureLauncher.hasPendingStart { selectedTab = .area(.capture) }
+            guard captureLauncher.hasPendingStart else { return }
+            actions.newTask?.leave()  // It would cover the recording. Its text stays.
+            selectedTab = .area(.capture)
         }
+        // A new Task asked for from Siri, the Action Button, a widget or Control Center: the dialog opens over
+        // whatever is on the screen.
+        .onChange(of: newTaskLauncher.hasPendingStart, initial: true) {
+            actions.startNewTask(ifRequestedBy: newTaskLauncher)
+        }
+        .newTaskDialog(Bindable(actions).newTask)
         .keepsUpToDate(tracker)
     }
 
