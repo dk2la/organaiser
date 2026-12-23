@@ -269,7 +269,8 @@ struct TaskDetailsTimelineTests {
                 })
         }
         let commands = CommandLayer(
-            store: InMemoryTrackerStore(records: tasks.map(TrackerRecord.task) + entries.map(TrackerRecord.activityEntry)),
+            store: InMemoryTrackerStore(
+                records: tasks.map(TrackerRecord.task) + entries.map(TrackerRecord.activityEntry)),
             clock: clock)
         _ = try await commands.execute(ListProjects(), as: .user)  // Loads the data.
 

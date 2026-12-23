@@ -14,7 +14,8 @@ public enum OrganaiserMCPServer {
         Statuses) and the Activity log of every change. list_tasks filters, groups and \
         orders Tasks like the app's views. Each tool is one command; read tools (list_*) are safe to \
         call any time. Your changes apply directly and appear in the Activity log as made by an Agent; \
-        the user can undo them. Refer to Tasks by Task key (e.g. T-12).
+        the user can undo them. Refer to Tasks by Task key (e.g. T-12); \
+        get_task returns one with its Comments and history, create_comment writes a Comment on it.
         """
 
     /// A server with a tool for every command in `catalog`, running commands on `commands` as the Agent.

@@ -121,12 +121,19 @@ struct CommentTests {
 
 /// What happens to Comments when something happens to their Task.
 struct CommentsOfDeletedTaskTests {
-    private func tracker() async throws -> (commands: CommandLayer, task: Task, comment: Comment) {
+    /// WORK-1 with one Comment.
+    private struct Tracker {
+        let commands: CommandLayer
+        let task: Task
+        let comment: Comment
+    }
+
+    private func tracker() async throws -> Tracker {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
         let task = try await commands.execute(CreateTask(title: "Plan", projectKey: "WORK"), as: .user)
         let comment = try await commands.execute(CreateComment(task: "WORK-1", text: "Soon"), as: .user)
-        return (commands, task, comment)
+        return Tracker(commands: commands, task: task, comment: comment)
     }
 
     private func comments(_ commands: CommandLayer) async throws -> [Comment] {
@@ -139,7 +146,8 @@ struct CommentsOfDeletedTaskTests {
     }
 
     @Test func commentsWaitInTrashWithTheirTask() async throws {
-        let (commands, task, comment) = try await tracker()
+        let tracker = try await tracker()
+        let (commands, comment) = (tracker.commands, tracker.comment)
         _ = try await commands.execute(DeleteTask(task: "WORK-1"), as: .user)
 
         let inTrash = CommandError.inTrash("Task WORK-1 “Plan”")
@@ -154,19 +162,20 @@ struct CommentsOfDeletedTaskTests {
             _ = try await commands.execute(DeleteComment(comment: comment.id), as: .user)
         }
 
-        _ = try await commands.execute(RestoreFromTrash(item: task.id), as: .user)
+        _ = try await commands.execute(RestoreFromTrash(item: tracker.task.id), as: .user)
         #expect(try await comments(commands) == [comment])
     }
 
     @Test(arguments: [false, true])
     func deletingATaskForGoodTakesItsCommentsAlongAndUndoBringsThemBack(withProject: Bool) async throws {
-        let (commands, task, comment) = try await tracker()
+        let tracker = try await tracker()
+        let (commands, comment) = (tracker.commands, tracker.comment)
         if withProject {
             _ = try await commands.execute(DeleteProject(projectKey: "WORK"), as: .user)
             _ = try await commands.execute(EmptyTrash(), as: .user)
         } else {
             _ = try await commands.execute(DeleteTask(task: "WORK-1"), as: .user)
-            _ = try await commands.execute(DeleteFromTrash(item: task.id), as: .user)
+            _ = try await commands.execute(DeleteFromTrash(item: tracker.task.id), as: .user)
         }
 
         await #expect(throws: CommandError.notFound("The Comment")) {
@@ -181,10 +190,11 @@ struct CommentsOfDeletedTaskTests {
     }
 
     @Test func aCommentCannotComeBackWithoutItsTask() async throws {
-        let (commands, task, comment) = try await tracker()
+        let tracker = try await tracker()
+        let (commands, comment) = (tracker.commands, tracker.comment)
         _ = try await commands.execute(DeleteComment(comment: comment.id), as: .user)
         _ = try await commands.execute(DeleteTask(task: "WORK-1"), as: .user)
-        _ = try await commands.execute(DeleteFromTrash(item: task.id), as: .user)
+        _ = try await commands.execute(DeleteFromTrash(item: tracker.task.id), as: .user)
 
         await #expect(throws: CommandError.cannotUndo(
             "This change can no longer be undone: the Task of Comment “Soon” was deleted permanently.")) {
@@ -193,7 +203,8 @@ struct CommentsOfDeletedTaskTests {
     }
 
     @Test func undoingTheCreationOfATaskDoesNotLoseItsComments() async throws {
-        let (commands, _, comment) = try await tracker()
+        let tracker = try await tracker()
+        let (commands, comment) = (tracker.commands, tracker.comment)
 
         await #expect(throws: CommandError.cannotUndo(
             "This change can no longer be undone: the Task has Comments, such as “Soon”.")) {

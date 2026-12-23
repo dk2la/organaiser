@@ -54,7 +54,8 @@ public struct TrackerState: Sendable, Equatable {
         return projects.values.first { $0.key.uppercased() == wanted }
     }
 
-    /// Every record except Activity log entries and connected Agents, keyed by ID: what commands change and undo restores.
+    /// Every record except Activity log entries and connected Agents, keyed by ID: what commands change and undo
+    /// restores.
     var undoableRecords: [TrackerRecordID: TrackerRecord] {
         var result: [TrackerRecordID: TrackerRecord] = [:]
         for status in statuses.values { insert(.status(status), into: &result) }

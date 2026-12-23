@@ -64,6 +64,14 @@ _Avoid_: rank, position, sort order
 The list of open Tasks that need attention today, in four groups: overdue, due today, planned for today or earlier, and started. Each Task is in the first group that fits.
 _Avoid_: My Issues, agenda
 
+**Comment**:
+A remark on a Task in Markdown, by the user or an Agent; everyone may edit and delete it. It is shown and does nothing: its text never triggers a change. It goes to Trash and comes back with its Task.
+_Avoid_: message, reply, note
+
+**Timeline**:
+The Comments on a Task and the changes to it in one list, oldest first. The changes come from the Activity log, told from the Task's point of view.
+_Avoid_: history, feed, activity
+
 **Note**:
 Free-form text in the Tracker with an optional Project; Tasks may later be generated from it and link back to it.
 _Avoid_: memo
@@ -81,11 +89,11 @@ _Avoid_: item, card (as a model term), suggestion, draft
 ### Agents
 
 **Agent**:
-An external AI assistant (e.g. Claude) that works with the organizer with the same capabilities as the user.
+An external AI assistant (e.g. Claude) that works with the organizer with the same capabilities as the user. A Task can name the Agent it is for; that only tells whose it is, Organaiser never starts an Agent.
 _Avoid_: bot, assistant, integration
 
 **Actor**:
-Whoever made a change: the user or an Agent.
+Whoever made a change: the user, an Agent, or an automatic change that names its rule (e.g. the sprint rollover or GitHub). What follows directly from a command belongs to that command and its Actor.
 _Avoid_: author, source
 
 **Activity log**:

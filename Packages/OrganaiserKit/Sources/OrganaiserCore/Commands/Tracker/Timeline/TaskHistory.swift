@@ -49,7 +49,8 @@ struct TaskHistory {
             var earlier = names
             for change in entry.changes.reversed() { earlier.rewind(change) }
             if let text = text(of: entry, from: earlier, to: names) {
-                items.append(TimelineItem(id: entry.id, kind: .change, time: entry.time, actor: entry.actor, text: text))
+                items.append(TimelineItem(
+                    id: entry.id, kind: .change, time: entry.time, actor: entry.actor, text: text))
             }
             names = earlier
         }
