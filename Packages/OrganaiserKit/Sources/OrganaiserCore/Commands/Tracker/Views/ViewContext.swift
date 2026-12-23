@@ -29,6 +29,9 @@ struct ViewContext {
         statuses = sets.flatMap(context.state.shownStatuses(of:))
     }
 
+    /// The labels that Tasks of `sets` can have, by name.
+    var labels: [TaskLabel] { state.labels(ofProjects: Set(projects.map(\.id))) }
+
     /// Leaves only the sets that Tasks passing `filter` can be from.
     mutating func narrow(to filter: FilterMatcher) {
         sets = sets.filter { filter.canMatch([.project: $0.map { [$0.uuidString] } ?? []]) }

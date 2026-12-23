@@ -31,9 +31,8 @@ extension ActivityEntry {
         return "\(text) on Task \(key)"
     }
 
-    /// The record changes without what comes and goes with another record: the Statuses of a Project, what belongs
-    /// to a Task. Projects come first, so deleting a
-    /// Project reads "Moved Project … to Trash, …".
+    /// The record changes without what comes and goes with another record: the Statuses and labels of a Project,
+    /// what belongs to a Task. Projects come first, so deleting a Project reads "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
@@ -42,11 +41,10 @@ extension ActivityEntry {
             (change.after ?? change.before)?.task?.id
         })
         let shown = changes.filter { change in
-            if let taskIDs = (change.after ?? change.before)?.taskIDs, !taskIDs.isEmpty {
-                return tasksAddedOrRemoved.isDisjoint(with: taskIDs)
-            }
+            let record = change.after ?? change.before
+            if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
             if isToldByDuplicate(change) { return false }
-            guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
+            guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
         return shown.enumerated().sorted { lhs, rhs in
@@ -156,6 +154,8 @@ extension RecordChange {
             TrackerRecord.task(after).readableName.map { "Reordered \($0)" }
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.relabeledOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Changed the labels of \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
             before.rekeyedSummary(to: after)
         case (.project(let before)?, .project(let after)?) where before.key != after.key:
@@ -203,6 +203,13 @@ extension Event {
 }
 
 private extension Task {
+    /// Whether `other` is this Task with other labels and nothing else changed.
+    func relabeledOnly(to other: Task) -> Bool {
+        var relabeled = self
+        relabeled.labelIDs = other.labelIDs
+        return labelIDs != other.labelIDs && relabeled == other
+    }
+
     /// Whether `other` is this Task with other Event links (scheduled or unscheduled) and nothing else changed.
     func relinkedOnly(to other: Task) -> Bool {
         var relinked = self
@@ -317,6 +324,7 @@ extension TrackerRecord {
         case .task(let task): "Task \(task.key) “\(task.title)”"
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
+        case .label(let label): "Label “\(label.name)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
@@ -331,7 +339,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
         }
     }
 
@@ -349,7 +357,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
             return self
         }
     }

@@ -10,6 +10,8 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var tasks: [Task.ID: Task] = [:]
     public internal(set) var projects: [Project.ID: Project] = [:]
     public internal(set) var notes: [Note.ID: Note] = [:]
+    /// All labels by id, also those merged into another one (see `TrackerState+Labels`).
+    public internal(set) var labels: [TaskLabel.ID: TaskLabel] = [:]
     /// Comments on Tasks. One whose Task is not here yet is kept, and is in no list.
     public internal(set) var comments: [Comment.ID: Comment] = [:]
     /// Relations between Tasks, also those with a Task in Trash (see `TrackerState+Relations`).
@@ -28,16 +30,9 @@ public struct TrackerState: Sendable, Equatable {
     init(records: [TrackerRecord]) {
         for record in records {
             switch record {
-            case .status(let status): statuses[status.id] = status
-            case .task(let task): tasks[task.id] = task
-            case .project(let project): projects[project.id] = project
-            case .note(let note): notes[note.id] = note
-            case .comment(let comment): comments[comment.id] = comment
-            case .relation(let relation): relations[relation.id] = relation
-            case .taskKeyCounter(let counter): taskKeyCounters[counter.prefix] = counter
             case .activityEntry(let entry): activityLog.append(entry)
-            case .capture(let capture): captures[capture.id] = capture
             case .connectedAgent(let agent): connectedAgents[agent.id] = agent
+            default: setRecord(record, for: record.id)
             }
         }
         activityLog.sort { $0.time < $1.time }
@@ -65,6 +60,7 @@ public struct TrackerState: Sendable, Equatable {
         for task in tasks.values { insert(.task(task), into: &result) }
         for project in projects.values { insert(.project(project), into: &result) }
         for note in notes.values { insert(.note(note), into: &result) }
+        for label in labels.values { insert(.label(label), into: &result) }
         for comment in comments.values { insert(.comment(comment), into: &result) }
         for relation in relations.values { insert(.relation(relation), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
@@ -73,13 +69,14 @@ public struct TrackerState: Sendable, Equatable {
     }
 
     /// Puts `record` in place of the record with `id`, or removes that record when `record` is nil.
-    /// Activity log entries and connected Agents are not handled here: only the command layer adds them.
+    /// Activity log entries and connected Agents are not handled here: only the command layer and sync add them.
     mutating func setRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
         switch id.kind {
         case .status: Self.set(&statuses, name: id.name, to: record?.status)
         case .task: Self.set(&tasks, name: id.name, to: record?.task)
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note: Self.set(&notes, name: id.name, to: record?.note)
+        case .label: Self.set(&labels, name: id.name, to: record?.label)
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter

@@ -40,6 +40,10 @@ _Avoid_: role, status type
 A reserved Status that a Task marked as a duplicate of another moves to by itself. It counts as Canceled, cannot be changed or chosen, and shows only while a Task is in it.
 _Avoid_: duplicate category
 
+**Label**:
+A named, colored mark on Tasks, of which a Task can have several (e.g. Bug, Idea). A shared label works on every Task, a label of a Project only on the Tasks of that Project.
+_Avoid_: tag, category
+
 **Saved view**:
 A named set of filters over Tasks (e.g. "Work" for three Projects) that the user can open again.
 _Avoid_: board (as a synonym), custom filter

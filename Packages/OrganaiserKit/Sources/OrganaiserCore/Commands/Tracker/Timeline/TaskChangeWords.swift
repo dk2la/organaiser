@@ -19,6 +19,7 @@ struct TaskChangeWords {
             trash(before, after), title(before, after), project(before, after), status(before, after),
             closing(before, after), description(before, after),
             value("priority", before.priority?.name, after.priority?.name),
+            labels(before, after),
             value("Deadline", name(before.deadline), name(after.deadline)),
             value("Planned date", name(before.plannedDate), name(after.plannedDate)),
             value("Agent", before.agent, after.agent),
@@ -42,6 +43,7 @@ struct TaskChangeWords {
         result.canceledAt = other.canceledAt
         result.description = other.description
         result.priority = other.priority
+        result.labelIDs = other.labelIDs
         result.deadline = other.deadline
         result.plannedDate = other.plannedDate
         result.agent = other.agent
@@ -109,6 +111,26 @@ struct TaskChangeWords {
         guard let after else { return "Removed the \(property) (\(before ?? ""))" }
         guard let before else { return "Set the \(property) to \(after)" }
         return "Changed the \(property) from \(before) to \(after)"
+    }
+
+    /// Labels swapped for ones with the same name, as when the Task moves, are not worth telling.
+    private func labels(_ before: Task, _ after: Task) -> String? {
+        guard before.labelIDs != after.labelIDs else { return nil }
+        let old = Self.labels(of: before, namesBefore, namesAfter)
+        let new = Self.labels(of: after, namesAfter, namesBefore)
+        let parts = [("added", new.subtracting(old)), ("removed", old.subtracting(new))].compactMap { verb, names in
+            names.isEmpty ? nil : "\(verb) the label\(names.count == 1 ? "" : "s") "
+                + names.sorted { $0.localizedLowercase < $1.localizedLowercase }.map { "“\($0)”" }
+                .joined(separator: ", ")
+        }
+        guard !parts.isEmpty else { return nil }
+        let text = parts.joined(separator: " and ")
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// The names of the labels that are known; one that has not arrived yet is told once it is here.
+    private static func labels(of task: Task, _ names: RecordNames, _ others: RecordNames) -> Set<String> {
+        Set((task.labelIDs ?? []).compactMap { names.label($0) ?? others.label($0) })
     }
 
     private func name(_ day: Day?) -> String? { day?.name(today: today) }

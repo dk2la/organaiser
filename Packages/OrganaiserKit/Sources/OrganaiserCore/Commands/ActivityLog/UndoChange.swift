@@ -58,7 +58,8 @@ public struct UndoChange: Command {
         if let problem = context.state.ruleViolation, problem != earlierViolation {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
-        if let problem = Self.lostTask(from: earlier, to: context.state, undoing: entry) {
+        if let problem = context.state.missingLabelProblem(since: earlier)
+            ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
@@ -144,6 +145,7 @@ extension TrackerRecordID {
         case .task: "the Task"
         case .project: "the Project"
         case .note: "the Note"
+        case .label: "the label"
         case .comment: "the Comment"
         case .relation: "the Relation"
         case .taskKeyCounter: "the Task key counter"

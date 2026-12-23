@@ -43,7 +43,8 @@ struct TaskGrouper {
         return values.compactMap { value in
             let tasks = shownByValue[value.id] ?? []
             // An empty group that the filter rules out is never shown.
-            guard !tasks.isEmpty || showsEmptyGroups && value.isShownEmpty && filter.canMatch(value.known) else { return nil }
+            let showsEmpty = showsEmptyGroups && value.isShownEmpty
+            guard !tasks.isEmpty || showsEmpty && filter.canMatch(value.known) else { return nil }
             let hidden = hiddenByValue[value.id] ?? []
             let rest = properties.dropFirst()
             return TaskGroup(

@@ -201,7 +201,9 @@ struct DuplicateStatusTests {
         let bed = try await RelationBed()
         _ = try await bed.commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
         _ = try await bed.create("Plan", in: "WORK")
-        let names = { try await bed.commands.execute(ListTasks(.board(.project("WORK"))), as: .user).groups.map(\.name) }
+        let names = {
+            try await bed.commands.execute(ListTasks(.board(.project("WORK"))), as: .user).groups.map(\.name)
+        }
         let filterValues = {
             try await bed.commands.execute(ListTaskProperties(within: .project("WORK")), as: .user)[.status]?
                 .options.map(\.name)

@@ -14,6 +14,11 @@ public struct CreateTask: Command, Hashable {
         "projectKey": "The Project key of the Project to put the Task in (any case); omit to leave it untriaged.",
         "deadline": "The day by which the Task must be done, as YYYY-MM-DD; omit for no Deadline.",
         "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD; omit for no Planned date.",
+        "priority": "How much the Task matters; omit for no priority.",
+        "labels": """
+            Labels for the Task, by name (any case) or id: those of its Project and the shared ones, as list_labels \
+            returns them; omit for none.
+            """,
         "note": "The id of the Note the Task comes from (as list_notes returns it); omit when it comes from no Note.",
         "statusID": """
             The id of the Status to put the Task in, one of its Project's own (from list_statuses with its projectKey) \
@@ -28,6 +33,9 @@ public struct CreateTask: Command, Hashable {
     public var deadline: Day?
     /// The Task's Planned date; nil for none.
     public var plannedDate: Day?
+    public var priority: Priority?
+    /// Names or ids of the Task's labels; nil for none.
+    public var labels: [String]?
     /// The Note the Task comes from (it then lists the Task); nil for none.
     public var note: Note.ID?
     /// The Status to put the Task in; nil for Backlog.
@@ -35,12 +43,14 @@ public struct CreateTask: Command, Hashable {
 
     public init(
         title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
-        note: Note.ID? = nil, statusID: Status.ID? = nil
+        priority: Priority? = nil, labels: [String]? = nil, note: Note.ID? = nil, statusID: Status.ID? = nil
     ) {
         self.title = title
         self.projectKey = projectKey
         self.deadline = deadline
         self.plannedDate = plannedDate
+        self.priority = priority
+        self.labels = labels
         self.note = note
         self.statusID = statusID
     }
@@ -48,7 +58,8 @@ public struct CreateTask: Command, Hashable {
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
         try context.createTask(
             title: title, projectKey: projectKey, status: statusID.map(StatusChoice.id), note: note,
-            properties: TaskFields(deadline: deadline, plannedDate: plannedDate))
+            properties: TaskFields(
+                priority: priority, deadline: deadline, plannedDate: plannedDate, labels: labels))
     }
 }
 

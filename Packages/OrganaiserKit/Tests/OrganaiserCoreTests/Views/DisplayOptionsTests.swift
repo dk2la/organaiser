@@ -24,7 +24,7 @@ struct DisplayOptionsTests {
 
         #expect(model.layout == .list)
         #expect(model.groupings.map(\.name).starts(with: [
-            "None", "Project", "Status", "Status category", "Priority", "Deadline", "Planned date"
+            "None", "Project", "Status", "Status category", "Priority", "Label", "Deadline", "Planned date"
         ]))
         #expect(!model.groupings.map(\.name).contains("Text"))
         #expect(selected(model.groupings) == ["None"])
@@ -33,7 +33,7 @@ struct DisplayOptionsTests {
         #expect(selected(model.closedTasks) == ["Past week"])
         #expect(!model.showsEmptyGroups)
         #expect(selected(model.visibleProperties)
-            == ["Task key", "Status", "Priority", "Deadline", "Planned date", "Agent", "Relation"])
+            == ["Task key", "Status", "Priority", "Label", "Deadline", "Planned date", "Agent", "Relation"])
     }
 
     @Test func theOptionsDecideWhatTheViewShows() async throws {
@@ -63,7 +63,7 @@ struct DisplayOptionsTests {
         #expect(selected(model.groupings) == ["Status"])
         #expect(model.showsEmptyGroups)
         #expect(model.subgroupings.map(\.name)
-            .starts(with: ["None", "Project", "Priority", "Deadline", "Planned date"]))
+            .starts(with: ["None", "Project", "Priority", "Label", "Deadline", "Planned date"]))
 
         model.select(subgrouping: try option("Priority", model.subgroupings))
         model.setShowsEmptyGroups(false)

@@ -50,7 +50,7 @@ struct ViewQueryCodingTests {
     @Test func rowsShowTheirDefaultPropertiesUntilTheUserChooses() throws {
         var settings = ViewSettings()
         #expect(VisibleProperty.allCases.filter(settings.shows).map(\.name)
-            == ["Task key", "Status", "Priority", "Deadline", "Planned date", "Agent", "Relation"])
+            == ["Task key", "Status", "Priority", "Label", "Deadline", "Planned date", "Agent", "Relation"])
         #expect(VisibleProperty.allCases.filter { !settings.shows($0) }.map(\.name)
             == ["Project", "Created", "Completed"])
 

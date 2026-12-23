@@ -4,6 +4,8 @@ import Foundation
 public struct PropertyOption: Hashable, Sendable, Identifiable {
     /// The value in `TaskGroup.value` and in stored conditions.
     public var id: String
+    /// Ids that stand for it too, e.g. of a label merged into this one.
+    var otherIDs: [String] = []
     /// The name shown to the user.
     public var name: String
     /// What an Agent gives besides the id and the name, e.g. the Project key.
@@ -40,6 +42,7 @@ public enum PropertyIcon: Hashable, Sendable {
     case property(TaskProperty)
     case status(StatusCategory)
     case priority(Priority)
+    case label(LabelColor)
 }
 
 extension [PropertyOption] {
@@ -50,6 +53,7 @@ extension [PropertyOption] {
         func matching(_ field: KeyPath<PropertyOption, String>) -> [PropertyOption] {
             filter { $0[keyPath: field].caseInsensitiveCompare(value) == .orderedSame }
         }
-        return [matching(\.id), matching(\.key), matching(\.name)].first { !$0.isEmpty } ?? []
+        let merged = filter { $0.otherIDs.contains { $0.caseInsensitiveCompare(value) == .orderedSame } }
+        return [matching(\.id), merged, matching(\.key), matching(\.name)].first { !$0.isEmpty } ?? []
     }
 }

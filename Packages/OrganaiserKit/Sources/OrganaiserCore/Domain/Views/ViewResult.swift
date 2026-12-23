@@ -11,6 +11,8 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// The Statuses of every set the view can show Tasks of, each set in board order, with Duplicate while a
     /// Task is in it.
     public var statuses: [Status]
+    /// The labels Tasks of the view can have, by name. The `labelIDs` of the Tasks are ids of these.
+    public var labels: [TaskLabel]
     /// The Tasks shown that an open Task blocks.
     public var blockedTaskIDs: Set<Task.ID>
 
@@ -19,6 +21,12 @@ public struct ViewResult: Hashable, Codable, Sendable {
 
     public func status(of task: Task) -> Status? {
         statuses.first { $0.id == task.statusID }
+    }
+
+    /// The labels of `task`, by name.
+    public func labels(of task: Task) -> [TaskLabel] {
+        guard let ids = task.labelIDs else { return [] }
+        return labels.filter { ids.contains($0.id) }
     }
 
     /// The Statuses `task` can move to: those of its own set without the reserved Duplicate.

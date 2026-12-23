@@ -13,6 +13,9 @@ extension TrackerState {
         if let note = notes.values.first(where: { $0.projectID.map { projects[$0] == nil } ?? false }) {
             return "the Project still has Notes, such as “\(note.title)”."
         }
+        if let label = labels.values.first(where: { $0.projectID.map { projects[$0] == nil } ?? false }) {
+            return "the Project still has labels, such as “\(label.name)”."
+        }
         if let task = tasks.values.first(where: { !$0.isInTrash && trashedProject($0.projectID) != nil }),
            let project = trashedProject(task.projectID) {
             return "Task \(task.key) would leave Trash while its Project \(project.key) is in Trash."
@@ -38,13 +41,36 @@ extension TrackerState {
             return "Task \(task.key) would be in “\(status?.name ?? "")”, which is a Status of \(owner), "
                 + "and each Project has its own Statuses now."
         }
+        return repeatedLabelProblem ?? mutualBlockProblem
+    }
+
+    /// Two Tasks that block each other.
+    private var mutualBlockProblem: String? {
         let opposite = relations.values.filter { $0.kind == .blocks && relations[$0.reversed.id] != nil }
         let clashes = opposite.compactMap { relation in
             tasks[relation.taskID].flatMap { task in tasks[relation.otherTaskID].map { [task.key, $0.key] } }
         }
-        if let keys = clashes.map({ $0.map(\.description).sorted() }).min(by: { $0[0] < $1[0] }) {
-            return "\(keys[0]) and \(keys[1]) would block each other."
+        return clashes.map { $0.map(\.description).sorted() }.min { $0[0] < $1[0] }
+            .map { "\($0[0]) and \($0[1]) would block each other." }
+    }
+
+    /// Two labels with the same name in the same scope.
+    private var repeatedLabelProblem: String? {
+        let repeated = labelsByName.filter { $0.value.count > 1 }.keys
+        guard let scope = repeated.min(by: { $0.name < $1.name }),
+              let name = labelsByName[scope]?.map(\.name).min() else { return nil }
+        let owner = scope.projectID.flatMap { projects[$0] }.map { "labels of Project \($0.key)" } ?? "shared labels"
+        return "two \(owner) would be named “\(name)”."
+    }
+
+    /// Why this data breaks the rule that a Task is not given a label that does not exist, or nil. A label that is
+    /// already missing from a Task in `earlier` does not count, nor does a Task that comes back as a whole.
+    func missingLabelProblem(since earlier: TrackerState) -> String? {
+        let changed = tasks.values.filter { task in
+            guard let before = earlier.tasks[task.id], let ids = task.labelIDs else { return false }
+            return ids.contains { label($0) == nil && !(before.labelIDs ?? []).contains($0) }
         }
-        return nil
+        return changed.min { $0.key.description < $1.key.description }
+            .map { "Task \($0.key) would get a label that does not exist." }
     }
 }

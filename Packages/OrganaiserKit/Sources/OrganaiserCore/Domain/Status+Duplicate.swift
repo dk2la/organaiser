@@ -28,7 +28,7 @@ extension Status {
         name.caseInsensitiveCompare(duplicateName) == .orderedSame
     }
 
-    /// 1 to 6 are the ids of default Statuses.
+    // 1 to 6 are the ids of default Statuses.
     // swiftlint:disable:next force_unwrapping
     private static let sharedDuplicateID = UUID(uuidString: "00000000-0000-0000-0000-000000000007")!
 }

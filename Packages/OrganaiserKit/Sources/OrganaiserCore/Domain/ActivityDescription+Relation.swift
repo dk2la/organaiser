@@ -11,7 +11,8 @@ extension ActivityEntry {
     func isToldByDuplicate(_ change: RecordChange) -> Bool {
         let record = change.after ?? change.before
         if record?.status?.isDuplicate == true { return true }
-        guard let task = record?.task, let before = change.before?.task, before.movedOnly(to: task) else { return false }
+        guard let task = record?.task, let before = change.before?.task, before.movedOnly(to: task)
+        else { return false }
         return changes.contains { $0.before == nil && $0.after?.relation?.duplicateID == task.id }
     }
 
