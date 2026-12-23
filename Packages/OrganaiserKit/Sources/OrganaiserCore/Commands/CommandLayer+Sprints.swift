@@ -36,7 +36,7 @@ extension CommandLayer {
             rolled.activityLog.removeAll { $0.id == entry.id }
             rolled.activityLog.append(entry)
         }
-        rolled.activityLog.sort { $0.time < $1.time }
+        rolled.sortActivityLog()
         state = rolled
         do {
             try await store.apply(changes)

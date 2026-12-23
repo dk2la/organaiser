@@ -84,6 +84,7 @@ struct TaskHistory {
         of entry: ActivityEntry, from before: RecordNames, to after: RecordNames, sprints: SprintIndex
     ) -> String? {
         var parts: [String] = []
+        var gitHubParts: [String] = []
         for change in entry.changes {
             switch change.after ?? change.before {
             case .task(let task) where task.id == taskID:
@@ -93,10 +94,14 @@ struct TaskHistory {
                     sprint: { sprints.name(of: $0, at: entry.time) },
                     today: Day(containing: entry.time, in: timeZone), locale: locale)
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
+            case .gitHubLink(let link) where link.taskID == taskID:
+                if let part = change.gitHubWords { gitHubParts.append(part) }
             default:
                 if let part = partBesideTask(for: change, in: entry) { parts.append(part) }
             }
         }
+        // The ids of links say nothing to the reader: #9 comes before #12.
+        parts += gitHubParts.sorted { $0.compare($1, options: .numeric) == .orderedAscending }
         parts += subtaskParts(of: entry)
         guard let first = parts.first else { return nil }
         let text = ([first] + parts.dropFirst().map(\.lowercasedFirstLetter)).joined(separator: ", ")
@@ -107,7 +112,6 @@ struct TaskHistory {
     private func partBesideTask(for change: RecordChange, in entry: ActivityEntry) -> String? {
         switch change.after ?? change.before {
         case .comment(let comment) where comment.taskID == taskID: Self.part(for: change, in: entry)
-        case .gitHubLink(let link) where link.taskID == taskID: change.gitHubWords
         case .gitHubIssue(let link) where link.taskID == taskID: change.gitHubIssueWords
         case .relation(let relation): part(for: relation, change, in: entry)
         case .sprintResult(let result): change.after == nil ? nil : result.text(for: taskID)
@@ -125,7 +129,7 @@ struct TaskHistory {
         }
         return [("Added", added), ("Removed", removed)].compactMap { verb, keys in
             guard !keys.isEmpty else { return nil }
-            let names = keys.sorted { ($0.prefix, $0.number) < ($1.prefix, $1.number) }.map(\.description)
+            let names = keys.sorted().map(\.description)
             return "\(verb) the subtask\(names.count == 1 ? "" : "s") \(names.joined(separator: ", "))"
         }
     }

@@ -56,7 +56,13 @@ public struct TrackerState: Sendable, Equatable {
             default: setRecord(record, for: record.id)
             }
         }
-        activityLog.sort { $0.time < $1.time }
+        sortActivityLog()
+    }
+
+    /// Oldest first. Entries of the same moment are ordered by id: every device then tells the same story, whatever it
+    /// loaded or received first.
+    mutating func sortActivityLog() {
+        activityLog.sort { $0.time != $1.time ? $0.time < $1.time : $0.id.uuidString < $1.id.uuidString }
     }
 
     /// Projects not in Trash, sorted by name, then key.
