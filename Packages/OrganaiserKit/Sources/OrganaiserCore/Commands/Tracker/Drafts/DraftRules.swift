@@ -70,7 +70,7 @@ extension CommandContext {
     /// `stored` without the fields it could not be created with. Each field is tried by creating the Task, so every
     /// rule of a Task counts, also those of fields added later. Run it on a scratch copy: the Task stays there when it
     /// has subtasks, for them to be tried below it.
-    private mutating func usable(_ stored: NewTask, below parent: Task?) -> (task: NewTask, dropped: [String]) {
+    mutating func usable(_ stored: NewTask, below parent: Task?) -> (task: NewTask, dropped: [String]) {
         var stored = stored
         let subtasks = stored.subtasks ?? []
         stored.subtasks = nil
