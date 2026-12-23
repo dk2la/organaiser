@@ -29,4 +29,10 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var status: Status
     /// The Note the Task was generated from; nil when it has none, or the Note is gone or in Trash.
     public var note: Note?
+
+    public init(task: Task, status: Status, note: Note? = nil) {
+        self.task = task
+        self.status = status
+        self.note = note
+    }
 }

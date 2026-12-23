@@ -5,15 +5,24 @@ import SwiftUI
 /// rules and paragraphs, with inline styles (bold, italic, code, links) inside each block.
 struct MarkdownView: View {
     let markdown: String
+    /// Whether the user can select the text. Turn it off where a click means something else.
+    var isSelectable = true
 
     var body: some View {
+        if isSelectable {
+            blocks.textSelection(.enabled)
+        } else {
+            blocks
+        }
+    }
+
+    private var blocks: some View {
         VStack(alignment: .leading, spacing: MarkdownStyle.blockSpacing) {
             ForEach(Array(MarkdownBlock.parse(markdown).enumerated()), id: \.offset) { _, block in
                 view(for: block)
             }
         }
         .lineSpacing(MarkdownStyle.lineSpacing)
-        .textSelection(.enabled)
     }
 
     @ViewBuilder

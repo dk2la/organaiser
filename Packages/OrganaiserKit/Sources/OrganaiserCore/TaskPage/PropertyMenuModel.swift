@@ -53,7 +53,8 @@ public final class PropertyMenuModel {
     private var dayEntries: [Entry] = []
     private var highlight = MenuHighlight<Entry.ID>()
     @ObservationIgnored private let commands: CommandLayer?
-    @ObservationIgnored private let currentDay: Day?
+    /// The day the Task has now, in a menu of days.
+    @ObservationIgnored public let currentDay: Day?
     @ObservationIgnored private var reading: _Concurrency.Task<Void, Never>?
 
     /// A short text can mean more days than anyone wants to read.
@@ -68,6 +69,11 @@ public final class PropertyMenuModel {
         isDate = commands != nil
         fixedEntries = entries
         textChanged()
+    }
+
+    /// Every Status of the menu, whatever is typed: the icon of a Started one depends on the others.
+    public var statuses: [Status] {
+        fixedEntries.compactMap { if case .status(let status) = $0.choice { status } else { nil } }
     }
 
     // MARK: Typing, moving and choosing
