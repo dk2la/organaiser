@@ -20,7 +20,7 @@ enum FilterMenuChoice: Hashable {
 /// left and right in the empty field go through the parts of the filter.
 @MainActor
 @Observable
-public final class FilterMenuModel {
+public final class FilterMenuModel: Identifiable {
     /// What the menu asks for.
     public enum Step: Hashable, Sendable {
         /// The property of a new filter. Typing also finds values, so "high" gives "Priority is High" at once.
@@ -120,10 +120,13 @@ public final class FilterMenuModel {
         options.finishEditing()
     }
 
+    /// Whether the menu came to the values of a new filter from its property.
+    public var canGoBack: Bool { if isAdding, case .values = step { true } else { false } }
+
     /// Goes back from the values of a new filter to its property. Returns whether there was a way back.
     @discardableResult
     public func back() -> Bool {
-        guard isAdding, case .values = step else { return false }
+        guard canGoBack else { return false }
         options.finishEditing()
         go(to: .add)
         return true

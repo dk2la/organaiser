@@ -7,6 +7,7 @@ public struct TaskItemSource {
     private let days: RelativeDays
     private let shown: Set<VisibleProperty>
     private let showsStatusOnCard: Bool
+    private let showsPriorityOnCard: Bool
     private let statuses: [Status.ID: (mark: StatusMark, isClosed: Bool)]
     private let projects: [Project.ID: String]
     private let labels: [TaskLabel.ID: (order: Int, label: TaskLabel)]
@@ -30,6 +31,7 @@ public struct TaskItemSource {
             return ![.project, .epic, .milestone, .sprint, .agent, .parent].contains(property)
         })
         showsStatusOnCard = told.isDisjoint(with: [.status, .statusCategory])
+        showsPriorityOnCard = !told.contains(.priority)
         let sets = Dictionary(grouping: result.statuses, by: \.projectID)
         statuses = Dictionary(uniqueKeysWithValues: result.statuses.map {
             ($0.id, (StatusMark($0, in: sets[$0.projectID] ?? []), $0.category.isClosed))
@@ -51,6 +53,7 @@ public struct TaskItemSource {
             status: shows(.status) ? status?.mark : nil)
         content.showsKey = shown.contains(.taskKey)
         content.showsStatusOnCard = showsStatusOnCard
+        content.showsPriorityOnCard = showsPriorityOnCard
         addNames(of: task, to: &content)
         if shown.contains(.subtasks) { content.add(.subtasks(result.progress(of: task))) }
         if shows(.estimate), let name = result.estimate(of: task)?.name {

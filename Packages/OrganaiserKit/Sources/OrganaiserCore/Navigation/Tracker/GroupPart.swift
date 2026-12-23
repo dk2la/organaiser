@@ -33,6 +33,9 @@ public struct GroupPart: Hashable, Sendable, Identifiable {
 }
 
 extension TaskGroup {
+    /// Whether the group says something about its Tasks. The one group of a view without grouping does not.
+    public var hasHeader: Bool { property != nil }
+
     /// The parts that have Tasks, or the whole group when it is not divided.
     public var parts: [GroupPart] {
         subgroups.map { $0.filter { !$0.tasks.isEmpty }.map { GroupPart(self, $0) } } ?? [GroupPart(self)]

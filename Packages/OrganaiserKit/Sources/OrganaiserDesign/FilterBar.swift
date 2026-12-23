@@ -2,8 +2,7 @@ import OrganaiserCore
 import SwiftUI
 
 /// The filter of the open view, over its Tasks: a chip for each condition, whose property, operator and values each
-/// open a menu in place. It takes no room while there is no
-/// filter, unless something stands at its end.
+/// open a menu in place. It takes no room while there is no filter, unless something stands at its end.
 public struct FilterBar<Trailing: View>: View {
     private let options: ViewOptionsModel
     private let menu: FilterMenuModel?
@@ -30,27 +29,47 @@ public struct FilterBar<Trailing: View>: View {
         self.trailing = trailing()
     }
 
+    /// Where the chips take several lines, `trailing` stands beside the first.
+    private static var alignment: VerticalAlignment {
+        #if os(macOS)
+        .top
+        #else
+        .center
+        #endif
+    }
+
     public var body: some View {
         let content = FilterBarContent(options, hidden: menu?.newCondition)
         if !content.isEmpty || showsWithoutFilter {
-            HStack(alignment: .top, spacing: Spacing.large) {
-                WrappingLayout(spacing: Spacing.small) {
-                    ForEach(content.chips) { chip($0) }
-                    ForEach(content.groups) { group($0) }
-                    if let match = content.match {
-                        part(.match, spoken: match) { Text(match) }
-                            .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    }
-                    Button("Add filter", systemImage: "plus") { open(.add) }
-                        .buttonStyle(TrackerAddButtonStyle())
-                        .filterMenu(menu, at: .bar(.add), close: close)
+            HStack(alignment: Self.alignment, spacing: Spacing.large) {
+                #if os(macOS)
+                WrappingLayout(spacing: Spacing.small) { parts(content) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #else
+                // One line: the Tasks need the height.
+                ScrollView(.horizontal) {
+                    HStack(spacing: Spacing.small) { parts(content) }.padding(.horizontal, Spacing.xLarge)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .scrollIndicators(.never)
+                #endif
                 trailing
             }
             .font(TrackerMetrics.current.valueFont.font)
             .task { await options.followUpdates() }  // The names in the sentences.
         }
+    }
+
+    @ViewBuilder
+    private func parts(_ content: FilterBarContent) -> some View {
+        ForEach(content.chips) { chip($0) }
+        ForEach(content.groups) { group($0) }
+        if let match = content.match {
+            part(.match, spoken: match) { Text(match) }
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
+        }
+        Button("Add filter", systemImage: "plus") { open(.add) }
+            .buttonStyle(TrackerAddButtonStyle())
+            .filterMenu(menu, at: .bar(.add), close: close)
     }
 
     private func chip(_ chip: FilterBarContent.Chip) -> some View {
@@ -113,6 +132,7 @@ public struct FilterBar<Trailing: View>: View {
     private func removeButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: "xmark").imageScale(.small).foregroundStyle(ColorRole.trackerTextSecondary.color)
+                .padding(.horizontal, TrackerMetrics.current.chipInset)
         }
         .buttonStyle(FilterPartStyle(isOpen: false))
         .accessibilityLabel(title)
@@ -132,6 +152,7 @@ private struct FilterPartStyle: ButtonStyle {
             .background {
                 if isHovered || isOpen || configuration.isPressed {
                     RoundedRectangle(cornerRadius: Radius.small).fill(ColorRole.trackerHighlight.color)
+                        .padding(.vertical, TrackerMetrics.current.chipInset)
                 }
             }
             .contentShape(Rectangle())
@@ -143,7 +164,10 @@ private extension View {
     func filterChip() -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.control)
         return foregroundStyle(ColorRole.text.color)
-            .background(ColorRole.card.color, in: shape)
-            .overlay { shape.strokeBorder(ColorRole.trackerBorder.color) }
+            .background {
+                shape.fill(ColorRole.card.color)
+                    .overlay { shape.strokeBorder(ColorRole.trackerBorder.color) }
+                    .padding(.vertical, TrackerMetrics.current.chipInset)
+            }
     }
 }

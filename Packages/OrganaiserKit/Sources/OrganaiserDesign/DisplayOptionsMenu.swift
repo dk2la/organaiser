@@ -101,8 +101,11 @@ private struct PropertyChipStyle: ButtonStyle {
             .foregroundStyle((isOn ? ColorRole.text : .trackerTextSecondary).color)
             .padding(.horizontal, Spacing.medium)
             .frame(minHeight: TrackerMetrics.current.minimumTarget)
-            .background((isOn ? ColorRole.trackerHighlight : .card).color, in: shape)
-            .overlay { if !isOn { shape.strokeBorder(ColorRole.trackerBorder.color) } }
+            .background {
+                shape.fill((isOn ? ColorRole.trackerHighlight : .card).color)
+                    .overlay { if !isOn { shape.strokeBorder(ColorRole.trackerBorder.color) } }
+                    .padding(.vertical, TrackerMetrics.current.chipInset)
+            }
             .contentShape(shape)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }

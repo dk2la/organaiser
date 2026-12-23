@@ -58,28 +58,15 @@ struct PhoneTrackerBoard: View {
     }
 }
 
-/// One column of the board.
+/// One column of the board. Swimlanes are parts of it, one under the other.
 private struct PhoneTrackerColumn: View {
     let group: TaskGroup
     let items: PhoneTrackerItems
 
     var body: some View {
         List {
-            ForEach(group.tasks) { task in
-                let row = TaskActionsModel.Row(group: group.id, task: task.id)
-                PhoneTrackerItem(task: task, row: row, items: items, layout: .board)
-                    .moveDisabled(items.isClosed(task))
-                    .accessibilityAction(named: items.isClosed(task) ? "Reopen" : "Complete") {
-                        items.actions.toggleCompleted(on: row)
-                    }
-                    .listRowInsets(EdgeInsets(
-                        top: Spacing.xSmall, leading: Spacing.xLarge, bottom: Spacing.xSmall,
-                        trailing: Spacing.xLarge))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            .onMove(perform: items.onMove(in: group))
-            PhoneOlderTasksNote(group: group, result: items.result)
+            ForEach(group.parts) { cards(of: $0) }
+            PhoneOlderTasksNote(group: group, items: items)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -89,12 +76,31 @@ private struct PhoneTrackerColumn: View {
         .environment(\.defaultMinListRowHeight, 0)
         .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
         .overlay {
-            if group.tasks.isEmpty {
+            if group.parts.allSatisfy(\.tasks.isEmpty) {
                 Text("No Tasks")
                     .font(TextRole.callout.font)
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
             }
         }
-        .animation(.default, value: group.tasks.map(\.id))
+        .animation(.default, value: group.parts.map { $0.tasks.map(\.id) })
+    }
+
+    @ViewBuilder
+    private func cards(of part: GroupPart) -> some View {
+        PhonePartHeader(part: part, items: items)
+        ForEach(part.tasks) { task in
+            let row = TaskActionsModel.Row(group: part.id, task: task.id)
+            PhoneTrackerItem(task: task, row: row, items: items, layout: .board)
+                .moveDisabled(items.isClosed(task))
+                .accessibilityAction(named: items.isClosed(task) ? "Reopen" : "Complete") {
+                    items.actions.toggleCompleted(on: row)
+                }
+                .listRowInsets(EdgeInsets(
+                    top: Spacing.xSmall, leading: Spacing.xLarge, bottom: Spacing.xSmall,
+                    trailing: Spacing.xLarge))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+        .onMove(perform: items.onMove(in: part))
     }
 }
