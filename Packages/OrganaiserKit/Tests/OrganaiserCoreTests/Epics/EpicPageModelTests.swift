@@ -152,6 +152,28 @@ struct EpicPageModelTests {
         #expect(outline(model) == ["Alpha: ", "Beta: "])
     }
 
+    @Test func aMilestoneAskedForTwiceAtOnceIsAddedOnceAndARefusedNameStays() async throws {
+        let model = try await open()
+        model.newMilestone = "Final"
+        async let byReturn: Void = model.addMilestone()
+        async let byLeaving: Void = model.addMilestone()
+        _ = await (byReturn, byLeaving)
+        #expect(outline(model) == ["Alpha: ", "Beta: ", "Final: "])
+        #expect(model.errorMessage == nil)
+        model.newMilestone = "alpha"
+        await model.addMilestone()
+        #expect(model.newMilestone == "alpha" && model.errorMessage != nil)
+    }
+
+    @Test func leavingTheFieldOfADeletedMilestoneIsNoError() async throws {
+        let model = try await open()
+        let beta = try #require(model.details?.milestones.last?.id)
+        await model.delete(beta)
+        await model.rename(beta, to: "Gamma")
+        await model.setDescription("Late", of: beta)
+        #expect(model.errorMessage == nil)
+    }
+
     // MARK: The list
 
     @Test func closedEpicsStandApartAndMovingSkipsThem() async throws {

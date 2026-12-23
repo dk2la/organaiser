@@ -169,21 +169,25 @@ public final class EpicPageModel {
 
     /// Adds a milestone with the name in the field, after the others. A refused name stays in the field.
     public func addMilestone() async {
-        guard !newMilestone.trimmed.isEmpty else { return }
-        if await run(CreateMilestone(epic: reference, name: newMilestone)) { newMilestone = "" }
+        let name = newMilestone
+        guard !name.trimmed.isEmpty else { return }
+        newMilestone = ""  // At once: Return and leaving the field can both ask for it.
+        await run(CreateMilestone(epic: reference, name: name)) {
+            if newMilestone.isEmpty { newMilestone = name }
+        }
     }
 
     /// Returns the name it has then: an empty or refused one is not taken.
     @discardableResult
     public func rename(_ milestone: Milestone.ID, to name: String) async -> String {
-        let current = self.milestone(milestone)?.name ?? ""
+        guard let current = self.milestone(milestone)?.name else { return name }  // Deleted meanwhile.
         guard !name.trimmed.isEmpty, name.trimmed != current else { return current }
         await run(EditMilestone(milestone: milestone.uuidString, name: name))
         return self.milestone(milestone)?.name ?? current
     }
 
     public func setDescription(_ text: String, of milestone: Milestone.ID) async {
-        guard text.trimmed != self.milestone(milestone)?.description?.trimmed ?? "" else { return }
+        guard let stored = self.milestone(milestone), text.trimmed != stored.description?.trimmed ?? "" else { return }
         await run(EditMilestone(milestone: milestone.uuidString, description: text))
     }
 

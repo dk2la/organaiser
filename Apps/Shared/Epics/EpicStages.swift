@@ -142,6 +142,10 @@ private struct MilestoneHeader: View {
             if old == .milestone(milestone.id) { saveName() }
             if old == .milestoneDescription(milestone.id) { saveDescription() }
         }
+        .onDisappear {  // The page closes while a field has the focus.
+            saveName()
+            saveDescription()
+        }
         .confirmationDialog("Delete “\(milestone.name)”?", isPresented: $isDeleting) {
             Button("Delete Milestone", role: .destructive) {
                 _Concurrency.Task { await model.delete(milestone.id) }
