@@ -39,7 +39,7 @@ struct ProjectListView: View {
                 }
                 ForEach(model.projects) { project in
                     #if os(macOS)
-                    NavigationLink(value: AppRoute.project(key: project.key)) { row(for: project) }
+                    NavigationLink(value: AppRoute.projectSettings(project.id)) { row(for: project) }
                     #else
                     NavigationLink {
                         ProjectView(commands: model.commands, projectKey: project.key)
