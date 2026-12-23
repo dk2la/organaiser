@@ -37,6 +37,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     /// The points of the Task's Estimate; nil when it has none. The Task can be in a Project that does not use
     /// estimates: read it with `TrackerState.estimate(of:)`, and add Tasks up with `amount(of:)`.
     public var estimate: Int?
+    /// The id of the sprint the Task was put in; nil when it was put in none. It can have gone on to a later one since,
+    /// and the Project may not use sprints: read it with `SprintIndex.sprint(of:)`.
+    public var sprintID: Sprint.ID?
     /// The Task's earlier keys, oldest first; each still finds the Task. nil while it never had another key.
     public var aliases: [TaskKey]?
     /// The Task's Checklist items in order; nil when it has none (see `checklistItems`).
@@ -85,6 +88,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         epicID: Epic.ID? = nil,
         milestoneID: Milestone.ID? = nil,
         estimate: Int? = nil,
+        sprintID: Sprint.ID? = nil,
         parentID: Task.ID? = nil,
         deletedWithTask: Task.ID? = nil
     ) {
@@ -112,6 +116,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.epicID = epicID
         self.milestoneID = milestoneID
         self.estimate = estimate
+        self.sprintID = sprintID
         self.parentID = parentID
         self.deletedWithTask = deletedWithTask
     }
