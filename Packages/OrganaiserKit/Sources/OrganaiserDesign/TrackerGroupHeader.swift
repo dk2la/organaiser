@@ -24,10 +24,6 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
         self.init(name: status.name, icon: .status(status), count: count)
     }
 
-    public init(priority: PriorityGlyph, count: Int) {
-        self.init(name: priority.name, icon: .priority(priority), count: count)
-    }
-
     /// What VoiceOver reads: "To Do, 4 Tasks".
     public var sentence: String { "\(name), \(TaskCount.text(count))" }
 }
@@ -69,7 +65,7 @@ public struct TrackerGroupHeader: View {
 
     public var body: some View {
         HStack(spacing: Spacing.medium) {
-            HStack(spacing: Spacing.medium) {
+            HStack(spacing: metrics.iconSpacing) {
                 icon
                 Text(content.name)
                     .font(metrics.headerFont.font)
@@ -90,8 +86,10 @@ public struct TrackerGroupHeader: View {
                     .buttonStyle(TrackerAddButtonStyle())
             }
         }
-        .padding(.leading, metrics.horizontalPadding)
+        // The icon stands over the priorities or Status icons of the rows, or the text of the cards.
+        .padding(.leading, placement == .list ? metrics.horizontalPadding : TaskBoardCard.horizontalPadding)
         .padding(.trailing, onAdd == nil ? metrics.horizontalPadding : Spacing.xSmall)
+        .padding(.vertical, Spacing.xSmall)
         .frame(minHeight: max(metrics.minimumTarget, 32))
         .background {
             if placement == .list {

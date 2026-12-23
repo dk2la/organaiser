@@ -38,7 +38,7 @@ public struct TaskRow: View {
     private let shape = RoundedRectangle(cornerRadius: Radius.control)
 
     private var layout: some View {
-        HStack(spacing: Spacing.medium) {
+        HStack(spacing: metrics.iconSpacing) {
             // The places of the checkmark and the priority stay when they are empty, so keys and titles line up.
             ZStack {
                 if style.showsCheckmark { SelectionCheckmark() }
@@ -62,7 +62,7 @@ public struct TaskRow: View {
     private let shape = Rectangle()
 
     private var layout: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.mediumPlus) {
+        HStack(alignment: .firstTextBaseline, spacing: metrics.iconSpacing) {
             if style.showsCheckmark { SelectionCheckmark() }
             if let status = content.status {
                 StatusIcon(status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }

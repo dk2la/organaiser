@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Lays its subviews out left to right, starting a new line when the next one does not fit.
+/// Within a line they are centered vertically.
 struct WrappingLayout: Layout {
     var spacing: CGFloat
 
@@ -17,7 +18,7 @@ struct WrappingLayout: Layout {
             var left = bounds.minX
             for index in row.indices {
                 let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: left, y: top), proposal: ProposedViewSize(size))
+                subviews[index].place(at: CGPoint(x: left, y: top + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
                 left += size.width + spacing
             }
             top += row.height + spacing

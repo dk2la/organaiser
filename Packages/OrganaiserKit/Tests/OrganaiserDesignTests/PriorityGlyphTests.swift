@@ -18,6 +18,7 @@ struct PriorityGlyphTests {
     }
 
     @Test func urgentIsAFilledSquareInItsOwnColor() {
+        #expect(PriorityGlyph(.urgent) == .urgent)
         #expect(PriorityGlyph.urgent.shape == .exclamationMark)
         #expect(PriorityGlyph.urgent.color == .trackerPriorityUrgent)
         #expect(PriorityGlyph.urgent.name == "Urgent priority")

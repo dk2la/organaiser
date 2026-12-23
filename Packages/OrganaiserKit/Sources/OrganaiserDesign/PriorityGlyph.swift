@@ -20,6 +20,7 @@ public enum PriorityGlyph: Hashable, Sendable, CaseIterable {
         case .low: self = .low
         case .medium: self = .medium
         case .high: self = .high
+        case .urgent: self = .urgent
         }
     }
 

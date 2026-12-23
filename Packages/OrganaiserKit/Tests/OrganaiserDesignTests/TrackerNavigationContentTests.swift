@@ -13,11 +13,9 @@ struct TrackerNavigationContentTests {
         #expect(header.sentence == "To Do, 4 Tasks")
     }
 
-    @Test func aPriorityGroupShowsItsIconAndName() {
-        let header = TrackerGroupHeaderContent(priority: .noPriority, count: 1)
+    @Test func aGroupWithOneTaskReadsIt() {
+        let header = TrackerGroupHeaderContent(name: "No priority", icon: .priority(.noPriority), count: 1)
 
-        #expect(header.name == "No priority")
-        #expect(header.icon == .priority(.noPriority))
         #expect(header.sentence == "No priority, 1 Task")
     }
 

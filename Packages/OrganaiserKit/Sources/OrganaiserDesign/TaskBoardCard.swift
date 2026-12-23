@@ -6,6 +6,8 @@ public struct TaskBoardCard: View {
     private let state: TrackerItemState
     private let metrics = TrackerMetrics.current
 
+    static let horizontalPadding: CGFloat = Spacing.large
+
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(_ content: TaskItemContent, state: TrackerItemState = []) {
@@ -34,7 +36,7 @@ public struct TaskBoardCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Spacing.large)
+        .padding(.horizontal, Self.horizontalPadding)
         .padding(.vertical, Spacing.mediumPlus)
         .overlay(alignment: .topTrailing) {
             if style.showsCheckmark { SelectionCheckmark().padding(Spacing.mediumPlus) }

@@ -31,16 +31,14 @@ enum GalleryTasks {
 
     /// - Parameter status: an index in `statuses`.
     static func item(
-        _ number: Int, _ title: String, _ status: Int, _ priority: PriorityGlyph? = nil,
+        _ number: Int, _ title: String, _ status: Int, _ priority: Priority? = nil,
         due: Int? = nil, planned: Int? = nil
     ) -> TaskItemContent {
         let task = Fixtures.task(
-            key: TaskKey(prefix: "ORG", number: number), title: title,
+            key: TaskKey(prefix: "ORG", number: number), title: title, priority: priority,
             deadline: due.map(Fixtures.day), plannedDate: planned.map(Fixtures.day))
-        var content = TaskItemContent(
+        return TaskItemContent(
             task: task, status: statuses[status], in: statuses, on: Fixtures.calendarDay)
-        content.priority = priority
-        return content
     }
 
     static func header(_ status: Int, count: Int) -> TrackerGroupHeaderContent {
@@ -97,7 +95,7 @@ struct ListGallery: View {
             rows(GalleryTasks.backlog)
             TrackerGroupHeader(GalleryTasks.header(3, count: 2))
             rows(GalleryTasks.closed)
-            TrackerGroupHeader(TrackerGroupHeaderContent(priority: .urgent, count: 0)) {}
+            TrackerGroupHeader(TrackerGroupHeaderContent(name: "Urgent", icon: .priority(.urgent), count: 0)) {}
             TrackerGroupHeader(TrackerGroupHeaderContent(name: "Overdue", count: 12))
         }
         .padding(.vertical, Spacing.medium)

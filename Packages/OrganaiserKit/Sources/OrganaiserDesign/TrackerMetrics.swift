@@ -5,6 +5,8 @@ import SwiftUI
 public struct TrackerMetrics: Hashable, Sendable {
     /// Status and priority icons at the default text size; they grow with Dynamic Type.
     public var iconSize: CGFloat
+    /// Between an icon and what follows it.
+    public var iconSpacing: CGFloat
     public var titleFont: FontSpec
     /// Task keys and counts, with digits of equal width.
     public var keyFont: FontSpec
@@ -20,6 +22,7 @@ public struct TrackerMetrics: Hashable, Sendable {
         case .mac:
             TrackerMetrics(
                 iconSize: 14,
+                iconSpacing: Spacing.medium,
                 titleFont: FontSpec(textStyle: .body),
                 keyFont: FontSpec(textStyle: .callout),
                 valueFont: FontSpec(textStyle: .callout),
@@ -30,6 +33,7 @@ public struct TrackerMetrics: Hashable, Sendable {
         case .iPhone:
             TrackerMetrics(
                 iconSize: 17,
+                iconSpacing: Spacing.mediumPlus,
                 titleFont: FontSpec(textStyle: .callout),
                 keyFont: FontSpec(textStyle: .footnote),
                 valueFont: FontSpec(textStyle: .footnote),
