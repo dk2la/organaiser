@@ -55,7 +55,8 @@ extension TrackerState {
     /// Restores the Task key rules after data from two devices met:
     /// - a counter is never below the highest number handed out for its prefix;
     /// - two Tasks with the same key (both devices created one offline) keep the key on the
-    ///   earlier Task; the later one gets the next free number.
+    ///   earlier Task; the later one gets the next free number and keeps the old key as an alias
+    ///   (it finds the later Task only when no other Task holds the key, see TaskReference.swift).
     /// The rule is deterministic, so both devices renumber the same Task the same way.
     /// Returns the changed records.
     mutating func repairTaskKeys() -> [TrackerRecord] {
@@ -71,7 +72,7 @@ extension TrackerState {
         for group in sameKey.sorted(by: { $0[0].key.description < $1[0].key.description }) {
             let later = group.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }.dropFirst()
             for var task in later {
-                task.key = nextTaskKey(prefix: task.key.prefix)
+                task.rekey(to: nextTaskKey(prefix: task.key.prefix))
                 tasks[task.id] = task
                 changed[TrackerRecord.task(task).id] = .task(task)
                 // swiftlint:disable:next force_unwrapping

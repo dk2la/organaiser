@@ -85,7 +85,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     /// Gives the Task `newKey` and keeps its current key as an alias.
     mutating func rekey(to newKey: TaskKey) {
         guard newKey != key else { return }
-        aliases = (aliases ?? []) + [key]
+        if !(aliases ?? []).contains(key) { aliases = (aliases ?? []) + [key] }
         key = newKey
     }
 }
