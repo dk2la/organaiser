@@ -6,7 +6,8 @@
 ///   while `awaitsFetch` is true.
 /// - The first complete fetch settles them (`settle`), each set of Statuses on its own: if the server has the
 ///   set, a Status the app added and the server does not have is dropped when its category has another Status,
-///   because the user replaced it there. In the set of a Project it stays while it is in use. The rest is uploaded.
+///   because the user replaced it there. It stays while Tasks are in it: whether the user deleted it or the server
+///   never had it (On Hold, a default of earlier versions) cannot be told apart. The rest is uploaded.
 public struct ProvisionalRecords: Hashable, Codable, Sendable {
     private var ids: Set<TrackerRecordID> = []
     /// Those an Actor changed on this device since; nil when there are none.
@@ -30,6 +31,11 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
     }
 
     public func contains(_ id: TrackerRecordID) -> Bool { ids.contains(id) }
+
+    /// Whether the record is as the device added it.
+    public func isUntouched(_ id: TrackerRecordID) -> Bool {
+        ids.contains(id) && !(changed?.contains(id) ?? false)
+    }
 
     /// The device added the record by itself.
     public mutating func add(_ id: TrackerRecordID) {
@@ -80,10 +86,14 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
         return (Array(dropped), Array(ids))
     }
 
-    /// Whether a Status in the set of a Project that the server does not have stays, although the user may have
-    /// deleted it on another device: Tasks are in it, or the user changed it here (say, renamed it).
+    /// Whether a Status that the server does not have stays, although the user may have deleted it on another device:
+    /// Tasks are in it, or it is in the set of a Project and the user changed it here (say, renamed it).
     private func isInUse(_ status: Status, records: [TrackerRecordID: TrackerRecord]) -> Bool {
-        guard let projectID = status.projectID else { return false }
+        guard let projectID = status.projectID else {
+            return records.values.lazy.compactMap(\.task).contains {
+                $0.projectID == nil && $0.statusID == status.id
+            }
+        }
         if changed?.contains(TrackerRecord.status(status).id) == true { return true }
         return records.values.lazy.compactMap(\.task).contains { task in
             // A Task from before Projects had their own Statuses points to the original.

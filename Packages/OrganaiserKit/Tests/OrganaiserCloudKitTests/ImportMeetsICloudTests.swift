@@ -26,9 +26,10 @@ struct ImportMeetsICloudTests {
 
         try await fetch(try await iPhone.execute(ListStatuses(), as: .user).map { .status($0) }, to: store, of: mac)
 
-        // In Progress was replaced on the iPhone: its Task moves to Backlog.
+        // In Progress was replaced on the iPhone, but a Task of the Mac is in it.
         #expect(try await tasksByStatus(in: mac) == [
-            "Backlog": ["Waiting"], "Next": [], "Doing": [], "Review": ["Reviewed"], "Done": [], "Canceled": []
+            "Backlog": [], "Next": [], "In Progress": ["Waiting"], "Doing": [], "Review": ["Reviewed"], "Done": [],
+            "Canceled": []
         ])
     }
 
@@ -68,13 +69,27 @@ struct ImportMeetsICloudTests {
         try await fetch(iCloud, to: store, of: mac)
 
         let expected = [
-            "Backlog": ["Paused"], "Next": [], "In Progress": [], "Review": ["Reviewed"], "Done": ["Finished"],
-            "Dropped": []
+            "Backlog": [], "Next": [], "In Progress": [], "On Hold": ["Paused"], "Review": ["Reviewed"],
+            "Done": ["Finished"], "Dropped": []
         ]
         #expect(try await tasksByStatus(in: mac) == expected)
         #expect(try await tasksByStatus(in: folder.appWithSync().commands) == expected)
         let uploads = try await store.recordsToUpload().map(\.id).filter { $0.kind == .status }
-        #expect(uploads == [TrackerRecordID(kind: .status, name: review.uuidString)])
+        #expect(Set(uploads) == Set([review, Self.onHold].map { TrackerRecordID(kind: .status, name: $0.uuidString) }))
+    }
+
+    /// A new iPhone synced before the Mac: iCloud has the default Statuses, which On Hold is none of any more.
+    @Test func onHoldKeepsItsTasksWhenANewIPhoneSyncedFirst() async throws {
+        defer { folder.remove() }
+        try writeFileFromBeforeStatusCategories(review: UUID())
+        let (mac, store) = folder.appWithSync()
+        let before = try await tasksByStatus(in: mac)
+
+        try await fetch(Status.defaults.map { .status($0) }, to: store, of: mac)
+
+        #expect(try await tasksByStatus(in: mac) == before)
+        #expect(before["On Hold"] == ["Paused"])
+        #expect(try await store.recordsToUpload().contains { $0.id.name == Self.onHold.uuidString })
     }
 
     @Test func aFileFromBeforeStatusCategoriesIsUploadedToAnEmptyICloud() async throws {
@@ -170,7 +185,10 @@ struct ImportMeetsICloudTests {
 
         #expect(tasks.map(\.title) == ["New title"])
     }
+}
 
+/// What is imported and what iCloud has are both kept.
+extension ImportMeetsICloudTests {
     /// iCloud is empty, or an iPhone with its own Statuses, Tasks and Projects is already in use.
     @Test(arguments: [false, true], [false, true])
     func everythingImportedIsKeptAndUploadedAfterTheFirstFetch(
