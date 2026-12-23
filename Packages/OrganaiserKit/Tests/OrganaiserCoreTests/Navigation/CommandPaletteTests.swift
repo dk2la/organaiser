@@ -78,8 +78,7 @@ struct CommandPaletteTests {
         await screen.press(.us(.downArrow))
         await screen.openPalette(typing: "move")
         #expect(outline == [
-            "Actions: Move to Project…, Move Up, Move Down, Move to Top, Move to Bottom, "
-                + "Copy Branch Name, Move to Trash",
+            "Actions: Move to Project…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
             "Tasks: Mention of T-1 move", "Projects: T-1 Move"
         ])
     }
