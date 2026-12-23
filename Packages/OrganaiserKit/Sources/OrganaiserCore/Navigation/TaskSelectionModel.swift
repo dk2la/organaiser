@@ -1,14 +1,22 @@
 import Observation
 
-/// One group of the shown view with its Tasks in order: a section of the list or a column of the board.
+/// One group of the shown view with its Tasks in order: a section of the list or a column of the board, or one part
+/// of it when the groups are divided again.
 /// A Task may be in several groups, e.g. when grouped by label, but only once in each.
 public struct TaskGroupRows: Hashable, Sendable, Identifiable {
     /// Names the group; it stays the same while the view is refreshed.
     public let id: String
+    /// The column of a board it is in. Its parts, one per swimlane, stand below each other.
+    public let column: String
+    /// Which swimlane of the board it is in, counted from the top.
+    public let lane: Int
     public var tasks: [Task.ID]
 
-    public init(id: String, tasks: [Task.ID]) {
+    /// - Parameter column: nil for a group that is a column itself.
+    public init(id: String, column: String? = nil, lane: Int = 0, tasks: [Task.ID]) {
         self.id = id
+        self.column = column ?? id
+        self.lane = lane
         self.tasks = tasks
     }
 }
@@ -65,7 +73,8 @@ public final class TaskSelectionModel {
     // MARK: The highlight
 
     /// Moves the highlight by one row. In a list it goes on into the next group; on a board it stays in its
-    /// column, and left and right go to the nearest column that has Tasks. It stops at the ends.
+    /// column, through all swimlanes, and left and right go to the nearest column that has Tasks: in the same
+    /// swimlane, or in the closest one when there is none. It stops at the ends.
     public func moveHighlight(_ direction: Direction) {
         guard let current = highlight, let place = place(of: current) else {
             highlight = direction == .up && layout == .list ? rows.last : rows.first
@@ -79,13 +88,17 @@ public final class TaskSelectionModel {
         case (.list, .down):
             highlight = rows.drop { $0 != current }.dropFirst().first ?? current
         case (.board, .up):
-            highlight = row(place.row - 1, in: groups[place.group]) ?? current
+            let above = groups[..<place.group].last { $0.column == groups[place.group].column && !$0.tasks.isEmpty }
+            highlight = row(place.row - 1, in: groups[place.group]) ?? above.flatMap { row($0.tasks.count - 1, in: $0) }
+                ?? current
         case (.board, .down):
-            highlight = row(place.row + 1, in: groups[place.group]) ?? current
+            let below = groups[place.group...].dropFirst()
+                .first { $0.column == groups[place.group].column && !$0.tasks.isEmpty }
+            highlight = row(place.row + 1, in: groups[place.group]) ?? below.flatMap { row(0, in: $0) } ?? current
         case (.board, .left):
-            highlight = nearest(to: place.row, in: groups[..<place.group].last { !$0.tasks.isEmpty }) ?? current
+            highlight = nearest(to: place, in: groups[..<place.group].reversed()) ?? current
         case (.board, .right):
-            highlight = nearest(to: place.row, in: groups[(place.group + 1)...].first { !$0.tasks.isEmpty }) ?? current
+            highlight = nearest(to: place, in: Array(groups[(place.group + 1)...])) ?? current
         }
     }
 
@@ -191,8 +204,16 @@ public final class TaskSelectionModel {
         group.tasks.indices.contains(index) ? Row(group: group.id, task: group.tasks[index]) : nil
     }
 
-    private func nearest(to index: Int, in group: TaskGroupRows?) -> Row? {
-        group.flatMap { row(min(index, $0.tasks.count - 1), in: $0) }
+    /// The row beside `place` in one of `others`, which are ordered by how far away their column is.
+    private func nearest(to place: (group: Int, row: Int), in others: [TaskGroupRows]) -> Row? {
+        let current = groups[place.group]
+        let others = others.filter { $0.column != current.column && !$0.tasks.isEmpty }
+        if let beside = others.first(where: { $0.lane == current.lane }) {
+            return row(min(place.row, beside.tasks.count - 1), in: beside)
+        }
+        let nearest = others.filter { $0.column == others.first?.column }
+            .min { (abs($0.lane - current.lane), $0.lane) < (abs($1.lane - current.lane), $1.lane) }
+        return nearest.flatMap { row($0.lane < current.lane ? $0.tasks.count - 1 : 0, in: $0) }
     }
 
     /// The Tasks between two rows, both included, whichever comes first.

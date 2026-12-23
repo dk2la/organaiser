@@ -17,7 +17,8 @@ public struct ListTasks: Query {
         use estimates, points is the sum of the estimates in a group and in the view (Tasks of other Projects count as \
         1), progress is in points where it says isInPoints, and estimateSettings has the scales by Project id. \
         To find a Task by its \
-        text only, use search_tasks. missingProjects has the Projects of the filter that are in Trash or gone.
+        text only, use search_tasks. With a subgrouping, subgroupTotals has the count of each of its values over all \
+        groups. missingProjects has the Projects of the filter that are in Trash or gone.
         """
     public static let argumentDescriptions = ViewQuery.argumentDescriptions
 
@@ -69,6 +70,8 @@ public struct ListTasks: Query {
         let grouper = TaskGrouper(context: view, filter: filter, showsEmptyGroups: query.showsEmptyGroups ?? false)
         return ViewResult(
             today: view.today, groups: grouper.groups(of: shown, hidden: hidden, by: properties[...]),
+            subgroupTotals: properties.count > 1
+                ? grouper.totals(of: shown, hidden: hidden, by: properties[1]) : nil,
             count: shown.count, points: view.state.points(of: shown), hiddenClosedCount: hidden.count,
             statuses: view.statuses,
             labels: view.labels, epics: epics.map(EpicSummary.init),

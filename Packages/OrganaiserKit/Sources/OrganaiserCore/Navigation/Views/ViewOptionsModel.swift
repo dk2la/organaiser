@@ -94,6 +94,13 @@ public final class ViewOptionsModel {
         }
     }
 
+    /// Keeps `properties` up to date while a screen shows names from it, until the calling task is cancelled.
+    public func followUpdates() async {
+        let updates = await commands.updates()
+        await load()
+        for await _ in updates { await load() }
+    }
+
     // MARK: Reading the filter
 
     /// The conditions, in order.
@@ -112,6 +119,9 @@ public final class ViewOptionsModel {
     public var match: TaskFilter.Match? {
         matching.map(\.known) ?? .all
     }
+
+    /// Whether it makes a difference how the conditions are matched.
+    public var hasSeveralConditions: Bool { edited.count + groups.count > 1 }
 
     /// The operators a condition can have, named for the number of its values.
     public func operators(for id: FilterSentence.ID) -> [FilterOperatorOption] {

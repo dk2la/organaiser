@@ -51,6 +51,32 @@ struct TaskSelectionModelTests {
         #expect(moves(model, [.up, .up, .left, .left]) == ["c4", "c4", "a1", "a1"])
     }
 
+    /// Two columns and three swimlanes: a cell is named by its column and its swimlane.
+    private func swimlanes(_ cells: [(String, Int, [Int])]) -> TaskSelectionModel {
+        model(.board, cells.map { column, lane, tasks in
+            TaskGroupRows(id: "\(column)\(lane)-", column: column, lane: lane, tasks: tasks.map { ids[$0] })
+        })
+    }
+
+    @Test func onABoardWithSwimlanesUpAndDownGoThroughAllOfThem() {
+        let model = swimlanes([("a", 0, [1, 2]), ("a", 2, [3]), ("b", 0, [4]), ("b", 1, [5])])
+        #expect(moves(model, [.down, .down, .down, .down]) == ["a0-1", "a0-2", "a2-3", "a2-3"])
+        #expect(moves(model, [.up, .up, .up]) == ["a0-2", "a0-1", "a0-1"])
+    }
+
+    @Test func leftAndRightStayInTheSwimlaneWhereItHasTasks() {
+        let model = swimlanes([
+            ("a", 0, [1, 2]), ("a", 2, [3]), ("b", 0, [4]), ("b", 1, [5, 6]), ("c", 2, [7])
+        ])
+        // Column b has nothing in the lowest swimlane, but c has.
+        #expect(moves(model, [.down, .down, .down, .right, .left]) == ["a0-1", "a0-2", "a2-3", "c2-7", "a2-3"])
+        // Nothing beside it at all: the closest swimlane of the next column.
+        model.highlight(ids[6], in: "b1-")
+        #expect(moves(model, [.right]) == ["c2-7"])
+        model.highlight(ids[5], in: "b1-")
+        #expect(moves(model, [.left]) == ["a0-2"])
+    }
+
     @Test func upWithoutAHighlightStartsAtTheEndOfAList() {
         #expect(moves(model(.list, [group("a", [1, 2]), group("b", [3])]), [.up]) == ["b3"])
         #expect(moves(model(.list, []), [.down]) == [nil])

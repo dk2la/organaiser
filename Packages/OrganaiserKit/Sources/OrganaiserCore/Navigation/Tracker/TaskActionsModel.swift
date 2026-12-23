@@ -30,7 +30,7 @@ public final class TaskActionsModel {
 
     /// One request to scroll to the highlighted Task.
     public struct Reveal: Hashable, Sendable {
-        /// The group of the highlighted Task: a column of the board.
+        /// The section or column the highlighted Task is in.
         public let group: TaskGroupRows.ID
         public let target: RevealTarget
         /// Tells two requests to scroll to the same place apart.
@@ -40,6 +40,9 @@ public final class TaskActionsModel {
     public let tracker: TrackerModel
     public let selection = TaskSelectionModel()
     public internal(set) var menu: OpenMenu?
+    /// See `filterMenu`.
+    var openedFilterMenu: FilterMenuModel?
+    public var isShowingDisplayOptions = false
     /// Whether the highlighted Task shows over the list.
     var isPeeking = false
     /// Why an action did nothing, or what it did; it goes away by itself.
@@ -76,7 +79,14 @@ public final class TaskActionsModel {
     public var shownGroups: [TaskGroupRows] {
         search.isSearching
             ? [TaskGroupRows(id: Self.searchGroup, tasks: search.results.map(\.id))]
-            : tracker.groups.map { TaskGroupRows(id: $0.id, tasks: $0.allTasks.map(\.id)) }
+            : tracker.groups.flatMap { group in
+                let lanes = tracker.lanes ?? []
+                return group.parts.map { part in
+                    TaskGroupRows(
+                        id: part.id, column: group.id, lane: lanes.firstIndex { $0.id == part.subgroup?.id } ?? 0,
+                        tasks: part.tasks.map(\.id))
+                }
+            }
     }
 
     /// The one group of the search results.
@@ -87,7 +97,9 @@ public final class TaskActionsModel {
         if shownView != tracker.view {
             shownView = tracker.view
             selection.show([], as: .list)  // Another view starts without a highlight and a selection.
+            closeViewMenus()
         }
+        if search.isSearching, filterMenu != nil || isShowingDisplayOptions { closeViewMenus() }
         // Until the other layout has its Tasks the selection waits for them.
         guard search.isSearching || tracker.result != nil else { return }
         let (groups, layout) = (shownGroups, search.isSearching ? .list : tracker.place.layout)
@@ -129,8 +141,9 @@ public final class TaskActionsModel {
     /// it goes next. Above that is also what the header of a group covers.
     func revealHighlight(_ direction: TaskSelectionModel.Direction) {
         guard let highlight = selection.highlight else { return }
+        let column = selection.groups.first { $0.id == highlight.group }?.column ?? highlight.group
         let rows = selection.groups
-            .filter { selection.layout == .list || $0.id == highlight.group }
+            .filter { selection.layout == .list || $0.column == column }
             .flatMap { group in group.tasks.map { Row(group: group.id, task: $0) } }
         guard let index = rows.firstIndex(of: highlight) else { return }
         let target: RevealTarget = switch direction {
@@ -138,7 +151,7 @@ public final class TaskActionsModel {
         case .down: .row(rows[min(index + 1, rows.count - 1)])
         case .left, .right: index < 1 ? .start : .row(highlight)
         }
-        reveal = Reveal(group: highlight.group, target: target, number: (reveal?.number ?? 0) + 1)
+        reveal = Reveal(group: column, target: target, number: (reveal?.number ?? 0) + 1)
     }
 
     /// Where to scroll, once for each `reveal`. A column of the board that was out of sight asks as it appears.
@@ -202,6 +215,9 @@ public final class TaskActionsModel {
             tracker.open(.today)
             navigator.show(.tracker)
         case .switchLayout: tracker.switchLayout()
+        case .addFilter, .displayOptions:
+            guard isInOverview else { return false }
+            if action == .addFilter { openFilterMenu() } else { toggleDisplayOptions() }
         case .undo: undo()
         default: return false
         }
@@ -211,12 +227,18 @@ public final class TaskActionsModel {
     /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
     /// from the group whose `+` was used.
     public func startNewTask(in group: TaskGroup? = nil) {
+        startNewTask(in: group.map { GroupPart($0) })
+    }
+
+    /// The same from the `+` of a group or of a part of one.
+    public func startNewTask(in part: GroupPart?) {
         guard newTask == nil else { return }
         closeMenu()
+        closeViewMenus()
         page?.openMenu = nil
         let isInTracker = navigator.selectedArea == .tracker
         newTask = NewTaskModel(
-            .new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()), commands: tracker.commands,
+            .new(isInTracker ? tracker.newTaskFields(in: part) : TaskFields()), commands: tracker.commands,
             unfinished: unfinishedTask)
     }
 
@@ -242,6 +264,8 @@ public final class TaskActionsModel {
     private func leave() -> Bool {
         if menu != nil || isOpeningMenu {
             closeMenu()
+        } else if filterMenu != nil || isShowingDisplayOptions {
+            closeViewMenus()
         } else if let page = activePage, page.openMenu != nil {
             page.openMenu = nil
         } else if navigator.openTask != nil {

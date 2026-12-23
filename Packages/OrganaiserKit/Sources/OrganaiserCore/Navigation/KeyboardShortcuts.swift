@@ -57,8 +57,10 @@ public enum AppAction: Hashable, Sendable {
     case moveDown
     case moveToTop
     case moveToBottom
-    /// The Tracker's screen: list or board, and search.
+    /// The Tracker's screen: list or board, what it shows and how, and search.
     case switchLayout
+    case addFilter
+    case displayOptions
     case search
     /// Undo the user's last Tracker change (`UndoLastChange`).
     case undo
@@ -73,7 +75,8 @@ public enum AppAction: Hashable, Sendable {
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
             .moveToProject, .setEpic, .moveToTrash, .addSubtask, .createTask,
-            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search, .undo
+            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
+            .search, .undo
         ]
     }
 
@@ -121,6 +124,8 @@ public enum AppAction: Hashable, Sendable {
         case .moveToTop: "Move to Top"
         case .moveToBottom: "Move to Bottom"
         case .switchLayout: "Switch Between List and Board"
+        case .addFilter: "Filter…"
+        case .displayOptions: "Display Options"
         case .search: "Search"
         case .undo: "Undo"
         }
@@ -175,6 +180,8 @@ public enum AppAction: Hashable, Sendable {
         case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
         case .moveToBottom: return [.overview(.downArrow, [.option, .shift])]
         case .switchLayout: return [.overview("b", [.command])]
+        case .addFilter: return [.overview("f")]
+        case .displayOptions: return [.overview("v", [.shift])]
         case .search: return [.tracker("/")]
         case .undo: return [.tracker("z", [.command])]
         }

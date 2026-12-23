@@ -97,6 +97,16 @@ struct FilterWording {
     }
 }
 
+extension TaskFilter.Match {
+    /// The name shown to the user.
+    public var name: String {
+        switch self {
+        case .all: "Match all filters"
+        case .any: "Match any filter"
+        }
+    }
+}
+
 extension FilterOperator {
     /// The operator in a sentence with that many values: "is" one value, "is any of" several.
     func name(valueCount: Int) -> String {

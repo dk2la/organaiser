@@ -8,10 +8,16 @@ enum FilterMenuChoice: Hashable {
     case value(String, TaskProperty)
     /// Tasks without a value, e.g. "No priority".
     case noValue
+    case match(TaskFilter.Match)
+    /// Takes the condition out of the filter.
+    case remove
+    /// Takes everything out of it.
+    case clear
 }
 
 /// The menu that adds a filter or edits one part of it. It filters while typing and works with the keyboard
-/// alone: arrows move the highlight, Return chooses, Backspace in the empty field goes back, Esc closes.
+/// alone: arrows move the highlight, Return chooses, Backspace in the empty field goes back, Esc closes, and
+/// left and right in the empty field go through the parts of the filter.
 @MainActor
 @Observable
 public final class FilterMenuModel {
@@ -22,6 +28,16 @@ public final class FilterMenuModel {
         case property(FilterSentence.ID)
         case filterOperator(FilterSentence.ID)
         case values(FilterSentence.ID)
+        /// Whether all conditions have to fit or any one.
+        case match
+    }
+
+    /// Where the menu stands. It stays there while the menu goes on to another step.
+    public enum Place: Hashable, Sendable {
+        /// At the button that filters, while there is no filter bar.
+        case button
+        /// At a part of the filter bar; `.add` is its `+`.
+        case bar(Step)
     }
 
     /// One line of the menu.
@@ -38,6 +54,9 @@ public final class FilterMenuModel {
             case .filterOperator(let filterOperator): "operator:\(filterOperator.rawValue)"
             case .value(let value, let property): "value:\(property.rawValue):\(value)"
             case .noValue: "none"
+            case .match(let match): "match:\(match.rawValue)"
+            case .remove: "remove"
+            case .clear: "clear"
             }
         }
     }
@@ -45,6 +64,7 @@ public final class FilterMenuModel {
     private let options: ViewOptionsModel
     /// nil while the menu is closed.
     public private(set) var step: Step?
+    public private(set) var place: Place?
     /// What the user typed. Change it with `type(_:)`.
     public private(set) var text = ""
     /// The days `text` can mean.
@@ -63,7 +83,35 @@ public final class FilterMenuModel {
     public func open(_ step: Step) {
         options.finishEditing()
         isAdding = step == .add
+        place = step == .add && !options.hasFilter ? .button : .bar(step)
         go(to: step)
+    }
+
+    /// The condition that is being added and has no value yet: the filter bar leaves it out until then.
+    public var newCondition: FilterSentence.ID? {
+        guard isAdding, case .values(let id) = step, options.condition(id)?.isIncomplete ?? false else { return nil }
+        return id
+    }
+
+    /// Goes to the next or the previous part of the filter bar, whose last part adds a filter. Stops at the ends.
+    public func movePart(by offset: Int) {
+        guard let step, isTextEmpty else { return }
+        options.finishEditing()
+        let parts = parts
+        guard let current = parts.firstIndex(of: isAdding ? .add : step) else { return close() }
+        let next = min(max(current + offset, 0), parts.count - 1)
+        // A condition that was being added and got no value is gone, so the menu asks again.
+        if next != current || isAdding && step != .add { open(parts[next]) }
+    }
+
+    /// The parts of the filter bar that can be edited, in order.
+    private var parts: [Step] {
+        let conditions = options.conditions.flatMap { sentence -> [Step] in
+            guard sentence.property != nil else { return [.property(sentence.id)] }  // It can only be removed.
+            return [.property(sentence.id), .filterOperator(sentence.id)]
+                + (sentence.values.isEmpty ? [] : [.values(sentence.id)])
+        }
+        return conditions + (options.hasSeveralConditions ? [.match] : []) + [.add]
     }
 
     /// Closes the menu. A condition that got no value goes away.
@@ -81,13 +129,59 @@ public final class FilterMenuModel {
         return true
     }
 
+    /// The grey text of the empty field.
+    public var prompt: String {
+        switch step {
+        case .add, nil: "Filter…"
+        case .property: "Filter by…"
+        case .filterOperator: "Compare…"
+        case .match: "Match…"
+        case .values(let id):
+            switch info(of: id)?.kind {
+            case .day: "Day, e.g. fri or 24 Dec…"
+            case .text: "Words to look for…"
+            case .options, nil: "\(info(of: id)?.name ?? "Value")…"
+            }
+        }
+    }
+
+    /// Whether the menu asks for days, so that a calendar helps.
+    public var asksForDay: Bool {
+        if case .values(let id) = step { info(of: id)?.kind == .day } else { false }
+    }
+
+    /// The first day the condition compares with that is not relative.
+    public var chosenDay: Day? {
+        guard asksForDay, case .values(let id) = step else { return nil }
+        return options.condition(id)?.condition.values?.lazy.compactMap { Day($0) }.first
+    }
+
+    /// What the menu says while it has no entries.
+    public var emptyText: String {
+        guard isTextEmpty else { return "No matches" }
+        if case .values(let id) = step, info(of: id)?.kind == .text { return "Type words and press Return" }
+        return "Nothing to choose from"
+    }
+
     // MARK: Typing and moving
 
     /// Filters the menu. In a menu of days it also reads the text as a date, which is why it waits.
     public func type(_ text: String) async {
+        edit(text)
+        await readDays()
+    }
+
+    /// Filters the menu without reading the text as a date; call `readDays()` after it.
+    public func edit(_ text: String) {
+        guard text != self.text else { return }
         self.text = text
         highlight.set(nil)
         days = []
+    }
+
+    /// Reads the text as a date in a menu of days.
+    public func readDays() async {
+        let text = text
         guard case .values(let id) = step, let info = info(of: id), info.kind == .day else { return }
         let found = try? await options.commands.execute(ReadDate(text: text), as: .user)
         // The user may have typed on, or closed the menu, meanwhile.
@@ -130,9 +224,24 @@ public final class FilterMenuModel {
         case (.values(let id), .noValue):
             options.toggleNoValue(for: id)
             close()
+        case (.match, .match(let match)):
+            options.setMatch(match)
+            close()
+        case (.property(let id), .remove):
+            options.removeCondition(id)
+            close()
+        case (_, .clear):
+            options.clearFilter()
+            close()
         default:
             break
         }
+    }
+
+    /// Chooses a day in the calendar.
+    public func choose(_ day: Day) {
+        guard asksForDay, case .values(let id) = step else { return }
+        toggle(day.description, for: id)
     }
 
     private func add(_ value: String, of property: TaskProperty) {
@@ -158,8 +267,11 @@ public final class FilterMenuModel {
     public var entries: [Entry] {
         switch step {
         case nil: []
-        case .add: propertyEntries(selected: nil) + (isTextEmpty ? [] : foundValues)
-        case .property(let id): propertyEntries(selected: options.condition(id)?.property.known)
+        case .add: propertyEntries(selected: nil) + (isTextEmpty ? [] : foundValues) + clearEntry
+        case .property(let id):
+            (options.sentence(id)?.property.map { propertyEntries(selected: $0) } ?? [])
+                + action(.remove, "Remove filter")
+        case .match: matchEntries
         case .filterOperator(let id): operatorEntries(of: id)
         case .values(let id): valueEntries(of: id)
         }
@@ -168,6 +280,18 @@ public final class FilterMenuModel {
     private var isTextEmpty: Bool { MenuSearch(text).isEmpty }
 
     private var properties: [TaskPropertyInfo] { options.properties?.properties.filter(\.isWorthFiltering) ?? [] }
+
+    private var clearEntry: [Entry] { options.hasFilter ? action(.clear, "Remove all filters") : [] }
+
+    private func action(_ choice: FilterMenuChoice, _ name: String) -> [Entry] {
+        MenuSearch(text).matches([Entry(choice: choice, name: name)], name: \.name)
+    }
+
+    private var matchEntries: [Entry] {
+        MenuSearch(text).matches(TaskFilter.Match.allCases.map {
+            Entry(choice: .match($0), name: $0.name, isSelected: $0 == options.match)
+        }, name: \.name)
+    }
 
     private func propertyEntries(selected: TaskProperty?) -> [Entry] {
         MenuSearch(text).matches(properties, name: \.name).map {
@@ -277,7 +401,13 @@ public final class FilterMenuModel {
         text = ""
         days = []
         highlight.set(nil)
-        if step == nil { isAdding = false }
+        switch step {
+        case .property, .filterOperator, .match: highlight.set(entries.first(where: \.isSelected)?.id)
+        case .add, .values: break
+        case nil:
+            isAdding = false
+            place = nil
+        }
     }
 
     private func finish(_ id: FilterSentence.ID) {

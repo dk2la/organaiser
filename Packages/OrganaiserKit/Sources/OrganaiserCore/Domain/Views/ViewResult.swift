@@ -4,6 +4,9 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var today: Day
     /// The groups in order. Without a grouping there is one, also when it is empty.
     public var groups: [TaskGroup]
+    /// The values of the second level over all groups, in order, without their Tasks: the swimlanes of a board. Only
+    /// those that have Tasks; nil without a second level.
+    public var subgroupTotals: [TaskGroup]?
     /// How many Tasks the view shows; a Task that is in several groups counts once.
     public var count: Int
     /// The sum of the estimates of the Tasks the view shows, each counted once; nil when none of them is of a Project
