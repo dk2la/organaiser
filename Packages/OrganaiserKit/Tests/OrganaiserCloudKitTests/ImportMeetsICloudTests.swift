@@ -166,7 +166,7 @@ struct ImportMeetsICloudTests {
         _ = synced.store(records.map { .save($0) })
         try folder.syncFileOnDisk.save(synced)
 
-        let tasks = try await folder.appWithSync().commands.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
+        let tasks = try await folder.appWithSync().commands.execute(ListTasks(), as: .user).groups.flatMap(\.tasks)
 
         #expect(tasks.map(\.title) == ["New title"])
     }

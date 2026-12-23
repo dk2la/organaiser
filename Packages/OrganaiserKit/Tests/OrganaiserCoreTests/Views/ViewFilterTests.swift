@@ -23,10 +23,10 @@ struct ViewFilterTests {
         let bed = try await tracker()
         let work = try #require(try await bed.commands.execute(ListProjects(), as: .user).first { $0.key == "WORK" })
 
-        #expect(try await bed.titles(where: TaskCondition(.project, .is, ["org"])) == ["Sketch"])
-        #expect(try await bed.titles(where: TaskCondition(.project, .is, [work.id.uuidString]))
+        #expect(try await bed.titles(where: TaskCondition(.project, .isOneOf, ["org"])) == ["Sketch"])
+        #expect(try await bed.titles(where: TaskCondition(.project, .isOneOf, [work.id.uuidString]))
             == ["Report", "Old plan"])
-        #expect(try await bed.titles(where: TaskCondition(.project, .is, ["ORG", "WORK"]))
+        #expect(try await bed.titles(where: TaskCondition(.project, .isOneOf, ["ORG", "WORK"]))
             == ["Sketch", "Report", "Old plan"])
         #expect(try await bed.titles(where: TaskCondition(.project, .isNot, ["WORK"])) == ["Sketch", "Buy milk"])
         #expect(try await bed.titles(where: TaskCondition(.project, .hasNone)) == ["Buy milk"])
@@ -36,15 +36,15 @@ struct ViewFilterTests {
         let bed = try await tracker()
         let backlog = try await bed.commands.status("Backlog", in: "WORK")
 
-        #expect(try await bed.titles(where: TaskCondition(.status, .is, ["backlog"])) == ["Report", "Buy milk"])
-        #expect(try await bed.titles(where: TaskCondition(.status, .is, [backlog.id.uuidString])) == ["Report"])
+        #expect(try await bed.titles(where: TaskCondition(.status, .isOneOf, ["backlog"])) == ["Report", "Buy milk"])
+        #expect(try await bed.titles(where: TaskCondition(.status, .isOneOf, [backlog.id.uuidString])) == ["Report"])
         #expect(try await bed.titles(where: TaskCondition(.status, .isNot, ["Backlog", "Canceled"])) == ["Sketch"])
     }
 
     @Test func aStatusCategoryCoversEverySet() async throws {
         let bed = try await tracker()
 
-        #expect(try await bed.titles(where: TaskCondition(.statusCategory, .is, ["started", "canceled"]))
+        #expect(try await bed.titles(where: TaskCondition(.statusCategory, .isOneOf, ["started", "canceled"]))
             == ["Sketch", "Old plan"])
         #expect(try await bed.titles(where: TaskCondition(.statusCategory, .isNot, ["backlog"]))
             == ["Sketch", "Old plan"])
@@ -53,7 +53,8 @@ struct ViewFilterTests {
     @Test func aTaskWithoutAPriorityIsNotLowButHasNone() async throws {
         let bed = try await tracker()
 
-        #expect(try await bed.titles(where: TaskCondition(.priority, .is, ["urgent", "low"])) == ["Sketch", "Report"])
+        #expect(try await bed.titles(where: TaskCondition(.priority, .isOneOf, ["urgent", "low"]))
+            == ["Sketch", "Report"])
         #expect(try await bed.titles(where: TaskCondition(.priority, .isNot, ["low"]))
             == ["Sketch", "Buy milk", "Old plan"])
         #expect(try await bed.titles(where: TaskCondition(.priority, .hasNone)) == ["Buy milk", "Old plan"])
@@ -73,7 +74,7 @@ struct ViewFilterTests {
     @Test func conditionsMatchAllUnlessTheFilterSaysAny() async throws {
         let bed = try await tracker()
         let conditions = [
-            TaskCondition(.project, .is, ["WORK"]), TaskCondition(.priority, .is, ["low", "urgent"])
+            TaskCondition(.project, .isOneOf, ["WORK"]), TaskCondition(.priority, .isOneOf, ["low", "urgent"])
         ]
 
         #expect(try await bed.titles(TaskFilter(conditions: conditions)) == ["Report"])
@@ -90,7 +91,7 @@ struct ViewFilterTests {
                 match: .any,
                 conditions: [TaskCondition(.project, .hasNone)],
                 groups: [TaskFilter(conditions: [
-                    TaskCondition(.project, .is, ["WORK"]), TaskCondition(.priority, .is, ["low"])
+                    TaskCondition(.project, .isOneOf, ["WORK"]), TaskCondition(.priority, .isOneOf, ["low"])
                 ])])])
 
         #expect(try await bed.titles(filter) == ["Report", "Buy milk"])
@@ -99,7 +100,7 @@ struct ViewFilterTests {
     @Test func anEmptyGroupChangesNothing() async throws {
         let bed = try await tracker()
         let filter = TaskFilter(
-            match: .any, conditions: [TaskCondition(.project, .is, ["ORG"])], groups: [TaskFilter()])
+            match: .any, conditions: [TaskCondition(.project, .isOneOf, ["ORG"])], groups: [TaskFilter()])
 
         #expect(try await bed.titles(filter) == ["Sketch"])
     }
@@ -107,18 +108,18 @@ struct ViewFilterTests {
     @Test func aRecordThatIsGoneMatchesNothing() async throws {
         let bed = try await tracker()
 
-        #expect(try await bed.titles(where: TaskCondition(.project, .is, [UUID().uuidString])).isEmpty)
+        #expect(try await bed.titles(where: TaskCondition(.project, .isOneOf, [UUID().uuidString])).isEmpty)
     }
 
     @Test(arguments: [
-        (TaskCondition(.project, .is, ["XYZ"]), "There is no Project “XYZ”. Use one of: ORG, WORK."),
-        (TaskCondition(.priority, .is, ["huge"]),
+        (TaskCondition(.project, .isOneOf, ["XYZ"]), "There is no Project “XYZ”. Use one of: ORG, WORK."),
+        (TaskCondition(.priority, .isOneOf, ["huge"]),
          "There is no Priority “huge”. Use one of: urgent, high, medium, low."),
         (TaskCondition(.priority, .before, ["high"]),
          "Priority cannot be compared with “before”. Use one of: is, isNot, hasNone."),
         (TaskCondition(.status, .hasNone), "Status cannot be compared with “hasNone”. Use one of: is, isNot."),
-        (TaskCondition(.priority, .is, []), "The condition on Priority needs a value."),
-        (TaskCondition(.deadline, .is, ["someday"]), """
+        (TaskCondition(.priority, .isOneOf, []), "The condition on Priority needs a value."),
+        (TaskCondition(.deadline, .isOneOf, ["someday"]), """
             “someday” is not a day. Write it as YYYY-MM-DD or use one of: today, yesterday, tomorrow, thisWeek, \
             lastWeek, nextWeek, thisMonth, lastMonth, nextMonth.
             """),
@@ -136,9 +137,9 @@ struct ViewFilterTests {
     @Test func searchAndPlannedTasksIgnoreAView() async throws {
         let bed = ViewTestbed()
         try await bed.task("Buy milk", planned: .december(15))
-        let view = ViewQuery(filter: TaskFilter(conditions: [TaskCondition(.priority, .is, ["urgent"])]))
+        let view = ViewQuery(filter: TaskFilter(conditions: [TaskCondition(.priority, .isOneOf, ["urgent"])]))
 
-        #expect(try await bed.view(view).count == 0)
+        #expect(try await bed.view(view).groups.allSatisfy { $0.tasks.isEmpty })
         #expect(try await bed.commands.execute(SearchTasks(text: "milk"), as: .user).map(\.task.title) == ["Buy milk"])
         #expect(try await bed.commands.execute(ListPlannedTasks(), as: .user).flatMap(\.tasks).map(\.title)
             == ["Buy milk"])
@@ -153,7 +154,7 @@ struct ViewDateFilterTests {
         try await bed.task("Sunday", deadline: .december(20))
         try await bed.task("Someday")
 
-        #expect(try await bed.titles(where: TaskCondition(.deadline, .is, ["2026-12-18", "2026-12-20"]))
+        #expect(try await bed.titles(where: TaskCondition(.deadline, .isOneOf, ["2026-12-18", "2026-12-20"]))
             == ["Friday", "Sunday"])
         #expect(try await bed.titles(where: TaskCondition(.deadline, .isNot, ["2026-12-18"])) == ["Sunday", "Someday"])
         #expect(try await bed.titles(where: TaskCondition(.deadline, .before, ["2026-12-20"])) == ["Friday"])
@@ -172,7 +173,7 @@ struct ViewDateFilterTests {
             try await bed.task("\(number)", planned: Day.december(1).adding(days: number - 1))
         }
 
-        #expect(try await bed.titles(where: TaskCondition(.plannedDate, .is, [value])) == expected)
+        #expect(try await bed.titles(where: TaskCondition(.plannedDate, .isOneOf, [value])) == expected)
     }
 
     @Test func beforeAndAfterARangeLeaveTheWholeRangeOut() async throws {
@@ -187,7 +188,7 @@ struct ViewDateFilterTests {
         let bed = ViewTestbed(now: day(0, hour: 23))
         try await bed.task("Monday", deadline: .december(14))
         try await bed.task("Tuesday", deadline: .december(15))
-        let today = TaskCondition(.deadline, .is, ["today"])
+        let today = TaskCondition(.deadline, .isOneOf, ["today"])
         let overdue = TaskCondition(.deadline, .before, ["today"])
         #expect(try await bed.titles(where: today) == ["Monday"])
 
@@ -202,7 +203,7 @@ struct ViewDateFilterTests {
         let bed = ViewTestbed(now: day(13, hour: 12))  // Sunday 27 December
         try await bed.task("Sunday", planned: .december(27))
         try await bed.task("New Year", planned: Day(year: 2027, month: 1, day: 1))
-        let thisWeek = TaskCondition(.plannedDate, .is, ["thisWeek"])
+        let thisWeek = TaskCondition(.plannedDate, .isOneOf, ["thisWeek"])
         #expect(try await bed.titles(where: thisWeek) == ["Sunday"])
 
         bed.clock.advance(by: 24 * 3600)
@@ -215,7 +216,7 @@ struct ViewDateFilterTests {
         try await bed.task("Sunday 13", planned: .december(13))
         try await bed.task("Sunday 20", planned: .december(20))
 
-        #expect(try await bed.titles(where: TaskCondition(.plannedDate, .is, ["thisWeek"])) == ["Sunday 13"])
+        #expect(try await bed.titles(where: TaskCondition(.plannedDate, .isOneOf, ["thisWeek"])) == ["Sunday 13"])
     }
 
     @Test func aWeekWithADaylightSavingChangeHasSevenDays() async throws {
@@ -229,7 +230,7 @@ struct ViewDateFilterTests {
             _ = try await commands.execute(
                 SetTaskPlannedDate(task: "T-\(offset + 1)", plannedDate: saturday.adding(days: offset)), as: .user)
         }
-        let query = ViewQuery(filter: TaskFilter(conditions: [TaskCondition(.plannedDate, .is, ["thisWeek"])]))
+        let query = ViewQuery(filter: TaskFilter(conditions: [TaskCondition(.plannedDate, .isOneOf, ["thisWeek"])]))
 
         let result = try await commands.execute(ListTasks(query), as: .user)
 
@@ -243,9 +244,9 @@ struct ViewDateFilterTests {
         try await bed.task("Late")
         _ = try await bed.commands.execute(MoveTask(task: "T-1", category: .completed), as: .user)
 
-        #expect(try await bed.titles(where: TaskCondition(.created, .is, ["yesterday"])) == ["Early"])
-        #expect(try await bed.titles(where: TaskCondition(.created, .is, ["2026-12-15"])) == ["Late"])
-        #expect(try await bed.titles(where: TaskCondition(.completed, .is, ["today"])) == ["Early"])
+        #expect(try await bed.titles(where: TaskCondition(.created, .isOneOf, ["yesterday"])) == ["Early"])
+        #expect(try await bed.titles(where: TaskCondition(.created, .isOneOf, ["2026-12-15"])) == ["Late"])
+        #expect(try await bed.titles(where: TaskCondition(.completed, .isOneOf, ["today"])) == ["Early"])
         #expect(try await bed.titles(where: TaskCondition(.completed, .hasNone)) == ["Late"])
     }
 }

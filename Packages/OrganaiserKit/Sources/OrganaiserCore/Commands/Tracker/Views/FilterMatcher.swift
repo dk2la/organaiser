@@ -108,7 +108,7 @@ struct ConditionTest {
         case .hasNone: { $0.isEmpty }
         case .isNot, .includesNone: { any.isDisjoint(with: $0) }
         case .includesAll: { ids in wanted.allSatisfy { !$0.isDisjoint(with: ids) } }
-        case .is, .includesAny, .before, .after: { !any.isDisjoint(with: $0) }
+        case .isOneOf, .includesAny, .before, .after: { !any.isDisjoint(with: $0) }
         }
     }
 

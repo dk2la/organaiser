@@ -8,7 +8,7 @@ struct ViewQueryCodingTests {
         let query = ViewQuery(
             filter: TaskFilter(
                 match: .any,
-                conditions: [TaskCondition(.priority, .is, ["high"]), TaskCondition(.deadline, .hasNone)],
+                conditions: [TaskCondition(.priority, .isOneOf, ["high"]), TaskCondition(.deadline, .hasNone)],
                 groups: [TaskFilter(conditions: [TaskCondition(.text, .includesAll, ["milk"])])]),
             grouping: .project, subgrouping: .status, ordering: .updated, closed: .month, showsEmptyGroups: true)
 

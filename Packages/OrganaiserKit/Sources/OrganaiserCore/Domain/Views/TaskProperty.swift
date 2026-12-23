@@ -23,13 +23,13 @@ extension TaskProperty {
         switch self {
         case .project:
             TaskPropertyDefinition(name: "Project", nameOfNone: "No Project", values: .options(
-                of: { task, context in context.project(of: task).map { [$0.id.uuidString] } ?? [] },
+                own: { task, context in context.project(of: task).map { [$0.id.uuidString] } ?? [] },
                 all: { context in
                     context.projects.map { PropertyOption(id: $0.id.uuidString, name: $0.name, key: $0.key) }
                 }))
         case .status:
             TaskPropertyDefinition(name: "Status", values: .options(
-                of: { task, context in context.state.status(of: task).map { [$0.id.uuidString] } ?? [] },
+                own: { task, context in context.state.status(of: task).map { [$0.id.uuidString] } ?? [] },
                 all: { context in
                     context.statuses.map { status in
                         PropertyOption(id: status.id.uuidString, name: status.name, implied: [
@@ -40,11 +40,11 @@ extension TaskProperty {
                 }))
         case .statusCategory:
             TaskPropertyDefinition(name: "Status category", values: .options(
-                of: { task, context in context.state.status(of: task).map { [$0.category.rawValue] } ?? [] },
+                own: { task, context in context.state.status(of: task).map { [$0.category.rawValue] } ?? [] },
                 all: { _ in StatusCategory.allCases.map { PropertyOption(value: $0.rawValue, name: $0.name) } }))
         case .priority:
             TaskPropertyDefinition(name: "Priority", nameOfNone: "No priority", values: .options(
-                of: { task, _ in task.priority.map { [$0.rawValue] } ?? [] },
+                own: { task, _ in task.priority.map { [$0.rawValue] } ?? [] },
                 all: { _ in
                     Priority.allCases.reversed().map { PropertyOption(value: $0.rawValue, name: $0.name) }
                 }))
@@ -72,11 +72,11 @@ extension TaskProperty {
 /// How views read a property of a Task.
 struct TaskPropertyDefinition {
     enum Values {
-        /// Some of a known list of values, such as records. `of` gives the ids a Task has, `all` every value in
+        /// Some of a known list of values, such as records. `own` gives the ids a Task has, `all` every value in
         /// the order of its group. `isList` when a Task can have several: it is then in the group of each.
         case options(
             isList: Bool = false,
-            of: (Task, ViewContext) -> [String],
+            own: (Task, ViewContext) -> [String],
             all: (ViewContext) -> [PropertyOption])
         case day((Task, ViewContext) -> Day?)
         /// Whether the Task's text contains a phrase.
@@ -94,8 +94,8 @@ struct TaskPropertyDefinition {
     var operators: [FilterOperator] {
         let own: [FilterOperator] = switch values {
         case .options(isList: true, _, _): [.includesAny, .includesAll, .includesNone]
-        case .options: [.is, .isNot]
-        case .day: [.is, .isNot, .before, .after]
+        case .options: [.isOneOf, .isNot]
+        case .day: [.isOneOf, .isNot, .before, .after]
         case .text: [.includesAny, .includesAll, .includesNone]
         }
         return nameOfNone == nil ? own : own + [.hasNone]

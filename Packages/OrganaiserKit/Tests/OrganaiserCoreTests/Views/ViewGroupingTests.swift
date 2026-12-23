@@ -45,7 +45,7 @@ struct ViewGroupingTests {
         let bed = ViewTestbed()
         _ = try await bed.project("Organaiser", "ORG")
         let filter = TaskFilter(conditions: [
-            TaskCondition(.priority, .is, ["urgent", "high"]), TaskCondition(.statusCategory, .isNot, ["canceled"])
+            TaskCondition(.priority, .isOneOf, ["urgent", "high"]), TaskCondition(.statusCategory, .isNot, ["canceled"])
         ])
 
         let byPriority = try await bed.view(ViewQuery(filter: filter, grouping: .priority, showsEmptyGroups: true))
@@ -97,7 +97,9 @@ struct ViewGroupingTests {
             CreateStatus(name: "Review", category: .started, projectKey: "ORG"), as: .user)
         try await bed.task("Sketch", in: "ORG")
         // A nested condition that leaves one Project counts too.
-        let filter = TaskFilter(groups: [TaskFilter(match: .any, conditions: [TaskCondition(.project, .is, ["ORG"])])])
+        let filter = TaskFilter(groups: [
+            TaskFilter(match: .any, conditions: [TaskCondition(.project, .isOneOf, ["ORG"])])
+        ])
 
         let view = try await bed.view(ViewQuery(filter: filter, grouping: .status, showsEmptyGroups: true))
 

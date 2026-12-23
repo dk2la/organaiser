@@ -56,7 +56,7 @@ struct ViewTestbed {
 }
 
 extension Day {
-    /// The day `offset` days after Monday 14 December 2026.
+    /// A day of December 2026; today is Monday the 14th.
     static func december(_ day: Int) -> Day { Day(year: 2026, month: 12, day: day) }
 }
 

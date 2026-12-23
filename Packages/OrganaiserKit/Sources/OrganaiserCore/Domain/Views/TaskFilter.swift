@@ -20,7 +20,7 @@ public struct TaskFilter: Hashable, Codable, Sendable {
     /// The Tasks of one Project, by its id or Project key; for nil the Tasks without a Project.
     public static func project(_ project: String?) -> TaskFilter {
         TaskFilter(conditions: [
-            project.map { TaskCondition(.project, .is, [$0]) } ?? TaskCondition(.project, .hasNone)
+            project.map { TaskCondition(.project, .isOneOf, [$0]) } ?? TaskCondition(.project, .hasNone)
         ])
     }
 }
@@ -68,7 +68,7 @@ extension TaskCondition: ArgumentsDescribing {
 /// How a condition compares a property with its values.
 public enum FilterOperator: String, Hashable, Codable, Sendable, CaseIterable {
     /// The property is one of the values.
-    case `is`
+    case isOneOf = "is"
     /// The property is none of the values, or not set.
     case isNot
     case includesAny

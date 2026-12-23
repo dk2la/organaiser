@@ -11,8 +11,8 @@ import OrganaiserCore
 public enum OrganaiserMCPServer {
     static let instructions = """
         Organaiser is the user's personal organizer: a Tracker (Tasks on a board; each Project has its own \
-        Statuses) and the Activity log of every change. list_tasks filters, groups and orders Tasks like the app's views. \
-        Each tool is one command; read tools (list_*) are safe to \
+        Statuses) and the Activity log of every change. list_tasks filters, groups and \
+        orders Tasks like the app's views. Each tool is one command; read tools (list_*) are safe to \
         call any time. Your changes apply directly and appear in the Activity log as made by an Agent; \
         the user can undo them. Refer to Tasks by Task key (e.g. T-12).
         """

@@ -34,11 +34,12 @@ struct TaskGrouper {
             return groups(of: shown, hidden: hidden, by: properties.dropFirst())
         }
 
-        // What a Task in the group would have for this property, and for others that follow from it.
-        var values: [(id: String?, name: String, known: [TaskProperty: [String]])] = options.map {
-            ($0.id, $0.name, $0.implied.merging([property: [$0.id]]) { _, own in own })
+        var values = options.map { option in
+            GroupValue(
+                id: option.id, name: option.name,
+                known: option.implied.merging([property: [option.id]]) { _, own in own })
         }
-        if let name = definition.nameOfNone { values.append((nil, name, [property: []])) }
+        if let name = definition.nameOfNone { values.append(GroupValue(id: nil, name: name, known: [property: []])) }
         return values.compactMap { value in
             let tasks = shownByValue[value.id] ?? []
             // An empty group that the filter rules out is never shown.
@@ -50,6 +51,13 @@ struct TaskGrouper {
                 hiddenClosedCount: hidden.count, tasks: rest.isEmpty ? tasks : [],
                 subgroups: rest.isEmpty ? nil : groups(of: tasks, hidden: hidden, by: rest))
         }
+    }
+
+    private struct GroupValue {
+        var id: String?
+        var name: String
+        /// What a Task in the group has for this property, and for others that follow from it.
+        var known: [TaskProperty: [String]]
     }
 
     private static func divide(_ tasks: [Task], by values: (Task) -> [String?]) -> [String?: [Task]] {
