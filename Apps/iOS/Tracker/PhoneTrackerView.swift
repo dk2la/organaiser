@@ -12,10 +12,10 @@ struct PhoneTrackerView: View {
     var body: some View {
         PhoneTrackerSearch(actions: actions) {
             if let result = tracker.result {
-                VStack(spacing: 0) {
-                    OpenSprintHeader(tracker: tracker)
-                    shown(result).frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                // An inset, so that the list still reaches the navigation bar and moves its search field away.
+                shown(result)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .safeAreaInset(edge: .top, spacing: 0) { OpenSprintHeader(tracker: tracker) }
             }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }

@@ -90,6 +90,8 @@ public struct SprintGraph: View {
         .chartLegend(.hidden)
         .modifier(DayPicker(place: $place, count: content.dayCount))
         .frame(height: 132)
+        // Larger labels would run into each other. The legend above grows with the text.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     @ChartContentBuilder private var areas: some ChartContent {

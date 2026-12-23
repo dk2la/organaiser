@@ -21,6 +21,7 @@ struct OpenSprintHeader: View {
 struct SprintHeader: View {
     @State private var model: SprintReportModel
     @AppStorage("showsSprintGraph") private var showsGraph = true
+    @Environment(\.dynamicTypeSize) private var textSize
     private let open: (Int) -> Void
 
     /// - Parameter open: opens the view of another sprint of the Project, by its number.
@@ -35,6 +36,7 @@ struct SprintHeader: View {
                 let content = SprintContent(report, on: .current())
                 VStack(alignment: .leading, spacing: Spacing.large) {
                     bar(content, of: report.sprint)
+                    if textSize.isAccessibilitySize { time(content, of: report.sprint) }
                     if showsGraph { details(content) }
                 }
                 .padding(.horizontal, Spacing.xLarge)
@@ -65,12 +67,7 @@ struct SprintHeader: View {
             .fixedSize()
             .accessibilityHint("Choose another sprint")
             step("Next Sprint", "chevron.right", to: model.next)
-            ViewThatFits(in: .horizontal) {
-                Text([sprint.phase.name, sprint.dates, content.time].compactMap(\.self).joined(separator: " · "))
-                Text(content.time ?? sprint.dates)
-            }
-            .lineLimit(1)
-            .foregroundStyle(ColorRole.trackerTextSecondary.color)
+            if !textSize.isAccessibilitySize { time(content, of: sprint).lineLimit(1) }
             Spacer(minLength: 0)
             Button(
                 showsGraph ? "Hide Progress" : "Show Progress", systemImage: showsGraph ? "chevron.up" : "chevron.down"
@@ -78,6 +75,16 @@ struct SprintHeader: View {
                 .modifier(SmallButton())
         }
         .font(TextRole.callout.font)
+    }
+
+    /// When the sprint is, as far as there is room.
+    private func time(_ content: SprintContent, of sprint: Sprint) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text([sprint.phase.name, sprint.dates, content.time].compactMap(\.self).joined(separator: " · "))
+            Text(content.time ?? sprint.dates)
+        }
+        .font(TextRole.callout.font)
+        .foregroundStyle(ColorRole.trackerTextSecondary.color)
     }
 
     @ViewBuilder
