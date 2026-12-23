@@ -19,7 +19,8 @@ extension ActivityEntry {
 }
 
 extension ActivityEntry {
-    /// The record changes without the Statuses that come and go with their Project, Projects first, so deleting a Project reads "Moved Project … to Trash, …".
+    /// The record changes without the Statuses that come and go with their Project, Projects first, so deleting a
+    /// Project reads "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id

@@ -39,8 +39,9 @@ extension TrackerState {
         return result
     }
 
-    /// Every category of the set for Tasks without a Project has at least one Status: one without any gets its default Status. So a new organizer
-    /// (or one whose data sync removed, e.g. after signing out of iCloud) starts with `Status.defaults`.
+    /// Every category of the set for Tasks without a Project has at least one Status: one without any gets its default
+    /// Status. So a new organizer (or one whose data sync removed, e.g. after signing out of iCloud) starts with
+    /// `Status.defaults`.
     /// The added records are provisional: the user may have changed or replaced them on another device.
     private mutating func addMissingStatuses() -> [TrackerChange] {
         let present = Set(statuses(of: nil).map(\.category))

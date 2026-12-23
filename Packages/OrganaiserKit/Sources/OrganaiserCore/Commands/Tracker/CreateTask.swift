@@ -5,8 +5,9 @@ import Foundation
 public struct CreateTask: Command, Hashable {
     public static let name = "create_task"
     public static let summary = """
-        Create a Task. It lands in the first Backlog Status of its Project unless a Status is given, and gets the next Task key: \
-        from its Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter (e.g. T-12).
+        Create a Task. It lands in the first Backlog Status of its Project unless a Status is given, and gets the next \
+        Task key: from its Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter \
+        (e.g. T-12).
         """
     public static let argumentDescriptions = [
         "title": "The Task's title.",

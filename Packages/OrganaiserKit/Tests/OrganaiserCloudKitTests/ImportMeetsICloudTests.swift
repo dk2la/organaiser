@@ -181,8 +181,7 @@ struct ImportMeetsICloudTests {
         let project = try await old.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
         let review = try await old.execute(
             CreateStatus(name: "Review", category: .started, projectKey: "WORK"), as: .user)
-        let task = try await old.execute(
-            CreateTask(title: "Mac", projectKey: "WORK", statusID: review.id), as: .user)
+        let task = try await old.execute(CreateTask(title: "Mac", projectKey: "WORK", statusID: review.id), as: .user)
         let note = try await old.execute(CreateNote(title: "Note"), as: .user)
         let capture = try await old.execute(QueueCapture(capture: UUID()), as: .user)
         let log = try await old.execute(ListActivityLog(), as: .user)
