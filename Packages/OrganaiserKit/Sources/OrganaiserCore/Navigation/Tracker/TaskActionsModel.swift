@@ -49,6 +49,10 @@ public final class TaskActionsModel {
     public var newTask: NewTaskModel?
     /// Changes when the keyboard moved the highlight. The mouse never scrolls the list under itself.
     public private(set) var reveal: Reveal?
+    /// Whether the sheet with all shortcuts shows.
+    public var isShowingShortcuts = false
+    /// Finds and runs these actions, and opens Tasks and views.
+    @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
 
@@ -112,6 +116,14 @@ public final class TaskActionsModel {
             : tracker.groups.lazy.flatMap(\.allTasks).first { $0.id == id }
     }
 
+    /// Those of the Tasks that are still on the screen.
+    func tasks(_ ids: [Task.ID]) -> [Task] {
+        guard ids.count > 1 else { return ids.compactMap(task) }
+        let shown = search.isSearching ? search.results.map(\.task) : tracker.groups.flatMap(\.allTasks)
+        let tasks = Dictionary(shown.map { ($0.id, $0) }) { first, _ in first }
+        return ids.compactMap { tasks[$0] }
+    }
+
     func status(of task: Task) -> Status? {
         search.isSearching
             ? search.results.first { $0.id == task.id }?.status
@@ -157,11 +169,14 @@ public final class TaskActionsModel {
     @discardableResult
     public func perform(_ action: AppAction, on row: Row? = nil) -> Bool {
         update()
+        // Another menu than the palette's own was used, e.g. with ⌘N.
+        if action != .commandPalette, action != .clearSelection { palette.close() }
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }
         if action == .clearSelection { return leave() }
         return performOnSelection(action) || performOnTasks(action, row: row) || performOnView(action)
+            || performInApp(action)
     }
 
     /// The actions that change only what is highlighted and selected.
@@ -185,7 +200,9 @@ public final class TaskActionsModel {
     private func performOnTasks(_ action: AppAction, row: Row?) -> Bool {
         switch action {
         case .openTask: open(row ?? selection.highlight)
-        case .peek: isPeeking = !isPeeking && selection.highlight != nil
+        case .peek:
+            if let row { selection.highlight(row.task, in: row.group) }
+            isPeeking = !isPeeking && selection.highlight != nil
         case .moveToTrash: moveToTrash(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
         default: return false
@@ -212,6 +229,7 @@ public final class TaskActionsModel {
     /// from the group whose `+` was used.
     public func startNewTask(in group: TaskGroup? = nil) {
         guard newTask == nil else { return }
+        palette.close()
         closeMenu()
         page?.openMenu = nil
         let isInTracker = navigator.selectedArea == .tracker
@@ -240,7 +258,9 @@ public final class TaskActionsModel {
 
     /// Escape: closes what is open last, then clears the selection, then goes back.
     private func leave() -> Bool {
-        if menu != nil || isOpeningMenu {
+        if palette.isOpen {
+            palette.goBack()
+        } else if menu != nil || isOpeningMenu {
             closeMenu()
         } else if let page = activePage, page.openMenu != nil {
             page.openMenu = nil
@@ -283,9 +303,9 @@ public final class TaskActionsModel {
     }
 
     /// The pointer moved to a row: the highlight follows it, so the keys act on the Task the user points at. Not
-    /// while a menu or a peek belongs to another row.
+    /// while a menu or a peek belongs to another row, or while the palette acts on the highlighted one.
     public func point(at row: Row) {
-        guard menu == nil, !isOpeningMenu, !isPeeking, selection.highlight != row else { return }
+        guard menu == nil, !isOpeningMenu, !isPeeking, !palette.isOpen, selection.highlight != row else { return }
         update()
         selection.highlight(row.task, in: row.group)
     }
@@ -298,9 +318,11 @@ public final class TaskActionsModel {
 
     /// Closes the peek, e.g. by a click beside it.
     public func stopPeeking() { isPeeking = false }
+}
 
-    // MARK: Changes
+// MARK: Changes
 
+extension TaskActionsModel {
     /// Runs `change` after the ones before it, on what they left.
     func enqueue(_ change: @escaping @MainActor () async -> Void) {
         let last = lastChange

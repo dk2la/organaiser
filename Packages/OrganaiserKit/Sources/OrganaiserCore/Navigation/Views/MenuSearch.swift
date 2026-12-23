@@ -1,27 +1,30 @@
 import Foundation
 
-/// Finds the entries of a menu that fit what the user typed.
+/// Finds the entries of a menu that fit what the user typed, also with the Russian layout by mistake (`TypedText`).
 struct MenuSearch {
-    private let typed: String
+    private let readings: [String]
 
     init(_ typed: String) {
-        self.typed = Self.folded(typed.trimmingCharacters(in: .whitespacesAndNewlines))
+        readings = TypedText.readings(of: typed.trimmingCharacters(in: .whitespacesAndNewlines)).map(Self.folded)
     }
 
-    var isEmpty: Bool { typed.isEmpty }
+    var isEmpty: Bool { readings.allSatisfy(\.isEmpty) }
 
     /// `entries` whose name fits, best first: the name itself, names that begin with the text, names with a word
     /// that does, names that contain it, and entries where only another word for it fits. Entries that fit
     /// equally well stay in order; without a text all stay.
+    /// - Parameter insideWords: whether the text may also stand inside a word.
     func matches<Entry>(
-        _ entries: [Entry], name: (Entry) -> String, others: (Entry) -> [String] = { _ in [] }
+        _ entries: [Entry], insideWords: Bool = true, name: (Entry) -> String,
+        others: (Entry) -> [String] = { _ in [] }
     ) -> [Entry] {
         guard !isEmpty else { return entries }
         var ranked: [[Entry]] = Array(repeating: [], count: 5)
         for entry in entries {
-            if let rank = rank(of: name(entry)) {
+            let last = insideWords ? 3 : 2
+            if let rank = rank(of: name(entry)), rank <= last {
                 ranked[rank].append(entry)
-            } else if others(entry).contains(where: { rank(of: $0) != nil }) {
+            } else if others(entry).contains(where: { rank(of: $0).map { $0 <= last } ?? false }) {
                 ranked[4].append(entry)
             }
         }
@@ -30,6 +33,10 @@ struct MenuSearch {
 
     private func rank(of name: String) -> Int? {
         let name = Self.folded(name)
+        return readings.compactMap { rank(of: name, for: $0) }.min()
+    }
+
+    private func rank(of name: String, for typed: String) -> Int? {
         if name == typed { return 0 }
         if name.hasPrefix(typed) { return 1 }
         if name.contains(" " + typed) { return 2 }
