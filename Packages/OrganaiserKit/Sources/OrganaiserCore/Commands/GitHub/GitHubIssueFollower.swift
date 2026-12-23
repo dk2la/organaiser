@@ -12,13 +12,13 @@ struct GitHubIssueFollower {
     private var decided: Set<Task.ID> = []
     /// The issues that got another parent on GitHub just now.
     private var reparented: Set<GitHubIssueLink.ID> = []
-    private let sources: [String: GitHubIssueSource]
+    private let sources: [GitHubIssueSource]
     private let state: TrackerState
 
     /// `state` is the data before the run.
     init(_ state: TrackerState) {
         self.state = state
-        sources = Dictionary(state.issueSources.map { ($0.repository.identity, $0) }) { first, _ in first }
+        sources = state.issueSources
     }
 
     /// Whether this run may change more.
@@ -26,7 +26,8 @@ struct GitHubIssueFollower {
 
     /// Whether the Comments have to be read before the Task can follow the issue.
     func needsComments(_ reading: GitHubIssueReading) -> Bool {
-        guard case .notRead = reading.comments, let source = sources[reading.repository.identity] else { return false }
+        guard case .notRead = reading.comments,
+              let source = sources.source(of: reading.repository, id: reading.repositoryID) else { return false }
         guard let link = state.gitHubIssues[GitHubIssueLink.id(of: reading.itemID)] else {
             return reading.issue.commentCount > 0 && source.wants(reading.issue)
         }
@@ -37,7 +38,7 @@ struct GitHubIssueFollower {
 
     mutating func follow(_ reading: GitHubIssueReading, in context: inout CommandContext) {
         // It may have been switched off while GitHub was asked.
-        guard let source = sources[reading.repository.identity] else { return }
+        guard let source = sources.source(of: reading.repository, id: reading.repositoryID) else { return }
         guard let link = context.state.gitHubIssues[GitHubIssueLink.id(of: reading.itemID)] else {
             let id = GitHubIssueLink.taskID(of: reading.itemID)
             if context.state.tasks[id] != nil {

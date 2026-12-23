@@ -7,28 +7,35 @@ extension TrackerState {
         gitHubIssues.values.first { $0.taskID == task }
     }
 
-    /// The Project whose Tasks the issues of a repository become: the one that switched it on first. Only two devices
-    /// at the same moment can switch it on for two.
+    /// The Projects whose Tasks the issues of repositories become, the one that switched it on first at the front: of
+    /// those for one repository it counts (see `source(of:id:)`). Only two devices at the same moment can switch it on
+    /// for two.
     var issueSources: [GitHubIssueSource] {
-        let byRepository = Dictionary(grouping: connectedRepositories(of: nil).filter { $0.issuesSince != nil }) {
-            $0.gitHubRepository?.identity
-        }
-        return byRepository.values.compactMap { repositories in
-            let first = repositories.min {
-                ($0.issuesSince ?? .distantFuture, $0.id.uuidString)
-                    < ($1.issuesSince ?? .distantFuture, $1.id.uuidString)
+        gitHubTargets.flatMap { target in
+            target.connections.compactMap { connection in
+                connection.issuesSince.map { since in
+                    GitHubIssueSource(
+                        repository: target.name, gitHubID: connection.gitHubID, projectID: connection.projectID,
+                        since: since, includesOlder: connection.includesOlderIssues ?? false)
+                }
             }
-            guard let first, let name = first.gitHubRepository, let since = first.issuesSince else { return nil }
-            return GitHubIssueSource(
-                repository: name, projectID: first.projectID, since: since,
-                includesOlder: first.includesOlderIssues ?? false)
-        }
+        }.sorted { ($0.since, $0.projectID.uuidString) < ($1.since, $1.projectID.uuidString) }
+    }
+}
+
+extension [GitHubIssueSource] {
+    /// Where the issues of the repository go that GitHub has under this name and id; nil when nobody wants them.
+    func source(of name: GitHubRepository, id: Int) -> GitHubIssueSource? {
+        first { $0.repository.identity == name.identity && ($0.gitHubID == nil || $0.gitHubID == id) }
     }
 }
 
 /// A repository whose issues become Tasks of a Project.
 struct GitHubIssueSource: Hashable, Sendable {
+    /// The name it is read under.
     let repository: GitHubRepository
+    /// See `ConnectedRepository.gitHubID`.
+    let gitHubID: Int?
     let projectID: Project.ID
     /// Issues made from then on become Tasks.
     let since: Date

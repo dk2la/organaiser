@@ -61,9 +61,8 @@ public final class GitHubSettingsModel {
     public func refresh() async {
         guard let repositories = try? await commands.execute(ListRepositories(), as: .user) else { return }
         let own = repositories.filter { $0.projectID == project }
-        let status = await commands.gitHub?.status(of: own.compactMap(\.gitHubRepository)) ?? []
-        let byName = Dictionary(status.map { ($0.repository, $0) }) { first, _ in first }
-        rows = own.map { Row(repository: $0, status: byName[$0.repository]) }
+        let status = await commands.gitHub?.status(of: own)
+        rows = own.enumerated().map { Row(repository: $1, status: status?[$0]) }
     }
 
     // MARK: Changing
@@ -133,7 +132,7 @@ public final class GitHubSettingsModel {
         isReading = true
         defer { isReading = false }
         do {
-            while try await commands.execute(RefreshGitHub(), as: .user).hasMore {}
+            try await commands.refreshGitHub(RefreshGitHub(), as: .user)
             try await commands.applyStatusRules()
             await commands.followGitHubIssues(as: .user)
         } catch {

@@ -91,7 +91,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |
 | `TaskDraft` (all fields) | Save a draft of a new Task, e.g. with `save_draft` |
-| `ConnectedRepository` (all fields) | Connect a Project to a repository in the GitHub settings of the Project, and switch on linking its commits, that new issues become Tasks and that older open ones do too |
+| `ConnectedRepository` (all fields) | Connect a Project to a repository in the GitHub settings of the Project, and switch on linking its commits, that new issues become Tasks and that older open ones do too. `gitHubID` gets its value when the repository is read for the first time, which needs a GitHub token |
 | `StatusRule` (all fields) | Set a Status rule for a target branch in the GitHub settings of the Project |
 | `Project.startsWithBranchName` | Create or change any Project |
 | `GitHubLink` (all fields) | Set a Status rule for “Ready for merge”. Open a pull request as a draft with a Task key in its title, then make it ready, request a review, wait until its checks pass and merge it, refreshing GitHub in between |

@@ -1,13 +1,16 @@
 import Foundation
 
 extension GitHubLinker {
-    /// Links the commits, and notes which pull requests are ready for merge. Call it after all pull requests were
-    /// linked. Returns whether that was all.
-    mutating func link(_ work: GitHubWork) -> Bool {
+    /// Notes which pull requests are ready for merge.
+    mutating func note(_ work: GitHubWork) {
         for link in Array(state.gitHubLinks.values) {
             if let isReady = work.isReady[link.itemID] { note(isReady: isReady, for: link, at: work.readAt) }
         }
-        for reading in work.commits {
+    }
+
+    /// Links the commits. Call it after all pull requests were linked. Returns whether that was all.
+    mutating func link(_ commits: [GitHubCommitReading]) -> Bool {
+        for reading in commits {
             guard changed < RefreshGitHub.mostChanges else { return false }
             link(reading)
         }

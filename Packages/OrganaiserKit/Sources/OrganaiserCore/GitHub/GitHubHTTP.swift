@@ -3,7 +3,7 @@ import Foundation
 /// What a request reads: an address below a repository, and the item it is about, if one.
 struct GitHubResource {
     var repository: GitHubRepository
-    /// The path below the repository with its query.
+    /// The path below the repository with its query; empty for the repository itself.
     var path: String
     /// The number of the pull request or issue; a `404` is then about it.
     var item: Int?
@@ -15,8 +15,8 @@ struct GitHubResource {
     }
 
     var url: URL? {
-        URL(string: GitHubRESTClient.baseURL
-            + "/repos/\(Self.encoded(repository.owner))/\(Self.encoded(repository.name))/\(path)")
+        let start = "/repos/\(Self.encoded(repository.owner))/\(Self.encoded(repository.name))"
+        return URL(string: GitHubRESTClient.baseURL + start + (path.isEmpty ? "" : "/" + path))
     }
 
     /// `text` as one path segment or query value.
