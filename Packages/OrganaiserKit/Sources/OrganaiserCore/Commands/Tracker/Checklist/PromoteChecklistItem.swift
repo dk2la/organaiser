@@ -5,8 +5,9 @@ import Foundation
 public struct PromoteChecklistItem: Command {
     public static let name = "promote_checklist_item"
     public static let summary = """
-        Promote a Checklist item to a subtask of its Task: creates a Task in Backlog with the Project, the priority and the \
-        epic of the item's Task, titled like the item, and removes the item from the checklist. Returns the new Task.
+        Promote a Checklist item to a subtask of its Task: creates a Task in Backlog with the Project, the priority \
+        and the epic of the item's Task, titled like the item, and removes the item from the checklist. Returns the \
+        new Task.
         """
     public static let argumentDescriptions = [
         "task": ChecklistItemArguments.task,
