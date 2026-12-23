@@ -185,7 +185,7 @@ extension TrackerState {
     }
 
     /// The Statuses that were deleted, as they were then, the latest deletion last.
-    private var deletedStatuses: [Status] {
+    var deletedStatuses: [Status] {
         activityLog.flatMap(\.changes).compactMap { $0.after == nil ? $0.before?.status : nil }
     }
 

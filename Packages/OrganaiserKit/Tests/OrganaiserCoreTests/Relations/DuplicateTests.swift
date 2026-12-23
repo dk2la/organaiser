@@ -65,7 +65,7 @@ struct DuplicateTests {
         #expect(try await bed.relations("T-2") == ["duplicateOf T-1"])
     }
 
-    @Test func aTaskWhoseEarlierStatusIsGoneReturnsToBacklog() async throws {
+    @Test func aTaskWhoseEarlierStatusIsGoneReturnsToTheFirstOfItsCategory() async throws {
         let bed = try await RelationBed()
         let review = try await bed.commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
         _ = try await bed.commands.execute(MoveTask(task: "T-2", statusID: review.id), as: .user)
@@ -74,7 +74,39 @@ struct DuplicateTests {
 
         try await bed.remove("T-2", .duplicateOf, "T-1")
 
-        #expect(try await statusName(bed, "T-2") == "Backlog")
+        #expect(try await statusName(bed, "T-2") == "In Progress")
+    }
+
+    @Test func aTaskThatWasDoneIsDoneSinceThenAgain() async throws {
+        let bed = try await RelationBed()
+        try await bed.move("T-2", to: .completed)
+        let doneAt = try #require(try await bed.details("T-2").task.doneAt)
+        try await bed.add("T-2", .duplicateOf, "T-1")
+        bed.clock.advance(by: 19 * 24 * 3_600)
+        // Another original changes nothing about it.
+        try await bed.add("T-2", .duplicateOf, "T-3")
+
+        try await bed.remove("T-2", .duplicateOf, "T-3")
+
+        let task = try await bed.details("T-2").task
+        #expect(try await statusName(bed, "T-2") == "Done")
+        #expect(task.doneAt == doneAt)
+        #expect(task.canceledAt == nil)
+    }
+
+    /// The time belongs to the last marking, not to an earlier one.
+    @Test func aTaskMarkedTwiceKeepsTheTimeItWasDoneLast() async throws {
+        let bed = try await RelationBed()
+        try await bed.move("T-2", to: .completed)
+        try await bed.add("T-2", .duplicateOf, "T-1")
+        try await bed.move("T-2", to: .started)
+        try await bed.move("T-2", to: .completed)
+        let doneAt = try await bed.details("T-2").task.doneAt
+        try await bed.add("T-2", .duplicateOf, "T-1")
+
+        try await bed.remove("T-2", .duplicateOf, "T-1")
+
+        #expect(try await bed.details("T-2").task.doneAt == doneAt)
     }
 
     @Test func reopeningADuplicateRemovesTheRelationInTheSameStep() async throws {

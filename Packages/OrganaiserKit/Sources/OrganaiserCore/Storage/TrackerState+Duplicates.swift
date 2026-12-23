@@ -1,3 +1,5 @@
+import Foundation
+
 /// The reserved Status Duplicate (see `Status.duplicate(of:)`) and the Tasks in it.
 extension TrackerState {
     /// The Statuses to show for a set: those a Task can move to, and Duplicate while a Task is in it.
@@ -49,12 +51,25 @@ extension TrackerState {
     }
 
     /// The Status `task` returns to when it is no duplicate any more: the one it was in, or its counterpart when it
-    /// moved to another Project since, or Backlog when that one is gone.
+    /// moved to another Project since. When that one was deleted it is the first of the same category, as for the
+    /// Tasks that were in it then, and Backlog when nothing is known about it.
     func status(of task: Task, before relation: Relation) throws(CommandError) -> Status {
         if let previous = relation.previousStatusID.flatMap({ statuses[$0] }) {
             if previous.projectID == task.projectID { return previous }
             if let counterpart = statuses(of: task.projectID).counterpart(of: previous) { return counterpart }
         }
+        if let deleted = deletedStatuses.last(where: { $0.id == relation.previousStatusID }),
+           let status = statuses(in: deleted.category, of: task.projectID).first { return status }
         return try backlog(of: task.projectID)
+    }
+
+    /// When `task`, which is in Duplicate, was completed before it was marked as one. The Activity log knows.
+    func completionBeforeDuplicate(of task: Task) -> Date? {
+        for change in activityLog.reversed().lazy.flatMap(\.changes) {
+            guard let after = change.after?.task, after.id == task.id, let before = change.before?.task,
+                  isInDuplicate(after), !isInDuplicate(before) else { continue }
+            return before.doneAt
+        }
+        return nil
     }
 }

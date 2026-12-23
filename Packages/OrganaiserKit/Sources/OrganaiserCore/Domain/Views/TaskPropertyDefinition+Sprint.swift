@@ -1,3 +1,5 @@
+import Foundation
+
 extension TaskPropertyDefinition {
     static var sprint: TaskPropertyDefinition {
         TaskPropertyDefinition(
@@ -13,6 +15,12 @@ extension TaskPropertyDefinition {
                     }
                     return option
                 }
+            },
+            projects: { ids, context in
+                let sprints = context.sprints(ofAll: true)
+                return context.ids(ofProjects: ids.map { id in
+                    sprints.first { $0.id.uuidString == id }?.projectID
+                })
             },
             values: .options(
                 own: { task, context in context.sprints.sprint(of: task).map { [$0.id.uuidString] } ?? [] },

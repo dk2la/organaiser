@@ -53,7 +53,7 @@ struct RelationRoles {
 
 extension TaskPropertyDefinition {
     static var relation: TaskPropertyDefinition {
-        TaskPropertyDefinition(name: "Relation", isGroupable: false, values: .options(
+        TaskPropertyDefinition(name: "Relation", nameOfNone: "No Relation", isGroupable: false, values: .options(
             isList: true,
             own: { task, context in context.relationRoles.of(task.id).map(\.rawValue) },
             all: { _ in RelationRole.allCases.map { PropertyOption(value: $0.rawValue, name: $0.name) } }))
