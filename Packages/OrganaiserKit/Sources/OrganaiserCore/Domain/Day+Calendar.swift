@@ -35,7 +35,7 @@ extension Day {
     }
 
     /// "Dec 14".
-    var monthAndDay: String { "\(Self.monthNames[month - 1]) \(day)" }
+    public var monthAndDay: String { "\(Self.monthNames[month - 1]) \(day)" }
 
     private static let weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private static let monthNames = [

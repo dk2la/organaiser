@@ -34,10 +34,10 @@ struct SprintGraphTests {
         #expect(graph.scale == [0, 2, 4, 6, 8])
         #expect(graph.weekends == [5, 6])
         #expect(graph.labels.map(\.text) == ["Dec 14", "15", "16", "17", "18", "19", "20"])
-        #expect(graph.sentence(atPoint: nil) == "Now: Scope 8, Started 2, Completed 3, Target 1 Tasks")
-        #expect(graph.sentence(atPoint: 2) == "Tue, Dec 15: Scope 6, Started 1, Completed 2, Target 0.5 Tasks")
-        #expect(graph.sentence(atPoint: 0) == "Start: Scope 4, Started 0, Completed 0, Target 0 Tasks")
-        #expect(graph.sentence(atPoint: 6) == "Sat, Dec 19: Target 2.5 Tasks")
+        #expect(graph.sentence(atPoint: nil) == "Now, in Tasks: Scope 8, Started 2, Completed 3, Target 1")
+        #expect(graph.sentence(atPoint: 2) == "Tue, Dec 15, in Tasks: Scope 6, Started 1, Completed 2, Target 0.5")
+        #expect(graph.sentence(atPoint: 0) == "Start, in Tasks: Scope 4, Started 0, Completed 0, Target 0")
+        #expect(graph.sentence(atPoint: 6) == "Sat, Dec 19, in Tasks: Target 2.5")
     }
 
     @Test func aPastSprintTellsWhatBecameOfItsTasks() {
@@ -48,7 +48,6 @@ struct SprintGraphTests {
         #expect(content.outcome == "1 Task completed, 2 went on to Sprint 5, 1 left for Backlog")
         #expect(content.graph?.labels.map(\.text) == ["Dec 14", "16", "18", "20", "22", "24", "26"])
         #expect(content.graph?.name(ofPoint: nil) == "At the end")
-        #expect(SprintContent(report(.past, []), on: days).message == "This sprint had no Tasks.")
     }
 
     @Test func anUpcomingSprintIsComparedWithItsCapacity() {
@@ -72,7 +71,7 @@ struct SprintGraphTests {
     @Test func aSprintWithoutTasksHasNoGraph() {
         let content = SprintContent(report(.current, [(0, 0, 0), (0, 0, 0)]), on: days)
         #expect(content.graph == nil)
-        #expect(content.message == "No Tasks in this sprint yet.")
+        #expect(content.message == nil)  // The list says it.
     }
 
     @Test func theScaleHasFewRoundNumbers() {

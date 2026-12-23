@@ -13,7 +13,7 @@ extension TrackerModel {
     }
 
     /// Whether the open view is one of a sprint that is over. Nothing new gets into it.
-    var isShowingPastSprint: Bool {
+    public var isShowingPastSprint: Bool {
         if case .sprint = view { openSprint == nil } else { false }
     }
 

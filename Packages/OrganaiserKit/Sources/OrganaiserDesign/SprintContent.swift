@@ -3,7 +3,7 @@ import OrganaiserCore
 
 /// What the top of a sprint's view says and draws. Plain data, testable without rendering.
 public struct SprintContent: Hashable, Sendable {
-    /// "5 days left", "Starts tomorrow"; nil for a past sprint.
+    /// "5 days left", "Starts in 5 days"; nil for a past sprint.
     public var time: String?
     /// nil when there is nothing to draw: an upcoming sprint, or one that never had Tasks.
     public var graph: SprintGraphContent?
@@ -11,7 +11,7 @@ public struct SprintContent: Hashable, Sendable {
     public var capacity: SprintCapacityContent?
     /// What became of the Tasks of a past sprint: "7 Tasks completed, 2 went on to Sprint 5".
     public var outcome: String?
-    /// Said in place of what is missing.
+    /// Said in place of what is missing. That there are no Tasks is said by the list below.
     public var message: String?
 
     public init(_ report: SprintReport, on days: RelativeDays) {
@@ -21,14 +21,12 @@ public struct SprintContent: Hashable, Sendable {
         switch sprint.phase {
         case .past:
             outcome = report.outcome.flatMap { Self.text($0, next: sprint.number + 1) }
-            if graph == nil { message = outcome == nil ? "This sprint had no Tasks." : nil }
         case .current:
             let left = report.days.count { $0.numbers == nil }
             time = left == 0 ? "Last day" : "\(left + 1) days left"
-            if graph == nil { message = "No Tasks in this sprint yet." }
         case .upcoming:
-            let start = days.relative(sprint.startDay)
-            time = start == "Today" || start == "Tomorrow" ? "Starts \(start.lowercased())" : "Starts \(start)"
+            let left = days.count(to: sprint.startDay)
+            time = left <= 1 ? "Starts tomorrow" : "Starts in \(left) days"
             capacity = report.capacity.map { SprintCapacityContent($0, for: report) }
             if capacity == nil {
                 message = "How much fits in shows here once a sprint with "
@@ -126,7 +124,7 @@ public struct SprintGraphContent: Hashable, Sendable {
     /// The numbers at the side, from 0.
     public private(set) var scale: [Int]
     public private(set) var top: Int
-    /// "Points" or "Tasks".
+    /// "points" or "Tasks".
     public private(set) var unit: String
     /// Whether the last point is now.
     public private(set) var isRunning: Bool
@@ -149,11 +147,11 @@ public struct SprintGraphContent: Hashable, Sendable {
         labels = stride(from: 0, to: report.days.count, by: step).map { place in
             let day = report.days[place].day
             let isNewMonth = place == 0 || step == 7 || day.day <= step
-            return Label(id: place, text: isNewMonth ? days.dayOfYear(day) : String(day.day))
+            return Label(id: place, text: isNewMonth ? day.monthAndDay : String(day.day))
         }
         top = max(numbers.map(\.scope).max() ?? 0, 1)
         scale = Self.scale(to: top)
-        unit = report.isInPoints ? "Points" : "Tasks"
+        unit = report.isInPoints ? "points" : "Tasks"
         isRunning = report.sprint.phase == .current
         names = ["Start"] + report.days.map { days.date($0.day) }
         locale = days.locale
@@ -189,8 +187,10 @@ public struct SprintGraphContent: Hashable, Sendable {
     public func value(of line: Line, atPoint place: Int?) -> String? {
         let place = place ?? lastPoint
         if line == .target {
-            return target.indices.contains(place)
-                ? target[place].formatted(.number.precision(.fractionLength(0...1)).locale(locale)) : nil
+            guard target.indices.contains(place) else { return nil }
+            // Next to large numbers a fraction says nothing.
+            let digits = top < 20 ? 0...1 : 0...0
+            return target[place].formatted(.number.precision(.fractionLength(digits)).locale(locale))
         }
         guard points.indices.contains(place) else { return nil }
         let point = points[place]
@@ -202,14 +202,16 @@ public struct SprintGraphContent: Hashable, Sendable {
         }
     }
 
-    /// What VoiceOver reads: "Now: Scope 8, Started 2, Completed 3, Target 4 Tasks".
+    /// What VoiceOver reads: "Now, in Tasks: Scope 8, Started 2, Completed 3, Target 4".
     public func sentence(atPoint place: Int?) -> String {
         let values = Line.allCases.compactMap { line in value(of: line, atPoint: place).map { "\(line.name) \($0)" } }
-        return "\(name(ofPoint: place)): \(values.joined(separator: ", ")) \(unit)"
+        return "\(name(ofPoint: place)), in \(unit): \(values.joined(separator: ", "))"
     }
 }
 
-extension RelativeDays {
-    /// "Dec 18", never "Today".
-    func dayOfYear(_ day: Day) -> String { formatted(day) { $0.month(.abbreviated).day() } }
+private extension RelativeDays {
+    /// How many days from today to `day`.
+    func count(to day: Day) -> Int {
+        Int((day.start(in: .gmt).timeIntervalSince(today.start(in: .gmt)) / 86_400).rounded())
+    }
 }

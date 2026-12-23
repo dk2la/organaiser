@@ -93,6 +93,8 @@ struct TrackerNavigationContentTests {
 
     @Test func anEmptyViewSaysWhy() {
         #expect(TrackerEmptyContent(view: .today).title == "Nothing for today")
+        #expect(TrackerEmptyContent(view: .allTasks).offersNewTask)
+        #expect(!TrackerEmptyContent(view: .allTasks, isPastSprint: true).offersNewTask)
         #expect(TrackerEmptyContent(view: .today, hasFilter: true).title == "No matching Tasks")
         #expect(TrackerEmptyContent(view: .allTasks, hiddenClosedCount: 1).message
             == "1 Task was closed a while ago and is not shown.")

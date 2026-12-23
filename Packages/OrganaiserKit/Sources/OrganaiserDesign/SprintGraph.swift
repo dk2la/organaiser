@@ -40,6 +40,9 @@ public struct SprintGraph: View {
                         .monospacedDigit()
                         .fontWeight(.medium)
                         .foregroundStyle(ColorRole.text.color)
+                    if line == .scope {
+                        Text(content.unit).foregroundStyle(ColorRole.trackerTextSecondary.color)
+                    }
                 }
                 .font(TextRole.callout.font)
             }

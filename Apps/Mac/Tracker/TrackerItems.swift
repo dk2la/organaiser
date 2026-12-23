@@ -157,13 +157,16 @@ struct TrackerEmptyView: View {
     var body: some View {
         let tracker = actions.tracker
         let content = TrackerEmptyContent(
-            view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: hiddenClosedCount)
+            view: tracker.view, hasFilter: tracker.options.hasFilter,
+            isPastSprint: tracker.isShowingPastSprint, hiddenClosedCount: hiddenClosedCount)
         ContentUnavailableView {
             Label(content.title, systemImage: content.systemImage)
         } description: {
             Text(content.message)
         } actions: {
-            Button(AppAction.newTask.title) { actions.startNewTask() }
+            if content.offersNewTask {
+                Button(AppAction.newTask.title) { actions.startNewTask() }
+            }
         }
         .frame(maxHeight: .infinity)
     }
