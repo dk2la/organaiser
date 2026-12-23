@@ -22,19 +22,6 @@ public struct EditTask: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        var edited = try context.state.task(referencedBy: task)
-        if let title {
-            let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !title.isEmpty else {
-                throw .validation(field: "title", message: "A Task needs a title.")
-            }
-            edited.title = title
-        }
-        if let description {
-            let description = description.trimmingCharacters(in: .whitespacesAndNewlines)
-            edited.description = description.isEmpty ? nil : description
-        }
-        context.state.tasks[edited.id] = edited
-        return edited
+        try context.updateTask(task, title: title, fields: TaskFields(description: description))
     }
 }

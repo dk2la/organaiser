@@ -27,17 +27,7 @@ public struct MoveTaskToProject: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        var task = try context.state.task(referencedBy: self.task)
-        let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
-        guard task.projectID != project?.id else { return task }
-
-        if let status = context.state.status(of: task),
-           let counterpart = context.state.statuses(of: project?.id).counterpart(of: status) {
-            task.enter(counterpart, at: context.now)
-        }
-        task.projectID = project?.id
-        task.rekey(to: context.state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix))
-        context.state.tasks[task.id] = task
-        return task
+        try context.updateTask(
+            task, fields: TaskFields(projectKey: projectKey), clearing: projectKey == nil ? [.projectKey] : [])
     }
 }
