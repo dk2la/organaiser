@@ -31,13 +31,15 @@ public struct TimelineItem: Identifiable, Hashable, Codable, Sendable {
     public var editedAt: Date?
     /// true when `text` is only the start of the Comment.
     public var isShortened: Bool?
+    /// The login of whoever wrote the Comment on GitHub; nil for every other item.
+    public var gitHubAuthor: String?
 }
 
 extension TimelineItem {
     init(_ comment: Comment) {
         self.init(
             id: comment.id, kind: .comment, time: comment.createdAt, actor: comment.actor, text: comment.text,
-            editedAt: comment.editedAt)
+            editedAt: comment.editedAt, gitHubAuthor: comment.gitHubAuthor)
     }
 
     /// The item with at most `length` characters of text.

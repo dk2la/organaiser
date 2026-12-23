@@ -129,6 +129,23 @@ private struct DemoMaker {
         await gitHub.set(pullRequests.compactMap(\.self), in: repository)
         try await run(ConnectRepository(projectKey: "ORG", repository: repository.description))
         try await run(RefreshGitHub())
+        try await makeIssues(in: gitHub, repository)
+    }
+
+    private func makeIssues(in gitHub: FakeGitHubClient, _ repository: GitHubRepository) async throws {
+        guard let address = URL(string: "https://github.com/acme/organaiser/issues/47") else { return }
+        let updated = clock.now.addingTimeInterval(-3_600)
+        await gitHub.set(
+            [GitHubIssue(
+                id: 47, number: 47, title: "The week view jumps back to today after a while",
+                body: "Open an earlier week and leave the window alone for a few minutes.\n\nIt shows this week again.",
+                address: address, labels: [GitHubLabel(name: "bug", color: "d73a4a")],
+                createdAt: updated, updatedAt: updated)],
+            in: repository)
+        try await run(SetIssueSync(
+            projectKey: "ORG", repository: repository.description, isOn: true, includesOlder: true))
+        clock.advance(by: 60)
+        try await run(SyncGitHubIssues())
     }
 
     private func pullRequest(

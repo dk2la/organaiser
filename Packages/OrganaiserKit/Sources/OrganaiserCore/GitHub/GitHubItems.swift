@@ -183,18 +183,24 @@ public struct GitHubIssue: Hashable, Sendable, Identifiable {
     public var address: URL
     public var state: State
     public var labels: [GitHubLabel]
+    /// The issue it is a sub-issue of, which can be in another repository.
+    public var parent: GitHubIssuePlace?
     /// How many sub-issues it has; `GitHubClient.subIssues` reads them.
     public var subIssueCount: Int
     /// How many comments it has; `GitHubClient.comments` reads them.
     public var commentCount: Int
     public var createdAt: Date
+    /// GitHub leaves it as it was when only the parent of the issue changes.
     public var updatedAt: Date
+    /// When it was closed; nil while it is open.
+    public var closedAt: Date?
     public var authorAssociation: GitHubAuthorAssociation
 
     public init(
         id: Int, number: Int, title: String, body: String = "", address: URL, state: State = .open,
-        labels: [GitHubLabel] = [], subIssueCount: Int = 0, commentCount: Int = 0,
-        createdAt: Date, updatedAt: Date, authorAssociation: GitHubAuthorAssociation = .other
+        labels: [GitHubLabel] = [], parent: GitHubIssuePlace? = nil, subIssueCount: Int = 0, commentCount: Int = 0,
+        createdAt: Date, updatedAt: Date, closedAt: Date? = nil,
+        authorAssociation: GitHubAuthorAssociation = .other
     ) {
         self.id = id
         self.number = number
@@ -203,12 +209,44 @@ public struct GitHubIssue: Hashable, Sendable, Identifiable {
         self.address = address
         self.state = state
         self.labels = labels
+        self.parent = parent
         self.subIssueCount = subIssueCount
         self.commentCount = commentCount
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.closedAt = closedAt
         self.authorAssociation = authorAssociation
     }
+}
+
+/// Where an issue is: its repository and number.
+public struct GitHubIssuePlace: Hashable, Sendable, CustomStringConvertible {
+    public var repository: GitHubRepository
+    public var number: Int
+
+    public init(_ repository: GitHubRepository, number: Int) {
+        self.repository = repository
+        self.number = number
+    }
+
+    /// Reads the address of an issue, on github.com or in GitHub's API; nil when it is neither.
+    init?(_ address: URL) {
+        var parts = address.pathComponents.filter { $0 != "/" }
+        switch address.host()?.lowercased() {
+        case "github.com": break
+        case "api.github.com" where parts.first == "repos": parts.removeFirst()
+        default: return nil
+        }
+        guard parts.count == 4, parts[2] == "issues", let number = Int(parts[3]),
+              let repository = GitHubRepository("\(parts[0])/\(parts[1])") else { return nil }
+        self.init(repository, number: number)
+    }
+
+    /// E.g. `dk2la/organaiser#12`.
+    public var description: String { "\(repository)#\(number)" }
+
+    /// The same for every spelling.
+    var identity: String { "\(repository.identity)#\(number)" }
 }
 
 /// A label of an issue.

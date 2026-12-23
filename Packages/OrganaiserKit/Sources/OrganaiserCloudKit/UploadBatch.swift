@@ -39,7 +39,8 @@ private extension CKSyncEngine.PendingRecordZoneChange {
         case .note, .label, .epic, .milestone, .sprintPlan, .sprintResult, .connectedAgent,
              .repository, .statusRule: 2
         case .task, .capture: 3
-        case .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .savedView, .taskDraft, .activityEntry, nil: 4
+        case .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .savedView, .taskDraft,
+             .activityEntry, nil: 4
         }
     }
 }

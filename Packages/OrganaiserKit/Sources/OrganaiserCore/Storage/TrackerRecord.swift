@@ -14,6 +14,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case relation(Relation)
     case gitHubLink(GitHubLink)
     case gitHubLinkRemoval(GitHubLinkRemoval)
+    case gitHubIssue(GitHubIssueLink)
     case repository(ConnectedRepository)
     case statusRule(StatusRule)
     case taskKeyCounter(TaskKeyCounter)
@@ -40,6 +41,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .relation(let relation): TrackerRecordID(kind: .relation, name: relation.id.uuidString)
         case .gitHubLink(let link): TrackerRecordID(kind: .gitHubLink, name: link.id.uuidString)
         case .gitHubLinkRemoval(let removal): TrackerRecordID(kind: .gitHubLinkRemoval, name: removal.id.uuidString)
+        case .gitHubIssue(let issue): TrackerRecordID(kind: .gitHubIssue, name: issue.id.uuidString)
         case .repository(let repository): TrackerRecordID(kind: .repository, name: repository.id.uuidString)
         case .statusRule(let rule): TrackerRecordID(kind: .statusRule, name: rule.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
@@ -66,6 +68,7 @@ extension TrackerRecord {
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
     var gitHubLink: GitHubLink? { if case .gitHubLink(let value) = self { value } else { nil } }
     var gitHubLinkRemoval: GitHubLinkRemoval? { if case .gitHubLinkRemoval(let value) = self { value } else { nil } }
+    var gitHubIssue: GitHubIssueLink? { if case .gitHubIssue(let value) = self { value } else { nil } }
     var repository: ConnectedRepository? { if case .repository(let value) = self { value } else { nil } }
     var statusRule: StatusRule? { if case .statusRule(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
@@ -76,7 +79,9 @@ extension TrackerRecord {
 
 extension TrackerRecord {
     /// The Task that a record belongs to, when it is about one and only refers to it.
-    var ownerTaskID: Task.ID? { comment?.taskID ?? gitHubLink?.taskID ?? gitHubLinkRemoval?.taskID }
+    var ownerTaskID: Task.ID? {
+        comment?.taskID ?? gitHubLink?.taskID ?? gitHubLinkRemoval?.taskID ?? gitHubIssue?.taskID
+    }
 
     /// The Tasks a record is about and only refers to: one, or both of a Relation.
     var taskIDs: [Task.ID] {
@@ -101,6 +106,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case relation
         case gitHubLink
         case gitHubLinkRemoval
+        case gitHubIssue
         case repository
         case statusRule
         case taskKeyCounter
