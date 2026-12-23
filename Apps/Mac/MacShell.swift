@@ -55,6 +55,11 @@ struct MacShell: View {
         case .drafts: DraftListView(commands: commands) { actions.open($0) }
         case .projectSettings(let id):
             ProjectSettingsView(commands: commands, projectID: id, close: { navigator.goBack() }).id(id)
+        case .epics(let id):
+            EpicsView(commands: commands, projectID: id, open: { navigator.open(.epic($0)) }).id(id)
+        case .epic(let id):
+            EpicPageView(commands: commands, epicID: id, actions: epicActions(id)).id(id)
+                .showsTrackerMessages(of: actions)
         case .note(let id): NoteView(commands: commands, noteID: id)
         case .task(let id):
             TaskPageView(
@@ -66,6 +71,18 @@ struct MacShell: View {
             // The page has its own way back, next to the Project and the Task key.
             .navigationBarBackButtonHidden()
         }
+    }
+
+    private func epicActions(_ id: Epic.ID) -> EpicPageView.Actions {
+        EpicPageView.Actions(
+            openTask: { navigator.open(task: $0) },
+            newTask: { actions.startNewTask(with: $0) },
+            showTasks: {
+                tracker.open(.epic(id, project: $0))
+                navigator.showStart(of: .tracker)
+            },
+            openEpics: { navigator.open(.epics($0)) },
+            close: { navigator.goBack() })
     }
 }
 

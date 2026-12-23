@@ -1,4 +1,4 @@
-/// The menu of epics and milestones.
+/// The menus of epics and milestones, and of their days.
 extension PropertyMenuModel {
     /// The epics, each with its milestones below it.
     /// - Parameter epics: those of the Task's Project. Closed ones are offered only while a Task is in them.
@@ -30,5 +30,12 @@ extension PropertyMenuModel {
         return PropertyMenuModel(
             title: EditableProperty.epic.name, prompt: AppAction.setEpic.title,
             entries: [Entry(choice: .epic(nil), name: "No epic", isCurrent: values == [EpicPlace()])] + entries)
+    }
+
+    /// A day that is no property of a Task, such as the target day of an epic.
+    /// - Parameter name: how the menu calls it, e.g. "target day".
+    public static func day(named name: String, commands: CommandLayer, current: Day?) -> PropertyMenuModel {
+        day(name, title: name.prefix(1).uppercased() + name.dropFirst(), prompt: "Set \(name)…",
+            commands: commands, values: [current])
     }
 }

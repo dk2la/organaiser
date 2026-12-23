@@ -36,6 +36,7 @@ extension TaskPageModel {
     /// Without any epic there is nothing to set. Labels are made, and Agents named, in their menus.
     func hasChoices(for property: EditableProperty) -> Bool {
         switch property {
+        case .estimate: details?.estimateSettings?.values.isEmpty == false
         case .epic: epics.contains { !$0.state.isClosed }
         case .sprint: !sprints.isEmpty
         case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
@@ -78,6 +79,7 @@ extension TaskPageModel {
         return switch property {
         case .status: .status(statuses, withCurrent: details?.status)
         case .priority: .priority(current: task?.priority)
+        case .estimate: .estimate(details?.estimateSettings?.values ?? [], current: details?.estimate)
         case .labels: .labels(labels, current: details?.labels ?? [], project: project)
         case .agent: .agent(agents, current: task?.agent)
         case .project: .project(projects, current: project)
@@ -138,6 +140,8 @@ extension TaskPageModel {
             await run(MoveTask(task: reference, statusID: status.id))
         case (.priority, .priority(let priority)) where priority != task.priority:
             await run(SetTaskPriority(task: reference, priority: priority))
+        case (.estimate, .estimate(let value)) where value?.points != details?.estimate?.points:
+            await update(property, to: choice)
         case (.labels, .label): await update(property, to: choice)
         case (.agent, .agent(let agent)) where agent != task.agent: await update(property, to: choice)
         case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id || details?.milestone != nil:

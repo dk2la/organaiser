@@ -35,6 +35,11 @@ extension TrackerModel {
         if let part, let today { fields = part.newTaskFields(projects: projects, today: today) ?? fields }
         switch view {
         case .project(let id): fields.projectKey = projects.first { $0.id == id }?.key
+        case .epic(let id, _):
+            let ofEpic = newTaskFields(inEpic: id)
+            fields.projectKey = ofEpic.projectKey
+            // A milestone brings its epic.
+            if fields.milestone == nil { fields.epic = ofEpic.epic }
         case .sprint(let number, let project):
             fields.projectKey = projects.first { $0.id == project }?.key
             let isGroupedBySprint = [part?.group, part?.subgroup].contains { $0?.property == .sprint }

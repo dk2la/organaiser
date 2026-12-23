@@ -18,6 +18,8 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .status(let status): .status(StatusMark(status, in: statuses))
         case .category(let category): .status(StatusMark(category))
         case .priority(let priority): .priority(PriorityGlyph(priority))
+        case .estimate(nil): .symbol("xmark")
+        case .estimate: TaskPropertyIcon(.estimate)
         case .label(let label, _): .labels([label.color])
         case .newLabel(let label): .labels([label.color])
         case .agent(nil): .symbol("xmark")
@@ -46,6 +48,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         self = switch property {
         case .status: .status(StatusMark(.unstarted))
         case .priority: .priority(.noPriority)
+        case .estimate: .symbol("triangle")
         case .labels: .symbol("tag")
         case .agent: .symbol("sparkles")
         case .project: .symbol("folder")
@@ -89,6 +92,9 @@ public struct TaskPropertyContent: Hashable, Sendable {
             guard let priority = values.priority else { return nil }
             icon = .priority(PriorityGlyph(priority))
             text = priority.name
+        case .estimate:
+            guard let estimate = values.estimate else { return nil }
+            text = estimate.inWords
         case .labels:
             guard let first = values.labels.first else { return nil }
             icon = .labels(values.labels.map(\.color))

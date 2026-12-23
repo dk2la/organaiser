@@ -47,8 +47,8 @@ extension AppAction {
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
-        case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-             .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash: .task
+        case .openTask, .peek, .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline,
+             .setPlannedDate, .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash: .task
         case .addSubtask, .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: .connections
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: .savedView
@@ -68,6 +68,7 @@ extension AppAction {
         case .moveToTrash: ["Delete", "Remove"]
         case .setDeadline: ["Due Date"]
         case .setAgent: ["Assign"]
+        case .setEstimate: ["Points"]
         case .setParent: ["Make a Subtask of"]
         case .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: ["Add Relation"]
         case .setSprint: ["Cycle"]

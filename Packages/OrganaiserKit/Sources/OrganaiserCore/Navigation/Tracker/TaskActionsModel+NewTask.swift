@@ -8,8 +8,7 @@ extension TaskActionsModel {
 
     /// The same from the `+` of a group or of a part of one.
     public func startNewTask(in part: GroupPart?) {
-        let showsView = navigator.selectedArea == .tracker && !tracker.showsViewList
-        startNewTask(with: showsView ? tracker.newTaskFields(in: part) : TaskFields())
+        startNewTask(with: newTaskFields(in: part))
     }
 
     /// Opens the dialog when `launcher` has a request from outside the app, and takes the request. Nothing is filled
@@ -25,7 +24,14 @@ extension TaskActionsModel {
         }
     }
 
-    func startNewTask(with fields: TaskFields) { openNewTask(.new(fields)) }
+    private func newTaskFields(in part: GroupPart?) -> TaskFields {
+        guard navigator.selectedArea == .tracker else { return TaskFields() }
+        if part == nil, case .epic(let id)? = navigator.path.last { return tracker.newTaskFields(inEpic: id) }
+        return tracker.showsViewList ? TaskFields() : tracker.newTaskFields(in: part)
+    }
+
+    /// Opens the dialog with these values, as from a milestone on the page of an epic.
+    public func startNewTask(with fields: TaskFields) { openNewTask(.new(fields)) }
 
     /// Opens a draft in the dialog, to finish it.
     public func open(_ draft: SavedDraft) { openNewTask(.draft(draft)) }

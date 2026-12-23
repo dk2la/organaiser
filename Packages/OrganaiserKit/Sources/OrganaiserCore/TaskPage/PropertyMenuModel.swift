@@ -22,6 +22,7 @@ public final class PropertyMenuModel: Identifiable {
             case .status(let status): "status:\(status.id)"
             case .category(let category): "category:\(category.rawValue)"
             case .priority(let priority): "priority:\(priority?.rawValue ?? "")"
+            case .estimate(let value): "estimate:\(value.map { String($0.points) } ?? "")"
             case .label(let label, _): "label:\(label.id)"
             case .newLabel(let label): "newLabel:\(label.project?.id.uuidString ?? "")"
             case .agent(let name): "agent:\(name ?? "")"
@@ -357,9 +358,15 @@ extension PropertyMenuModel {
     static func day(
         _ property: EditableProperty, commands: CommandLayer, values: Set<Day?>
     ) -> PropertyMenuModel {
+        day(property.name, title: property.name, prompt: property.action.title, commands: commands, values: values)
+    }
+
+    static func day(
+        _ name: String, title: String, prompt: String, commands: CommandLayer, values: Set<Day?>
+    ) -> PropertyMenuModel {
         PropertyMenuModel(
-            title: property.name, prompt: property.action.title,
-            entries: values == [nil] ? [] : [Entry(choice: .day(nil), name: "Remove \(property.name)")],
+            title: title, prompt: prompt,
+            entries: values == [nil] ? [] : [Entry(choice: .day(nil), name: "Remove \(name)")],
             lookup: { text in
                 MenuSearch(text).isEmpty ? await nearDays(commands) : await days(text, commands)
             },
