@@ -7,7 +7,7 @@ enum SavedViewArguments {
     static let isPinned = "Whether the sidebar shows it."
     static let settings = """
         What the view shows and how: query takes the arguments of list_tasks. Names and keys of Projects, Statuses and \
-        labels in the filter are stored as ids, so renaming them later changes nothing.
+        labels in the filter are stored as ids, so renaming them later changes nothing. So are the keys of parents.
         """
 }
 
@@ -75,11 +75,14 @@ private extension TaskFilter {
 
 private extension TaskCondition {
     func withIDs(in context: ViewContext) -> TaskCondition {
-        guard case .options(_, _, let all) = property.known?.definition.values, let values else { return self }
+        guard let definition = property.known?.definition, case .options(_, _, let all) = definition.values,
+              let values else { return self }
         let options = all(context)
         var result = self
         result.values = values.flatMap { value -> [String] in
-            let ids = options.options(for: value).map(\.id)
+            var ids = options.options(for: value).map(\.id)
+            // Not every value is offered, e.g. a Task that has no subtasks yet as a parent.
+            if ids.isEmpty, let id = definition.lookUp?.find(value.trimmed, context) { ids = [id] }
             guard !ids.isEmpty, ids.allSatisfy({ UUID(uuidString: $0) != nil }) else { return [value] }
             // The name of several labels asks for one of them; with their ids a Task would need all.
             return ids.count > 1 && `operator`.known == .includesAll ? [value] : ids

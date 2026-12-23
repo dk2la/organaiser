@@ -30,9 +30,11 @@ struct BulkCommandToolTests {
 
         #expect(newTask["required"] == ["title"])
         #expect(update["required"] == ["task"])
+        #expect(newTask["additionalProperties"] == false)
+        #expect(update["additionalProperties"] == false)
         let newTaskFields = try #require(newTask["properties"]?.objectValue)
         let updateFields = try #require(update["properties"]?.objectValue)
-        #expect(Set(newTaskFields.keys) == fields.union(["title", "note", "subtasks"]))
+        #expect(Set(newTaskFields.keys) == fields.union(["title", "note", "clear", "subtasks"]))
         #expect(Set(updateFields.keys) == fields.union(["task", "title", "clear"]))
         for (name, schema) in Array(newTaskFields) + Array(updateFields) {
             #expect(schema.objectValue?["description"]?.stringValue?.isEmpty == false, "\(name)")

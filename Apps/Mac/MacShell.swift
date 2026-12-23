@@ -85,17 +85,3 @@ struct MacShell: View {
             close: { navigator.goBack() })
     }
 }
-
-private extension View {
-    /// Loads the open view when it, the Tracker data or the day changes. Also while another Area is shown, for the
-    /// Projects and the count of Today in the sidebar.
-    func keepsUpToDate(_ tracker: TrackerModel) -> some View {
-        task { await tracker.followUpdates() }
-            .task(id: tracker.request) { await tracker.refresh() }
-            .onReceive(
-                NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
-                    .merge(with: NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange))
-                    .receive(on: DispatchQueue.main)
-            ) { _ in _Concurrency.Task { await tracker.refresh() } }
-    }
-}

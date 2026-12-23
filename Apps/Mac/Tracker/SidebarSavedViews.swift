@@ -23,7 +23,7 @@ struct PinnedViews: View {
             }
             .contextMenu { SavedViewMenuItems(actions: actions, view: view.id) }
             .overlay(alignment: isBelow(view) ? .bottom : .top) {
-                if isTarget(view) { DropLine() }
+                if isTarget(view) { PinnedViewDropLine() }
             }
             .onDrag {
                 dragged = view.id
@@ -51,8 +51,8 @@ struct PinnedViews: View {
     private func isBelow(_ view: SavedView) -> Bool { dragged.map { actions.dropsBelow($0, on: view.id) } ?? false }
 }
 
-/// Where the dragged view will go.
-private struct DropLine: View {
+/// Where the dragged view will go. Plainer than the `DropLine` of Tasks, without its knob.
+private struct PinnedViewDropLine: View {
     var body: some View {
         Capsule().fill(.tint).frame(height: 2).allowsHitTesting(false)
     }

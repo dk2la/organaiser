@@ -122,7 +122,7 @@ private struct TimelineComment: View {
             model.edit(comment.id)
             isFocused = true
         }
-        Button("Copy Text", systemImage: "doc.on.doc") { copy(comment.text) }
+        Button("Copy Text", systemImage: "doc.on.doc") { Clipboard.copy(comment.text) }
         Divider()
         Button("Delete", systemImage: "trash", role: .destructive) {
             _Concurrency.Task { await model.delete(comment.id) }
@@ -159,15 +159,6 @@ private struct TimelineComment: View {
     private func cancel() {
         isFocused = false
         model.cancelEditing(comment.id)
-    }
-
-    private func copy(_ text: String) {
-        #if os(macOS)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        #else
-        UIPasteboard.general.string = text
-        #endif
     }
 }
 

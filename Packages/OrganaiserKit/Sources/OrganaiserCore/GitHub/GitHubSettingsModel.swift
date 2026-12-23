@@ -38,7 +38,7 @@ public final class GitHubSettingsModel {
     }
 
     /// Whether this app reads GitHub and so needs the token: the Mac app does.
-    public var readsGitHub: Bool { commands.gitHub != nil }
+    var readsGitHub: Bool { commands.gitHub != nil }
 
     /// Whether the token is missing although something is connected, or GitHub refuses it.
     public var needsToken: Bool {

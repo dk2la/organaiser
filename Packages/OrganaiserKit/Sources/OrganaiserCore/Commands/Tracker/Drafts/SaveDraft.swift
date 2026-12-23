@@ -25,7 +25,7 @@ public struct SaveDraft: Command {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case draft, title, note, subtasks
+        case draft, title, note, clear, subtasks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -34,6 +34,7 @@ public struct SaveDraft: Command {
         task = NewTask(
             title: try container.decodeIfPresent(String.self, forKey: .title) ?? "",
             note: try container.decodeIfPresent(Note.ID.self, forKey: .note), fields: try TaskFields(from: decoder),
+            clear: try container.decodeIfPresent([ClearableTaskField].self, forKey: .clear),
             subtasks: try container.decodeIfPresent([NewTask].self, forKey: .subtasks))
     }
 

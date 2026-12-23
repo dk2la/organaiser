@@ -97,4 +97,38 @@ struct SubtaskMoveTests {
 
         #expect(try await bed.parent("ORG-2") == "HOME-1")
     }
+
+    /// Each update means the Task as it was before the call; what follows from the others comes after.
+    @Test(arguments: [false, true])
+    func aSubtaskThatIsNamedTooIsChangedWhereItWasAndThenMovesAlong(isReversed: Bool) async throws {
+        let bed = try await SubtaskBed()
+        try await bed.run(CreateStatus(name: "Review", category: .started, projectKey: "ORG"))
+        try await bed.create(.tree("One", in: "ORG", .tree("Two")))
+        let updates = [
+            TaskUpdate(task: "ORG-1", fields: TaskFields(projectKey: "WORK")),
+            TaskUpdate(task: "ORG-2", title: "Second", fields: TaskFields(status: "Review"))
+        ]
+
+        try await bed.run(UpdateTasks(isReversed ? updates.reversed() : updates))
+
+        #expect(try await bed.openKeys() == ["WORK-1", "WORK-2"])
+        #expect(try await bed.details("ORG-2").task.title == "Second")
+        #expect(try await bed.commands.statusName(of: "ORG-2") == "In Progress")
+    }
+
+    @Test(arguments: [false, true])
+    func theParentsAfterTheCallDecideWhatMovesAlong(isReversed: Bool) async throws {
+        let bed = try await SubtaskBed()
+        try await bed.create(.tree("One", in: "ORG", .tree("Two")), .tree("Three", in: "ORG"))
+        let updates = [
+            TaskUpdate(task: "ORG-1", fields: TaskFields(projectKey: "WORK")),
+            TaskUpdate(task: "ORG-2", clear: [.parent]),
+            TaskUpdate(task: "ORG-3", fields: TaskFields(parent: "ORG-1"))
+        ]
+
+        try await bed.run(UpdateTasks(isReversed ? updates.reversed() : updates))
+
+        #expect(try await bed.openKeys() == ["ORG-2", "WORK-1", "WORK-2"])
+        #expect(try await bed.subtasks("WORK-1") == ["WORK-2"])
+    }
 }

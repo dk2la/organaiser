@@ -128,8 +128,8 @@ extension NewTaskModel {
         errorMessage = nil
         set(property, to: choice)
         if property == .project { leftOut = [] }
-        // Another Project has other Statuses and labels. A subtask takes the priority, the epic and the sprint of its
-        // parent when it has none: show that at once. The form knows which sprint the Task gets.
+        // Another Project has other Statuses and labels, and a subtask takes the epic and the sprint of its parent only
+        // in the same Project: show that at once. The form knows which sprint the Task gets.
         if property == .project || property == .sprint || form?.parent != nil { await fit() }
     }
 
@@ -149,6 +149,10 @@ extension NewTaskModel {
 
     // swiftlint:disable:next cyclomatic_complexity
     private func set(_ property: EditableProperty, to choice: PropertyChoice) {
+        if let field = property.fieldFromParent {
+            content.cleared.removeAll { $0 == field }
+            if choice.isNone, content.fields.parent != nil { content.cleared.append(field) }
+        }
         switch choice {
         case .status(let status): content.fields.status = status.id.uuidString
         case .priority(let priority): content.fields.priority = priority
@@ -205,5 +209,28 @@ extension NewTaskModel {
         guard isEditingText, !keys.modifiers.contains(.command) else { return keys.description }
         guard !textKeys.contains(keys) else { return nil }
         return KeyCombination(keys.key, keys.modifiers.union([.control])).description
+    }
+}
+
+private extension EditableProperty {
+    /// The field of the property when a subtask takes it from its parent: then having none has to be said.
+    var fieldFromParent: ClearableTaskField? {
+        switch self {
+        case .project: .projectKey
+        case .priority: .priority
+        case .epic: .epic
+        case .sprint: .sprint
+        case .status, .estimate, .labels, .agent, .plannedDate, .deadline: nil
+        }
+    }
+}
+
+private extension PropertyChoice {
+    /// Whether it is "No Project", "No priority", "No epic" or "No sprint".
+    var isNone: Bool {
+        switch self {
+        case .project(nil), .priority(nil), .epic(nil), .sprint(nil): true
+        default: false
+        }
     }
 }

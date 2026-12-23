@@ -2,7 +2,7 @@
 
 A personal organizer for macOS and iOS: plan your time, track what needs doing and keep valuable ideas — by hand, by voice, or through an AI agent.
 
-> Status: early development. The apps show empty Calendar, Tracker and Notes areas; a throwaway HTML prototype lives in [`prototype/`](prototype/).
+> Status: early development. Calendar, Tracker, Notes and voice Capture work on the Mac and the iPhone, Agent access on the Mac. The throwaway HTML prototype they started from lives in [`prototype/`](prototype/).
 
 ## What it does
 
@@ -53,8 +53,8 @@ Native Swift (SwiftUI), macOS and iOS, data in CloudKit, calendars through Event
 ### Layout
 
 - `project.yml` — the XcodeGen spec for `Organaiser.xcodeproj` (generated, not committed).
-- `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both.
-- `Packages/OrganaiserKit` — the shared Swift package: `OrganaiserCore` (domain model and command layer) and `OrganaiserMCP` (the Mac app's MCP server over the command layer), with their tests.
+- `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both; `Apps/Widgets` and `Apps/Intents` — the iPhone widgets and the App Intents.
+- `Packages/OrganaiserKit` — the shared Swift package: `OrganaiserCore` (domain model and command layer), `OrganaiserCloudKit` (storage and sync in CloudKit), `OrganaiserDesign` (design tokens and shared views) and `OrganaiserMCP` (the Mac app's MCP server over the command layer), with their tests.
 - `Config/` — xcconfig files. Put your signing team into the gitignored `Config/Signing.local.xcconfig` (`DEVELOPMENT_TEAM = …`) if you need a signed local build: `./run.sh run-mac` then signs the app with that team's Apple Development certificate, so macOS keeps the calendar and microphone permissions. Unsigned Debug builds need nothing.
 
 ### `run.sh`
@@ -63,7 +63,7 @@ Requirements: Xcode, and `brew install xcodegen swiftlint actionlint gitleaks`.
 
 | Subcommand | What it does |
 |---|---|
-| `./run.sh lint` | SwiftLint in strict mode |
+| `./run.sh lint` | The design guard rail, the tests of the release signing checks, then SwiftLint in strict mode |
 | `./run.sh actionlint` | Lints the GitHub Actions workflows |
 | `./run.sh secrets` | Scans the repository and its history for secrets (gitleaks) |
 | `./run.sh prechecks` | `lint` + `actionlint` + `secrets`; run before every pull request |

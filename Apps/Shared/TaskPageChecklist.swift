@@ -84,7 +84,7 @@ private struct TaskPageChecklistRow: View {
             .focused(focus, equals: .item(item.id))
             .onSubmit { focus.wrappedValue = .newItem }
             .leavesOnEscape(focus)
-            Menu("Actions", systemImage: "ellipsis") { actions }
+            Menu("Actions", systemImage: "ellipsis") { TaskPageChecklistActions(item: item.id, model: model) }
                 .labelStyle(.iconOnly)
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -94,25 +94,7 @@ private struct TaskPageChecklistRow: View {
         .padding(.vertical, Self.verticalPadding)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
-        .contextMenu { actions }
-    }
-
-    @ViewBuilder private var actions: some View {
-        Button("Promote to Subtask", systemImage: "arrow.up.forward.square") {
-            _Concurrency.Task { await model.promoteItem(item.id) }
-        }
-        Button("Move Up", systemImage: "arrow.up") {
-            _Concurrency.Task { await model.moveItem(item.id, by: -1) }
-        }
-        .disabled(!model.canMoveItem(item.id, by: -1))
-        Button("Move Down", systemImage: "arrow.down") {
-            _Concurrency.Task { await model.moveItem(item.id, by: 1) }
-        }
-        .disabled(!model.canMoveItem(item.id, by: 1))
-        Divider()
-        Button("Remove", systemImage: "trash", role: .destructive) {
-            _Concurrency.Task { await model.removeItem(item.id) }
-        }
+        .contextMenu { TaskPageChecklistActions(item: item.id, model: model) }
     }
 }
 #endif

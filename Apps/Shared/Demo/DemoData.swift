@@ -39,7 +39,7 @@ private struct DemoMaker {
 
     func makeProjects() async throws {
         try await run(CreateProject(name: "Organaiser", key: "ORG"))
-        try await run(CreateProject(name: "Ремонт квартиры", key: "HOME"))
+        try await run(CreateProject(name: "Flat renovation", key: "HOME"))
         try await run(CreateProject(name: "Learning", key: "LEARN"))
         try await run(CreateStatus(name: "In Review", category: .started, projectKey: "ORG"))
     }
@@ -52,7 +52,7 @@ private struct DemoMaker {
                  priority: .high, planned: 0),
             task("Rewrite the import so that a Tracker file of any earlier version can be read, merged with what is "
                 + "already in iCloud and undone", "ORG", status: "In Progress", deadline: 4),
-            task("Проверить, что переименованные статусы сохраняются на втором устройстве", "ORG",
+            task("Check that the renamed Statuses are still there on the second device", "ORG",
                  status: "In Review", priority: .medium, deadline: 6),
             task("Tidy up the release notes", "ORG", status: "In Review"),
             task("Publish the TestFlight build", "ORG", status: "To Do", priority: .urgent, deadline: 0),
@@ -63,11 +63,11 @@ private struct DemoMaker {
         ])
         try await add(backlog.map { task($0.0, "ORG", priority: $0.1) })
         try await add([
-            task("Выбрать плитку для ванной", "HOME", status: "In Progress", priority: .medium, planned: -1),
-            task("Созвониться с электриком", "HOME", status: "To Do", priority: .high, deadline: 0, planned: 0),
-            task("Заказать окна", "HOME", status: "To Do", deadline: 3),
-            task("Купить краску", "HOME"),
-            task("Согласовать проект кухни", "HOME", status: "Done")
+            task("Choose tiles for the bathroom", "HOME", status: "In Progress", priority: .medium, planned: -1),
+            task("Call the electrician back", "HOME", status: "To Do", priority: .high, deadline: 0, planned: 0),
+            task("Order the windows", "HOME", status: "To Do", deadline: 3),
+            task("Buy the paint", "HOME"),
+            task("Agree on the kitchen plan", "HOME", status: "Done")
         ])
         try await add([
             task("Read the chapter on structured concurrency", "LEARN", status: "In Progress"),
@@ -76,7 +76,7 @@ private struct DemoMaker {
         try await add([
             task("Renew the passport", status: "To Do", priority: .urgent, deadline: -3),
             task("Pay the electricity bill", status: "To Do", deadline: 0),
-            task("Записаться к врачу", planned: 0),
+            task("See the doctor", planned: 0),
             task("Ask Maria about the lease", priority: .low, deadline: 40),
             task("Cancel the gym membership", status: "Done"),
             task("Move the design tokens into the shared package", "ORG", status: "Done", priority: .medium,
@@ -122,7 +122,7 @@ private struct DemoMaker {
             name: "Hot", icon: .flame, isPinned: true, settings: ViewSettings(query: ViewQuery(
                 filter: TaskFilter(conditions: [open, urgent]), grouping: .project, ordering: .priority))))
         try await run(CreateSavedView(
-            name: "Дом", icon: .home, isPinned: true, settings: ViewSettings(
+            name: "Home", icon: .home, isPinned: true, settings: ViewSettings(
                 query: ViewQuery(filter: .project("HOME"), grouping: .status), layout: .board)))
         try await run(CreateSavedView(name: "Everything by priority", settings: ViewSettings(
             query: ViewQuery(grouping: .priority))))
@@ -179,10 +179,10 @@ private struct DemoMaker {
 
     private let backlog: [(String, Priority?)] = [
         ("Remember the width of the sidebar", nil), ("Export a Project as Markdown", .low),
-        ("Search inside Notes from the palette", .medium), ("Открывать задачу из уведомления", .medium),
+        ("Search inside Notes from the palette", .medium), ("Open a Task from a notification", .medium),
         ("Show week numbers in the Calendar", nil), ("Say which device made a change", .low),
         ("Warn before the microphone turns on", .high), ("Drag a Note onto a Project", nil),
-        ("Print a week", nil), ("Поддержать повторяющиеся напоминания", .low), ("Faster start on older Macs", .medium),
+        ("Print a week", nil), ("Support reminders that repeat", .low), ("Faster start on older Macs", .medium),
         ("Copy a link to a Task", nil), ("Archive finished Projects", nil), ("Color-blind check of all charts", .low),
         ("Shorten the onboarding", nil), ("Spell-check Task titles", nil)
     ]

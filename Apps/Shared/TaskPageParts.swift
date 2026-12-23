@@ -1,3 +1,4 @@
+import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
@@ -120,4 +121,56 @@ struct TaskPageMoreMenu<Actions: View>: View {
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
             #endif
     }
+}
+
+/// What the page of a Task in Trash shows.
+struct TaskPageInTrash: View {
+    let model: TaskPageModel
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("This Task is in Trash", systemImage: "trash")
+        } description: {
+            if let message = model.errorMessage { Text(message) }
+        } actions: {
+            Button("Restore") { _Concurrency.Task { await model.restore() } }
+        }
+    }
+}
+
+/// What can be done with a Checklist item besides ticking and editing it.
+struct TaskPageChecklistActions: View {
+    let item: ChecklistItem.ID
+    let model: TaskPageModel
+
+    var body: some View {
+        Button("Promote to Subtask", systemImage: "arrow.up.forward.square") {
+            _Concurrency.Task { await model.promoteItem(item) }
+        }
+        Button("Move Up", systemImage: "arrow.up") {
+            _Concurrency.Task { await model.moveItem(item, by: -1) }
+        }
+        .disabled(!model.canMoveItem(item, by: -1))
+        Button("Move Down", systemImage: "arrow.down") {
+            _Concurrency.Task { await model.moveItem(item, by: 1) }
+        }
+        .disabled(!model.canMoveItem(item, by: 1))
+        Divider()
+        Button("Remove", systemImage: "trash", role: .destructive) {
+            _Concurrency.Task { await model.removeItem(item) }
+        }
+    }
+}
+
+extension TaskPageModel {
+    /// What the button of a property shows; nil when it is not set.
+    func content(of property: EditableProperty) -> TaskPropertyContent? {
+        details.flatMap { TaskPropertyContent(property, of: $0, in: statuses, project: project, on: .current()) }
+    }
+}
+
+/// When an Event of the Task starts, e.g. "Tomorrow, 15:00".
+func eventTime(_ start: Date, isAllDay: Bool) -> String {
+    let day = RelativeDays.current().short(Day(containing: start, in: .current))
+    return isAllDay ? day : "\(day), \(start.formatted(date: .omitted, time: .shortened))"
 }

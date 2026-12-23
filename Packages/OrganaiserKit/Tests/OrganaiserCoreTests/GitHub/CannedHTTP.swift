@@ -66,7 +66,7 @@ enum Canned {
     static func commit(_ sha: String, at date: String) -> String {
         object([
             "sha": sha, "html_url": "https://github.com/dk2la/organaiser/commit/\(sha)",
-            "commit": ["message": "Fixes ORG-1", "committer": ["name": "Danila", "date": date]]
+            "commit": ["message": "Fixes ORG-1", "committer": ["name": "Sam", "date": date]]
         ], "{}")
     }
 
