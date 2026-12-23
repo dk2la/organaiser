@@ -12,7 +12,8 @@ import OrganaiserCore
 /// fails while a property has no field. To store a new kind of record, add a `TrackerRecord.Kind`
 /// case to `schema(for:)` and to `encode`/`decode`. Production schema changes must be
 /// additive: never rename or remove a field, and new properties must be optional. A field the app
-/// no longer writes becomes `readOnly`.
+/// no longer writes becomes `readOnly`. Devices that fetched records before they knew a field or a record
+/// type fetch everything once more after the update, by themselves (`SyncFile+Refetch`).
 enum CloudKitRecordMapper {
     /// All Tracker records live in one custom zone of the private database.
     static let zoneID = CKRecordZone.ID(zoneName: "Tracker")
@@ -96,6 +97,13 @@ enum CloudKitRecordMapper {
         }
     }
 
+    /// Every record type and field this version knows, e.g. `Task.title`. The sync file keeps them to notice
+    /// that a later version knows more (`SyncFile.needsRefetch`).
+    static let knownFields = Set(TrackerRecordID.Kind.allCases.flatMap { kind in
+        let schema = schema(for: kind)
+        return schema.fields.map { "\(schema.recordType).\($0.name)" }
+    })
+
     private static func encode(_ record: TrackerRecord) throws -> Data {
         let encoder = JSONEncoder()
         switch record {
@@ -149,7 +157,7 @@ enum CloudKitRecordMapper {
     static func write(_ record: TrackerRecord, into ckRecord: CKRecord) throws {
         let kind = record.id.kind
         let recordSchema = schema(for: kind)
-        let object = try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
+        let object = try object(of: record)
         let written = recordSchema.fields.filter { !$0.isReadOnly }
         let declared = Set(written.map(\.name))
         if let undeclared = object.keys.sorted().first(where: { !declared.contains($0) }) {
@@ -172,6 +180,26 @@ enum CloudKitRecordMapper {
             object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: recordSchema.recordType)
         }
         return try decode(kind, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    /// `local` with the server's values in the fields this device did not know when it stored the record,
+    /// unless the user changed them here since: then they differ from `base`.
+    static func merge(
+        _ local: TrackerRecord, base: TrackerRecord, server: TrackerRecord, unlessKnown known: Set<String>
+    ) throws -> TrackerRecord {
+        let schema = schema(for: local.id.kind)
+        let new = schema.fields.filter { !$0.isReadOnly && !known.contains("\(schema.recordType).\($0.name)") }
+        guard !new.isEmpty else { return local }
+        var merged = try object(of: local)
+        let (before, theirs) = (try object(of: base), try object(of: server))
+        for name in new.map(\.name) where merged[name] as? NSObject == before[name] as? NSObject {
+            merged[name] = theirs[name]
+        }
+        return try decode(local.id.kind, from: JSONSerialization.data(withJSONObject: merged))
+    }
+
+    private static func object(of record: TrackerRecord) throws -> [String: Any] {
+        try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
     }
 
     // MARK: Field values
