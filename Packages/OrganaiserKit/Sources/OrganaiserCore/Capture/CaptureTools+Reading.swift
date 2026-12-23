@@ -13,18 +13,20 @@ extension CaptureTools {
     /// Turns the LLM's tool calls into pending Proposals. Refused (and recorded): calls to tools that
     /// are not allowed create commands (Capture never changes existing items), `create_project` unless the
     /// transcript asked for a new project, unreadable arguments and missing titles. A Project key that
-    /// names no existing Project is removed, so Proposals assign only existing Projects. Times without an
+    /// names no existing Project is removed, so Proposals assign only existing Projects; so is a label that Tasks of
+    /// the Project do not have. Labels are kept by id, which outlasts a new name. Times without an
     /// offset are in `timeZone`.
     public static func read(
         _ calls: [LLMToolCall],
         projects: [Project],
+        labels: [TaskLabel] = [],
         allowsNewProject: Bool,
         timeZone: TimeZone,
         newID: () -> UUID = UUID.init
     ) -> Reading {
         read(
-            calls, projects: projects, allowsNewProject: allowsNewProject, timeZone: timeZone,
-            offered: nil, newID: newID)
+            calls, existing: Existing(projects: projects, labels: labels), allowsNewProject: allowsNewProject,
+            timeZone: timeZone, newID: newID)
     }
 
     /// Reads the calls of a Note's Task generation: only `create_task` is accepted. Every Task links back
@@ -34,28 +36,55 @@ extension CaptureTools {
         note: Note.ID,
         noteProjectKey: String?,
         projects: [Project],
+        labels: [TaskLabel] = [],
         timeZone: TimeZone,
         newID: () -> UUID = UUID.init
     ) -> Reading {
         var reading = read(
-            calls, projects: projects, allowsNewProject: false, timeZone: timeZone,
+            calls, existing: Existing(projects: projects, labels: labels, usualProjectKey: noteProjectKey),
+            allowsNewProject: false, timeZone: timeZone,
             offered: (names: [CreateTask.name], reason: onlyTasksReason), newID: newID)
         for index in reading.proposals.indices {
             guard case .createTask(var command) = reading.proposals[index].command else { continue }
             command.note = note
-            command.projectKey = command.projectKey ?? noteProjectKey
             reading.proposals[index].command = .createTask(command)
         }
         return reading
     }
 
+    /// What a call can refer to.
+    private struct Existing {
+        var projects: [Project]
+        var labels: [TaskLabel]
+        /// The Project of a Task when the LLM names none.
+        var usualProjectKey: String?
+
+        /// The Project key if it names an existing Project (in that Project's spelling), else nil.
+        func key(_ key: String?) -> String? {
+            key.flatMap { key in projects.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.key }
+        }
+
+        /// The ids of the labels with these names that Tasks of the Project can have; nil for none.
+        func labelIDs(named names: [String], projectKey: String?) -> [String]? {
+            let project = projects.first { $0.key == projectKey }?.id
+            var ids: [String] = []
+            for name in names.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) {
+                let named = labels.filter { $0.hasName(name) && ($0.projectID == nil || $0.projectID == project) }
+                guard let label = named.first(where: { $0.projectID != nil }) ?? named.first,
+                      !ids.contains(label.id.uuidString) else { continue }
+                ids.append(label.id.uuidString)
+            }
+            return ids.isEmpty ? nil : ids
+        }
+    }
+
     /// `read`, refusing (with `offered.reason`) every call whose tool is not in `offered.names`.
     private static func read(
         _ calls: [LLMToolCall],
-        projects: [Project],
+        existing: Existing,
         allowsNewProject: Bool,
         timeZone: TimeZone,
-        offered: (names: Set<String>, reason: String)?,
+        offered: (names: Set<String>, reason: String)? = nil,
         newID: () -> UUID = UUID.init
     ) -> Reading {
         var reading = Reading(proposals: [], rejectedCalls: [])
@@ -66,8 +95,7 @@ extension CaptureTools {
                 continue
             }
             let found = command(
-                from: call, projects: projects, allowsNewProject: allowsNewProject,
-                timeZone: timeZone)
+                from: call, existing: existing, allowsNewProject: allowsNewProject, timeZone: timeZone)
             switch found {
             case .success(let command):
                 reading.proposals.append(Proposal(id: newID(), command: command))
@@ -84,17 +112,16 @@ extension CaptureTools {
     }
 
     private static func command(
-        from call: LLMToolCall, projects: [Project], allowsNewProject: Bool,
-        timeZone: TimeZone
+        from call: LLMToolCall, existing: Existing, allowsNewProject: Bool, timeZone: TimeZone
     ) -> Result<ProposedCommand, Refusal> {
         do {
             switch call.name {
             case CreateTask.name:
-                return .success(.createTask(try task(from: call.arguments, projects: projects)))
+                return .success(.createTask(try task(from: call.arguments, existing: existing)))
             case CreateEvent.name:
                 return .success(.createEvent(try event(from: call.arguments, timeZone: timeZone)))
             case CreateNote.name:
-                return .success(.createNote(try note(from: call.arguments, projects: projects)))
+                return .success(.createNote(try note(from: call.arguments, existing: existing)))
             case CreateProject.name:
                 return .success(.createProject(try project(from: call.arguments, allowed: allowsNewProject)))
             default:
@@ -107,27 +134,33 @@ extension CaptureTools {
         }
     }
 
-    /// The Project key if it names an existing Project (in that Project's spelling), else nil.
-    private static func existingKey(_ key: String?, in projects: [Project]) -> String? {
-        key.flatMap { key in projects.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.key }
+    /// The `create_task` arguments Capture offers. A priority or labels it cannot use are left out: they are no
+    /// reason to lose the Task.
+    fileprivate struct TaskArguments {
+        var title: String
+        var projectKey: String?
+        var deadline: Day?
+        var plannedDate: Day?
+        var priority: Priority?
+        var labels: [String]
     }
 
-    private static func task(from arguments: String, projects: [Project]) throws -> CreateTask {
-        var command = try decode(CreateTask.self, from: arguments)
-        command.title = try title(command.title)
-        command.projectKey = existingKey(command.projectKey, in: projects)
-        // Not offered to the LLM: a Capture's Task lands in Backlog and links to no Note.
-        command.statusID = nil
-        command.note = nil
-        return command
+    /// A Capture's Task lands in Backlog.
+    private static func task(from arguments: String, existing: Existing) throws -> CreateTask {
+        let parsed = try decode(TaskArguments.self, from: arguments)
+        let projectKey = existing.key(parsed.projectKey) ?? existing.usualProjectKey
+        return CreateTask(
+            title: try title(parsed.title), projectKey: projectKey, deadline: parsed.deadline,
+            plannedDate: parsed.plannedDate, priority: parsed.priority,
+            labels: existing.labelIDs(named: parsed.labels, projectKey: projectKey))
     }
 
-    private static func note(from arguments: String, projects: [Project]) throws -> CreateNote {
+    private static func note(from arguments: String, existing: Existing) throws -> CreateNote {
         var command = try decode(CreateNote.self, from: arguments)
         command.title = try title(command.title)
         let body = command.body?.trimmingCharacters(in: .whitespacesAndNewlines)
         command.body = body?.isEmpty == false ? body : nil
-        command.projectKey = existingKey(command.projectKey, in: projects)
+        command.projectKey = existing.key(command.projectKey)
         return command
     }
 
@@ -210,5 +243,22 @@ extension CaptureTools {
             if let date = local.date(from: text) { return (date, false) }
         }
         return nil
+    }
+}
+
+extension CaptureTools.TaskArguments: Decodable {
+    private enum CodingKeys: String, CodingKey {
+        case title, projectKey, deadline, plannedDate, priority, labels
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        title = try container.decode(String.self, forKey: .title)
+        projectKey = try container.decodeIfPresent(String.self, forKey: .projectKey)
+        deadline = try container.decodeIfPresent(Day.self, forKey: .deadline)
+        plannedDate = try container.decodeIfPresent(Day.self, forKey: .plannedDate)
+        priority = (try? container.decode(String.self, forKey: .priority))
+            .flatMap { Priority(rawValue: $0.lowercased()) }
+        labels = (try? container.decode([String].self, forKey: .labels)) ?? []
     }
 }
