@@ -21,6 +21,7 @@ enum DemoData {
         try await maker.makeTasks(more: moreTasks)
         clock.advance(by: now.timeIntervalSince(clock.now) - 3_600)
         try await maker.makeDetails()
+        try await maker.makeSavedViews()
         return try await store.load()
     }
 }
@@ -106,6 +107,19 @@ private struct DemoMaker {
             task: task, calendarID: "personal", start: start, end: start.addingTimeInterval(5_400)))
         try await run(CreateNote(
             title: "Meeting notes", body: "Ship the Tracker first, then the Calendar.", projectKey: "ORG"))
+    }
+
+    func makeSavedViews() async throws {
+        let open = TaskCondition(.statusCategory, .isNot, ["completed", "canceled"])
+        let urgent = TaskCondition(.priority, .isOneOf, ["urgent", "high"])
+        try await run(CreateSavedView(
+            name: "Hot", icon: .flame, isPinned: true, settings: ViewSettings(query: ViewQuery(
+                filter: TaskFilter(conditions: [open, urgent]), grouping: .project, ordering: .priority))))
+        try await run(CreateSavedView(
+            name: "Дом", icon: .home, isPinned: true, settings: ViewSettings(
+                query: ViewQuery(filter: .project("HOME"), grouping: .status), layout: .board)))
+        try await run(CreateSavedView(name: "Everything by priority", settings: ViewSettings(
+            query: ViewQuery(grouping: .priority))))
     }
 
     private let backlog: [(String, Priority?)] = [

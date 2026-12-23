@@ -12,7 +12,8 @@ import OrganaiserCore
 /// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
 ///
 /// On the Mac also:
-/// - `--demo-view=<today|all|none|Project key>` and `--demo-layout=<list|board>`: the view of the Tracker.
+/// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
+///   the Tracker.
 /// - `--demo-task=<Task key>`: the Task to open.
 /// - `--demo-window=<width>x<height>` and `--demo-appearance=<light|dark>`.
 ///
@@ -51,7 +52,8 @@ struct Demo {
             captureAudio: InMemoryCaptureAudioStore(),
             notifications: InMemoryNotificationScheduler(),
             notificationTime: InMemoryNotificationTimeStore(isEnabled: false),
-            unfinishedTask: InMemoryUnfinishedTaskStore())
+            unfinishedTask: InMemoryUnfinishedTaskStore(),
+            unsavedViews: InMemoryUnsavedViewStore())
     }
 }
 

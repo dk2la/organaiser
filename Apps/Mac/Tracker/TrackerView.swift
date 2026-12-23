@@ -66,7 +66,9 @@ struct TrackerView: View {
         tracker.place.layout == .board && !search.isSearching ? .surface : .background
     }
 
-    private var title: String { TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title }
+    private var title: String {
+        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+    }
 
     /// The Project whose view is open.
     private var project: Project? {
@@ -92,17 +94,18 @@ struct TrackerView: View {
                 .help(AppAction.newTask.tooltip)
         }
         ToolbarItem {
-            // Today and All Tasks have no Statuses of their own.
-            if project != nil || tracker.view == .withoutProject {
-                Menu("More", systemImage: "ellipsis") {
-                    if let project {
-                        Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
-                    } else {
-                        Button("Edit Statuses…") { isShowingStatuses = true }
-                    }
+            Menu("More", systemImage: "ellipsis") {
+                OpenViewMenuItems(actions: actions)
+                // Today, All Tasks and Saved views have no Statuses of their own.
+                if let project {
+                    Divider()
+                    Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                } else if tracker.view == .withoutProject {
+                    Divider()
+                    Button("Edit Statuses…") { isShowingStatuses = true }
                 }
-                .menuIndicator(.hidden)
             }
+            .menuIndicator(.hidden)
         }
     }
 }

@@ -20,10 +20,11 @@ struct MacSidebar: View {
                         navigator.showStart(of: area)
                     }
                 }
-                header("Tracker")
+                header("Tracker") { UnpinnedViewsMenu(navigator: navigator, tracker: tracker) }
                 view(.today)
                 view(.allTasks)
                 view(.withoutProject)
+                PinnedViews(navigator: navigator, tracker: tracker)
                 header("Projects") {
                     Button("New Project", systemImage: "plus") { showProjects(.projects) }
                         .labelStyle(.iconOnly)
