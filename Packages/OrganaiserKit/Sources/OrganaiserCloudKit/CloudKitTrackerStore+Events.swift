@@ -35,8 +35,8 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
         guard let current = try? loadedData() else { return nil }
-        guard !current.provisional.awaitsFetch else {
-            // A new device sends nothing before it knows what the server has.
+        guard !current.holdsUploads else {
+            // A new device, or one that needs everything again, sends nothing before it knows what the server has.
             startFirstFetch()
             return nil
         }
@@ -89,7 +89,8 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             if let problem = SyncProblem(fetchError: error) { setProblem(problem, for: .fetch) }
             return
         }
-        let wasHoldingUploads = (try? loadedData())?.provisional.awaitsFetch == true
+        guard let current = try? loadedData(), !current.needsRefetch else { return }
+        let wasHoldingUploads = current.provisional.awaitsFetch
         finishFetch(engine: engine)
         if wasHoldingUploads { _Concurrency.Task { await sendNow(engine: engine) } }
     }
@@ -108,7 +109,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             // Upload what was created on this device while no account was signed in.
             guard let current = try? loadedData() else { return }
             queueEverything(in: current, engine: engine)
-            if current.provisional.awaitsFetch { startFirstFetch() }
+            if current.holdsUploads { startFirstFetch() }
         case .signOut, .switchAccounts:
             // The data belongs to the previous account: remove it from this device.
             deleteLocalData()
@@ -154,7 +155,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             if let id = updated.receiveDeletion(of: deletion.recordID) { reported.append(.delete(id)) }
         }
         saveLogging(updated)
-        report(reported)
+        report(updated.changesToReport(reported))
     }
 
     private func handleSentRecordZoneChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) {

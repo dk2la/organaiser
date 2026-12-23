@@ -16,10 +16,11 @@ struct SyncFolder {
     }
 
     /// Starts the app with sync; call it again to restart.
+    /// `queue`: what the engine saved in its own state as still to upload.
     func appWithSync(
-        now: Date = Date(timeIntervalSince1970: 1_800_000_000)
+        now: Date = Date(timeIntervalSince1970: 1_800_000_000), queue: [TrackerRecordID] = []
     ) -> (commands: CommandLayer, store: EnginelessStore) {
-        let store = EnginelessStore(disk: syncFileOnDisk)
+        let store = EnginelessStore(disk: syncFileOnDisk, queue: queue)
         return (CommandLayer(store: store, clock: FixedWallClock(now: now)), store)
     }
 
@@ -35,7 +36,10 @@ actor EnginelessStore: TrackerStore {
     private(set) var importProblem: SyncProblem?
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
 
-    init(disk: SyncFileOnDisk) { self.disk = disk }
+    init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = []) {
+        self.disk = disk
+        pending = Set(queue.map(CloudKitRecordMapper.recordID(for:)))
+    }
 
     func load() throws -> [TrackerRecord] { Array(try file().records.values) }
 
@@ -48,7 +52,15 @@ actor EnginelessStore: TrackerStore {
     /// What the next upload would send.
     func recordsToUpload() throws -> [TrackerRecord] {
         let current = try file()
-        return current.provisional.awaitsFetch ? [] : pending.compactMap(current.record(for:))
+        return current.holdsUploads ? [] : pending.compactMap(current.record(for:))
+    }
+
+    /// The deletions the next upload would send.
+    func deletionsToUpload() throws -> [TrackerRecordID] {
+        let current = try file()
+        guard !current.holdsUploads else { return [] }
+        return pending.filter { current.record(for: $0) == nil }
+            .compactMap(CloudKitRecordMapper.trackerRecordID(for:))
     }
 
     private func queue(_ changes: [CKSyncEngine.PendingRecordZoneChange]) {
@@ -74,7 +86,26 @@ actor EnginelessStore: TrackerStore {
             changes += settled.dropped.map { .delete($0) }
         }
         try save(updated)
-        subscriber?.yield(RemoteChanges(changes, isComplete: isComplete))
+        subscriber?.yield(RemoteChanges(
+            updated.changesToReport(changes), isComplete: isComplete && updated.hasEverything))
+    }
+
+    /// The engine brings the deletion of a record.
+    func fetchDeletion(of id: TrackerRecordID) throws {
+        var updated = try file()
+        _ = updated.receiveDeletion(of: CloudKitRecordMapper.recordID(for: id))
+        try save(updated)
+        subscriber?.yield(RemoteChanges([.delete(id)], isComplete: updated.hasEverything))
+    }
+
+    /// Everything iCloud has was fetched again, as an updated app does once.
+    func refetch(_ records: [TrackerRecord]) throws {
+        var updated = try file()
+        let outcome = updated.finishRefetch(
+            try records.map(CloudKitRecordMapper.makeCKRecord(for:)), queued: Set(pending.map(\.recordName)))
+        queue(outcome.pending)
+        try save(updated)
+        subscriber?.yield(RemoteChanges(outcome.changes, isComplete: updated.hasEverything))
     }
 
     /// The user signed out of iCloud: this device forgets the account's data.
