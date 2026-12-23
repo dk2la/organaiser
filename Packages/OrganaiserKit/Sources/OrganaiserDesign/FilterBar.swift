@@ -63,7 +63,7 @@ public struct FilterBar<Trailing: View>: View {
                         ForEach(chip.values, id: \.self) { value in
                             HStack(spacing: Spacing.xSmall) {
                                 if let icon = value.icon { TaskPropertyIconView(icon) }
-                                Text(value.text).lineLimit(1).truncationMode(.middle)
+                                Text(value.text)
                             }
                         }
                     }
@@ -97,7 +97,8 @@ public struct FilterBar<Trailing: View>: View {
         _ step: FilterMenuModel.Step, spoken: String, @ViewBuilder label: () -> some View
     ) -> some View {
         Button { open(step) } label: {
-            HStack(spacing: Spacing.small) { label() }
+            // A chip shows whole or goes to the next line.
+            HStack(spacing: Spacing.small) { label() }.fixedSize()
         }
         .buttonStyle(FilterPartStyle(isOpen: menu?.place == .bar(step) && menu?.step != nil))
         .accessibilityLabel(spoken)

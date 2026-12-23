@@ -101,6 +101,10 @@ struct TaskActionsViewTests {
         await screen.press(.us(.rightArrow))
         #expect(screen.highlighted == "B low")
         #expect(actions.reveal?.group == screen.tracker.groups.first { $0.name == "In Progress" }?.id)
+        // Its column starts in the second swimlane, not at the start of the board.
+        if case .row(let row) = actions.reveal?.target { #expect(row == actions.selection.highlight) } else {
+            Issue.record("The board goes to its start")
+        }
         await screen.press(.us(.leftArrow), .us(.upArrow))
         #expect(screen.highlighted == "A high")
         await screen.press(.us("a", [.command]))

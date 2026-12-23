@@ -28,7 +28,7 @@ extension TaskValue {
 
     /// An open Task blocks this one. An icon alone, in the shape of a stop sign.
     static let blocked = TaskValue(
-        kind: .blocked, text: "", systemImage: "minus.octagon.fill", color: .trackerBlocked, spoken: "blocked")
+        kind: .blocked, text: "", systemImage: "xmark.octagon.fill", color: .trackerBlocked, spoken: "blocked")
 
     static func day(_ day: Day?, _ kind: Kind, of property: TaskProperty, on days: RelativeDays) -> TaskValue? {
         day.map {
@@ -41,7 +41,10 @@ extension TaskValue {
     /// A property whose value is a name, such as an epic.
     /// - Parameter spoken: what VoiceOver says before the name.
     static func named(_ name: String, _ kind: Kind, icon: TaskPropertyIcon, spoken: String) -> TaskValue {
-        let short = name.count > longestName ? name.prefix(longestName - 1) + "…" : name[...]
-        return TaskValue(kind: kind, text: String(short), icon: icon, spoken: "\(spoken) \(name)")
+        TaskValue(kind: kind, text: short(name), icon: icon, spoken: "\(spoken) \(name)")
+    }
+
+    static func short(_ name: String) -> String {
+        name.count > longestName ? name.prefix(longestName - 1) + "…" : name
     }
 }

@@ -19,7 +19,7 @@ struct FilterBarContent: Hashable {
     struct Value: Hashable {
         /// nil where it would only repeat the icon of the property.
         let icon: TaskPropertyIcon?
-        let text: String
+        var text: String
     }
 
     /// How many values show by name; the others are counted.
@@ -52,8 +52,11 @@ private extension FilterBarContent.Chip {
         var values = sentence.values.prefix(FilterBarContent.mostValues).map { value in
             let own = value.icon.map { TaskPropertyIcon($0) }
             return FilterBarContent.Value(
-                icon: own == icon ? nil : own, text: value.detail.map { "\(value.name) (\($0))" } ?? value.name)
+                icon: own == icon ? nil : own,
+                text: TaskValue.short(value.name) + (value.detail.map { " (\(TaskValue.short($0)))" } ?? ""))
         }
+        // "Urgent, High +1"
+        for index in values.indices.dropLast() { values[index].text += "," }
         let rest = sentence.values.count - values.count
         if rest > 0 { values.append(FilterBarContent.Value(icon: nil, text: "+\(rest)")) }
         self.values = values

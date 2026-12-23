@@ -61,6 +61,7 @@ private struct LaneRows: View {
     let place: TrackerPlace
     @State private var position: ScrollPosition
     @State private var dropTarget: GroupPart.ID?
+    @State private var appeared = AppearedLanes()
 
     init(context: TrackerItemContext, lanes: [TaskGroup], columns: [TaskGroup], place: TrackerPlace) {
         self.context = context
@@ -74,27 +75,30 @@ private struct LaneRows: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(lanes) { lane in
-                    header(of: lane)
+                    header(of: lane).id(lane.id)
                     cells(of: lane)
+                        .onAppear { appeared.ids.insert(lane.id) }
+                        .onDisappear { appeared.ids.remove(lane.id) }
                 }
             }
             .padding(.bottom, Spacing.large)
         }
-        .revealsHighlight(of: context.actions, position: $position)
+        .modifier(LaneRevealer(actions: context.actions, lanes: lanes, appeared: appeared, position: $position))
         .scrollIndicators(.never)
         .scrollPosition($position)
         .remembersScroll(of: place, column: Self.scrollID, in: context.tracker)
     }
 
     private func header(of lane: TaskGroup) -> some View {
-        TrackerGroupHeader(context.header(of: lane), placement: .list)
+        TrackerGroupHeader(context.header(of: lane), placement: .column)
             // The name stays in sight while the columns scroll sideways.
             .fixedSize()
             .visualEffect { content, geometry in
                 content.offset(x: max(0, -geometry.frame(in: .scrollView(axis: .horizontal)).minX))
             }
-            .padding(.top, Spacing.medium)
-            .padding(.bottom, Spacing.xSmall)
+            .padding(.vertical, Spacing.xSmall)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { Divider() }
     }
 
     private func cells(of lane: TaskGroup) -> some View {
@@ -115,6 +119,47 @@ private struct LaneRows: View {
                         .dropsTasks(on: part, of: context.tracker, target: $dropTarget)
                 }
             }
+        }
+    }
+}
+
+/// The swimlanes that are laid out now. Not observed: nothing is drawn by it.
+@MainActor
+private final class AppearedLanes {
+    var ids: Set<TaskGroup.ID> = []
+}
+
+/// Scrolls to the highlighted card. A card can be found only once its swimlane is laid out, so the board goes to the
+/// swimlane first when that is out of sight.
+private struct LaneRevealer: ViewModifier {
+    let actions: TaskActionsModel
+    let lanes: [TaskGroup]
+    let appeared: AppearedLanes
+    @Binding var position: ScrollPosition
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { reader in
+            content.onChange(of: actions.reveal) {
+                switch actions.takeReveal() {
+                case .row(let row): reveal(row, with: reader)
+                case .start: position.scrollTo(edge: .top)
+                case nil: break
+                }
+            }
+        }
+    }
+
+    private func reveal(_ row: TaskActionsModel.Row, with reader: ScrollViewProxy) {
+        let part = actions.selection.groups.first { $0.id == row.group }
+        guard let part, lanes.indices.contains(part.lane) else { return }
+        let lane = lanes[part.lane].id
+        let isLaidOut = appeared.ids.contains(lane)
+        // The name of the swimlane comes into sight with its first card.
+        if !isLaidOut || part.tasks.first == row.task { reader.scrollTo(lane) }
+        guard !isLaidOut else { return reader.scrollTo(row) }
+        _Concurrency.Task {
+            try? await _Concurrency.Task.sleep(for: .milliseconds(20))
+            reader.scrollTo(row)
         }
     }
 }

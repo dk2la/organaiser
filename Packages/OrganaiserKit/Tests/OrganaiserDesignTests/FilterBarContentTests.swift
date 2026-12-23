@@ -21,7 +21,7 @@ struct FilterBarContentTests {
         let chip = try #require(content.chips.first)
         #expect(chip.property == "Priority")
         #expect(chip.operator == "is any of")
-        #expect(chip.values.map(\.text) == ["Urgent", "High", "+1"])
+        #expect(chip.values.map(\.text) == ["Urgent,", "High", "+1"])
         #expect(chip.values.first?.icon == .priority(.urgent))
         #expect(chip.spoken == "Priority is any of Urgent, High, Low")
         #expect(content.match == nil)

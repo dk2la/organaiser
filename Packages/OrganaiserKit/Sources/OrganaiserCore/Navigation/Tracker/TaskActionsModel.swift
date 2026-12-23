@@ -141,15 +141,18 @@ public final class TaskActionsModel {
     /// it goes next. Above that is also what the header of a group covers.
     func revealHighlight(_ direction: TaskSelectionModel.Direction) {
         guard let highlight = selection.highlight else { return }
-        let column = selection.groups.first { $0.id == highlight.group }?.column ?? highlight.group
+        let shown = selection.groups.first { $0.id == highlight.group }
+        let column = shown?.column ?? highlight.group
+        // The first Task of a column can be in a swimlane far below the start of the board.
+        let isAtStart = selection.layout == .list || shown?.lane == 0
         let rows = selection.groups
             .filter { selection.layout == .list || $0.column == column }
             .flatMap { group in group.tasks.map { Row(group: group.id, task: $0) } }
         guard let index = rows.firstIndex(of: highlight) else { return }
         let target: RevealTarget = switch direction {
-        case .up: index < 2 ? .start : .row(rows[index - 2])
+        case .up: index < 2 ? (isAtStart ? .start : .row(highlight)) : .row(rows[index - 2])
         case .down: .row(rows[min(index + 1, rows.count - 1)])
-        case .left, .right: index < 1 ? .start : .row(highlight)
+        case .left, .right: index < 1 && isAtStart ? .start : .row(highlight)
         }
         reveal = Reveal(group: column, target: target, number: (reveal?.number ?? 0) + 1)
     }

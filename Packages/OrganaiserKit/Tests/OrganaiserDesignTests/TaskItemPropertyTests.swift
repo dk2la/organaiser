@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import Foundation
 import OrganaiserCore
 @testable import OrganaiserDesign
@@ -26,6 +29,20 @@ struct TaskItemPropertyTests {
         #expect(value.text.count == TaskValue.longestName)
         #expect(value.spoken == "epic \(name)")
     }
+
+    #if os(macOS)
+    /// A name that is not a symbol draws nothing.
+    @Test(arguments: TaskProperty.allCases)
+    func everyPropertyHasAnIconThatExists(property: TaskProperty) throws {
+        guard case .symbol(let name) = TaskPropertyIcon(.property(property)) else { return }
+        #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil, "\(name)")
+    }
+
+    @Test func theBlockedMarkExists() throws {
+        let name = try #require(TaskValue.blocked.systemImage)
+        #expect(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil)
+    }
+    #endif
 
     @Test func aBlockedTaskShowsAnIconAlone() {
         #expect(TaskValue.blocked.text.isEmpty)
