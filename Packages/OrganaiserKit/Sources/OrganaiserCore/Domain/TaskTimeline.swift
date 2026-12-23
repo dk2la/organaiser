@@ -5,6 +5,11 @@ public struct TaskTimeline: Hashable, Codable, Sendable {
     public var items: [TimelineItem]
     /// How many earlier items are left out.
     public var omitted: Int
+
+    public init(items: [TimelineItem] = [], omitted: Int = 0) {
+        self.items = items
+        self.omitted = omitted
+    }
 }
 
 /// A Comment, or a change from the Activity log told from the Task's point of view.

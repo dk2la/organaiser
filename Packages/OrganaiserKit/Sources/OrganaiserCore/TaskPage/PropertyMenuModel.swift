@@ -1,0 +1,210 @@
+import Foundation
+import Observation
+
+/// What an entry of a property menu stands for. nil removes the value.
+public enum PropertyChoice: Hashable, Sendable {
+    case status(Status)
+    case priority(Priority?)
+    case project(Project?)
+    case day(Day?)
+    /// Goes on to the values of this property ("Add").
+    case property(EditableProperty)
+    /// Goes on to scheduling the Task ("Add").
+    case schedule
+}
+
+/// A menu that sets one property of a Task, or picks the property to set. It filters while typing and works with
+/// the keyboard alone: arrows move the highlight, Return chooses. It changes nothing itself: whoever shows it
+/// applies the choice, to one Task, to several or to a Task that is still being written.
+@MainActor
+@Observable
+public final class PropertyMenuModel {
+    public struct Entry: Hashable, Sendable, Identifiable {
+        public let choice: PropertyChoice
+        public var name: String
+        /// A Project key, the date of "Tomorrow", or a shortcut.
+        public var detail: String?
+        /// Whether the Task has this value now.
+        public var isCurrent = false
+
+        public var id: String {
+            switch choice {
+            case .status(let status): "status:\(status.id)"
+            case .priority(let priority): "priority:\(priority?.rawValue ?? "")"
+            case .project(let project): "project:\(project?.id.uuidString ?? "")"
+            case .day(let day): "day:\(day?.description ?? "")"
+            case .property(let property): "property:\(property.rawValue)"
+            case .schedule: "schedule"
+            }
+        }
+    }
+
+    /// The grey text of the empty field, e.g. "Set Deadline…".
+    public let prompt: String
+    /// Whether the entries are days, so that the menu can also offer a calendar.
+    public let isDate: Bool
+    /// What the user typed.
+    public var text = "" {
+        didSet { if text != oldValue { textChanged() } }
+    }
+
+    private let fixedEntries: [Entry]
+    /// Days to offer: near ones while the text is empty, otherwise what the text can mean.
+    private var dayEntries: [Entry] = []
+    private var highlight = MenuHighlight<Entry.ID>()
+    @ObservationIgnored private let commands: CommandLayer?
+    /// The day the Task has now, in a menu of days.
+    @ObservationIgnored public let currentDay: Day?
+    @ObservationIgnored private var reading: _Concurrency.Task<Void, Never>?
+
+    /// A short text can mean more days than anyone wants to read.
+    private static let mostDays = 5
+
+    private init(
+        prompt: String, entries: [Entry], days commands: CommandLayer? = nil, currentDay: Day? = nil
+    ) {
+        self.prompt = prompt
+        self.commands = commands
+        self.currentDay = currentDay
+        isDate = commands != nil
+        fixedEntries = entries
+        textChanged()
+    }
+
+    /// Every Status of the menu, whatever is typed: the icon of a Started one depends on the others.
+    public var statuses: [Status] {
+        fixedEntries.compactMap { if case .status(let status) = $0.choice { status } else { nil } }
+    }
+
+    // MARK: Typing, moving and choosing
+
+    /// The entries that fit the text, best first.
+    public var entries: [Entry] {
+        dayEntries + MenuSearch(text).matches(fixedEntries, name: \.name, others: \.otherWords)
+    }
+
+    /// The first entry, or the current value while nothing is typed, until the user moves it.
+    public var highlightedID: Entry.ID? { highlight.id(in: entries.map(\.id)) }
+
+    /// Highlights the entry the pointer is over.
+    public func highlight(_ id: Entry.ID) { highlight.set(id) }
+
+    public func moveHighlight(by step: Int) { highlight.move(by: step, in: entries.map(\.id)) }
+
+    /// Return: the highlighted entry, for all of the text typed so far; nil when nothing fits it.
+    public func chooseHighlighted() async -> PropertyChoice? {
+        await settle()
+        return entries.first { $0.id == highlightedID }?.choice
+    }
+
+    /// Waits until the days for the typed text are there.
+    public func settle() async {
+        while let reading {
+            await reading.value
+            if reading == self.reading { return }
+        }
+    }
+
+    private func textChanged() {
+        let isEmpty = MenuSearch(text).isEmpty
+        highlight.set(isEmpty ? (fixedEntries.first(where: \.isCurrent)?.id ?? currentDay.map(Self.id)) : nil)
+        guard let commands else { return }
+        let text = text
+        reading?.cancel()
+        reading = _Concurrency.Task { [weak self] in
+            let days = isEmpty ? await Self.nearDays(commands) : await Self.days(text, commands)
+            guard let self, self.text == text else { return }
+            dayEntries = days.map { entry in
+                var entry = entry
+                entry.isCurrent = currentDay != nil && entry.choice == .day(currentDay)
+                return entry
+            }
+        }
+    }
+
+    private static func id(of day: Day) -> Entry.ID { Entry(choice: .day(day), name: "").id }
+
+    // MARK: Days
+
+    private static func nearDays(_ commands: CommandLayer) async -> [Entry] {
+        let names = [
+            ("Today", "today"), ("Tomorrow", "tomorrow"), ("End of this week", "end of week"),
+            ("Next week", "next week"), ("In two weeks", "in 2 weeks")
+        ]
+        var entries: [Entry] = []
+        for (name, text) in names {
+            guard var entry = await days(text, commands).first,
+                  !entries.contains(where: { $0.id == entry.id }) else { continue }
+            entry.detail = entry.detail ?? entry.name
+            entry.name = name
+            entries.append(entry)
+        }
+        return entries
+    }
+
+    private static func days(_ text: String, _ commands: CommandLayer) async -> [Entry] {
+        guard let found = try? await commands.execute(ReadDate(text: text), as: .user),
+              let today = try? await commands.execute(ReadDate(text: "today"), as: .user).first?.day else { return [] }
+        return found.prefix(mostDays).map { match in
+            let date = match.day.name(today: today)
+            return Entry(choice: .day(match.day), name: match.label, detail: date == match.label ? nil : date)
+        }
+    }
+}
+
+// MARK: - The menus
+
+extension PropertyMenuModel {
+    /// - Parameter statuses: the Statuses of the Task's own set, in order.
+    public static func status(_ statuses: [Status], current: Status?) -> PropertyMenuModel {
+        PropertyMenuModel(
+            prompt: AppAction.changeStatus.title,
+            entries: statuses.map { Entry(choice: .status($0), name: $0.name, isCurrent: $0.id == current?.id) })
+    }
+
+    public static func priority(current: Priority?) -> PropertyMenuModel {
+        let choices: [Priority?] = [nil] + Priority.allCases.reversed()
+        return PropertyMenuModel(
+            prompt: AppAction.setPriority.title,
+            entries: choices.map {
+                Entry(choice: .priority($0), name: $0?.name ?? "No priority", isCurrent: $0 == current)
+            })
+    }
+
+    public static func project(_ projects: [Project], current: Project?) -> PropertyMenuModel {
+        let choices: [Project?] = [nil] + projects
+        return PropertyMenuModel(
+            prompt: AppAction.moveToProject.title,
+            entries: choices.map {
+                Entry(
+                    choice: .project($0), name: $0?.name ?? "No Project", detail: $0?.key,
+                    isCurrent: $0?.id == current?.id)
+            })
+    }
+
+    /// The Deadline or the Planned date: near days, any date in words, and removing the one that is set.
+    public static func day(
+        _ property: EditableProperty, commands: CommandLayer, current: Day?
+    ) -> PropertyMenuModel {
+        PropertyMenuModel(
+            prompt: property.action.title,
+            entries: current == nil ? [] : [Entry(choice: .day(nil), name: "Remove \(property.name)")],
+            days: commands, currentDay: current)
+    }
+
+    /// "Add": the properties that are not set yet, then scheduling.
+    public static func add(_ properties: [EditableProperty]) -> PropertyMenuModel {
+        PropertyMenuModel(
+            prompt: "Add…",
+            entries: properties.map {
+                Entry(choice: .property($0), name: $0.name, detail: $0.action.readableKeys.first)
+            } + [Entry(choice: .schedule, name: "Schedule…")])
+    }
+}
+
+private extension PropertyMenuModel.Entry {
+    /// What else finds the entry: the Project key.
+    var otherWords: [String] {
+        if case .project(let project?) = choice { [project.key] } else { [] }
+    }
+}
