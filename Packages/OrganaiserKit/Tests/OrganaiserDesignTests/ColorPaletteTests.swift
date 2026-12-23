@@ -2,8 +2,10 @@ import OrganaiserDesign
 import Testing
 
 /// The semantic color roles match the signed-off prototype: iteration 3 light, iteration 4 dark,
-/// with the iPhone's own surfaces.
+/// with the iPhone's own surfaces. The Tracker's own roles are not in the prototype: see `TrackerColorTests`.
 struct ColorPaletteTests {
+    private let prototypeRoles = ColorRole.allCases.filter { !TrackerColorTests.roles.contains($0) }
+
     @Test(arguments: [DesignPlatform.mac, .iPhone])
     func everyColorRoleHasALightAndADarkValue(platform: DesignPlatform) {
         let palette = ColorPalette.for(platform)
@@ -19,7 +21,7 @@ struct ColorPaletteTests {
         let missing = tokens.colorTokens.filter { ColorRole(token: $0) == nil }
 
         #expect(missing.isEmpty, "No color role for \(missing)")
-        #expect(ColorRole.allCases.count == tokens.colorTokens.count)
+        #expect(prototypeRoles.count == tokens.colorTokens.count)
     }
 
     @Test(arguments: [DesignPlatform.mac, .iPhone], [Appearance.light, .dark])
@@ -27,7 +29,7 @@ struct ColorPaletteTests {
         let tokens = try PrototypeTokens.load()
         let palette = ColorPalette.for(platform)
 
-        for role in ColorRole.allCases {
+        for role in prototypeRoles {
             let expected = try tokens.value(of: role.token, on: platform, in: appearance)
             let actual = try #require(palette[role]).value(in: appearance)
             #expect(actual.isClose(to: expected), "\(role) \(appearance) on \(platform)")
