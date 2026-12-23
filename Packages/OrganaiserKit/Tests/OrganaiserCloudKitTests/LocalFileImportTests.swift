@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 @testable import OrganaiserCloudKit
 import OrganaiserCore
@@ -190,32 +191,136 @@ struct ImportMeetsICloudTests {
         #expect(tasks.map(\.title) == ["New title"])
     }
 
-    /// The engine forgets what waits for upload when the app is closed before it saved its state.
-    @Test func importedRecordsAreQueuedAgainAtEveryLaunchUntilICloudHasThem() async throws {
+    /// iCloud is empty, or an iPhone with its own Statuses, Tasks and Projects is already in use.
+    @Test(arguments: [false, true], [false, true])
+    func everythingImportedIsKeptAndUploadedAfterTheFirstFetch(
+        iPhoneIsInUse: Bool, restartsBeforeUploading: Bool
+    ) async throws {
         defer { folder.remove() }
         let old = folder.appWithoutSync()
-        let first = TrackerRecord.task(try await old.execute(CreateTask(title: "First"), as: .user)).id
-        let second = TrackerRecord.task(try await old.execute(CreateTask(title: "Second"), as: .user)).id
-        _ = try folder.syncFileOnDisk.load()
+        let review = try await old.execute(CreateStatus(name: "Review"), as: .user)
+        let project = try await old.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
+        let task = try await old.execute(
+            CreateTask(title: "Mac", projectKey: "WORK", statusID: review.id), as: .user)
+        let note = try await old.execute(CreateNote(title: "Note"), as: .user)
+        let capture = try await old.execute(QueueCapture(capture: UUID()), as: .user)
+        let log = try await old.execute(ListActivityLog(), as: .user)
+        let imported: [TrackerRecord] = [
+            .status(review), .project(project), .task(task), .note(note), .capture(capture)
+        ] + log.map { .activityEntry($0) }
+        var (mac, store) = folder.appWithSync()
+        _ = try await mac.execute(ListBoard(), as: .user)
 
-        var file = try folder.syncFileOnDisk.load().file
+        try await fetch(iPhoneIsInUse ? try await recordsOfAnIPhoneInUse() : [], to: store, of: mac)
+        if restartsBeforeUploading { (mac, store) = folder.appWithSync() }
 
-        let queued = Set(file.changesToQueueAtLaunch.map { UploadBatch.recordID(of: $0) })
-        #expect(queued.isSuperset(of: [first, second].map(CloudKitRecordMapper.recordID(for:))))
-        // The default Statuses wait until it is known which ones iCloud has.
-        #expect(queued.allSatisfy { CloudKitRecordMapper.trackerRecordID(for: $0)?.kind != .status })
-
-        let uploaded = try CloudKitRecordMapper.makeCKRecord(for: #require(file.records[first]))
-        _ = try file.receive(uploaded, hasPendingSave: true)
-        let left = file.changesToQueueAtLaunch.map { UploadBatch.recordID(of: $0) }
-        #expect(!left.contains(CloudKitRecordMapper.recordID(for: first)))
-        #expect(left.contains(CloudKitRecordMapper.recordID(for: second)))
+        let kept = try await store.load()
+        #expect(Set(kept).isSuperset(of: imported))
+        #expect(Set(try await store.recordsToUpload()).isSuperset(of: imported))
+        let columns = try await mac.execute(ListBoard(), as: .user).columns
+        #expect(columns.first { $0.status == review }?.tasks == [task])
     }
 
-    /// Lets the first complete fetch arrive and waits until the app shows it.
-    private func fetch(_ records: [TrackerRecord], to store: EnginelessStore, of app: CommandLayer) async throws {
+    /// E.g. a second Mac that was set up from the first, or a lost sync file.
+    @Test(arguments: [false, true])
+    func aNewerCopyInICloudWinsOverAnImportedOne(restartsBeforeTheFetch: Bool) async throws {
+        defer { folder.remove() }
+        let old = folder.appWithoutSync()
+        _ = try await old.execute(CreateProject(name: "Old", key: "WORK"), as: .user)
+        _ = try await old.execute(CreateTask(title: "Old 1"), as: .user)
+        _ = try await old.execute(CreateTask(title: "Old 2"), as: .user)
+        let iCloud = InMemoryTrackerStore(records: try #require(try FileTrackerStore.records(in: folder.localFile)))
+        let iPhone = CommandLayer(store: iCloud, clock: FixedWallClock(now: start))
+        _ = try await iPhone.execute(EditTask(task: "T-1", title: "New 1"), as: .user)
+        _ = try await iPhone.execute(EditTask(task: "T-2", title: "New 2"), as: .user)
+        _ = try await iPhone.execute(RenameProject(projectKey: "WORK", name: "New"), as: .user)
+        _ = try await iPhone.execute(CreateTask(title: "New 3"), as: .user)
+        var (mac, store) = folder.appWithSync()
+        _ = try await mac.execute(ListBoard(), as: .user)
+        if restartsBeforeTheFetch {
+            (mac, store) = folder.appWithSync()
+            _ = try await mac.execute(ListBoard(), as: .user)
+        }
+
+        let records = try await iCloud.load().sorted { $0.id.name < $1.id.name }
+        for batch in [records.prefix(records.count / 2), records.suffix(from: records.count / 2)] {
+            #expect(try await store.recordsToUpload().isEmpty)
+            try await fetch(Array(batch), isComplete: false, to: store, of: mac)
+        }
+        try await store.fetch([])
+
+        let tasks = try await mac.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        #expect(Set(tasks.map(\.title)) == ["New 1", "New 2", "New 3"])
+        #expect(try await mac.execute(ListProjects(), as: .user).map(\.name) == ["New"])
+        // Anything still queued has iCloud's own value.
+        #expect(Set(records).isSuperset(of: try await store.recordsToUpload()))
+        let next = try await mac.execute(CreateTask(title: "Next"), as: .user)
+        #expect(next.key.description == "T-4")
+        #expect(try await store.recordsToUpload().contains(.task(next)))
+    }
+
+    @Test(arguments: [false, true])
+    func changesToImportedTasksBeforeTheFirstFetchAreKept(iPhoneIsInUse: Bool) async throws {
+        defer { folder.remove() }
+        let old = folder.appWithoutSync()
+        _ = try await old.execute(CreateTask(title: "Old 1"), as: .user)
+        let deleted = try await old.execute(CreateTask(title: "Old 2"), as: .user)
+        var (mac, store) = folder.appWithSync()
+        let edited = try await mac.execute(EditTask(task: "T-1", title: "Edited"), as: .user)
+        _ = try await mac.execute(DeleteTask(task: "T-2"), as: .user)
+        _ = try await mac.execute(EmptyTrash(), as: .user)
+        (mac, store) = folder.appWithSync()
+        _ = try await mac.execute(ListBoard(), as: .user)
+
+        try await fetch(iPhoneIsInUse ? try await recordsOfAnIPhoneInUse() : [], to: store, of: mac)
+
+        #expect(try await store.load().contains(.task(edited)))
+        let uploads = try await store.recordsToUpload()
+        #expect(uploads.contains(.task(edited)))
+        #expect(!uploads.map(\.id).contains(TrackerRecord.task(deleted).id))
+        #expect(!(try await store.load()).map(\.id).contains(TrackerRecord.task(deleted).id))
+    }
+
+    /// iCloud has a copy written by a newer version of the app.
+    @Test func anImportedRecordIsNotSentOverACopyThisVersionCannotRead() async throws {
+        defer { folder.remove() }
+        let toDo = Status.defaults[1]
+        let review = try await folder.appWithoutSync().execute(CreateStatus(name: "Review"), as: .user)
+        var file = try folder.syncFileOnDisk.load().file
+        for status in [toDo, review] {
+            let unreadable = try CloudKitRecordMapper.makeCKRecord(for: .status(status))
+            unreadable["position"] = "written by a newer version" as NSString
+            #expect(throws: (any Error).self) { try file.receive(unreadable, hasPendingSave: false) }
+        }
+
+        let settled = file.finishFetch()
+
+        let queued = (settled.pending + file.changesToQueueAtLaunch).map { UploadBatch.recordID(of: $0) }
+        for status in [toDo, review] {
+            #expect(!queued.contains(CloudKitRecordMapper.recordID(for: TrackerRecord.status(status).id)))
+        }
+    }
+
+    /// Everything in iCloud when an iPhone has been used with it: renamed, new and deleted Statuses, a
+    /// Project and Tasks. Made later than what the Mac imports, so the imported records keep their keys.
+    private func recordsOfAnIPhoneInUse() async throws -> [TrackerRecord] {
+        let store = InMemoryTrackerStore()
+        let iPhone = CommandLayer(store: store, clock: FixedWallClock(now: start.addingTimeInterval(60)))
+        _ = try await iPhone.execute(RenameStatus(statusID: Status.defaults[1].id, name: "Next"), as: .user)
+        _ = try await iPhone.execute(DeleteStatus(statusID: Status.defaults[3].id), as: .user)
+        let own = try await iPhone.execute(CreateStatus(name: "Waiting"), as: .user)
+        _ = try await iPhone.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
+        _ = try await iPhone.execute(CreateTask(title: "iPhone", projectKey: "HOME", statusID: own.id), as: .user)
+        _ = try await iPhone.execute(CreateTask(title: "iPhone 2"), as: .user)
+        return try await store.load()
+    }
+
+    /// Lets a fetch arrive and waits until the app shows it.
+    private func fetch(
+        _ records: [TrackerRecord], isComplete: Bool = true, to store: EnginelessStore, of app: CommandLayer
+    ) async throws {
         let updates = await app.updates()
-        try await store.fetch(records)
+        try await store.fetch(records, isComplete: isComplete)
         guard !records.isEmpty else { return }
         for await _ in updates { break }
     }
@@ -248,6 +353,8 @@ struct SyncFolder {
 actor EnginelessStore: TrackerStore {
     private let disk: SyncFileOnDisk
     private var data: SyncFile?
+    /// The engine's queue. A restart loses it, as when the app is closed before the engine saved its state.
+    private var pending: Set<CKRecord.ID> = []
     private(set) var importProblem: SyncProblem?
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
 
@@ -257,8 +364,18 @@ actor EnginelessStore: TrackerStore {
 
     func apply(_ changes: [TrackerChange]) throws {
         var updated = try file()
-        _ = updated.store(changes)
+        queue(updated.store(changes))
         try save(updated)
+    }
+
+    /// What the next upload would send.
+    func recordsToUpload() throws -> [TrackerRecord] {
+        let current = try file()
+        return current.provisional.awaitsFetch ? [] : pending.compactMap(current.record(for:))
+    }
+
+    private func queue(_ changes: [CKSyncEngine.PendingRecordZoneChange]) {
+        pending.formUnion(changes.map(UploadBatch.recordID(of:)))
     }
 
     func remoteChanges() -> AsyncStream<RemoteChanges> {
@@ -267,16 +384,20 @@ actor EnginelessStore: TrackerStore {
         return stream
     }
 
-    /// The first complete fetch after the user signed in to iCloud brings these records.
-    func fetch(_ records: [TrackerRecord]) throws {
+    /// A fetch from iCloud brings these records; more batches follow unless it is complete.
+    func fetch(_ records: [TrackerRecord], isComplete: Bool = true) throws {
         var updated = try file()
         var changes: [TrackerChange] = try records.map {
             let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: $0)
-            return .save(try updated.receive(ckRecord, hasPendingSave: true))
+            return .save(try updated.receive(ckRecord, hasPendingSave: pending.contains(ckRecord.recordID)))
         }
-        changes += updated.finishFetch().dropped.map { .delete($0) }
+        if isComplete {
+            let settled = updated.finishFetch()
+            queue(settled.pending)
+            changes += settled.dropped.map { .delete($0) }
+        }
         try save(updated)
-        subscriber?.yield(RemoteChanges(changes, isComplete: true))
+        subscriber?.yield(RemoteChanges(changes, isComplete: isComplete))
     }
 
     /// The user signed out of iCloud: this device forgets the account's data.
@@ -291,6 +412,7 @@ actor EnginelessStore: TrackerStore {
         let loaded = try disk.load()
         importProblem = loaded.importProblem
         data = loaded.file
+        queue(loaded.file.changesToQueueAtLaunch)
         return loaded.file
     }
 

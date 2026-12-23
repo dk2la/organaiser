@@ -62,12 +62,12 @@ struct SyncFile: Codable {
     }
 
     /// Brings in the records of the builds that did not sync, with their ids. A record that is already here
-    /// stays as it is. The default Statuses are provisional, so those in iCloud win. What to upload is
-    /// queued when the engine starts.
+    /// stays as it is. The imported ones are provisional: where iCloud has the same record, it may be newer
+    /// (a second Mac set up from the first, a lost sync file), so iCloud's copy wins. Task key counters are
+    /// not: of those the higher one wins (`resolve`).
     mutating func importLocalFile(_ imported: [TrackerRecord]) {
-        let defaults = Set(Status.defaults.map { TrackerRecord.status($0).id })
-        _ = store(imported.filter { records[$0.id] == nil }.map {
-            defaults.contains($0.id) ? .saveProvisional($0) : .save($0)
+        _ = store(imported.filter { records[$0.id] == nil && !unreadable.contains($0.id) }.map {
+            $0.id.kind == .taskKeyCounter ? .save($0) : .saveProvisional($0)
         })
         hasImportedLocalFile = true
     }
@@ -223,10 +223,11 @@ struct SyncFile: Codable {
         record(for: recordID) == nil ? .deleteRecord(recordID) : .saveRecord(recordID)
     }
 
-    /// What to queue when the engine starts: the refused changes and every record the server does not have.
+    /// What to queue when the engine starts: the refused changes and every record the server does not have,
+    /// except provisional ones it was not asked about yet.
     /// The engine saves its own queue later than this file is saved, so it may have forgotten some of them.
     var changesToQueueAtLaunch: [CKSyncEngine.PendingRecordZoneChange] {
-        let unsent = records.keys.filter { !isHeld($0) }.map(CloudKitRecordMapper.recordID(for:)).filter {
+        let unsent = records.keys.filter { !isHeld($0) && !unreadable.contains($0) }.map(CloudKitRecordMapper.recordID(for:)).filter {
             systemFields[$0.recordName] == nil && !refused.contains($0.recordName)
         }
         return refusedChanges + unsent.map { .saveRecord($0) }
