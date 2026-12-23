@@ -167,6 +167,7 @@ extension RecordChange {
                 (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
                     ? "Scheduled \(name)" : "Unscheduled \(name)"
             }
+        case (.savedView(let before)?, .savedView(let after)?): before.changeSummary(to: after)
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -327,6 +328,7 @@ extension TrackerRecord {
         case .label(let label): "Label “\(label.name)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
+        case .savedView(let view): "Saved view “\(view.name)”"
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
@@ -339,7 +341,8 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
+             .savedView: false
         }
     }
 
@@ -357,7 +360,8 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
+             .savedView:
             return self
         }
     }

@@ -16,6 +16,9 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// The Tasks shown that an open Task blocks.
     public var blockedTaskIDs: Set<Task.ID>
 
+    /// The Projects the filter asks for that are in Trash or no longer exist: the view cannot show their Tasks.
+    public var missingProjects: [MissingProject] = []
+
     /// Whether to mark `task` as blocked.
     public func isBlocked(_ task: Task) -> Bool { blockedTaskIDs.contains(task.id) }
 

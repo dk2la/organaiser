@@ -152,6 +152,7 @@ extension TrackerRecordID {
         case .activityEntry: "the Activity log entry"
         case .capture: "the Capture"
         case .connectedAgent: "the Agent"
+        case .savedView: "the Saved view"
         }
     }
 }

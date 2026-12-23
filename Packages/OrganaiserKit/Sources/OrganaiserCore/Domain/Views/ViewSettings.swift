@@ -30,6 +30,9 @@ extension ViewSettings {
         return property.isShownByDefault || shownProperties?.contains(name) ?? false
     }
 
+    /// The names of the properties the user chose to show or to hide.
+    var visiblePropertyNames: [Choice<VisibleProperty>] { (shownProperties ?? []) + (hiddenProperties ?? []) }
+
     public mutating func set(_ property: VisibleProperty, isShown: Bool) {
         let name = Choice(property)
         var shown = (shownProperties ?? []).filter { $0 != name }
@@ -40,6 +43,15 @@ extension ViewSettings {
         shownProperties = shown.isEmpty ? nil : shown
         hiddenProperties = hidden.isEmpty ? nil : hidden
     }
+}
+
+extension ViewSettings: ArgumentsDescribing {
+    public static let argumentDescriptions = [
+        "query": "Which Tasks, in which groups and in which order; omit for every Task in one group.",
+        "layout": "list (default) or board. A board has a column per group, by default per Status.",
+        "shownProperties": "Properties to show on rows and cards that are hidden by default, e.g. project.",
+        "hiddenProperties": "Properties not to show on rows and cards that show by default."
+    ]
 }
 
 extension ViewSettings: Codable {

@@ -57,11 +57,11 @@ extension CommandLayer {
 
 extension ActivityEntry {
     /// Whether `UndoLastChange` undoes this change: made by the user, to a Task, a Project, a Status, a label, a
-    /// Comment or a Relation. The app's own work on Captures also runs as the user, but changes none of these.
+    /// Comment, a Relation or a Saved view. The app's own work on Captures also runs as the user, but changes none of these.
     var isOwnTrackerChange: Bool {
         actor == .user && commandName != UndoLastChange.name && changes.contains { change in
             switch (change.after ?? change.before)?.id.kind {
-            case .task, .project, .status, .label, .comment, .relation: true
+            case .task, .project, .status, .label, .comment, .relation, .savedView: true
             default: false
             }
         }

@@ -14,6 +14,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     /// audio stays on the recording device).
     case capture(Capture)
     case connectedAgent(ConnectedAgent)
+    case savedView(SavedView)
 
     public var id: TrackerRecordID {
         switch self {
@@ -28,6 +29,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
         case .connectedAgent(let agent): TrackerRecordID(kind: .connectedAgent, name: agent.id.uuidString)
+        case .savedView(let view): TrackerRecordID(kind: .savedView, name: view.id.uuidString)
         }
     }
 }
@@ -41,6 +43,7 @@ extension TrackerRecord {
     var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
+    var savedView: SavedView? { if case .savedView(let value) = self { value } else { nil } }
     var capture: Capture? { if case .capture(let value) = self { value } else { nil } }
 }
 
@@ -69,6 +72,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case activityEntry
         case capture
         case connectedAgent
+        case savedView
     }
 
     public var kind: Kind
