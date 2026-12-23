@@ -14,7 +14,8 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", parentID: UUID())
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID(), estimate: 8,
+        parentID: UUID())
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -44,7 +45,9 @@ struct CloudKitRecordMapperTests {
                 externalID: "8C1E-EXT", eventID: "local-1", title: "Write the report", start: created,
                 end: created.addingTimeInterval(3600))])),
         .project(Project(
-            id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true)),
+            id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true,
+            usesEstimates: true, estimateScale: .tShirt, extendsEstimates: true, allowsZeroEstimates: true,
+            countsUnestimated: false)),
         .project(Project(
             id: UUID(), name: "Old", key: "OLD", createdAt: created, deletedAt: created.addingTimeInterval(120))),
         .note(Note(
@@ -57,6 +60,16 @@ struct CloudKitRecordMapperTests {
         .label(TaskLabel(id: UUID(), name: "Idea", color: .gray, createdAt: created)),
         .label(TaskLabel(
             id: UUID(), name: "Bug", color: .red, projectID: UUID(), createdAt: created, mergedInto: UUID())),
+        .epic(Epic(
+            id: UUID(), name: "Launch", projectID: UUID(), description: "Ship **it**", priority: .urgent,
+            state: .inProgress, startDay: Day(year: 2026, month: 12, day: 14),
+            targetDay: Day(year: 2027, month: 1, day: 31), manualOrder: "SSm3kD1Q9wZa", createdAt: created)),
+        .epic(Epic(id: UUID(), name: "Polish", projectID: UUID(), manualOrder: "SSm3kD1Rab12", createdAt: created)),
+        .milestone(Milestone(
+            id: UUID(), name: "Beta", epicID: UUID(), description: "For friends",
+            day: Day(year: 2027, month: 1, day: 15), manualOrder: "SSm3kD1Q9wZa", createdAt: created)),
+        .milestone(Milestone(
+            id: UUID(), name: "Final", epicID: UUID(), manualOrder: "SSm3kD1Rab12", createdAt: created)),
         .comment(Comment(
             id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
             editedAt: created.addingTimeInterval(60))),
@@ -65,6 +78,20 @@ struct CloudKitRecordMapperTests {
         .relation(Relation(.blocks, from: UUID(), to: UUID())),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
+        .savedView(SavedView(
+            id: UUID(), name: "Hot", icon: .flame, isPinned: true,
+            settings: ViewSettings(
+                query: ViewQuery(
+                    filter: TaskFilter(conditions: [TaskCondition(.priority, .isOneOf, ["urgent"])]),
+                    grouping: .project),
+                layout: .board),
+            position: "SSm3kD1Q0T9wZ", createdAt: created)),
+        .savedView(SavedView(id: UUID(), name: "All", settings: ViewSettings(), position: "V", createdAt: created)),
+        .taskDraft(draft(#"""
+            {"agent":"Claude","description":"Q1","labels":["Bug"],"plannedDate":"2026-07-08","priority":"high",\#
+            "projectKey":"7E0C4B0E-6C5B-4B0C-9A57-0B6B0E7A3D11","title":"Report"}
+            """#)),
+        .taskDraft(draft(#"{"title":""}"#)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,
@@ -163,6 +190,37 @@ struct CloudKitRecordMapperTests {
         try CloudKitRecordMapper.write(read, into: ckRecord)
 
         #expect(ckRecord["color"] as? String == "ultraviolet")
+    }
+
+    @Test func whatANewerVersionStoredInASavedViewStaysOnTheServer() throws {
+        let view = SavedView(id: UUID(), name: "Hot", settings: ViewSettings(), position: "V", createdAt: Self.created)
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .savedView(view))
+        let settings = #"{"density":2,"layout":"timeline","query":{"grouping":"mood","snoozed":true}}"#
+        ckRecord["settings"] = settings
+        ckRecord["icon"] = "hologram"
+
+        let read = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        try CloudKitRecordMapper.write(read, into: ckRecord)
+
+        #expect(ckRecord["settings"] as? String == settings)
+        #expect(ckRecord["icon"] as? String == "hologram")
+    }
+
+    @Test func whatANewerVersionStoredInADraftStaysOnTheServer() throws {
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .taskDraft(Self.draft(#"{"title":""}"#)))
+        let content = #"{"estimate":{"hours":3},"priority":"cosmic","title":"Report"}"#
+        ckRecord["content"] = content
+
+        let read = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        try CloudKitRecordMapper.write(read, into: ckRecord)
+
+        #expect(ckRecord["content"] as? String == content)
+    }
+
+    private static func draft(_ content: String) -> TaskDraft {
+        // swiftlint:disable:next force_try
+        let content = try! JSONDecoder().decode(TaskDraftContent.self, from: Data(content.utf8))
+        return TaskDraft(id: UUID(), content: content, createdAt: created, updatedAt: created)
     }
 
     @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {

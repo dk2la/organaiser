@@ -1,3 +1,4 @@
+import Foundation
 import OrganaiserCore
 import Testing
 
@@ -41,5 +42,59 @@ struct AppNavigatorTests {
         navigator.perform(.newNote)
         navigator.perform(.newEvent)
         #expect(navigator.request == .newEvent)
+    }
+
+    // MARK: Screens over an Area
+
+    @Test func aTaskOpensOverTheAreaTheUserIsInAndGoingBackReturnsThere() {
+        let navigator = AppNavigator(selectedArea: .notes)
+        let task = UUID()
+        navigator.open(task: task)
+        #expect(navigator.selectedArea == .notes)
+        #expect(navigator.openTask == task)
+        navigator.goBack()
+        #expect(navigator.openTask == nil)
+        #expect(navigator.path.isEmpty)
+        navigator.goBack()  // Nothing left to leave.
+        #expect(navigator.selectedArea == .notes)
+    }
+
+    @Test func eachAreaKeepsItsScreensUntilItIsOpenedAnew() {
+        let navigator = AppNavigator(selectedArea: .tracker)
+        let task = UUID()
+        navigator.open(task: task)
+        navigator.show(.calendar)
+        #expect(navigator.openTask == nil)
+        navigator.show(.tracker)
+        #expect(navigator.openTask == task)
+        navigator.showStart(of: .tracker)
+        #expect(navigator.openTask == nil)
+    }
+
+    @Test func goingRoundBetweenATaskAndItsNoteDoesNotPileUpScreens() {
+        let navigator = AppNavigator(selectedArea: .tracker)
+        let (task, note) = (UUID(), UUID())
+        navigator.open(task: task)
+        navigator.open(note: note)
+        #expect(navigator.path == [.task(task), .note(note)])
+        #expect(navigator.openTask == nil)
+        navigator.open(task: task)
+        #expect(navigator.path == [.task(task)])
+    }
+
+    @Test func aRequestStartsFromTheAreasOwnScreen() {
+        let navigator = AppNavigator(selectedArea: .tracker)
+        navigator.open(task: UUID())
+        navigator.perform(.newTask)
+        #expect(navigator.path.isEmpty)
+    }
+
+    @Test func aDeletedTaskIsClosedWhereverItIsOpen() {
+        let navigator = AppNavigator(selectedArea: .notes)
+        let (task, note) = (UUID(), UUID())
+        navigator.open(task: task)
+        navigator.open(note: note)
+        navigator.close(task: task)
+        #expect(navigator.path == [.note(note)])
     }
 }

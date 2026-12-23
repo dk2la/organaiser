@@ -28,6 +28,7 @@ public struct ListTaskProperties: Query {
         var info = TaskPropertyInfo(
             property: property, name: definition.name, nameOfNone: definition.nameOfNone, kind: .text,
             operators: definition.operators)
+        info.isUsed = definition.isUsed?(view) ?? true
         switch definition.values {
         case .options(_, _, let all):
             info.kind = .options
@@ -85,6 +86,10 @@ public struct TaskPropertyInfo: Hashable, Sendable {
     /// Whether a Task of the view can be without a value.
     public var canBeUnset = false
 
+    /// Whether Tasks of the view can have it at all: false for estimates where no Project uses them. Then nothing about
+    /// the property is shown.
+    public var isUsed = true
+
     /// Whether Tasks of the view can differ in it, so that filtering by it makes sense.
-    var isWorthFiltering: Bool { kind != .options || options.count + (canBeUnset ? 1 : 0) > 1 }
+    var isWorthFiltering: Bool { isUsed && (kind != .options || options.count + (canBeUnset ? 1 : 0) > 1) }
 }

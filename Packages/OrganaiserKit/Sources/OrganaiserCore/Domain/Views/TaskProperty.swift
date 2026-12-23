@@ -10,6 +10,9 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case statusCategory
     case priority
     case label
+    case epic
+    case milestone
+    case estimate
     case deadline
     case plannedDate
     case agent
@@ -74,6 +77,9 @@ extension TaskProperty {
                     }
                 }))
         case .label: .label
+        case .epic: .epic
+        case .milestone: .milestone
+        case .estimate: .estimate
         case .deadline:
             TaskPropertyDefinition(
                 name: "Deadline", nameOfNone: "No Deadline", values: .day { task, _ in task.deadline })
@@ -147,8 +153,13 @@ struct TaskPropertyDefinition {
     /// Whether a value need not be one of the options: names that anyone can type. One that no Task has finds
     /// nothing, instead of being a mistake.
     var takesAnyValue = false
+    /// Whether Tasks of the view can have the property at all, for one that Projects switch on; nil when they always
+    /// can. Where they cannot, no menu mentions it.
+    var isUsed: ((ViewContext) -> Bool)?
     /// Finds a value that is not one of the options, because these are only the ones worth offering.
     var lookUp: LookUp?
+    /// Whether a value found that way is its own name, not a record that is missing.
+    var isOwnName = false
     var values: Values
 
     /// The operators that make sense for the property.

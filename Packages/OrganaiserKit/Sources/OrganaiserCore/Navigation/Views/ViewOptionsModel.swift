@@ -43,7 +43,11 @@ public final class ViewOptionsModel {
     /// What the view starts with, e.g. its Project. It is not part of the filter bar and cannot be removed there.
     public let base: TaskFilter?
     /// What the user set; a Saved view stores it as it is.
-    public internal(set) var settings: ViewSettings
+    public internal(set) var settings: ViewSettings {
+        didSet { if settings != oldValue { onChange?(settings) } }
+    }
+    /// Called with the settings whenever they change.
+    @ObservationIgnored var onChange: ((ViewSettings) -> Void)?
     /// The properties and values to choose from; nil until loaded.
     public private(set) var properties: TaskPropertyList?
     /// The last error, user-facing English.
@@ -71,6 +75,14 @@ public final class ViewOptionsModel {
 
     /// What to ask `ListTasks` for.
     public var query: ViewQuery { settings.query(within: base) }
+
+    /// The settings with what the view starts with as part of the filter: they show the same on their own.
+    var wholeSettings: ViewSettings {
+        guard let base else { return settings }
+        var result = settings
+        result.query.filter = .every(of: [base] + (settings.query.filter.map { [$0] } ?? []))
+        return result
+    }
 
     /// Reads the names and values the menus offer. The filter stays as it is when a record in it is gone.
     public func load() async {

@@ -35,9 +35,9 @@ struct PhoneTracker: View {
 
     private var path: Binding<[Route]> {
         Binding {
-            (showsViews ? [] : [.view]) + (tracker.openTask.map { [.task($0)] } ?? [])
+            (showsViews ? [] : [.view]) + (tracker.navigator.openTask.map { [.task($0)] } ?? [])
         } set: { path in
-            if case .task? = path.last {} else { tracker.closeTask() }
+            if case .task? = path.last {} else { tracker.navigator.closeScreens(over: .tracker) }
             if !path.contains(.view), !showsViews {
                 showsViews = true
                 tracker.search.text = ""
@@ -167,7 +167,7 @@ struct PhoneTrackerSearch<Content: View>: View {
             List {
                 Section {
                     ForEach(search.results) { result in
-                        Button { tracker.open(task: result.id) } label: { TaskRow(content(of: result, on: days)) }
+                        Button { tracker.navigator.open(task: result.id) } label: { TaskRow(content(of: result, on: days)) }
                             .buttonStyle(TrackerRowButtonStyle())
                             .listRowInsets(EdgeInsets())
                             .listRowSeparatorTint(ColorRole.separatorSecondary.color)

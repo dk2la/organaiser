@@ -52,7 +52,7 @@ struct PhoneTrackerItem: View {
     }
 
     private func button(label: () -> some View) -> some View {
-        Button { items.tracker.open(task: task.id) } label: { label() }
+        Button { items.tracker.navigator.open(task: task.id) } label: { label() }
             .contextMenu { PhoneTaskActions(task: task, group: group, items: items) }
     }
 }
@@ -113,7 +113,7 @@ private struct PhoneTaskActions: View {
 
     private func perform(_ action: TaskAction) {
         switch action {
-        case .open: tracker.open(task: task.id)
+        case .open: tracker.navigator.open(task: task.id)
         case .set(let property): items.edit(task, property)
         case .reorder(let step): _Concurrency.Task { await tracker.reorder(task, step, in: group) }
         case .copyKey: UIPasteboard.general.string = task.key.description

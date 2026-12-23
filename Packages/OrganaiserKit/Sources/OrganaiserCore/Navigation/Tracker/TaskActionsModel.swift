@@ -1,0 +1,334 @@
+import Observation
+
+/// Work on Tasks with the keyboard and the mouse, without any UI: the highlight and the selection of the open list
+/// or board, the property menu, peeking at a Task, and every action of `AppAction` that applies to Tasks. The
+/// actions act on the selected Tasks, or else on the highlighted one; on the page of a Task they act on that Task.
+///
+/// Changes run one after the other, each on what the one before left, so quick key presses are not lost.
+@MainActor
+@Observable
+public final class TaskActionsModel {
+    public typealias Row = TaskSelectionModel.Row
+
+    /// A property menu open over the list or board.
+    public struct OpenMenu {
+        let property: EditableProperty
+        /// The Tasks it changes, as they were when it opened.
+        let tasks: [Task]
+        /// The row it opens next to.
+        public let row: Row
+        public let content: PropertyMenuModel
+    }
+
+    /// What to scroll to so that the highlighted Task is well in sight.
+    public enum RevealTarget: Hashable, Sendable {
+        case row(Row)
+        /// The start of the list or column, with what stands above the first Task.
+        case start
+    }
+
+    /// One request to scroll to the highlighted Task.
+    public struct Reveal: Hashable, Sendable {
+        /// The group of the highlighted Task: a column of the board.
+        public let group: TaskGroupRows.ID
+        public let target: RevealTarget
+        /// Tells two requests to scroll to the same place apart.
+        let number: Int
+    }
+
+    public let tracker: TrackerModel
+    public let selection = TaskSelectionModel()
+    public internal(set) var menu: OpenMenu?
+    /// Whether the highlighted Task shows over the list.
+    var isPeeking = false
+    /// Why an action did nothing, or what it did; it goes away by itself.
+    public var notice: String?
+    /// Changes when the keyboard moved the highlight. The mouse never scrolls the list under itself.
+    public private(set) var reveal: Reveal?
+    /// The page of the open Task or of the one shown by a peek; the page sets it.
+    @ObservationIgnored public weak var page: TaskPageModel?
+
+    /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
+    @ObservationIgnored var isOpeningMenu = false
+    @ObservationIgnored var matcher = ShortcutMatcher()
+    @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
+    @ObservationIgnored private var lastRevealed = 0
+    @ObservationIgnored private var shownView: TrackerViewID?
+
+    public init(tracker: TrackerModel) {
+        self.tracker = tracker
+    }
+
+    var navigator: AppNavigator { tracker.navigator }
+    var search: TaskSearchModel { tracker.search }
+
+    // MARK: What is shown
+
+    /// The Tasks on the screen: the groups of the view, or what the search found.
+    public var shownGroups: [TaskGroupRows] {
+        search.isSearching
+            ? [TaskGroupRows(id: Self.searchGroup, tasks: search.results.map(\.id))]
+            : tracker.groups.map { TaskGroupRows(id: $0.id, tasks: $0.allTasks.map(\.id)) }
+    }
+
+    /// The one group of the search results.
+    public nonisolated static let searchGroup = "Search"
+
+    /// Takes over what is on the screen. Call it when `shownGroups` or the layout changes.
+    public func update() {
+        if shownView != tracker.view {
+            shownView = tracker.view
+            selection.show([], as: .list)  // Another view starts without a highlight and a selection.
+        }
+        // Until the other layout has its Tasks the selection waits for them.
+        guard search.isSearching || tracker.result != nil else { return }
+        let (groups, layout) = (shownGroups, search.isSearching ? .list : tracker.place.layout)
+        if groups != selection.groups || layout != selection.layout { selection.show(groups, as: layout) }
+        if selection.highlight == nil { isPeeking = false }
+        if let row = menu?.row, !isShown(row) { menu = nil }
+    }
+
+    private func isShown(_ row: Row) -> Bool {
+        selection.groups.contains { $0.id == row.group && $0.tasks.contains(row.task) }
+    }
+
+    /// The Task that shows over the list while the user peeks.
+    public var peekedTask: Task.ID? { isPeeking ? selection.highlight?.task : nil }
+
+    /// The Task whose page the user sees, as a whole page or a peek.
+    public var shownPage: Task.ID? { navigator.openTask ?? peekedTask }
+
+    func task(_ id: Task.ID) -> Task? {
+        search.isSearching
+            ? search.results.lazy.map(\.task).first { $0.id == id }
+            : tracker.groups.lazy.flatMap(\.allTasks).first { $0.id == id }
+    }
+
+    func status(of task: Task) -> Status? {
+        search.isSearching
+            ? search.results.first { $0.id == task.id }?.status
+            : tracker.result?.status(of: task)
+    }
+
+    /// The page that takes the actions in place of the list: that of the open Task, or of the one the user peeks at
+    /// unless several Tasks are selected.
+    var activePage: TaskPageModel? {
+        let shown = navigator.openTask ?? (selection.hasSelection ? nil : peekedTask)
+        return page?.taskID == shown && page?.state == .shown ? page : nil
+    }
+
+    /// Scrolls to the highlight after it moved up or down, with some rows beyond it, so that the user sees where
+    /// it goes next. Above that is also what the header of a group covers.
+    func revealHighlight(_ direction: TaskSelectionModel.Direction) {
+        guard let highlight = selection.highlight else { return }
+        let rows = selection.groups
+            .filter { selection.layout == .list || $0.id == highlight.group }
+            .flatMap { group in group.tasks.map { Row(group: group.id, task: $0) } }
+        guard let index = rows.firstIndex(of: highlight) else { return }
+        let target: RevealTarget = switch direction {
+        case .up: index < 2 ? .start : .row(rows[index - 2])
+        case .down: .row(rows[min(index + 1, rows.count - 1)])
+        case .left, .right: index < 1 ? .start : .row(highlight)
+        }
+        reveal = Reveal(group: highlight.group, target: target, number: (reveal?.number ?? 0) + 1)
+    }
+
+    /// Where to scroll, once for each `reveal`. A column of the board that was out of sight asks as it appears.
+    /// - Parameter column: nil for the list.
+    public func takeReveal(in column: TaskGroupRows.ID? = nil) -> RevealTarget? {
+        guard let reveal, reveal.number > lastRevealed, column == nil || column == reveal.group else { return nil }
+        lastRevealed = reveal.number
+        return reveal.target
+    }
+
+    // MARK: Running actions
+
+    /// Carries out `action` where the user is. Without `row` it is for the selected or the highlighted Tasks; with
+    /// it, as from the menu of a row, for the selection only when that row is part of it. False when the action is
+    /// not for here.
+    @discardableResult
+    public func perform(_ action: AppAction, on row: Row? = nil) -> Bool {
+        update()
+        if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
+            return openMenu(for: property, on: row)
+        }
+        if action == .clearSelection { return leave() }
+        return performOnSelection(action) || performOnTasks(action, row: row) || performOnView(action)
+    }
+
+    /// The actions that change only what is highlighted and selected.
+    private func performOnSelection(_ action: AppAction) -> Bool {
+        switch action {
+        case .highlightPrevious: moveHighlight(.up)
+        case .highlightNext: moveHighlight(.down)
+        case .highlightPreviousColumn: moveHighlight(.left)
+        case .highlightNextColumn: moveHighlight(.right)
+        case .toggleSelection: selection.toggleSelection()
+        case .extendSelection: selection.extendSelection()
+        case .extendSelectionUp: extendSelection(.up)
+        case .extendSelectionDown: extendSelection(.down)
+        case .selectAll: selection.selectAll()
+        default: return false
+        }
+        return true
+    }
+
+    /// The actions for the highlighted or the selected Tasks.
+    private func performOnTasks(_ action: AppAction, row: Row?) -> Bool {
+        switch action {
+        case .openTask: open(row ?? selection.highlight)
+        case .peek: isPeeking = !isPeeking && selection.highlight != nil
+        case .moveToTrash: moveToTrash(on: row)
+        case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
+        default: return false
+        }
+        return true
+    }
+
+    /// The actions that do not depend on a Task.
+    private func performOnView(_ action: AppAction) -> Bool {
+        switch action {
+        case .newTask: navigator.perform(.newTask)
+        case .search: navigator.perform(.searchTasks)
+        case .goToToday:
+            tracker.open(.today)
+            navigator.show(.tracker)
+        case .switchLayout: tracker.switchLayout()
+        case .undo: undo()
+        default: return false
+        }
+        return true
+    }
+
+    private func moveHighlight(_ direction: TaskSelectionModel.Direction) {
+        selection.moveHighlight(direction)
+        revealHighlight(direction)
+    }
+
+    private func extendSelection(_ direction: TaskSelectionModel.Direction) {
+        selection.extendSelection(direction)
+        revealHighlight(direction)
+    }
+
+    private func open(_ row: Row?) {
+        guard let row else { return }
+        selection.highlight(row.task, in: row.group)
+        isPeeking = false
+        menu = nil
+        navigator.open(task: row.task)
+    }
+
+    /// Escape: closes what is open last, then clears the selection, then goes back.
+    private func leave() -> Bool {
+        if menu != nil || isOpeningMenu {
+            closeMenu()
+        } else if let page = activePage, page.openMenu != nil {
+            page.openMenu = nil
+        } else if navigator.openTask != nil {
+            navigator.goBack()
+        } else if isPeeking {
+            isPeeking = false
+        } else if selection.clearSelection() {
+            return true
+        } else if search.isSearching {
+            search.text = ""
+        } else {
+            return false
+        }
+        return true
+    }
+
+    /// The Tasks an action is for: the selected ones, or else the highlighted one. A row the user pointed at counts
+    /// alone unless it is selected.
+    func target(on row: Row?) -> [Task.ID] {
+        guard let row, !selection.isSelected(row.task) else { return selection.target }
+        return [row.task]
+    }
+
+    // MARK: The mouse
+
+    /// A click opens the Task; with Command it selects it, with Shift it selects everything up to it.
+    public func click(_ row: Row, modifiers: Set<KeyCombination.Modifier> = []) {
+        update()
+        menu = nil
+        if modifiers.contains(.shift) {
+            selection.highlight(row.task, in: row.group)
+            selection.extendSelection()
+        } else if modifiers.contains(.command) {
+            selection.highlight(row.task, in: row.group)
+            selection.toggleSelection()
+        } else {
+            open(row)
+        }
+    }
+
+    /// The pointer moved to a row: the highlight follows it, so the keys act on the Task the user points at. Not
+    /// while a menu or a peek belongs to another row.
+    public func point(at row: Row) {
+        guard menu == nil, !isOpeningMenu, !isPeeking, selection.highlight != row else { return }
+        update()
+        selection.highlight(row.task, in: row.group)
+    }
+
+    /// Return in the search field: on to the first Task found.
+    public func enterSearchResults() {
+        update()
+        if selection.highlight == nil { moveHighlight(.down) }
+    }
+
+    /// Closes the peek, e.g. by a click beside it.
+    public func stopPeeking() { isPeeking = false }
+
+    // MARK: Changes
+
+    /// Runs `change` after the ones before it, on what they left.
+    func enqueue(_ change: @escaping @MainActor () async -> Void) {
+        let last = lastChange
+        lastChange = _Concurrency.Task {
+            await last?.value
+            await change()
+        }
+    }
+
+    /// Waits until every change is done and shown.
+    public func settle() async { await lastChange?.value }
+
+    /// Runs a command and shows its result.
+    func run(_ command: some Command) async {
+        await tracker.run(command)
+        await showChanges()
+    }
+
+    private func showChanges() async {
+        if search.isSearching { await search.search() }
+        update()
+    }
+
+    private func moveToTrash(on row: Row?) {
+        if let page = activePage {
+            enqueue { [self] in
+                if await page.moveToTrash() { navigator.close(task: page.taskID) }
+                await tracker.refresh()
+                await showChanges()
+            }
+            return
+        }
+        guard navigator.openTask == nil else { return }
+        let tasks = target(on: row)
+        guard !tasks.isEmpty else { return }
+        enqueue { [self] in await run(DeleteTasks(tasks.map(\.uuidString))) }
+    }
+
+    private func undo() {
+        enqueue { [self] in
+            do {
+                let undone = try await tracker.commands.execute(UndoLastChange(), as: .user)
+                notice = "Undone: \(undone.summary)"
+            } catch {
+                notice = error.localizedDescription
+            }
+            await tracker.refresh()
+            await showChanges()
+        }
+    }
+}

@@ -1,7 +1,7 @@
 import Observation
 
-/// What the Tracker shows, without any UI: the open view with its options, its Tasks, the open Task and how far
-/// each view is scrolled. It lives as long as the app, so switching to another Area or app and back keeps the
+/// What the Tracker shows, without any UI: the open view with its options, its Tasks and how far each view
+/// is scrolled. It lives as long as the app, so switching to another Area or app and back keeps the
 /// place; a fresh start opens Today.
 ///
 /// The screen calls `refresh()` when `request` changes and runs `followUpdates()` while it is there. Every change
@@ -10,16 +10,22 @@ import Observation
 @Observable
 public final class TrackerModel {
     public let commands: CommandLayer
+    /// Where the user is in the app; it opens the Tasks.
+    public let navigator: AppNavigator
     /// The search, whose results take the place of the view.
     public let search: TaskSearchModel
 
     public private(set) var view: TrackerViewID = .today
     /// The filter and display options of the open view, its layout among them.
     public private(set) var options: ViewOptionsModel
-    /// The Task that is open over the view.
-    public private(set) var openTask: Task.ID?
     /// Every Project, for the sidebar.
     public private(set) var projects: [Project] = []
+    /// The Saved views, the pinned ones first (see TrackerModel+SavedViews.swift).
+    public internal(set) var savedViews: [SavedView] = []
+    /// What the user changed in Saved views and has not saved.
+    var unsavedChanges: [SavedView.ID: UnsavedViewChanges] {
+        didSet { if unsavedChanges != oldValue { unsavedViewStore.save(unsavedChanges) } }
+    }
     /// How many Tasks the Today list has; nil until it is known.
     public private(set) var todayCount: Int?
     /// The Task being written; nil when the field for it is closed.
@@ -34,10 +40,21 @@ public final class TrackerModel {
     @ObservationIgnored private var optionsOfViews: [TrackerViewID: ViewOptionsModel] = [:]
     @ObservationIgnored private var scrollOffsets: [ScrollArea: Double] = [:]
 
-    public init(commands: CommandLayer) {
+    @ObservationIgnored private let unsavedViewStore: any UnsavedViewStore
+
+    /// `unsavedViews` keeps the unsaved changes to Saved views on this device; the default forgets them when the app
+    /// quits.
+    public init(
+        commands: CommandLayer, navigator: AppNavigator = AppNavigator(selectedArea: .tracker),
+        unsavedViews: any UnsavedViewStore = InMemoryUnsavedViewStore()
+    ) {
         self.commands = commands
+        self.navigator = navigator
+        unsavedViewStore = unsavedViews
+        unsavedChanges = unsavedViews.load()
         search = TaskSearchModel(commands: commands)
-        options = Self.options(of: .today, commands)
+        options = ViewOptionsModel(
+            commands: commands, base: TrackerViewID.today.base, settings: TrackerViewID.today.settings)
         optionsOfViews[.today] = options
     }
 
@@ -48,11 +65,11 @@ public final class TrackerModel {
 
     /// Opens a view, with the options and at the scroll position it was left in. Closes the open Task and the search.
     public func open(_ view: TrackerViewID) {
-        let options = optionsOfViews[view] ?? Self.options(of: view, commands)
+        let options = optionsOfViews[view] ?? newOptions(of: view)
         optionsOfViews[view] = options
         self.view = view
         self.options = options
-        openTask = nil
+        navigator.closeScreens(over: .tracker)
         newTask = nil
         search.text = ""
     }
@@ -60,15 +77,6 @@ public final class TrackerModel {
     /// Shows the same Tasks as a board instead of a list, or the other way round.
     public func switchLayout() {
         options.setLayout(options.layout == .list ? .board : .list)
-    }
-
-    /// Opens a Task. This is the one way to a Task in the Tracker.
-    public func open(task: Task.ID) {
-        openTask = task
-    }
-
-    public func closeTask() {
-        openTask = nil
     }
 
     /// How far a part of the place was scrolled when it was last on the screen: the whole view, or one column.
@@ -87,8 +95,25 @@ public final class TrackerModel {
         let column: TaskGroup.ID?
     }
 
-    private static func options(of view: TrackerViewID, _ commands: CommandLayer) -> ViewOptionsModel {
-        ViewOptionsModel(commands: commands, base: view.base, settings: view.settings)
+    private func newOptions(of view: TrackerViewID) -> ViewOptionsModel {
+        guard case .saved(let id) = view else {
+            return ViewOptionsModel(commands: commands, base: view.base, settings: view.settings)
+        }
+        let options = ViewOptionsModel(commands: commands, settings: settings(ofSavedView: id))
+        options.onChange = { [weak self] in self?.noteSettings($0, ofSavedView: id) }
+        return options
+    }
+
+    /// The options of a view that was opened before.
+    func openedOptions(of view: TrackerViewID) -> ViewOptionsModel? { optionsOfViews[view] }
+
+    /// Gives `view`, which shows the same as `place`, its Tasks and scroll positions.
+    func copyPlace(_ place: TrackerPlace, to view: TrackerViewID) {
+        let new = TrackerPlace(view: view, layout: place.layout)
+        results[new] = results[place]
+        for (area, offset) in scrollOffsets where area.place == place {
+            scrollOffsets[ScrollArea(place: new, column: area.column)] = offset
+        }
     }
 
     // MARK: One column at a time
@@ -143,6 +168,12 @@ public final class TrackerModel {
             if projects != self.projects { self.projects = projects }
             if case .project(let id) = view, !projects.contains(where: { $0.id == id }) {
                 open(.today)  // The Project is gone, perhaps deleted on another device.
+            }
+            let savedView = savedView
+            take(try await commands.execute(ListSavedViews(), as: .user))
+            if case .saved(let id) = view, !savedViews.contains(where: { $0.id == id }) {
+                open(.today)
+                errorMessage = savedView.map { "The Saved view “\($0.name)” no longer exists." }
             }
             let request = request
             let place = request.place

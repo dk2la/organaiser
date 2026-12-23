@@ -58,7 +58,7 @@ public actor CommandLayer {
         var context = CommandContext(
             state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday, actor: actor,
             calendar: calendar, ownChanges: ownChanges)
-        let output = try await output(of: command, in: &context)
+        let output = context.state.withVisibleEstimates(try await output(of: command, in: &context))
         if command is any Query { return output }
 
         let changes = context.state.changes(since: current)

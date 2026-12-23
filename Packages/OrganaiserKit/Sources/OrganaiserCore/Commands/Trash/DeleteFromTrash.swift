@@ -46,7 +46,7 @@ public struct EmptyTrash: Command {
 
 extension TrackerState {
     /// Removes the item for good: a Task with its Comments, its Relations and the subtasks that went to Trash with it;
-    /// a Project with all its Tasks, Notes, Statuses and labels.
+    /// a Project with all its Tasks, Notes, Statuses, labels and epics.
     mutating func deletePermanently(_ entry: TrashEntry) {
         switch entry.kind {
         case .task:
@@ -61,6 +61,10 @@ extension TrackerState {
             notes = notes.filter { $0.value.projectID != entry.id }
             statuses = statuses.filter { $0.value.projectID != entry.id }
             labels = labels.filter { $0.value.projectID != entry.id }
+            for epic in epics(of: entry.id) {
+                epics[epic.id] = nil
+                milestones = milestones.filter { $0.value.epicID != epic.id }
+            }
             projects[entry.id] = nil
         }
     }

@@ -41,22 +41,58 @@ struct ViewVolumeTests {
         }
     }
 
-    /// Ten Projects and no Project, every priority, 60 Deadlines, a Relation and an Activity log entry per Task, and
-    /// subtasks.
+    @Test func groupingByEpicAndMilestoneAndTheirProgressAreFastToo() async throws {
+        let commands = CommandLayer(
+            store: InMemoryTrackerStore(records: Self.records), clock: FixedWallClock(now: day(0, hour: 10)))
+        _ = try await commands.execute(ListProjects(), as: .user)
+        let query = ViewQuery(
+            filter: TaskFilter(conditions: [TaskCondition(.milestone, .hasAny)]), grouping: .epic,
+            subgrouping: .milestone, closed: .all)
+        var fastest = Duration.seconds(1_000)
+        for _ in 0..<5 where fastest >= Self.limit {
+            let clock = ContinuousClock()
+            let start = clock.now
+            let view = try await commands.execute(ListTasks(query), as: .user)
+            let epics = try await commands.execute(ListEpics(), as: .user)
+            fastest = min(fastest, start.duration(to: clock.now))
+            #expect(view.groups.count == 100)
+            #expect(epics.compactMap(\.progress?.total).reduce(0, +) == view.count)
+        }
+        #expect(fastest < Self.limit)
+    }
+
+    /// Ten Projects with ten epics each and no Project, every priority, 60 Deadlines, a Relation and an Activity log
+    /// entry per Task, and subtasks.
+    /// Every Task of a Project is in an epic and in one of its three milestones.
     private static var records: [TrackerRecord] {
         let start = day(-400)
         let projects = (0..<10).map {
             Project(id: UUID(), name: "Project \($0)", key: "P\($0)A", createdAt: start)
         }
+        let epics = projects.flatMap { project in
+            (0..<10).map {
+                Epic(
+                    id: UUID(), name: "Epic \($0)", projectID: project.id, manualOrder: "A\($0)", createdAt: start)
+            }
+        }
+        let milestones = epics.flatMap { epic in
+            (0..<3).map {
+                Milestone(
+                    id: UUID(), name: "Stage \($0)", epicID: epic.id, manualOrder: "A\($0)", createdAt: start)
+            }
+        }
         let priorities = [nil] + Priority.allCases.map(Optional.some)
         var tasks = (0..<count).map { number in
             let project = number % 11 == 0 ? nil : projects[number % 10]
+            let epic = number % 10 * 10 + number / 10 % 10
             return Task(
                 id: UUID(), key: TaskKey(prefix: project?.key ?? "T", number: number), title: "Task \(number)",
                 statusID: Status.defaults[number % 3].id, createdAt: start.addingTimeInterval(Double(number)),
                 projectID: project?.id, description: String(repeating: "Some text. ", count: 20),
                 priority: priorities[number % priorities.count],
-                deadline: number % 4 == 0 ? nil : Day.december(1).adding(days: number % 60))
+                deadline: number % 4 == 0 ? nil : Day.december(1).adding(days: number % 60),
+                epicID: project.map { _ in epics[epic].id },
+                milestoneID: project.map { _ in milestones[epic * 3 + number % 3].id })
         }
         // One chain as deep as a tenth of all Tasks, and groups of four subtasks.
         for number in 1..<count where number < count / 10 || number % 5 != 0 {
@@ -72,6 +108,7 @@ struct ViewVolumeTests {
         }
         return Status.defaults.map(TrackerRecord.status) + projects.map(TrackerRecord.project)
             + tasks.map(TrackerRecord.task) + entries.map(TrackerRecord.activityEntry)
-            + relations.map(TrackerRecord.relation)
+            + relations.map(TrackerRecord.relation) + epics.map(TrackerRecord.epic)
+            + milestones.map(TrackerRecord.milestone)
     }
 }

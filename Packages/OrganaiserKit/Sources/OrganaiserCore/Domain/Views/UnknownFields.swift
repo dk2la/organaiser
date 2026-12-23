@@ -30,7 +30,7 @@ struct UnknownFields: Hashable, Sendable {
 }
 
 /// Any JSON value.
-private enum JSONValue: Hashable, Codable, Sendable {
+enum JSONValue: Hashable, Codable, Sendable {
     case null
     case bool(Bool)
     case integer(Int)

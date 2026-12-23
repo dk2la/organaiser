@@ -33,16 +33,8 @@ public struct PriorityIcon: View {
                 }
             }
         case .exclamationMark:
-            ZStack {
-                RoundedRectangle(cornerRadius: 3 * unit).padding(unit)
-                VStack(spacing: 1.2 * unit) {
-                    Capsule().frame(width: 1.8 * unit, height: 5 * unit)
-                    Circle().frame(width: 1.8 * unit, height: 1.8 * unit)
-                }
-                .blendMode(.destinationOut)
-            }
-            .compositingGroup()
-            .foregroundStyle(glyph.color.color)
+            CutOutExclamationMark(unit: unit)
+                .fill(glyph.color.color, style: FillStyle(eoFill: true))
         }
     }
 
@@ -50,5 +42,22 @@ public struct PriorityIcon: View {
         RoundedRectangle(cornerRadius: 0.75 * unit)
             .fill(color.color)
             .frame(width: 3 * unit, height: height * unit)
+    }
+}
+
+/// A round square with an exclamation mark as a hole. One path, not a blend mode: that shows what is behind the
+/// icon in some places and black in others.
+private struct CutOutExclamationMark: Shape {
+    let unit: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path(roundedRect: rect.insetBy(dx: unit, dy: unit), cornerRadius: 3 * unit)
+        let width = 1.8 * unit
+        let left = rect.midX - width / 2
+        path.addRoundedRect(
+            in: CGRect(x: left, y: rect.midY - 4 * unit, width: width, height: 5 * unit),
+            cornerSize: CGSize(width: width / 2, height: width / 2))
+        path.addEllipse(in: CGRect(x: left, y: rect.midY + 2.2 * unit, width: width, height: width))
+        return path
     }
 }
