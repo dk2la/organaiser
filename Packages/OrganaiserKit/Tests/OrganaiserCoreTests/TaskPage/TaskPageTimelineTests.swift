@@ -59,7 +59,8 @@ struct TaskPageTimelineTests {
         #expect(lines(page) == [
             "Created the Task", "Set the priority to High", "“Started”", "Moved from “Backlog” to “In Progress”"
         ])
-        guard case .change(let change, _) = try #require(page.timelineEntries.last) else { throw CommandError.notFound("The change") }
+        guard case .change(let change, _) = try #require(page.timelineEntries.last)
+        else { throw CommandError.notFound("The change") }
         #expect(change.actor == .automatic(rule: .gitHub))
     }
 
@@ -112,6 +113,7 @@ struct TaskPageTimelineTests {
         page.newComment = " "
         #expect(!page.canAddComment)
         page.newComment = "**Done** with the first part\n"
+        clock.advance(by: 60)
         await page.addComment()
         #expect(page.newComment.isEmpty)
         #expect(lines(page) == ["Created the Task", "“**Done** with the first part”"])
@@ -167,7 +169,8 @@ struct TaskPageTimelineTests {
         clock.advance(by: 60)
         await page.save(comment.id)
         #expect(!page.isEditing(comment.id))
-        guard case .comment(let item) = try #require(page.timelineEntries.last) else { throw CommandError.notFound("The Comment") }
+        guard case .comment(let item) = try #require(page.timelineEntries.last)
+        else { throw CommandError.notFound("The Comment") }
         #expect(item.text == "Four packs")
         #expect(item.editedAt == clock.now)
     }

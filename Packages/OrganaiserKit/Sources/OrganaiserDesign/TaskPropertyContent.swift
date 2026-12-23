@@ -17,6 +17,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .category(let category): .status(StatusMark(category))
         case .priority(let priority): .priority(PriorityGlyph(priority))
         case .label(let label, _): .labels([label.color])
+        case .newLabel(let label): .labels([label.color])
         case .agent(nil): .symbol("xmark")
         case .agent: TaskPropertyIcon(.agent)
         case .project(nil): .symbol("tray")

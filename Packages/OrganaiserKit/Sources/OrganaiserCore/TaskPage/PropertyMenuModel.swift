@@ -9,6 +9,8 @@ public enum PropertyChoice: Hashable, Sendable {
     case priority(Priority?)
     /// Puts the label on the Task or takes it off. The menu stays open for more.
     case label(TaskLabel, isOn: Bool)
+    /// Makes the label and puts it on the Task. The menu stays open here too.
+    case newLabel(NewLabel)
     case agent(String?)
     case project(Project?)
     case epic(EpicSummary?)
@@ -17,6 +19,22 @@ public enum PropertyChoice: Hashable, Sendable {
     case property(EditableProperty)
     /// Goes on to scheduling the Task ("Add").
     case schedule
+}
+
+/// A label to make from what was typed in the menu of labels.
+public struct NewLabel: Hashable, Sendable {
+    public var name: String
+    public var color: LabelColor
+    /// The Project the label is for; nil for a shared one.
+    public var project: Project?
+
+    public init(name: String, color: LabelColor, project: Project?) {
+        self.name = name
+        self.color = color
+        self.project = project
+    }
+
+    var command: CreateLabel { CreateLabel(name: name, color: color, projectKey: project?.key) }
 }
 
 /// A menu that sets one property of a Task, or picks the property to set. It filters while typing and works with
@@ -39,6 +57,7 @@ public final class PropertyMenuModel {
             case .category(let category): "category:\(category.rawValue)"
             case .priority(let priority): "priority:\(priority?.rawValue ?? "")"
             case .label(let label, _): "label:\(label.id)"
+            case .newLabel(let label): "newLabel:\(label.project?.id.uuidString ?? "")"
             case .agent(let name): "agent:\(name ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
             case .epic(let epic): "epic:\(epic?.id.uuidString ?? "")"
@@ -59,6 +78,8 @@ public final class PropertyMenuModel {
     }
 
     private var fixedEntries: [Entry]
+    /// What the menu offers to make from the typed text, after the entries that fit it.
+    private let making: Making?
     /// Days to offer: near ones while the text is empty, otherwise what the text can mean.
     private var dayEntries: [Entry] = []
     private var highlight = MenuHighlight<Entry.ID>()
@@ -71,8 +92,10 @@ public final class PropertyMenuModel {
     private static let mostDays = 5
 
     private init(
-        prompt: String, entries: [Entry], days commands: CommandLayer? = nil, currentDay: Day? = nil
+        prompt: String, entries: [Entry], days commands: CommandLayer? = nil, currentDay: Day? = nil,
+        making: Making? = nil
     ) {
+        self.making = making
         self.prompt = prompt
         self.commands = commands
         self.currentDay = currentDay
@@ -90,7 +113,30 @@ public final class PropertyMenuModel {
 
     /// The entries that fit the text, best first.
     public var entries: [Entry] {
-        dayEntries + MenuSearch(text).matches(fixedEntries, name: \.name, others: \.otherWords)
+        dayEntries + MenuSearch(text).matches(fixedEntries, name: \.name, others: \.otherWords) + madeEntries
+    }
+
+    /// What the menu can make from a text that is not the name of an entry.
+    private enum Making {
+        /// A label, for the Project first when there is one.
+        case label(Project?)
+        case agent
+    }
+
+    private var madeEntries: [Entry] {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let making, !name.isEmpty,
+              !fixedEntries.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { return [] }
+        switch making {
+        case .agent: return [Entry(choice: .agent(name), name: name, detail: "New Agent")]
+        case .label(let project):
+            let color = LabelColor.leastUsed(in: fixedEntries.compactMap(\.label))
+            return ([project].compactMap(\.self) + [nil]).map { project in
+                Entry(
+                    choice: .newLabel(NewLabel(name: name, color: color, project: project)),
+                    name: "Create “\(name)”", detail: project?.name ?? "All Projects")
+            }
+        }
     }
 
     /// The first entry, or the current value while nothing is typed, until the user moves it.
@@ -111,6 +157,10 @@ public final class PropertyMenuModel {
     /// and this marks the entry and empties the field for the next one. Returns whether to keep the menu open.
     @discardableResult
     public func keepsOpen(after choice: PropertyChoice) -> Bool {
+        if case .newLabel = choice {
+            text = ""  // It is in the list when it is made: `add(_:)`.
+            return true
+        }
         guard case .label(let label, let isOn) = choice,
               let index = fixedEntries.firstIndex(where: { $0.choice == choice }) else { return false }
         fixedEntries[index].choice = .label(label, isOn: !isOn)
@@ -118,6 +168,14 @@ public final class PropertyMenuModel {
         text = ""
         highlight.set(fixedEntries[index].id)
         return true
+    }
+
+    /// Lists a label that was made here, on the Task already.
+    func add(_ label: TaskLabel) {
+        guard !fixedEntries.contains(where: { $0.label?.id == label.id }) else { return }
+        fixedEntries.append(Entry(choice: .label(label, isOn: false), name: label.name, isCurrent: true))
+        fixedEntries.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        if text.isEmpty { highlight.set("label:\(label.id)") }
     }
 
     /// Waits until the days for the typed text are there.
@@ -208,18 +266,24 @@ extension PropertyMenuModel {
             })
     }
 
-    /// - Parameter labels: those the Task can have. All it has can be chosen together.
-    public static func labels(_ labels: [TaskLabel], current: [TaskLabel]) -> PropertyMenuModel {
+    /// All the labels a Task has can be chosen together, and a new one can be made.
+    /// - Parameters:
+    ///   - labels: those the Task can have.
+    ///   - project: the Project of the Task, for which a new label is made first; nil for shared labels only.
+    public static func labels(
+        _ labels: [TaskLabel], current: [TaskLabel], project: Project? = nil
+    ) -> PropertyMenuModel {
         let current = Set(current.map(\.id))
         return PropertyMenuModel(
             prompt: AppAction.setLabels.title,
             entries: labels.map {
                 let isOn = current.contains($0.id)
                 return Entry(choice: .label($0, isOn: !isOn), name: $0.name, isCurrent: isOn)
-            })
+            },
+            making: .label(project))
     }
 
-    /// - Parameter names: the Agents Organaiser knows.
+    /// - Parameter names: the Agents Organaiser knows. Another one is set by typing its name.
     public static func agent(_ names: [String], current: String?) -> PropertyMenuModel {
         agent(names, values: [current])
     }
@@ -228,7 +292,8 @@ extension PropertyMenuModel {
         let choices: [String?] = [nil] + names
         return PropertyMenuModel(
             prompt: AppAction.setAgent.title,
-            entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: values == [$0]) })
+            entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: values == [$0]) },
+            making: .agent)
     }
 
     /// - Parameter epics: those of the Task's Project. Closed ones are offered only while a Task is in them.
@@ -287,6 +352,8 @@ extension PropertyMenuModel {
 }
 
 private extension PropertyMenuModel.Entry {
+    var label: TaskLabel? { if case .label(let label, _) = choice { label } else { nil } }
+
     /// What else finds the entry: the Project key.
     var otherWords: [String] {
         if case .project(let project?) = choice { [project.key] } else { [] }

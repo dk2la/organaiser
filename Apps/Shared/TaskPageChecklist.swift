@@ -11,28 +11,12 @@ struct TaskPageChecklist: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let progress = model.details?.task.checklistProgress {
-                HStack(spacing: Spacing.medium) {
-                    Text("Checklist")
-                        .font(TrackerMetrics.current.headerFont.font)
-                        .foregroundStyle(ColorRole.text.color)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(progress.description)
-                        .font(TrackerMetrics.current.keyFont.font)
-                        .monospacedDigit()
-                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                }
-                .padding(.bottom, Spacing.small)
+                TaskPageSectionTitle("Checklist", detail: progress.description)
             }
             ForEach(model.checklist) { item in
                 TaskPageChecklistRow(item: item, model: model, focus: focus)
             }
             newItem
-            if let promoted = model.promotedTask {
-                Text("Now a Task of its own: \(promoted.key.description)")
-                    .font(TextRole.callout.font)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    .padding(.top, Spacing.small)
-            }
         }
     }
 
@@ -63,6 +47,7 @@ private struct TaskPageChecklistRow: View {
     static let verticalPadding = Spacing.small
 
     private var style: ChecklistItemStyle { ChecklistItemStyle(isDone: item.isDone) }
+    private var showsStruckText: Bool { style.isStruckThrough && focus.wrappedValue != .item(item.id) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: TrackerMetrics.current.iconSpacing) {
@@ -82,8 +67,20 @@ private struct TaskPageChecklistRow: View {
             )
             .textFieldStyle(.plain)
             .font(TrackerMetrics.current.titleFont.font)
-            .strikethrough(style.isStruckThrough)
-            .foregroundStyle(style.textColor.color)
+            // A field cannot strike its text through: while a done item is not edited, a text stands in for it. The
+            // field stays, clear, and takes the clicks.
+            .foregroundStyle(showsStruckText ? AnyShapeStyle(.clear) : AnyShapeStyle(style.textColor.color))
+            .overlay(alignment: .topLeading) {
+                if showsStruckText {
+                    Text(model.text(of: item.id))
+                        .font(TrackerMetrics.current.titleFont.font)
+                        .strikethrough()
+                        .foregroundStyle(style.textColor.color)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             .focused(focus, equals: .item(item.id))
             .onSubmit { focus.wrappedValue = .newItem }
             .leavesOnEscape(focus)
@@ -101,7 +98,7 @@ private struct TaskPageChecklistRow: View {
     }
 
     @ViewBuilder private var actions: some View {
-        Button("Promote to Task", systemImage: "arrow.up.forward.square") {
+        Button("Promote to Subtask", systemImage: "arrow.up.forward.square") {
             _Concurrency.Task { await model.promoteItem(item.id) }
         }
         Button("Move Up", systemImage: "arrow.up") {

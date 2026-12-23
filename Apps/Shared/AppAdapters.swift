@@ -15,6 +15,8 @@ struct AppAdapters: Sendable {
     var notificationTime: any NotificationTimeStore
     /// The text left in the dialog for a new Task.
     var unfinishedTask: any UnfinishedTaskStore
+    /// Comments that are written but not sent.
+    var commentDrafts: any CommentDraftStore
 
     /// The adapters this app runs on.
     static let current: AppAdapters = {
@@ -50,7 +52,8 @@ struct AppAdapters: Sendable {
             captureAudio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")),
             notifications: UserNotificationScheduler(),
             notificationTime: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault),
-            unfinishedTask: UserDefaultsUnfinishedTaskStore())
+            unfinishedTask: UserDefaultsUnfinishedTaskStore(),
+            commentDrafts: UserDefaultsCommentDraftStore())
     }
 
     /// Whether this device shows the morning notification until the user chooses: the iPhone does, the Mac

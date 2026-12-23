@@ -10,6 +10,7 @@ struct TrackerView: View {
     @Bindable private var search: TaskSearchModel
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
+    @State private var isShowingLabels = false
     @State private var isGoingToKey = false
     @State private var keyToFind = ""
     @FocusState private var isSearchFocused: Bool
@@ -39,6 +40,9 @@ struct TrackerView: View {
             .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
                 StatusEditorView(commands: tracker.commands, projectID: project?.id)
+            }
+            .sheet(isPresented: $isShowingLabels) {
+                LabelEditorView(commands: tracker.commands, projectID: project?.id)
             }
             .alert("Go to Key", isPresented: $isGoingToKey) {
                 TextField("Task key, e.g. ORG-12", text: $keyToFind).autocorrectionDisabled()
@@ -107,16 +111,17 @@ struct TrackerView: View {
                 .help(help(.newTask))
         }
         ToolbarItem {
-            // Today and All Tasks have no Statuses of their own.
-            if project != nil || tracker.view == .withoutProject {
-                Menu("More", systemImage: "ellipsis") {
+            Menu("More", systemImage: "ellipsis") {
+                // Today and All Tasks have no Statuses of their own.
+                if project != nil || tracker.view == .withoutProject {
                     Button("Edit Statuses…") { isShowingStatuses = true }
-                    if let project {
-                        NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
-                    }
                 }
-                .menuIndicator(.hidden)
+                Button("Edit Labels…") { isShowingLabels = true }
+                if let project {
+                    NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
+                }
             }
+            .menuIndicator(.hidden)
         }
     }
 

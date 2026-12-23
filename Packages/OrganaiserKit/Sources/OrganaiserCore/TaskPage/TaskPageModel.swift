@@ -53,8 +53,6 @@ public final class TaskPageModel {
     var commentEdits: [Comment.ID: TextDraft] = [:] {
         didSet { if commentEdits != oldValue { keepComments() } }
     }
-    /// The Task a Checklist item was last promoted to, to confirm it.
-    public internal(set) var promotedTask: Task?
     /// The Events the Task was scheduled in; a deleted one has no `event` (a dead link).
     public internal(set) var linkedEvents: [LinkedEvent] = []
     public internal(set) var calendars: [CalendarInfo] = []

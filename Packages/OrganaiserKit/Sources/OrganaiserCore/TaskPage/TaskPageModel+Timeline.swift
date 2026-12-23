@@ -23,7 +23,8 @@ extension TaskPageModel {
 
     func receive(_ timeline: TaskTimeline) {
         self.timeline = timeline
-        let comments = Dictionary(uniqueKeysWithValues: timeline.items.filter { $0.kind == .comment }.map { ($0.id, $0) })
+        let comments = Dictionary(
+            uniqueKeysWithValues: timeline.items.filter { $0.kind == .comment }.map { ($0.id, $0) })
         for (id, draft) in commentEdits {
             if let comment = comments[id] {
                 commentEdits[id]?.receive(comment.text)

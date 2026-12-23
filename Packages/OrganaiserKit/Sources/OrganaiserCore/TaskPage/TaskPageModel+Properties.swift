@@ -24,13 +24,11 @@ extension TaskPageModel {
     /// The values of the properties, set or not.
     public var values: TaskPropertyValues? { details.map { TaskPropertyValues($0, project: project) } }
 
-    /// Without any label, Agent or epic there is nothing to set.
+    /// Without any epic there is nothing to set. Labels are made, and Agents named, in their menus.
     func hasChoices(for property: EditableProperty) -> Bool {
         switch property {
-        case .labels: !labels.isEmpty
-        case .agent: !agents.isEmpty
         case .epic: epics.contains { !$0.state.isClosed }
-        case .status, .priority, .project, .plannedDate, .deadline: true
+        case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
         }
     }
 
@@ -62,7 +60,7 @@ extension TaskPageModel {
         case .add: .add(addableProperties)
         case .property(.status): .status(statusesWithCurrent, current: details?.status)
         case .property(.priority): .priority(current: task?.priority)
-        case .property(.labels): .labels(labels, current: details?.labels ?? [])
+        case .property(.labels): .labels(labels, current: details?.labels ?? [], project: project)
         case .property(.agent): .agent(agents, current: task?.agent)
         case .property(.project): .project(projects, current: project)
         case .property(.epic): .epic(epics, current: values?.epic)
@@ -86,6 +84,11 @@ extension TaskPageModel {
         case (.add, .schedule):
             self.openMenu = nil
             isScheduling = true
+        case (.property, .newLabel(let new)):
+            let menu = menuContent
+            guard let label = await run(new.command) else { return }
+            menu?.add(label)
+            await set(.labels, to: .label(label, isOn: true))
         case (.property(let property), .label):
             await set(property, to: choice)
         case (.property(let property), _):

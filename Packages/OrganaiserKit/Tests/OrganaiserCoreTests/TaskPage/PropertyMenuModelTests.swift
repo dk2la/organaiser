@@ -127,4 +127,39 @@ struct PropertyMenuModelTests {
         #expect(choice == .agent("Claude"))
         #expect(!menu.keepsOpen(after: choice))
     }
+
+    @Test func aLabelThatDoesNotExistCanBeMade() async throws {
+        let work = try await commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
+        let bug = try await commands.label("Bug", .red)
+        let menu = PropertyMenuModel.labels([bug], current: [], project: work)
+        #expect(names(menu) == ["Bug"])
+        menu.text = "bug"
+        #expect(names(menu) == ["Bug"])
+
+        menu.text = " Bu "
+        #expect(names(menu) == ["Bug", "Create “Bu”", "Create “Bu”"])
+        #expect(menu.entries.compactMap(\.detail) == ["Work", "All Projects"])
+        #expect(highlighted(menu) == "Bug")
+
+        menu.text = "Polish"
+        let choice = try #require(await menu.chooseHighlighted())
+        #expect(choice == .newLabel(NewLabel(name: "Polish", color: .orange, project: work)))
+        #expect(menu.keepsOpen(after: choice))
+        #expect(menu.text.isEmpty)
+    }
+
+    @Test func withoutAProjectOnlySharedLabelsAreMade() async {
+        let menu = PropertyMenuModel.labels([], current: [])
+        menu.text = "Bug"
+        #expect(menu.entries.map(\.detail) == ["All Projects"])
+        #expect(await menu.chooseHighlighted() == .newLabel(NewLabel(name: "Bug", color: .red, project: nil)))
+    }
+
+    @Test func anAgentIsNamedByTyping() async {
+        let menu = PropertyMenuModel.agent(["Claude"], current: nil)
+        menu.text = "claude"
+        #expect(names(menu) == ["Claude"])
+        menu.text = "Hermes "
+        #expect(await menu.chooseHighlighted() == .agent("Hermes"))
+    }
 }

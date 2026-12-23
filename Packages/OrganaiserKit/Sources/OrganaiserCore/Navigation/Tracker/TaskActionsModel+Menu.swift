@@ -57,6 +57,7 @@ extension TaskActionsModel {
     /// they are.
     public func choose(_ choice: PropertyChoice) {
         guard let menu else { return }
+        if case .newLabel(let new) = choice { return makeLabel(new, in: menu) }
         if case .label = choice {} else { self.menu = nil }  // The menu of labels stays for more.
         guard let change = choice.change(of: menu.property) else { return }
         let changed = menu.tasks.filter { !has(choice, $0, menu.property) }
@@ -68,6 +69,21 @@ extension TaskActionsModel {
         }
     }
 
+    /// Makes the label and puts it on the Tasks of the menu, which stays open and lists it.
+    private func makeLabel(_ new: NewLabel, in menu: OpenMenu) {
+        enqueue { [self] in
+            do {
+                let label = try await tracker.commands.execute(new.command, as: .user)
+                menu.content.add(label)
+                await run(UpdateTasks(menu.tasks.map {
+                    TaskUpdate(task: $0.id.uuidString, fields: TaskFields(addLabels: [label.id.uuidString]))
+                }))
+            } catch {
+                tracker.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     private func has(_ choice: PropertyChoice, _ task: Task, _ property: EditableProperty) -> Bool {
         switch choice {
         case .status(let status): task.statusID == status.id
@@ -75,7 +91,7 @@ extension TaskActionsModel {
         case .priority(let priority): task.priority == priority
         case .project(let project): task.projectID == project?.id
         // The menu stayed open, so the Tasks may have changed since.
-        case .label: false
+        case .label, .newLabel: false
         case .agent(let agent): task.agent == agent
         case .epic(let epic): task.epicID == epic?.id
         case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
@@ -126,16 +142,16 @@ extension TaskActionsModel {
     /// The labels that all the Tasks can have. Those that all of them have are marked.
     private func labelMenu(of tasks: [Task]) async -> PropertyMenuModel? {
         await menu(for: .labels) { () async throws(CommandError) in
-            let labels = try await tracker.commands.labels(forTasksIn: sharedProject(of: tasks))
+            let project = sharedProject(of: tasks)
+            let labels = try await tracker.commands.labels(forTasksIn: project)
             let current = labels.filter { label in tasks.allSatisfy { $0.labelIDs?.contains(label.id) ?? false } }
-            return labels.isEmpty ? nil : .labels(labels, current: current)
+            return .labels(labels, current: current, project: project)
         }
     }
 
     private func agentMenu(of tasks: [Task]) async -> PropertyMenuModel? {
         await menu(for: .agent) { () async throws(CommandError) in
-            let agents = try await tracker.commands.agents()
-            return agents.isEmpty ? nil : .agent(agents, values: Set(tasks.map(\.agent)))
+            .agent(try await tracker.commands.agents(), values: Set(tasks.map(\.agent)))
         }
     }
 
@@ -169,21 +185,18 @@ extension TaskActionsModel {
 
     private static func nothingToChoose(for property: EditableProperty) -> String {
         switch property {
-        case .labels: "There are no labels yet."
-        case .agent: "No Agent has worked in Organaiser yet."
         case .epic: "The Project has no open epics."
-        case .status, .priority, .project, .plannedDate, .deadline: "There is nothing to choose from."
+        case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: "There is nothing to choose from."
         }
     }
 
-    /// The properties to offer for a Task in its right-click menu: labels and the epic only where they are in use.
+    /// The properties to offer for a Task in its right-click menu: the epic only where it is in use.
     public func properties(for task: Task.ID) -> [EditableProperty] {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in
             switch property {
-            case .labels: tracker.result?.labels.isEmpty == false
             case .epic: tracker.result?.epics.contains { $0.projectID == projectID && !$0.state.isClosed } == true
-            case .status, .priority, .agent, .project, .plannedDate, .deadline: true
+            case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
             }
         }
     }
@@ -206,7 +219,7 @@ extension PropertyChoice {
             Self.values(
                 day.map { property == .deadline ? TaskFields(deadline: $0) : TaskFields(plannedDate: $0) },
                 or: property == .deadline ? .deadline : .plannedDate)
-        case .property, .schedule: nil
+        case .newLabel, .property, .schedule: nil
         }
     }
 

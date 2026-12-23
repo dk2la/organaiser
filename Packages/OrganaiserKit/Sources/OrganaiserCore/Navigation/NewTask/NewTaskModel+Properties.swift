@@ -74,13 +74,12 @@ extension NewTaskModel {
         return Self.row.filter { Self.isUsed($0, in: form) || $0.isSet(in: values) }
     }
 
-    /// Whether the Project uses the property: there is something to set it to.
+    /// Whether the Project uses the property: there is something to set it to. A label can be made in its menu.
     private static func isUsed(_ property: EditableProperty, in form: NewTaskForm) -> Bool {
         switch property {
-        case .labels: !form.labels.isEmpty
         case .agent: !form.agents.isEmpty
         case .epic: form.epics.contains { !$0.state.isClosed }
-        case .status, .priority, .project, .plannedDate, .deadline: true
+        case .status, .priority, .labels, .project, .plannedDate, .deadline: true
         }
     }
 
@@ -104,7 +103,7 @@ extension NewTaskModel {
         return switch property {
         case .status: .status(form.statuses, current: values.status)
         case .priority: .priority(current: values.priority)
-        case .labels: .labels(form.labels, current: values.labels)
+        case .labels: .labels(form.labels, current: values.labels, project: values.project)
         case .agent: .agent(form.agents, current: values.agent)
         case .project: .project(form.projects, current: values.project)
         case .epic: .epic(form.epics, current: values.epic)
@@ -116,6 +115,7 @@ extension NewTaskModel {
     /// Takes over what was chosen in the open menu and closes it, except the one of labels, which stays for more.
     public func choose(_ choice: PropertyChoice) async {
         guard let property = openMenu else { return }
+        if case .newLabel(let new) = choice { return await makeLabel(new) }
         if case .label = choice {} else { openMenu = nil }
         errorMessage = nil
         set(property, to: choice)
@@ -123,6 +123,20 @@ extension NewTaskModel {
         // Another Project has other Statuses and labels. A subtask takes the priority and the epic of its parent when
         // it has none: show that at once.
         if property == .project || form?.parent != nil { await fit() }
+    }
+
+    /// Makes the label right away, also when the Task is not created in the end, and marks it.
+    private func makeLabel(_ new: NewLabel) async {
+        errorMessage = nil
+        let menu = menuContent
+        do {
+            let label = try await commands.execute(new.command, as: .user)
+            menu?.add(label)
+            set(.labels, to: .label(label, isOn: true))
+            await fit()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func set(_ property: EditableProperty, to choice: PropertyChoice) {
@@ -140,7 +154,7 @@ extension NewTaskModel {
             (content.fields.epic, content.fields.milestone) = (epic?.id.uuidString, nil)
         case .day(let day):
             if property == .deadline { content.fields.deadline = day } else { content.fields.plannedDate = day }
-        case .category, .property, .schedule: break
+        case .newLabel, .category, .property, .schedule: break
         }
     }
 

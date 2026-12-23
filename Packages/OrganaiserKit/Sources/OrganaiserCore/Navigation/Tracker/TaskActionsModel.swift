@@ -52,6 +52,9 @@ public final class TaskActionsModel {
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
 
+    /// Where this device keeps Comments that are written but not sent.
+    @ObservationIgnored public let commentDrafts: any CommentDraftStore
+
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
     @ObservationIgnored var matcher = ShortcutMatcher()
@@ -60,9 +63,13 @@ public final class TaskActionsModel {
     @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
 
-    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device; the default forgets it when
-    /// the app quits.
-    public init(tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore()) {
+    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device, and `commentDrafts` unsent
+    /// Comments; the defaults forget them when the app quits.
+    public init(
+        tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore(),
+        commentDrafts: any CommentDraftStore = InMemoryCommentDraftStore()
+    ) {
+        self.commentDrafts = commentDrafts
         self.tracker = tracker
         self.unfinishedTask = unfinishedTask
     }
