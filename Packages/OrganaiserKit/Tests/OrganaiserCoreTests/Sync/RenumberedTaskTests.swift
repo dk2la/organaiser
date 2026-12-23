@@ -49,6 +49,28 @@ struct RenumberedTaskTests {
         }
     }
 
+    @Test func aClashIsSettledOnlyOnceEverythingInICloudIsKnown() async throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let iPhone = Device(now: start)
+        _ = try await iPhone.commands.execute(CreateTask(title: "iPhone 1"), as: .user)
+        let first = try await iPhone.store.load()
+        _ = try await iPhone.commands.execute(CreateTask(title: "iPhone 2"), as: .user)
+        let rest = Set(try await iPhone.store.load()).subtracting(first)
+        let mac = Device(now: start.addingTimeInterval(-60))
+        _ = try await mac.commands.execute(CreateTask(title: "Mac"), as: .user)
+
+        // The first fetch on the Mac comes in two batches. T-2 is taken, but the first does not say so.
+        try await mac.waitForUpdate { await mac.store.receiveRemote(first.map { .save($0) }, isComplete: false) }
+        _ = try await mac.board()
+        try await mac.waitForUpdate { await mac.store.receiveRemote(rest.map { .save($0) }) }
+
+        #expect(try await mac.title(of: "T-1") == "Mac")
+        #expect(try await mac.title(of: "T-2") == "iPhone 2")
+        let renumbered = try await mac.commands.execute(GetTask(task: "T-3"), as: .user).task
+        #expect(renumbered.title == "iPhone 1")
+        #expect(renumbered.aliases?.map(\.description) == ["T-1"])
+    }
+
     /// The Mac's T-1 is a minute older than the iPhone's, so the iPhone's Task becomes T-2.
     private func devicesAfterAKeyClash() async throws -> (mac: Device, iPhone: Device) {
         let start = Date(timeIntervalSince1970: 1_800_000_000)

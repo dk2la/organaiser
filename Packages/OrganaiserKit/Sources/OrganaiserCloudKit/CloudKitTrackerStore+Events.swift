@@ -209,13 +209,11 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
     private func deleteLocalData() {
         guard let current = try? loadedData() else { return }
         var cleared = current
-        cleared.records = [:]
-        cleared.systemFields = [:]
-        cleared.provisional = ProvisionalRecords()
-        cleared.refused = []
-        cleared.unreadable = []
+        cleared.removeAccountData()
         saveLogging(cleared)
-        for source in ProblemSource.allCases where source != .localFile { setProblem(nil, for: source) }
+        for source in ProblemSource.allCases where ![.localFile, .localFileImport].contains(source) {
+            setProblem(nil, for: source)
+        }
         report(current.records.keys.map { .delete($0) })
     }
 }

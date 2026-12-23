@@ -113,6 +113,20 @@ struct StatusSyncTests {
         #expect(try await iPhone.taskTitles(in: "In Review") == ["Check it"])
     }
 
+    @Test func onlyDefaultStatusesAreDroppedWhenICloudReplacedThem() async throws {
+        let mac = Device()
+        let review = Status(id: UUID(), name: "Review", position: 5, category: .started)
+        try await mac.store.apply((Status.defaults + [review]).map { .saveProvisional(.status($0)) })
+        _ = try await mac.board()
+        let next = Status(id: UUID(), name: "Next", position: 1, category: .unstarted)
+        let iCloud = Status.defaults.filter { $0 != .toDo } + [next]
+
+        try await mac.waitForUpdate { await mac.store.receiveRemote(iCloud.map { .save(.status($0)) }) }
+
+        #expect(try await mac.statusNames() == ["Backlog", "Next", "In Progress", "Review", "Done", "Canceled"])
+        #expect(await mac.store.recordsToUpload().contains(.status(review)))
+    }
+
     @Test func aBoardNeverLosesACategory() async throws {
         let iPhone = Device()
         _ = try await iPhone.board()

@@ -31,8 +31,12 @@ enum AppDependencies {
     static let trackerStore: any TrackerStore = syncsWithICloud
         ? CloudKitTrackerStore(
             containerIdentifier: cloudKitContainer,
-            file: dataDirectory.appending(path: cloudKitEnvironment.syncFileName))
-        : FileTrackerStore(file: dataDirectory.appending(path: "Tracker.json"))
+            file: dataDirectory.appending(path: cloudKitEnvironment.syncFileName),
+            importing: localTrackerFile)
+        : FileTrackerStore(file: localTrackerFile)
+
+    /// Where builds without sync keep the Tracker data. The first start of a build that syncs imports it.
+    private static var localTrackerFile: URL { dataDirectory.appending(path: "Tracker.json") }
 
     /// The user's calendars through EventKit. One per app: the command layer reads Events through it,
     /// and the Calendar screen uses it to ask for access and to hear about changes.

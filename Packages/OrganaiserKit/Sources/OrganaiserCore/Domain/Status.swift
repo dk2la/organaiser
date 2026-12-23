@@ -90,8 +90,14 @@ extension Status {
         return Status(id: id, name: name, position: standard.position, category: category)
     }
 
+    /// Whether the app added the Status, in this version or an earlier one (On Hold), not a user:
+    /// also when it was changed since.
+    var isDefault: Bool { id.uuidString.hasPrefix(Self.fixedIDPrefix) }
+
+    private static let fixedIDPrefix = "00000000-0000-0000-0000-"
+
     private static func fixedID(_ number: Int) -> UUID {
         // swiftlint:disable:next force_unwrapping
-        UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", number))!
+        UUID(uuidString: fixedIDPrefix + String(format: "%012d", number))!
     }
 }

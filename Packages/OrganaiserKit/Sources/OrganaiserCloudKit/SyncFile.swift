@@ -15,6 +15,9 @@ struct SyncFile: Codable {
     var refused: Set<String> = []
     /// Records the server has and this version of the app cannot read.
     var unreadable: Set<TrackerRecordID> = []
+    /// Whether the file of the builds that did not sync was brought in. Saved together with its records,
+    /// so that Tasks deleted later do not come back.
+    private(set) var hasImportedLocalFile = false
 
     init() {}
 
@@ -28,6 +31,7 @@ struct SyncFile: Codable {
             ?? ProvisionalRecords()
         refused = try container.decodeIfPresent(Set<String>.self, forKey: .refused) ?? []
         unreadable = try container.decodeIfPresent(Set<TrackerRecordID>.self, forKey: .unreadable) ?? []
+        hasImportedLocalFile = try container.decodeIfPresent(Bool.self, forKey: .hasImportedLocalFile) ?? false
     }
 
     func record(for recordID: CKRecord.ID) -> TrackerRecord? {
@@ -55,6 +59,17 @@ struct SyncFile: Codable {
             }
         }
         return pending
+    }
+
+    /// Brings in the records of the builds that did not sync, with their ids. A record that is already here
+    /// stays as it is. The imported ones are provisional: where iCloud has the same record, it may be newer
+    /// (a second Mac set up from the first, a lost sync file), so iCloud's copy wins. Task key counters are
+    /// not: of those the higher one wins (`resolve`).
+    mutating func importLocalFile(_ imported: [TrackerRecord]) {
+        _ = store(imported.filter { records[$0.id] == nil && !unreadable.contains($0.id) }.map {
+            $0.id.kind == .taskKeyCounter ? .save($0) : .saveProvisional($0)
+        })
+        hasImportedLocalFile = true
     }
 
     /// Whether the record is provisional and the server's records are not known yet.
@@ -124,6 +139,16 @@ struct SyncFile: Codable {
         record.encodeSystemFields(with: archiver)
         archiver.finishEncoding()
         return archiver.encodedData
+    }
+
+    /// The data belongs to an iCloud account that is no longer used here. The local file stays imported:
+    /// its Tasks went to that account.
+    mutating func removeAccountData() {
+        records = [:]
+        systemFields = [:]
+        provisional = ProvisionalRecords()
+        refused = []
+        unreadable = []
     }
 
     // MARK: Uploads
@@ -196,6 +221,17 @@ struct SyncFile: Codable {
 
     func pendingChange(for recordID: CKRecord.ID) -> CKSyncEngine.PendingRecordZoneChange {
         record(for: recordID) == nil ? .deleteRecord(recordID) : .saveRecord(recordID)
+    }
+
+    /// What to queue when the engine starts: the refused changes and every record the server does not have,
+    /// except provisional ones it was not asked about yet.
+    /// The engine saves its own queue later than this file is saved, so it may have forgotten some of them.
+    var changesToQueueAtLaunch: [CKSyncEngine.PendingRecordZoneChange] {
+        let ready = records.keys.filter { !isHeld($0) && !unreadable.contains($0) }
+        let unsent = ready.map(CloudKitRecordMapper.recordID(for:)).filter {
+            systemFields[$0.recordName] == nil && !refused.contains($0.recordName)
+        }
+        return refusedChanges + unsent.map { .saveRecord($0) }
     }
 
     /// The refused changes, to queue them again.

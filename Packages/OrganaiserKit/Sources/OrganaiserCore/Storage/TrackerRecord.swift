@@ -58,9 +58,9 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
 /// A change the command layer asks the store to persist.
 public enum TrackerChange: Hashable, Sendable {
     case save(TrackerRecord)
-    /// Saves a record the device added by itself, such as a default Status, not an Actor. It never
-    /// replaces a stored record, and a syncing store never lets it overwrite the server's
-    /// (see `ProvisionalRecords`).
+    /// Saves a record the device added by itself, not an Actor, such as a default Status or a record
+    /// imported from the local file. It never replaces a stored record, and a syncing store never lets it
+    /// overwrite the server's (see `ProvisionalRecords`).
     case saveProvisional(TrackerRecord)
     case delete(TrackerRecordID)
 }

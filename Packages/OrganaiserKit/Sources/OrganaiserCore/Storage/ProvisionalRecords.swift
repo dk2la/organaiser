@@ -1,5 +1,5 @@
-/// The records a device added by itself (`TrackerChange.saveProvisional`) and that may still turn out to
-/// exist on the server: a syncing store keeps this next to its records.
+/// The records a device added by itself (`TrackerChange.saveProvisional`: default Statuses, imported records)
+/// and that may still turn out to exist on the server: a syncing store keeps this next to its records.
 ///
 /// - A provisional record never overwrites the server's, also when the user changed it here meanwhile.
 /// - Until the first complete fetch nothing is known about the server, so a store uploads nothing
@@ -47,7 +47,8 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
         let others = records.values.compactMap(\.status).filter { !ids.contains(TrackerRecord.status($0).id) }
         let categoriesOfOthers = Set(others.map(\.category))
         let dropped = ids.filter { id in
-            guard let status = records[id]?.status else { return false }
+            // Only defaults: a Status the user made and this device imported is new to the server, not deleted.
+            guard let status = records[id]?.status, status.isDefault else { return false }
             return categoriesOfOthers.contains(status.category)
         }
         ids.subtract(dropped)
