@@ -18,6 +18,9 @@ struct DraftListView: View {
             if let message = model.errorMessage { ErrorBanner(message: message) }
             List(model.drafts) { draft in
                 DraftRow(content: DraftRowContent(draft), open: { open(draft) }, delete: { delete(draft) })
+                    #if !os(macOS)
+                    .listRowSeparator(.hidden, edges: .top)
+                    #endif
                     .swipeActions(edge: .trailing) {
                         Button("Delete", systemImage: "trash", role: .destructive) { delete(draft) }
                     }
@@ -74,13 +77,22 @@ private struct DraftRow: View {
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
+    /// The narrow iPhone would cut off most titles after one.
+    private static var titleLines: Int {
+        #if os(macOS)
+        1
+        #else
+        2
+        #endif
+    }
+
     private var text: some View {
         VStack(alignment: .leading, spacing: Spacing.tiny) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
                 Text(content.title)
                     .font(TrackerMetrics.current.titleFont.font)
                     .foregroundStyle(ColorRole.text.color)
-                    .lineLimit(1)
+                    .lineLimit(Self.titleLines)
                 Spacer(minLength: Spacing.medium)
                 if let key = content.projectKey { TaskKeyLabel(key) }
                 Text(content.changedAt, format: .dateTime.day().month().hour().minute())

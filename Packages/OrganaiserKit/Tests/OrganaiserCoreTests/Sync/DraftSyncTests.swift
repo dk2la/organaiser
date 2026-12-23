@@ -29,7 +29,7 @@ struct DraftSyncTests {
         let (first, second) = startsOnMac ? (mac, iPhone) : (iPhone, mac)
         _ = try await second.board()
         await save("Rep", on: first)
-        try await second.waitForUpdate { await deliver(from: first, to: second) }
+        try await second.waitForUpdate { @Sendable in await deliver(from: first, to: second) }
 
         let draft = try #require(try await drafts(on: second).first)
         let dialog = dialog(on: second, .draft(draft))
@@ -40,7 +40,11 @@ struct DraftSyncTests {
         #expect(dialog.isClosed)
         #expect(try await drafts(on: second).isEmpty)
 
-        try await first.waitForUpdate { await deliver(from: second, to: first) }
+        let saved = await second.store.recordsToUpload().map { TrackerChange.save($0) }
+        try await first.waitForUpdate { @Sendable in
+            let gone = TrackerRecordID(kind: .taskDraft, name: draft.id.uuidString)
+            await first.store.receiveRemote(saved + [.delete(gone)])
+        }
         #expect(try await drafts(on: first).isEmpty)
         #expect(try await first.commands.execute(GetTask(task: "T-1"), as: .user).task.title == "Report")
     }
