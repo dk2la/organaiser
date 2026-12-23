@@ -81,6 +81,30 @@ struct MCPContractTests {
         await server.stop()
     }
 
+    @Test func anAgentWorksWithTheStatusesOfAProject() async throws {
+        let commands = makeCommandLayer()
+        let (client, server) = try await connectAgent(to: commands)
+        _ = try await client.callTool(name: "create_project", arguments: ["name": "Work", "key": "WORK"])
+        _ = try await client.callTool(name: "create_task", arguments: ["title": "Plan", "projectKey": "WORK"])
+        _ = try await client.callTool(
+            name: "create_status", arguments: ["name": "Doing", "category": "started", "projectKey": "WORK"])
+
+        let listed = try await client.callTool(name: "list_statuses", arguments: ["projectKey": "WORK"])
+        let refused = try await client.callTool(
+            name: "move_task", arguments: ["task": "WORK-1", "statusID": .string(Status.defaults[2].id.uuidString)])
+        let moved = try await client.callTool(
+            name: "move_task", arguments: ["task": "WORK-1", "category": "completed"])
+
+        let statuses = try JSONDecoder().decode([Status].self, from: Data((listed.text ?? "").utf8))
+        #expect(statuses.map(\.name) == ["Backlog", "To Do", "In Progress", "Doing", "Done", "Canceled"])
+        #expect(refused.isError)
+        #expect(refused.text?.contains("projectKey WORK") == true)
+        #expect(!moved.isError)
+        #expect(try await commands.execute(GetTask(task: "WORK-1"), as: .user).status == statuses[4])
+        await client.disconnect()
+        await server.stop()
+    }
+
     @Test func queryResultsAreJSON() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
