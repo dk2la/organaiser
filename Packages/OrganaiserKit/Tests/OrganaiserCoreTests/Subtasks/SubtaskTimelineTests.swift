@@ -3,7 +3,7 @@ import OrganaiserCore
 import Testing
 
 /// How the Activity log and the timelines tell changes to subtasks.
-struct SubtaskHistoryTests {
+struct SubtaskTimelineTests {
     private func timeline(_ bed: SubtaskBed, _ task: String) async throws -> [String] {
         try await bed.details(task).timeline.items.map(\.text)
     }

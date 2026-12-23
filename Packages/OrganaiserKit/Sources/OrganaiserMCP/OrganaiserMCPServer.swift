@@ -17,7 +17,7 @@ public enum OrganaiserMCPServer {
         Each tool is one command; read tools (list_*) are safe to call any time. \
         Your changes apply directly and appear in the Activity log as made by an Agent; \
         the user can undo them. Refer to Tasks by Task key (e.g. T-12); \
-        get_task returns one with its subtasks, Comments and history, create_comment writes a Comment on it, and \
+        get_task returns one with its subtasks and timeline, create_comment writes a Comment on it, and \
         create_tasks creates Tasks with their subtasks in one step.
         """
 

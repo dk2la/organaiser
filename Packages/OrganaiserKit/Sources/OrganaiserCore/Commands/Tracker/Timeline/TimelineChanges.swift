@@ -4,7 +4,7 @@ extension TrackerState {
     /// Everything that happened to a Task, oldest first. Items of the same moment are ordered by id, so every
     /// device shows them alike.
     func timeline(of task: Task.ID, in timeZone: TimeZone, locale: Locale, now: Date) -> TaskTimeline {
-        let changes = TaskHistory(state: self, taskID: task, timeZone: timeZone, locale: locale, now: now)
+        let changes = TimelineChanges(state: self, taskID: task, timeZone: timeZone, locale: locale, now: now)
             .items()
         let items = (comments(on: task).map(TimelineItem.init) + changes).sorted {
             ($0.time, $0.id.uuidString) < ($1.time, $1.id.uuidString)
@@ -54,7 +54,7 @@ struct RecordNames {
 ///
 /// It goes through the log once, from the end: that way it knows what each Status, Project and label was called at the
 /// time, also when it was renamed or deleted since.
-struct TaskHistory {
+struct TimelineChanges {
     let state: TrackerState
     let taskID: Task.ID
     let timeZone: TimeZone
