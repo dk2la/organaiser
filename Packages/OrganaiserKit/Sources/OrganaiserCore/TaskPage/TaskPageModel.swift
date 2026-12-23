@@ -27,6 +27,9 @@ public final class TaskPageModel {
     /// The Statuses the Task can have, in order: those of its own set.
     public private(set) var statuses: [Status] = []
     public private(set) var projects: [Project] = []
+    /// The labels the Task can have, and the Agents Organaiser knows.
+    public private(set) var labels: [TaskLabel] = []
+    public private(set) var agents: [String] = []
     public var title = TextDraft()
     public var description = TextDraft()
     /// The text of the Checklist item being added.
@@ -45,8 +48,15 @@ public final class TaskPageModel {
 
     /// The open menu. A shortcut opens one by setting it.
     public var openMenu: Menu? {
+        willSet {
+            guard let newValue, newValue != openMenu else { return }
+            // The second step of "Add" stays where the first one was.
+            openedAtAddControl = openMenu == .add || isAtAddControl(newValue)
+        }
         didSet { if openMenu != oldValue { menuContent = openMenu.map(menu) } }
     }
+    /// Where the open menu opened. It stays there when a choice in it lists the property, or takes it off the list.
+    private(set) var openedAtAddControl = false
     /// The entries of the open menu, with the values as they were when it opened. Pass its choice to `choose(_:)`.
     public private(set) var menuContent: PropertyMenuModel?
     /// Whether the user is asked for a calendar and a time for a new Event.
@@ -88,8 +98,13 @@ public final class TaskPageModel {
             let projects = try await commands.execute(ListProjects(), as: .user)
             let projectKey = projects.first { $0.id == details.task.projectID }?.key
             let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
+            let properties = try await commands.execute(ListTaskProperties(), as: .user)
+            let labels = try await commands.execute(ListLabels(projectKey: projectKey), as: .user)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
+            // Without a Project the list has the labels of every Project.
+            self.labels = labels.filter { $0.projectID == nil || $0.projectID == details.task.projectID }
+            agents = properties[.agent]?.options.map(\.name) ?? []
             let isFirst = self.details == nil
             show(details)
             if isFirst { await findCaptureSource() }

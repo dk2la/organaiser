@@ -4,6 +4,8 @@ import OrganaiserCore
 public enum TaskPropertyIcon: Hashable, Sendable {
     case status(StatusMark)
     case priority(PriorityGlyph)
+    /// Dots in the colors of labels.
+    case labels([LabelColor])
     /// An SF Symbol.
     case symbol(String)
 
@@ -13,6 +15,9 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         self = switch choice {
         case .status(let status): .status(StatusMark(status, in: statuses))
         case .priority(let priority): .priority(PriorityGlyph(priority))
+        case .label(let label, _): .labels([label.color])
+        case .agent(nil): .symbol("xmark")
+        case .agent: TaskPropertyIcon(.agent)
         case .project(nil): .symbol("tray")
         case .project: .symbol("folder")
         case .day(nil): .symbol("xmark")
@@ -27,6 +32,8 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         self = switch property {
         case .status: .status(StatusMark(.unstarted))
         case .priority: .priority(.noPriority)
+        case .labels: .symbol("tag")
+        case .agent: .symbol("sparkles")
         case .project: .symbol("folder")
         case .plannedDate: .symbol("sun.max")
         case .deadline: .symbol("calendar")
@@ -34,7 +41,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
     }
 }
 
-/// A property of the open Task as an icon and its value, without a caption. Plain data.
+/// A property of the open Task, or of one being written, as an icon and its value, without a caption. Plain data.
 public struct TaskPropertyContent: Hashable, Sendable {
     public var icon: TaskPropertyIcon
     public var text: String
@@ -48,29 +55,42 @@ public struct TaskPropertyContent: Hashable, Sendable {
         _ property: EditableProperty, of details: TaskDetails, in statuses: [Status], project: Project?,
         on days: RelativeDays
     ) {
-        let task = details.task
+        self.init(property, of: TaskPropertyValues(details, project: project), in: statuses, on: days)
+    }
+
+    public init?(
+        _ property: EditableProperty, of values: TaskPropertyValues, in statuses: [Status], on days: RelativeDays
+    ) {
         icon = TaskPropertyIcon(property)
         color = .text
         var value: String?
         switch property {
         case .status:
-            icon = .status(StatusMark(details.status, in: statuses))
-            text = details.status.name
+            icon = .status(StatusMark(values.status, in: statuses))
+            text = values.status.name
         case .priority:
-            guard let priority = task.priority else { return nil }
+            guard let priority = values.priority else { return nil }
             icon = .priority(PriorityGlyph(priority))
             text = priority.name
+        case .labels:
+            guard let first = values.labels.first else { return nil }
+            icon = .labels(values.labels.map(\.color))
+            text = values.labels.count == 1 ? first.name : "\(values.labels.count) labels"
+            value = values.labels.map(\.name).joined(separator: ", ")
+        case .agent:
+            guard let agent = values.agent else { return nil }
+            text = agent
         case .project:
-            guard let project else { return nil }
+            guard let project = values.project else { return nil }
             text = project.name
         case .plannedDate:
-            guard let day = task.plannedDate else { return nil }
+            guard let day = values.plannedDate else { return nil }
             text = days.short(day)
             value = days.spoken(day)
         case .deadline:
-            guard let day = task.deadline else { return nil }
+            guard let day = values.deadline else { return nil }
             let urgency = DeadlineUrgency(
-                deadline: day, today: days.today, isClosed: details.status.category.isClosed)
+                deadline: day, today: days.today, isClosed: values.status.category.isClosed)
             icon = .symbol(urgency.systemImage)
             text = days.short(day)
             value = days.spoken(day)

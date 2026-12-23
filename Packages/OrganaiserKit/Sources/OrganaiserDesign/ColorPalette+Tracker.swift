@@ -15,5 +15,18 @@ extension ColorPalette {
         .trackerPriorityUrgent: AppearanceColors(light: .rgb(0xd9480f), dark: .rgb(0xff8a4c)),
         .trackerDateDue: AppearanceColors(light: .rgb(0xc70013), dark: .rgb(0xff8a84)),
         .trackerDateSoon: AppearanceColors(light: .rgb(0xa34800), dark: .rgb(0xffb340))
+    ].merging(labelColors) { $1 }
+
+    /// Dots beside the label's name: strong enough to be seen on every row, at about the same weight.
+    private static let labelColors: [ColorRole: AppearanceColors] = [
+        .trackerLabelGray: AppearanceColors(light: .rgb(0x7c7c82), dark: .rgb(0x9a9aa0)),
+        .trackerLabelRed: AppearanceColors(light: .rgb(0xd9363e), dark: .rgb(0xf2666c)),
+        .trackerLabelOrange: AppearanceColors(light: .rgb(0xd2600c), dark: .rgb(0xf28c4b)),
+        .trackerLabelYellow: AppearanceColors(light: .rgb(0xa07a00), dark: .rgb(0xe6bf3c)),
+        .trackerLabelGreen: AppearanceColors(light: .rgb(0x2b8a3e), dark: .rgb(0x5fbf72)),
+        .trackerLabelTeal: AppearanceColors(light: .rgb(0x0b8484), dark: .rgb(0x3fbdbd)),
+        .trackerLabelBlue: AppearanceColors(light: .rgb(0x2f6fe4), dark: .rgb(0x6ea3f7)),
+        .trackerLabelPurple: AppearanceColors(light: .rgb(0x7d57d6), dark: .rgb(0xa98bf0)),
+        .trackerLabelPink: AppearanceColors(light: .rgb(0xcc3f8f), dark: .rgb(0xec79b5))
     ]
 }

@@ -1,0 +1,165 @@
+import Foundation
+
+/// The texts, properties, menus and keys of the new-Task dialog.
+///
+/// A new property needs a place in `row`, and what the compiler asks for: whether it is used, its menu, and writing
+/// the choice into the fields. What it can be set to comes with `NewTaskForm`.
+extension NewTaskModel {
+    // MARK: Texts
+
+    public var title: String {
+        get { content.title }
+        set {
+            content.title = newValue
+            errorMessage = nil
+        }
+    }
+
+    public var description: String {
+        get { content.description }
+        set { content.description = newValue }
+    }
+
+    public var subtasks: [Subtask] { content.subtasks }
+
+    /// Adds an empty subtask, below `subtask` or at the end, and returns the one to write in: an empty one that is
+    /// there already is used first.
+    @discardableResult
+    public func addSubtask(below subtask: Subtask.ID? = nil) -> Subtask.ID {
+        let place = subtask.flatMap { id in subtasks.firstIndex { $0.id == id } }.map { $0 + 1 } ?? subtasks.count
+        if place > 0, subtasks[place - 1].title.isEmpty { return subtasks[place - 1].id }
+        if place < subtasks.count, subtasks[place].title.isEmpty { return subtasks[place].id }
+        let new = Subtask()
+        content.subtasks.insert(new, at: place)
+        return new.id
+    }
+
+    /// What the user typed into a subtask. A pasted list becomes one subtask per line, and a line break at the end
+    /// (Return on the iPhone) starts the next one. Returns the subtask to go on in, when that is another one.
+    @discardableResult
+    public func edit(_ subtask: Subtask.ID, title: String) -> Subtask.ID? {
+        guard let index = subtasks.firstIndex(where: { $0.id == subtask }) else { return nil }
+        guard title.contains(where: \.isNewline) else {
+            content.subtasks[index].title = title
+            return nil
+        }
+        let titles = PastedList.titles(in: title)
+        guard titles.count > 1 else {
+            content.subtasks[index].title = title.trimmingCharacters(in: .newlines)
+            return title.last?.isNewline == true ? addSubtask(below: subtask) : nil
+        }
+        let new = titles.dropFirst().map { Subtask(NewTask(title: $0)) }
+        content.subtasks[index].title = titles[0]
+        content.subtasks.insert(contentsOf: new, at: index + 1)
+        return new.last?.id
+    }
+
+    /// Returns the subtask above, to go on in; nil when there is none.
+    @discardableResult
+    public func removeSubtask(_ subtask: Subtask.ID) -> Subtask.ID? {
+        guard let index = subtasks.firstIndex(where: { $0.id == subtask }) else { return nil }
+        content.subtasks.remove(at: index)
+        return index > 0 ? subtasks[index - 1].id : nil
+    }
+
+    // MARK: Properties
+
+    /// The properties of the row below the text, in order. The Project stands above the title.
+    static let row: [EditableProperty] = [.status, .priority, .labels, .plannedDate, .deadline, .agent]
+
+    /// The properties to show: those the Project uses, and any that has a value.
+    public var properties: [EditableProperty] {
+        guard let form, let values else { return [] }
+        return Self.row.filter { Self.isUsed($0, in: form) || $0.isSet(in: values) }
+    }
+
+    /// Whether the Project uses the property: there is something to set it to.
+    private static func isUsed(_ property: EditableProperty, in form: NewTaskForm) -> Bool {
+        switch property {
+        case .labels: !form.labels.isEmpty
+        case .agent: !form.agents.isEmpty
+        case .status, .priority, .project, .plannedDate, .deadline: true
+        }
+    }
+
+    /// The values the Task gets; nil until the form is loaded.
+    public var values: TaskPropertyValues? {
+        guard let form else { return nil }
+        let fields = content.fields
+        let labels = Set(fields.labels ?? [])
+        let status = form.statuses.first { $0.id.uuidString == fields.status }
+        return TaskPropertyValues(
+            status: status ?? form.status, priority: fields.priority,
+            labels: form.labels.filter { labels.contains($0.id.uuidString) }, agent: fields.agent,
+            project: form.projects.first { $0.id.uuidString == fields.projectKey },
+            plannedDate: fields.plannedDate, deadline: fields.deadline)
+    }
+
+    func menu(_ property: EditableProperty) -> PropertyMenuModel? {
+        guard let form, let values else { return nil }
+        return switch property {
+        case .status: .status(form.statuses, current: values.status)
+        case .priority: .priority(current: values.priority)
+        case .labels: .labels(form.labels, current: values.labels)
+        case .agent: .agent(form.agents, current: values.agent)
+        case .project: .project(form.projects, current: values.project)
+        case .plannedDate: .day(.plannedDate, commands: commands, current: values.plannedDate)
+        case .deadline: .day(.deadline, commands: commands, current: values.deadline)
+        }
+    }
+
+    /// Takes over what was chosen in the open menu and closes it, except the one of labels, which stays for more.
+    public func choose(_ choice: PropertyChoice) async {
+        guard let property = openMenu else { return }
+        if case .label = choice {} else { openMenu = nil }
+        errorMessage = nil
+        switch (property, choice) {
+        case (_, .status(let status)): content.fields.status = status.id.uuidString
+        case (_, .priority(let priority)): content.fields.priority = priority
+        case (_, .label(let label, let isOn)):
+            let others = (content.fields.labels ?? []).filter { $0 != label.id.uuidString }
+            let labels = isOn ? others + [label.id.uuidString] : others
+            content.fields.labels = labels.isEmpty ? nil : labels
+        case (_, .agent(let agent)): content.fields.agent = agent
+        case (.plannedDate, .day(let day)): content.fields.plannedDate = day
+        case (.deadline, .day(let day)): content.fields.deadline = day
+        case (_, .project(let project)):
+            content.fields.projectKey = project?.id.uuidString
+            leftOut = []
+            await fit()
+        case (_, .day), (_, .property), (_, .schedule): break
+        }
+        // A subtask without a priority takes the one of its parent: show that at once.
+        if form?.parent != nil { await fit() }
+    }
+
+    // MARK: Keys
+
+    /// Opens what a pressed key stands for and returns true, or false for a key that goes on to the text or the view.
+    ///
+    /// The keys are those on a Task (`S`, `P`, `L` and so on). While a text has the focus these letters type, so
+    /// there they need Control: `⌃S`, `⌃P`, `⌃⇧D`. Keys with Command, such as `⇧⌘M`, are the same in both.
+    public func press(_ key: PressedKey, isEditingText: Bool) -> Bool {
+        guard !isAskingToSaveDraft, !isCreating, let property = property(for: key, isEditingText: isEditingText),
+              property == .project || properties.contains(property) else { return false }
+        openMenu = property
+        return true
+    }
+
+    private func property(for key: PressedKey, isEditingText: Bool) -> EditableProperty? {
+        var key = key
+        if isEditingText, !key.modifiers.contains(.command) {
+            guard key.modifiers.remove(.control) != nil else { return nil }
+        }
+        var matcher = ShortcutMatcher()
+        guard case .action(let action) = matcher.press(key, in: .dialog, at: 0) else { return nil }
+        return EditableProperty.allCases.first { $0.action == action }
+    }
+
+    /// The keys that open the menu of a property, for its tooltip: "P" or, while typing, "⌃P".
+    public static func readableKeys(of property: EditableProperty, isEditingText: Bool = false) -> String? {
+        guard let keys = property.action.shortcuts.first?.keys.first else { return nil }
+        guard isEditingText, !keys.modifiers.contains(.command) else { return keys.description }
+        return KeyCombination(keys.key, keys.modifiers.union([.control])).description
+    }
+}

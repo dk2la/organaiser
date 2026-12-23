@@ -10,22 +10,17 @@ extension TrackerModel {
             && result?.category(of: group)?.isClosed != true
     }
 
-    /// Opens the field for a new Task: in `group`, which gives the Task its value, or for the whole view. A board
-    /// then uses the column where the Task lands.
-    public func startNewTask(in group: TaskGroup? = nil) {
-        let group = group ?? (place.layout == .board ? groups.first { $0.id == result?.newTaskGroupID } : nil)
+    /// What a new Task gets from the open view, and from the group whose `+` was used: the values the dialog for it
+    /// starts with (`NewTaskModel`).
+    public func newTaskFields(in group: TaskGroup? = nil) -> TaskFields {
         let today = result?.today
         var fields = TaskFields()
         if let group, let today { fields = group.newTaskFields(projects: projects, today: today) ?? fields }
-        var prompt = group.map { "New Task in \($0.name)" } ?? "New Task"
         switch view {
         case .project(let id):
-            let project = projects.first { $0.id == id }
-            fields.projectKey = project?.key
-            if group == nil, let project { prompt = "New Task in \(project.name)" }
+            fields.projectKey = projects.first { $0.id == id }?.key
         case .today where group == nil:
             fields.plannedDate = today
-            prompt = "New Task for today"
         case .saved:
             // What the group gives counts more than the filter.
             let wanted = options.settings.query.filter?.newTaskFields(projects: projects) ?? TaskFields()
@@ -36,7 +31,21 @@ extension TrackerModel {
         case .today, .allTasks, .withoutProject:
             break
         }
-        newTask = NewTaskDraft(prompt: prompt, group: group?.id, fields: fields)
+        return fields
+    }
+
+    /// Opens the field for a new Task: in `group`, which gives the Task its value, or for the whole view. A board
+    /// then uses the column where the Task lands.
+    public func startNewTask(in group: TaskGroup? = nil) {
+        let group = group ?? (place.layout == .board ? groups.first { $0.id == result?.newTaskGroupID } : nil)
+        var prompt = group.map { "New Task in \($0.name)" } ?? "New Task"
+        if group == nil {
+            if view == .today { prompt = "New Task for today" }
+            if case .project(let id) = view, let project = projects.first(where: { $0.id == id }) {
+                prompt = "New Task in \(project.name)"
+            }
+        }
+        newTask = NewTaskDraft(prompt: prompt, group: group?.id, fields: newTaskFields(in: group))
     }
 
     /// The group that holds the open field; nil when it stands above the groups.

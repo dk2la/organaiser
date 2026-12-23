@@ -117,4 +117,39 @@ struct TaskPagePropertyTests {
         await model.refresh()
         #expect(model.details?.note == note)
     }
+
+    @Test func labelsAreSetInOneMenuThatStaysOpen() async throws {
+        let bed = try await TaskPageTestbed()
+        #expect(!bed.model.addableProperties.contains(.labels))
+        let bug = try await bed.commands.label("Bug")
+        let idea = try await bed.commands.label("Idea")
+        await bed.model.refresh()
+        #expect(bed.model.addableProperties.contains(.labels))
+
+        bed.model.openMenu = .property(.labels)
+        await bed.model.choose(.label(bug, isOn: true))
+        await bed.model.choose(.label(idea, isOn: true))
+        #expect(bed.model.openMenu == .property(.labels))
+        #expect(bed.model.isAtAddControl(.property(.labels)))
+        #expect(bed.model.details?.labels == [bug, idea])
+
+        bed.model.openMenu = nil
+        bed.model.openMenu = .property(.labels)
+        #expect(!bed.model.isAtAddControl(.property(.labels)))
+        await bed.model.choose(.label(bug, isOn: false))
+        await bed.model.choose(.label(idea, isOn: false))
+        #expect(bed.model.setProperties.contains(.labels))
+        bed.model.openMenu = nil
+        #expect(!bed.model.setProperties.contains(.labels))
+    }
+
+    @Test func anAgentIsSetAndRemoved() async throws {
+        let bed = try await TaskPageTestbed()
+        try await bed.agentEdits(title: "Buy oat milk")
+        await bed.model.set(.agent, to: .agent("Claude"))
+        #expect(bed.model.details?.task.agent == "Claude")
+        #expect(bed.model.setProperties.contains(.agent))
+        await bed.model.set(.agent, to: .agent(nil))
+        #expect(bed.model.details?.task.agent == nil)
+    }
 }

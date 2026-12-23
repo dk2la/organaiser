@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The menu that sets a property of a Task: a field that filters while typing, the values, and for days a
 /// calendar. The arrow keys move the highlight and Return chooses. Show it in a popover, over a list or in a
-/// dialog; it only reports the choice, so close it in `onChoose`.
+/// dialog; it only reports the choice, so close it in `onChoose`, unless it is a label: a Task can
+/// have several, and the menu stays for the next one.
 public struct PropertyMenu: View {
     @State private var model: PropertyMenuModel
     /// Where the pointer was last seen: entries that move under a resting pointer are not highlighted.
@@ -73,7 +74,7 @@ public struct PropertyMenu: View {
     }
 
     private func row(_ entry: PropertyMenuModel.Entry) -> some View {
-        Button { onChoose(entry.choice) } label: {
+        Button { choose(entry.choice) } label: {
             HStack(spacing: TrackerMetrics.current.iconSpacing) {
                 TaskPropertyIconView(TaskPropertyIcon(entry.choice, statuses: model.statuses))
                 Text(entry.name).foregroundStyle(ColorRole.text.color)
@@ -129,9 +130,15 @@ public struct PropertyMenu: View {
         return .handled
     }
 
+    private func choose(_ choice: PropertyChoice) {
+        // Return and a click take the focus from the field, which the next label needs.
+        if model.keepsOpen(after: choice) { isFieldFocused = true }
+        onChoose(choice)
+    }
+
     private func chooseHighlighted() {
         _Concurrency.Task {
-            if let choice = await model.chooseHighlighted() { onChoose(choice) }
+            if let choice = await model.chooseHighlighted() { choose(choice) }
         }
     }
 }
