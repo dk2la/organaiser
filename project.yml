@@ -71,12 +71,19 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(ORGANAISER_CLOUDKIT_CONDITION)"
       configs:
-        # CloudKit sync (#7): the same entitlements plus iCloud and push. The Developer ID release
-        # is signed without the provisioning profile the iCloud entitlement needs, so for now only
-        # Debug builds sync (see docs/releasing.md, "CloudKit sync is not in the Mac release yet").
+        # CloudKit sync (#7, #81): the same entitlements plus iCloud and push, with Development
+        # values for Debug and Production values for Release. Unsigned builds do not sync
+        # (Config/Base.xcconfig).
         Debug:
           CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac-CloudKit.entitlements
           ORGANAISER_CLOUDKIT: YES
+        # The Release workflow passes the Developer ID profile's UUID as ORGANAISER_MAC_PROFILE.
+        # Passing PROVISIONING_PROFILE_SPECIFIER itself would also apply to the package targets,
+        # which take no profile.
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac-Release.entitlements
+          ORGANAISER_CLOUDKIT: YES
+          PROVISIONING_PROFILE_SPECIFIER: "$(ORGANAISER_MAC_PROFILE)"
 
   OrganaiserIOS:
     type: application
