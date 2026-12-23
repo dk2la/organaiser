@@ -107,6 +107,12 @@ enum AppDependencies {
         _Concurrency.Task { await poller.run() }
     }
 
+    /// Records the end of sprints while the app runs. Call once at launch.
+    static func startSprintRollover(commands: CommandLayer) {
+        let schedule = SprintRolloverSchedule(commands: commands, clock: SystemWallClock())
+        _Concurrency.Task { await schedule.run() }
+    }
+
     /// Fetches and sends Tracker changes now, e.g. when the app becomes active.
     static func syncNow() async {
         await (adapters.trackerStore as? CloudKitTrackerStore)?.syncNow()

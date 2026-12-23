@@ -10,6 +10,11 @@ struct ViewContext {
     let relationRoles: RelationRoles
     let linkStates: [Task.ID: Set<GitHubLink.State>]
     let tree: TaskTree
+    let sprints: SprintIndex
+    /// The sprints that Tasks are in now.
+    let usedSprints: Set<Sprint.ID>
+    /// Whether it is there to name what a stored view refers to.
+    let isForNames: Bool
     /// The sets of Statuses that Tasks of the view can be from: Projects, and nil for Tasks without one.
     private(set) var sets: [Project.ID?]
     /// The Projects among `sets`.
@@ -23,6 +28,9 @@ struct ViewContext {
         relationRoles = RelationRoles(context.state)
         linkStates = context.state.linkStates
         tree = TaskTree(context.state)
+        sprints = context.sprintIndex ?? SprintIndex(context.state, now: context.now)
+        usedSprints = sprints.used(by: context.state.tasks.values.lazy.filter { !$0.isInTrash })
+        isForNames = includingTrash
         now = context.now
         timeZone = context.timeZone
         firstWeekday = context.firstWeekday

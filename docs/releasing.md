@@ -70,7 +70,7 @@ TestFlight, App Store and Developer ID builds of Organaiser use the **Production
 
 Production schema changes are additive only: record types and fields can be added but never deleted or renamed, so review the diff before deploying.
 
-The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView`, `TaskDraft`, `ConnectedRepository`, `GitHubLink`, `GitHubLinkRemoval` and `GitHubIssue` with all their fields. Easy to miss, because they need an action of their own:
+The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `SprintPlan`, `SprintResult`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView`, `TaskDraft`, `ConnectedRepository`, `GitHubLink`, `GitHubLinkRemoval` and `GitHubIssue` with all their fields. Easy to miss, because they need an action of their own:
 
 | Fields | How to give them a value |
 |---|---|
@@ -85,6 +85,8 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Project.closesParents`, `Project.closesSubtasks` | Create or change any Project |
 | `Project.usesEstimates`, `Project.estimateScale`, `Project.extendsEstimates`, `Project.allowsZeroEstimates`, `Project.countsUnestimated` | Create or change any Project |
 | `Task.estimate` | Switch estimates on for a Project and estimate a Task |
+| `SprintPlan` (all fields), `Task.sprintID` | Switch sprints on for a Project, for example with the tool `set_up_sprints`, and put a Task in the current sprint |
+| `SprintResult` (all fields) | Switch sprints off again on another day than the sprint started, while a Task is in it: that ends the sprint |
 | `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |

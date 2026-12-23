@@ -13,6 +13,7 @@ public enum OrganaiserMCPServer {
         Organaiser is the user's personal organizer: a Tracker (Tasks on a board; each Project has its own \
         Statuses) and the Activity log of every change. list_tasks filters, groups and \
         orders Tasks like the app's views. An epic gathers Tasks of a Project, with milestones as its stages. \
+        A Project can plan in sprints: list_sprints shows them, and update_tasks puts Tasks into one. \
         Each tool is one command; read tools (list_*) are safe to call any time. \
         Your changes apply directly and appear in the Activity log as made by an Agent; \
         the user can undo them. Refer to Tasks by Task key (e.g. T-12); \

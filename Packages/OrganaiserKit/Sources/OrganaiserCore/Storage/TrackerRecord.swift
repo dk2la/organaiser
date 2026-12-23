@@ -8,6 +8,8 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case label(TaskLabel)
     case epic(Epic)
     case milestone(Milestone)
+    case sprintPlan(SprintPlan)
+    case sprintResult(SprintResult)
     case comment(Comment)
     case relation(Relation)
     case gitHubLink(GitHubLink)
@@ -32,6 +34,8 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .label(let label): TrackerRecordID(kind: .label, name: label.id.uuidString)
         case .epic(let epic): TrackerRecordID(kind: .epic, name: epic.id.uuidString)
         case .milestone(let milestone): TrackerRecordID(kind: .milestone, name: milestone.id.uuidString)
+        case .sprintPlan(let plan): TrackerRecordID(kind: .sprintPlan, name: plan.id.uuidString)
+        case .sprintResult(let result): TrackerRecordID(kind: .sprintResult, name: result.id.uuidString)
         case .comment(let comment): TrackerRecordID(kind: .comment, name: comment.id.uuidString)
         case .relation(let relation): TrackerRecordID(kind: .relation, name: relation.id.uuidString)
         case .gitHubLink(let link): TrackerRecordID(kind: .gitHubLink, name: link.id.uuidString)
@@ -56,6 +60,8 @@ extension TrackerRecord {
     var label: TaskLabel? { if case .label(let value) = self { value } else { nil } }
     var epic: Epic? { if case .epic(let value) = self { value } else { nil } }
     var milestone: Milestone? { if case .milestone(let value) = self { value } else { nil } }
+    var sprintPlan: SprintPlan? { if case .sprintPlan(let value) = self { value } else { nil } }
+    var sprintResult: SprintResult? { if case .sprintResult(let value) = self { value } else { nil } }
     var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
     var gitHubLink: GitHubLink? { if case .gitHubLink(let value) = self { value } else { nil } }
@@ -91,6 +97,8 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case label
         case epic
         case milestone
+        case sprintPlan
+        case sprintResult
         case comment
         case relation
         case gitHubLink

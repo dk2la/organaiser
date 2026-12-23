@@ -33,6 +33,9 @@ public struct UndoChange: Command {
         guard let entry = context.state.activityLog.first(where: { $0.id == entryID }) else {
             throw .notFound("The Activity log entry")
         }
+        guard entry.commandName != SprintRollover.name else {
+            throw .cannotUndo("The end of a sprint cannot be undone. Move its Tasks to another sprint instead.")
+        }
         let restorable = try Self.restorable(entry)
         // Compared with what the migration makes of the logged values: what it did since is not a later change.
         let expected = context.state.replacing(restorable, with: \.after).undoableRecords
@@ -59,6 +62,7 @@ public struct UndoChange: Command {
         if let problem = context.state.missingLabelProblem(since: earlier)
             ?? context.state.missingEpicProblem(since: earlier)
             ?? context.state.missingParentProblem(since: earlier)
+            ?? context.state.sprintProblem(since: earlier, undoing: entry, at: context.now)
             ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
@@ -175,6 +179,8 @@ extension TrackerRecordID {
         case .label: "the label"
         case .epic: "the epic"
         case .milestone: "the milestone"
+        case .sprintPlan: "the sprint settings"
+        case .sprintResult: "the sprint"
         case .comment: "the Comment"
         case .relation: "the Relation"
         case .gitHubLink, .gitHubLinkRemoval, .gitHubIssue: "the GitHub link"

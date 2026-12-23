@@ -3,8 +3,8 @@ public struct GetTask: Query {
     public static let name = "get_task"
     public static let summary = """
         Get one Task by its Task key (e.g. T-3), any earlier key it had before it moved (an alias), \
-        or its id, with its Status, its labels, its epic and milestone, its estimate (when its \
-        Project uses estimates), its parent and its subtasks (not those of its subtasks; progress counts the \
+        or its id, with its Status, its labels, its epic and milestone, its sprint and its estimate \
+        (when its Project uses them), its parent and its subtasks (not those of its subtasks; progress counts the \
         completed ones, without the canceled, in estimate points where it says isInPoints), the Note it was generated \
         from, its Relations to other Tasks \
         (add_relation explains the kinds; isBlocked says whether an open Task blocks it), the pull requests \
@@ -30,16 +30,19 @@ public struct GetTask: Query {
         guard let status = context.state.status(of: task) else { throw .notFound("The Task’s Status") }
         let note = task.noteID.flatMap { context.state.notes[$0] }.flatMap { $0.isInTrash ? nil : $0 }
         let subtasks = context.state.subtasks(of: task.id)
+        let sprints = context.sprints()
         return TaskDetails(
-            task: context.state.withVisibleReferences(task), status: status, labels: context.state.labels(of: task),
+            task: context.state.withVisibleReferences(task, sprints: sprints), status: status,
+            labels: context.state.labels(of: task),
             epic: context.state.epic(of: task), milestone: context.state.milestone(of: task),
+            sprint: sprints.sprint(of: task), sprintSettings: sprints.settings(for: task),
             estimate: context.state.estimate(of: task), estimateSettings: context.state.estimateSettings(for: task),
             parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
             subtasks: subtasks.compactMap(context.state.summary(of:)),
             progress: context.state.progress(of: subtasks), note: note,
             relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
             links: context.state.links(of: task.id), issue: context.state.issue(of: task.id),
-            timeline: context.state.timeline(of: task.id, in: context.timeZone).recent())
+            timeline: context.state.timeline(of: task.id, in: context.timeZone, now: context.now).recent())
     }
 }
 
@@ -54,6 +57,10 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var epic: Epic?
     /// The milestone of that epic the Task is part of; nil when it is part of none.
     public var milestone: Milestone?
+    /// The sprint the Task is in now; nil when it is in none, or its Project does not use sprints.
+    public var sprint: Sprint?
+    /// How the Project of the Task plans in sprints; nil when it does not, and then nothing about sprints is shown.
+    public var sprintSettings: SprintSettings?
     /// The Task's estimate as its Project names it; nil when it has none, or its Project does not use estimates.
     public var estimate: EstimateValue?
     /// How the Task can be estimated; nil when it cannot, and then nothing about estimates is shown.
@@ -79,6 +86,7 @@ public struct TaskDetails: Hashable, Codable, Sendable {
 
     public init(
         task: Task, status: Status, labels: [TaskLabel] = [], epic: Epic? = nil, milestone: Milestone? = nil,
+        sprint: Sprint? = nil, sprintSettings: SprintSettings? = nil,
         estimate: EstimateValue? = nil, estimateSettings: EstimateSettings? = nil,
         parent: TaskSummary? = nil, subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
         relations: [TaskRelation] = [], isBlocked: Bool = false, links: [GitHubLink] = [],
@@ -89,6 +97,8 @@ public struct TaskDetails: Hashable, Codable, Sendable {
         self.labels = labels
         self.epic = epic
         self.milestone = milestone
+        self.sprint = sprint
+        self.sprintSettings = sprintSettings
         self.estimate = estimate
         self.estimateSettings = estimateSettings
         self.parent = parent

@@ -13,11 +13,11 @@ struct GitHubBed {
     let commands: CommandLayer
 
     init(
-        records: [TrackerRecord]? = nil, connected: Bool = true,
+        records: [TrackerRecord]? = nil, isSyncing: Bool = false, connected: Bool = true,
         tokens: any GitHubTokenStore = InMemoryGitHubTokenStore(),
         progress: any GitHubProgressStore = InMemoryGitHubProgressStore()
     ) async throws {
-        store = InMemoryTrackerStore(records: records ?? [])
+        store = InMemoryTrackerStore(records: records ?? [], isSyncing: isSyncing)
         reader = GitHubReader(client: gitHub, tokens: tokens, progress: progress, clock: clock)
         commands = CommandLayer(store: store, clock: clock, gitHub: reader)
         await gitHub.set([GitHubPullRequest](), in: Self.repository)

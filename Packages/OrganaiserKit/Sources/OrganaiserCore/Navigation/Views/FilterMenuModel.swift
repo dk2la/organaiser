@@ -185,7 +185,9 @@ public final class FilterMenuModel {
 
     /// Values of every property that fit the text, for a new filter. The detail says which property it is.
     private var foundValues: [Entry] {
-        let known = properties.flatMap { info in info.options.map { (info: info, option: $0) } }
+        let known = properties.flatMap { info in
+            (info.relativeOptions + info.options).map { (info: info, option: $0) }
+        }
         let found = MenuSearch(text).matches(known, name: \.option.name, others: { [$0.option.key] }).map { found in
             var entry = Entry(found.option, of: found.info.property)
             entry.detail = [found.info.name, found.option.detail].compactMap(\.self).joined(separator: ", ")
@@ -208,9 +210,9 @@ public final class FilterMenuModel {
         var entries: [Entry]
         switch info.kind {
         case .options:
-            let ids = Set(chosen.flatMap { (info.options + info.otherOptions).options(for: $0) }.map(\.id))
+            let ids = Set(chosen.flatMap { info.allOptions.options(for: $0) }.map(\.id))
             let others = info.otherOptions.filter { ids.contains($0.id) }
-            entries = search.matches(info.options + others, name: \.name, others: \.otherWords)
+            entries = search.matches(info.relativeOptions + info.options + others, name: \.name, others: \.otherWords)
                 .map { Entry($0, of: info.property, isSelected: ids.contains($0.id)) }
             // What is gone can only be taken out.
             let gone = options.sentence(id)?.values.filter(\.isMissing) ?? []

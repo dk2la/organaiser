@@ -3,8 +3,8 @@ import Foundation
 extension TrackerState {
     /// Everything that happened to a Task, oldest first. Items of the same moment are ordered by id, so every
     /// device shows them alike.
-    func timeline(of task: Task.ID, in timeZone: TimeZone) -> TaskTimeline {
-        let changes = TaskHistory(state: self, taskID: task, timeZone: timeZone).items()
+    func timeline(of task: Task.ID, in timeZone: TimeZone, now: Date) -> TaskTimeline {
+        let changes = TaskHistory(state: self, taskID: task, timeZone: timeZone, now: now).items()
         let items = (comments(on: task).map(TimelineItem.init) + changes).sorted {
             ($0.time, $0.id.uuidString) < ($1.time, $1.id.uuidString)
         }
@@ -57,15 +57,17 @@ struct TaskHistory {
     let state: TrackerState
     let taskID: Task.ID
     let timeZone: TimeZone
+    let now: Date
 
     /// Latest first.
     func items() -> [TimelineItem] {
         var items: [TimelineItem] = []
         var names = RecordNames(state)
+        let sprints = SprintIndex(state, now: now)
         for entry in state.activityLog.reversed() {
             var earlier = names
             for change in entry.changes.reversed() { earlier.rewind(change) }
-            if let text = text(of: entry, from: earlier, to: names) {
+            if let text = text(of: entry, from: earlier, to: names, sprints: sprints) {
                 items.append(TimelineItem(
                     id: entry.id, kind: .change, time: entry.time, actor: entry.actor, text: text))
             }
@@ -76,7 +78,9 @@ struct TaskHistory {
 
     /// What the entry did to the Task, e.g. "Moved from “To Do” to “Done”, set the priority to High"; nil when
     /// there is nothing to tell.
-    private func text(of entry: ActivityEntry, from before: RecordNames, to after: RecordNames) -> String? {
+    private func text(
+        of entry: ActivityEntry, from before: RecordNames, to after: RecordNames, sprints: SprintIndex
+    ) -> String? {
         var parts: [String] = []
         for change in entry.changes {
             switch change.after ?? change.before {
@@ -84,15 +88,11 @@ struct TaskHistory {
                 let words = TaskChangeWords(
                     namesBefore: before, namesAfter: after, isUndo: entry.isUndo,
                     key: { entry.key(of: $0) ?? state.tasks[$0]?.key },
+                    sprint: { sprints.name(of: $0, at: entry.time) },
                     today: Day(containing: entry.time, in: timeZone))
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
-            case .comment(let comment) where comment.taskID == taskID:
-                if let part = Self.part(for: change, in: entry) { parts.append(part) }
-            case .gitHubLink, .gitHubIssue:
-                parts += [gitHubPart(for: change)].compactMap(\.self)
-            case .relation(let relation):
-                if let part = part(for: relation, change, in: entry) { parts.append(part) }
-            default: break
+            default:
+                if let part = partBesideTask(for: change, in: entry) { parts.append(part) }
             }
         }
         parts += subtaskParts(of: entry)
@@ -101,10 +101,16 @@ struct TaskHistory {
         return entry.isUndo ? "Undo: " + text.lowercasedFirstLetter : text
     }
 
-    /// What happened to a pull request or the issue on GitHub.
-    private func gitHubPart(for change: RecordChange) -> String? {
-        guard (change.after ?? change.before)?.ownerTaskID == taskID else { return nil }
-        return change.gitHubWords ?? change.gitHubIssueWords
+    /// What a record that belongs to the Task tells about it.
+    private func partBesideTask(for change: RecordChange, in entry: ActivityEntry) -> String? {
+        switch change.after ?? change.before {
+        case .comment(let comment) where comment.taskID == taskID: Self.part(for: change, in: entry)
+        case .gitHubLink(let link) where link.taskID == taskID: change.gitHubWords
+        case .gitHubIssue(let link) where link.taskID == taskID: change.gitHubIssueWords
+        case .relation(let relation): part(for: relation, change, in: entry)
+        case .sprintResult(let result): change.after == nil ? nil : result.text(for: taskID)
+        default: nil
+        }
     }
 
     /// The subtasks the Task got and lost, e.g. "Added the subtasks T-2, T-3".
