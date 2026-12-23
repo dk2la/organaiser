@@ -34,7 +34,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
     public func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        guard let current = try? loadedData() else { return nil }
+        guard let current = try? loadedData(), current.keptFor == nil else { return nil }
         guard !current.holdsUploads else {
             // A new device, or one that needs everything again, sends nothing before it knows what the server has.
             startFirstFetch()
@@ -106,6 +106,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
     private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange, engine: CKSyncEngine) {
         switch change.changeType {
         case .signIn(let user):
+            setProblem(nil, for: .setAside)
             enter(user)
             // Upload what was created on this device while no account was signed in.
             guard let current = try? loadedData() else { return }
@@ -113,11 +114,13 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             if current.holdsUploads { startFirstFetch() }
         case .signOut(let user):
             // The data belongs to the previous account: remove it from this device. Nothing more will arrive.
-            leave(user, isComplete: true)
+            leave(user, isSignOut: true)
         case .switchAccounts(let previous, let user):
-            leave(previous, isComplete: false)
+            leave(previous, isSignOut: false)
             enter(user)
-            if (try? loadedData())?.holdsUploads == true { startFirstFetch() }
+            guard let current = try? loadedData() else { return }
+            queueEverything(in: current, engine: engine)
+            if current.holdsUploads { startFirstFetch() }
         @unknown default:
             break
         }
@@ -141,7 +144,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         _ changes: CKSyncEngine.Event.FetchedRecordZoneChanges, engine: CKSyncEngine
     ) {
         guard var updated = try? loadedData() else { return }
-        let queued = Set(engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName })
+        let queued = updated.waiting(in: engine.state.pendingRecordZoneChanges)
         var reported: [TrackerChange] = []
         for modification in changes.modifications {
             let ckRecord = modification.record
@@ -162,10 +165,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
 
     private func handleSentRecordZoneChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) {
         guard var updated = try? loadedData() else { return }
-        for record in sent.savedRecords {
-            updated.systemFields[record.recordID.recordName] = SyncFile.systemFields(of: record)
-            updated.uploaded(record.recordID)
-        }
+        for record in sent.savedRecords { updated.saved(record) }
         // A record that is already gone from the server needs no deletion.
         let failedDeletes = sent.failedRecordDeletes.filter { ![.unknownItem, .zoneNotFound].contains($0.value.code) }
         let gone = sent.failedRecordDeletes.keys.filter { failedDeletes[$0] == nil }
@@ -174,7 +174,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             LargeValues.removeFile(of: recordID)
         }
 
+        // A record deleted meanwhile, here or on another device, has nothing left to send.
         let failures = sent.failedRecordSaves.map { ($0.record.recordID, $0.error) }
+            .filter { updated.record(for: $0.0) != nil }
             + failedDeletes.map { ($0.key, $0.value) }
         for (recordID, error) in failures { logError("Could not upload \(recordID.recordName)", error) }
         let batchSize = sent.savedRecords.count + sent.failedRecordSaves.count
@@ -210,31 +212,32 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
     /// Queues every record except provisional ones: those wait for the first complete fetch.
     private func queueEverything(in file: SyncFile, engine: CKSyncEngine) {
         engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitRecordMapper.zoneID))])
-        engine.state.add(pendingRecordZoneChanges: file.records.keys.filter { !file.isHeld($0) }.map {
-            .saveRecord(CloudKitRecordMapper.recordID(for: $0))
-        })
+        engine.state.add(pendingRecordZoneChanges: file.everythingToQueue)
     }
 
     /// The user signed out of the account or uses another one now (see `SyncFile+Account`).
-    func leave(_ account: CKRecord.ID, isComplete: Bool) {
+    func leave(_ account: CKRecord.ID, isSignOut: Bool) {
         guard let current = try? loadedData() else { return }
-        let left = disk.leave(account, current)
-        replaceData(with: left.file, isComplete: isComplete)
+        let left = disk.leave(account, current, isSignOut: isSignOut)
+        replaceData(with: left.file, isComplete: isSignOut)
         setProblem(left.problem, for: .setAside)
     }
 
     /// The user signed in to the account: brings back what it never got.
     func enter(_ account: CKRecord.ID) {
         guard var current = try? loadedData() else { return }
-        let entered = disk.enter(account, &current)
+        let before = current.records
+        let problem = disk.enter(account, &current)
         do {
             try save(current)
             disk.removeSetAside(in: current)
         } catch {
             saveLogging(current)  // Reports it. The files stay, for the next time.
         }
-        if let problem = entered.problem { setProblem(problem, for: .setAside) }
-        report(entered.broughtBack.map { .save($0) })
+        // A problem from leaving the other account stays.
+        if let problem { setProblem(problem, for: .setAside) }
+        report(before.keys.filter { current.records[$0] == nil }.map { .delete($0) }
+            + current.records.values.filter { before[$0.id] != $0 }.map { .save($0) })
     }
 
     private func deleteLocalData() {

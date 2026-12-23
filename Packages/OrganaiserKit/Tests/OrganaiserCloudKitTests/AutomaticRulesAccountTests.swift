@@ -24,7 +24,8 @@ struct AutomaticRulesAccountTests {
     private func store(with file: SyncFile) throws -> CloudKitTrackerStore {
         let url = folder.url.appending(path: "Tracker-CloudKit.json")
         try SyncFileOnDisk(url: url, localFile: nil).save(file)
-        return CloudKitTrackerStore(containerIdentifier: "iCloud.test", file: url) { [account] in
+        let disk = SyncFileOnDisk(url: url, localFile: nil)
+        return CloudKitTrackerStore(containerIdentifier: "iCloud.test", disk: disk) { [account] in
             try await account.status()
         }
     }
@@ -88,7 +89,7 @@ struct AutomaticRulesAccountTests {
         let store = try store(with: newDevice)
         var changes = await store.remoteChanges().makeAsyncIterator()
 
-        await store.leave(CKRecord.ID(recordName: "A"), isComplete: true)
+        await store.leave(CKRecord.ID(recordName: "A"), isSignOut: true)
 
         let reported = try #require(await changes.next())
         #expect(reported.changes.count == Status.defaults.count)

@@ -18,6 +18,12 @@ struct SyncFile: Codable {
     /// Whether the file of the builds that did not sync was brought in. Saved together with its records,
     /// so that Tasks deleted later do not come back.
     private(set) var hasImportedLocalFile = false
+    /// The records changed or deleted here that iCloud has yet to get, and whether an Actor did it, not a repair. The
+    /// engine forgets its queue when the user leaves the account.
+    var unsent: [TrackerRecordID: Bool] = [:]
+    /// The account all this belongs to, when the user signed out of it and the unsent changes could not be set aside.
+    /// Nothing is uploaded until the user signs in again.
+    var keptFor: String?
     /// Names of the files that were set aside and are in `records` again (see `SyncFile+Account`): one that could not
     /// be removed is not brought back a second time.
     var broughtBack: Set<String> = []
@@ -37,7 +43,7 @@ struct SyncFile: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case records, systemFields, engineState, provisional, refused, unreadable, hasImportedLocalFile
-        case broughtBack, knownFields, edits
+        case unsent, keptFor, broughtBack, knownFields, edits
     }
 
     init() {}
@@ -53,6 +59,8 @@ struct SyncFile: Codable {
         refused = try container.decodeIfPresent(Set<String>.self, forKey: .refused) ?? []
         unreadable = try container.decodeIfPresent(Set<TrackerRecordID>.self, forKey: .unreadable) ?? []
         hasImportedLocalFile = try container.decodeIfPresent(Bool.self, forKey: .hasImportedLocalFile) ?? false
+        unsent = try container.decodeIfPresent([TrackerRecordID: Bool].self, forKey: .unsent) ?? [:]
+        keptFor = try container.decodeIfPresent(String.self, forKey: .keptFor)
         broughtBack = try container.decodeIfPresent(Set<String>.self, forKey: .broughtBack) ?? []
         // This version stores records without the fields only a newer one knows.
         knownFields = (try container.decodeIfPresent(Set<String>.self, forKey: .knownFields) ?? Self.oldestFields)
@@ -69,11 +77,13 @@ struct SyncFile: Codable {
     /// Stores the changes and returns what to upload.
     mutating func store(_ changes: [TrackerChange]) -> [CKSyncEngine.PendingRecordZoneChange] {
         var pending: [CKSyncEngine.PendingRecordZoneChange] = []
+        let isByUser = Self.isByUser(changes)
         for change in changes {
             switch change {
             case .save(let record):
                 noteEdit(of: record.id)
                 records[record.id] = record
+                unsent[record.id] = isByUser || unsent[record.id] ?? false
                 provisional.saved(record.id)
                 if !isHeld(record.id) { pending.append(.saveRecord(CloudKitRecordMapper.recordID(for: record.id))) }
             case .saveProvisional(let record):
@@ -83,6 +93,9 @@ struct SyncFile: Codable {
             case .delete(let id):
                 noteEdit(of: id)
                 records[id] = nil
+                unsent[id] = isByUser || unsent[id] ?? false
+                // What the user deleted stays deleted, whatever iCloud has. Only its Statuses win on a new device.
+                if isByUser, id.kind != .status { provisional.serverHas(id) }
                 if !isHeld(id) { pending.append(.deleteRecord(CloudKitRecordMapper.recordID(for: id))) }
             }
         }
@@ -107,7 +120,8 @@ struct SyncFile: Codable {
 
     // MARK: Changes from the server
 
-    /// Takes in a record the server has. `queued` are the names of the records with a change that waits to be sent.
+    /// Takes in a record the server has. `queued` are the names of the records with a change that waits to be sent
+    /// (see `waiting(in:)`).
     /// Returns the copy that was kept, or nil when the record was deleted here: the deletion wins and follows, and
     /// the other devices remove the record too.
     mutating func receive(_ ckRecord: CKRecord, queued: Set<String>) throws -> TrackerRecord? {
@@ -138,6 +152,7 @@ struct SyncFile: Codable {
         let local = localWins ? try records[server.id].map { try complete($0, with: server) } : nil
         let kept = Self.resolve(local: local, server: server)
         records[server.id] = kept
+        if kept == server { unsent[server.id] = nil }
         provisional.serverHas(server.id)
         return kept
     }
@@ -148,6 +163,9 @@ struct SyncFile: Codable {
         if needsRefetch { delivered.insert(recordID.recordName) }
         edits[id] = nil
         records[id] = nil
+        unsent[id] = nil
+        // Otherwise it would count as deleted here, should another device bring it back.
+        refused.remove(recordID.recordName)
         systemFields[recordID.recordName] = nil
         unreadable.remove(id)
         provisional.serverHas(id)
@@ -161,6 +179,8 @@ struct SyncFile: Codable {
     /// Not before a refetch: a Status without its Project counts for the wrong set.
     mutating func finishFetch() -> (dropped: [TrackerRecordID], pending: [CKSyncEngine.PendingRecordZoneChange]) {
         guard !needsRefetch else { return ([], []) }
+        // The deletion of a provisional record that the server does not have either is done.
+        unsent = unsent.filter { records[$0.key] != nil || !provisional.contains($0.key) }
         let onServer = Set(records.keys.filter {
             systemFields[CloudKitRecordMapper.recordID(for: $0).recordName] != nil
         }).union(unreadable)
@@ -196,6 +216,8 @@ struct SyncFile: Codable {
         unreadable = []
         knownFields = CloudKitRecordMapper.knownFields
         edits = [:]
+        unsent = [:]
+        keptFor = nil
     }
 
     // MARK: Uploads
@@ -210,6 +232,8 @@ struct SyncFile: Codable {
     mutating func deletionUploaded(_ recordID: CKRecord.ID) {
         uploaded(recordID)
         systemFields[recordID.recordName] = nil
+        // Brought back here meanwhile, it still has to be sent.
+        if let id = CloudKitRecordMapper.trackerRecordID(for: recordID), records[id] == nil { unsent[id] = nil }
     }
 
     struct FailedUpload {
@@ -281,10 +305,11 @@ struct SyncFile: Codable {
     /// The engine saves its own queue later than this file is saved, so it may have forgotten some of them.
     var changesToQueueAtLaunch: [CKSyncEngine.PendingRecordZoneChange] {
         let ready = records.keys.filter { !isHeld($0) && !unreadable.contains($0) }
-        let unsent = ready.map(CloudKitRecordMapper.recordID(for:)).filter {
+        let new = ready.map(CloudKitRecordMapper.recordID(for:)).filter {
             systemFields[$0.recordName] == nil && !refused.contains($0.recordName)
         }
-        return refusedChanges + unsent.map { .saveRecord($0) }
+        return refusedChanges + new.map { .saveRecord($0) }
+            + unsentDeletions.map { .deleteRecord(CloudKitRecordMapper.recordID(for: $0)) }
     }
 
     /// The refused changes, to queue them again.

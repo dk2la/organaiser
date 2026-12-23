@@ -56,19 +56,19 @@ public actor CloudKitTrackerStore: TrackerStore {
     /// `localFile` is where `FileTrackerStore` kept the data of builds that did not sync: the first start
     /// imports it once and never changes it.
     public init(containerIdentifier: String, file: URL, importing localFile: URL? = nil) {
-        self.init(containerIdentifier: containerIdentifier, file: file, importing: localFile) {
+        self.init(containerIdentifier: containerIdentifier, disk: SyncFileOnDisk(url: file, localFile: localFile)) {
             try await CKContainer(identifier: containerIdentifier).accountStatus()
         }
     }
 
     /// `accountStatus` stands in for iCloud's answer in tests.
     init(
-        containerIdentifier: String, file: URL, importing localFile: URL? = nil,
+        containerIdentifier: String, disk: SyncFileOnDisk,
         accountStatus: @escaping @Sendable () async throws -> CKAccountStatus
     ) {
         self.containerIdentifier = containerIdentifier
         self.readAccountStatus = accountStatus
-        self.disk = SyncFileOnDisk(url: file, localFile: localFile)
+        self.disk = disk
     }
 
     // MARK: TrackerStore
@@ -190,8 +190,8 @@ public actor CloudKitTrackerStore: TrackerStore {
         }
         // Signing out meanwhile removed the data the records belong to.
         guard var updated = try? loadedData(), updated.needsRefetch else { return false }
-        let queued = engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName }
-        let outcome = updated.finishRefetch(fetched, queued: Set(queued))
+        let outcome = updated.finishRefetch(
+            fetched, queued: updated.waiting(in: engine.state.pendingRecordZoneChanges))
         saveLogging(updated)
         for (recordID, error) in outcome.skipped { logError("Skipped \(recordID.recordName)", error) }
         if !outcome.skipped.isEmpty { setProblem(.unreadableRecord, for: .unreadableRecord) }

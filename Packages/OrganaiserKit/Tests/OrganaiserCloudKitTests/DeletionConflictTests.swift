@@ -84,6 +84,34 @@ struct DeletionConflictTests {
         }
     }
 
+    /// The Mac's edit of the label waits, or iCloud refused it, when the iPhone deletes the label and brings it back.
+    @Test(arguments: [false, true])
+    func anEditThatWaitsDoesNotDeleteARecordThatComesBack(isRefused: Bool) async throws {
+        defer { folders.forEach { $0.remove() } }
+        let label = try await syncedLabel()
+        _ = try await mac.commands.execute(EditLabel(label: label.id.uuidString, name: "Defect"), as: .user)
+        if isRefused { try await mac.store.refuseUploads() }
+        _ = try await iPhone.commands.execute(DeleteLabel(label: label.id.uuidString), as: .user)
+        let deletion = try #require(try await iPhone.commands.execute(ListActivityLog(), as: .user).first)
+        try await iPhone.store.sync(with: iCloud)
+        // The test's iCloud also brings a device its own changes: the deletion must not arrive after the undo.
+        try await iPhone.store.fetch(from: iCloud)
+        try await mac.store.fetch(from: iCloud)
+        #expect(try await labels(stored: mac.store).isEmpty)
+
+        _ = try await iPhone.commands.execute(UndoChange(entryID: deletion.id), as: .user)
+        try await iPhone.store.sync(with: iCloud)
+        try await mac.store.fetch(from: iCloud)
+        #expect(try await labels(stored: mac.store) == ["Bug"])
+        // The entry of the edit in the Activity log was refused too, and still has to be sent.
+        let labelID = CloudKitRecordMapper.recordID(for: TrackerRecord.label(label).id)
+        #expect(try await !mac.store.file().refused.contains(labelID.recordName))
+        try await mac.store.send(to: iCloud)
+        try await iPhone.store.sync(with: iCloud)
+
+        #expect(try await labels(stored: iPhone.store) == ["Bug"])
+    }
+
     @Test func aRecordThatAnotherDeviceBringsBackAfterTheDeletionArrives() async throws {
         defer { folders.forEach { $0.remove() } }
         let label = try await syncedLabel()

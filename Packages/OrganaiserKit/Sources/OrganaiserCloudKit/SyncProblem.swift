@@ -57,6 +57,12 @@ public struct SyncProblem: Hashable, Sendable {
             + "(\(error.localizedDescription))")
     }
 
+    /// The same after signing out only: the data is still here (`SyncFile.keptFor`).
+    static func keptAfterSignOut(_ error: any Error) -> SyncProblem {
+        SyncProblem(message: "Changes that had not reached iCloud could not be set aside, so the data of your account "
+            + "stays on this device until you sign in to iCloud again. (\(error.localizedDescription))")
+    }
+
     static func setAsideUnreadable(_ file: URL, _ error: any Error) -> SyncProblem {
         SyncProblem(message: "Changes from before you signed out of iCloud could not be read from "
             + "\(file.lastPathComponent). The file was left as it is. (\(error.localizedDescription))")

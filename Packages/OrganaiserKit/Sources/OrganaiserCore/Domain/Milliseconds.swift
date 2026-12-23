@@ -11,7 +11,7 @@ extension Date {
 
 extension TrackerRecord {
     /// Whether both are the same record, apart from what a date loses on its way through iCloud.
-    func isSame(as other: TrackerRecord) -> Bool {
+    public func isSame(as other: TrackerRecord) -> Bool {
         if self == other { return true }
         guard id == other.id, let mine = json, let theirs = other.json else { return false }
         return Self.isSame(mine, theirs)
