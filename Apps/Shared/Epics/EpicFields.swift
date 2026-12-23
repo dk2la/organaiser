@@ -11,32 +11,50 @@ struct EpicFields: View {
 
     var body: some View {
         if let details = model.details {
+            #if os(macOS)
             layout {
-                state(details.epic)
-                priority(details.epic)
-                day("start day", icon: "play", details.epic.startDay, isClosed: true) {
-                    await model.set(startDay: $0)
-                }
-                day("target day", icon: "flag", details.epic.targetDay, isClosed: details.epic.state.isClosed) {
-                    await model.set(targetDay: $0)
-                }
-                if let progress = details.progress {
-                    EpicProgress(content: ProgressContent(progress))
-                        .frame(maxWidth: isBesideText ? .infinity : 180)
-                        .padding(.horizontal, Spacing.medium)
-                        .padding(.top, isBesideText ? Spacing.large : Spacing.small)
-                }
+                fields(details)
+                progress(details)
             }
             // The buttons line up with the text they stand above.
-            .padding(.leading, isBesideText || DesignPlatform.current == .iPhone ? 0 : -Spacing.medium)
+            .padding(.leading, isBesideText ? 0 : -Spacing.medium)
+            #else
+            VStack(alignment: .leading, spacing: Spacing.medium) {
+                WrappingLayout(spacing: Spacing.medium, lineSpacing: 0) { fields(details) }
+                if let progress = details.progress { EpicProgress(content: ProgressContent(progress)) }
+            }
+            #endif
         }
     }
 
+    #if os(macOS)
     private var layout: AnyLayout {
         isBesideText
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tiny))
-            : AnyLayout(DesignPlatform.current == .iPhone
-                ? WrappingLayout(spacing: Spacing.medium, lineSpacing: 0) : WrappingLayout(spacing: Spacing.tiny))
+            : AnyLayout(WrappingLayout(spacing: Spacing.tiny))
+    }
+
+    @ViewBuilder
+    private func progress(_ details: EpicDetails) -> some View {
+        if let progress = details.progress {
+            EpicProgress(content: ProgressContent(progress))
+                .frame(maxWidth: isBesideText ? .infinity : 180)
+                .padding(.horizontal, Spacing.medium)
+                .padding(.top, isBesideText ? Spacing.large : Spacing.small)
+        }
+    }
+    #endif
+
+    @ViewBuilder
+    private func fields(_ details: EpicDetails) -> some View {
+        state(details.epic)
+        priority(details.epic)
+        day("start day", icon: "play", details.epic.startDay, isClosed: true) {
+            await model.set(startDay: $0)
+        }
+        day("target day", icon: "flag", details.epic.targetDay, isClosed: details.epic.state.isClosed) {
+            await model.set(targetDay: $0)
+        }
     }
 
     private func state(_ epic: Epic) -> some View {

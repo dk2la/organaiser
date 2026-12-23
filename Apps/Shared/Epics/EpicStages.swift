@@ -192,12 +192,12 @@ private struct MilestoneHeader: View {
             HStack(spacing: 0) {
                 menu
                 Button("New Task in \(milestone.name)", systemImage: "plus", action: addTask)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(TrackerButtonStyle())
+                    .buttonStyle(TrackerAddButtonStyle())
             }
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
         }
         .padding(.leading, metrics.horizontalPadding)
+        .padding(.trailing, Spacing.xSmall)  // As in the header of a group.
         .frame(minHeight: max(metrics.minimumTarget, 32))
         #if os(macOS)
         .background(ColorRole.trackerGroupHeader.color, in: RoundedRectangle(cornerRadius: Radius.control))

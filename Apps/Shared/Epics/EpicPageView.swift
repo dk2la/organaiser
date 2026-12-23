@@ -77,13 +77,16 @@ struct EpicPageView: View {
         #endif
     }
 
-    private var textInset: CGFloat {
-        #if os(macOS)
-        showsSidebar ? TaskPageMetrics.textInset : TaskPageMetrics.narrowTextInset
-        #else
-        Spacing.xLarge
-        #endif
-    }
+    // The measures of the page of a Task on each platform.
+    #if os(macOS)
+    private var textInset: CGFloat { showsSidebar ? TaskPageMetrics.textInset : TaskPageMetrics.narrowTextInset }
+    private let topInset = TaskPageMetrics.sectionSpacing
+    private let titleFont = TaskPageMetrics.titleFont.font
+    #else
+    private let textInset = Spacing.xLarge
+    private let topInset = Spacing.large
+    private let titleFont = TextRole.title2.font.weight(.semibold)
+    #endif
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         #if os(iOS)
@@ -135,7 +138,8 @@ struct EpicPageView: View {
                 }
                 .frame(maxWidth: TaskPageMetrics.textWidth, alignment: .leading)
                 .padding(.horizontal, textInset)
-                .padding(.vertical, TaskPageMetrics.sectionSpacing)
+                .padding(.top, topInset)
+                .padding(.bottom, TaskPageMetrics.sectionSpacing)
                 .frame(maxWidth: .infinity)
             }
             if showsSidebar {
@@ -154,7 +158,7 @@ struct EpicPageView: View {
     private var title: some View {
         TextField("Name", text: $model.name.text, axis: .vertical)
             .textFieldStyle(.plain)
-            .font(TaskPageMetrics.titleFont.font)
+            .font(titleFont)
             .foregroundStyle(ColorRole.text.color)
             .focused($focus, equals: .name)
             .onSubmit { focus = nil }
