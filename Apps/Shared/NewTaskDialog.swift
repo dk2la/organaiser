@@ -88,6 +88,18 @@ enum NewTaskFocus: Hashable {
     case properties
 }
 
+#if os(macOS)
+extension View {
+    /// The width, the edge and the shadow of the dialog over other content.
+    func floats() -> some View {
+        clipShape(RoundedRectangle(cornerRadius: Radius.sheet))
+            .overlay { RoundedRectangle(cornerRadius: Radius.sheet).strokeBorder(ColorRole.sheetEdge.color) }
+            .shadow(color: ColorRole.shadowSheet.color, radius: Spacing.xxLarge, y: Spacing.medium)
+            .frame(maxWidth: NewTaskDialog.width)
+    }
+}
+#endif
+
 extension View {
     /// Shows the new-Task dialog while there is a model for it: on the Mac over this view, on the iPhone as a sheet.
     /// The model is set to nil when the dialog closes.
@@ -111,12 +123,7 @@ private struct NewTaskPresentation: ViewModifier {
                         .onTapGesture { model.leave() }
                         .accessibilityHidden(true)
                     dialog(model)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.sheet))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Radius.sheet).strokeBorder(ColorRole.sheetEdge.color)
-                        }
-                        .shadow(color: ColorRole.shadowSheet.color, radius: Spacing.xxLarge, y: Spacing.medium)
-                        .frame(maxWidth: NewTaskDialog.width)
+                        .floats()
                         .padding(.horizontal, Spacing.xxLarge)
                         .padding(.top, Self.top)
                         .accessibilityAddTraits(.isModal)

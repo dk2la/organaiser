@@ -285,7 +285,7 @@ public final class NewTaskModel {
     private var newTask: NewTask { content.task(projectKey: values?.project?.key) }
 
     /// What the messages call the fields a form leaves out.
-    private static func names(of fields: [String]) -> [String] {
+    nonisolated static func names(of fields: [String]) -> [String] {
         var names: [String] = []
         for field in fields {
             let name = switch field {
@@ -305,6 +305,11 @@ public final class NewTaskModel {
             .filter { !$0.isEmpty }
             .joined(separator: " ")
     }
+}
+
+extension SavedDraft {
+    /// What was left out of the draft, by the names the dialog uses, e.g. "Labels".
+    public var leftOut: [String] { NewTaskModel.names(of: dropped) }
 }
 
 private extension NewTaskModel.Start {
