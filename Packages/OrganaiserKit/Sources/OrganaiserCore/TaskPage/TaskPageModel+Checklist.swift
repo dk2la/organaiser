@@ -12,15 +12,15 @@ extension TaskPageModel {
     public func setText(_ text: String, of item: ChecklistItem.ID) { itemDrafts[item]?.text = text }
 
     /// Saves the text of an item when it changed. An empty one goes back to the stored text.
-    public func saveItem(_ item: ChecklistItem.ID) async {
+    public func saveItem(_ item: ChecklistItem.ID, leavingApp: Bool = false) async {
         guard let draft = itemDrafts[item] else { return }
         guard let new = newText(of: item) else {
-            itemDrafts[item]?.takeStored()
+            if !leavingApp { itemDrafts[item]?.takeStored() }
             return
         }
         itemDrafts[item]?.saving(new)
-        await run(EditChecklistItem(task: reference, item: item, title: new)) {
-            itemDrafts[item]?.savingFailed(stored: draft.stored)
+        await run(EditChecklistItem(task: reference, item: item, title: new), quietly: leavingApp) {
+            itemDrafts[item]?.savingFailed(new, before: draft)
         }
     }
 
@@ -54,7 +54,7 @@ extension TaskPageModel {
 
     /// The text to save for an item; nil when there is nothing to save.
     private func newText(of item: ChecklistItem.ID) -> String? {
-        guard let draft = itemDrafts[item] else { return nil }
+        guard let draft = itemDrafts[item], draft.hasChanges else { return nil }
         let text = draft.text.trimmed
         return text.isEmpty || text == draft.stored ? nil : text
     }

@@ -264,6 +264,27 @@ struct EpicPageModelTests {
         #expect(third.savingBeforeQuitting == nil)
     }
 
+    @Test func leavingTheAppInTheMiddleOfARenameKeepsWhatIsTyped() async throws {
+        let model = try await open()
+        let beta = try #require(model.details?.milestones.last?.id)
+        for typed in ["Alpha ", ""] {  // Taken, on the way to another name, and empty.
+            model.milestoneNames[beta] = typed
+            await model.saveChangedTexts()
+            #expect(model.milestoneNames[beta] == typed)
+            #expect(model.errorMessage == nil)
+        }
+        for typed in ["Polish ", ""] {
+            model.name.text = typed
+            await model.saveChangedTexts()
+            #expect(model.name.text == typed)
+            #expect(model.errorMessage == nil)
+        }
+        #expect(outline(model) == ["Alpha: ", "Beta: "])
+        model.milestoneNames[beta] = "Alpha two"
+        await model.saveChangedTexts()
+        #expect(outline(model) == ["Alpha: ", "Alpha two: "])
+    }
+
     // MARK: The list
 
     @Test func closedEpicsStandApartAndMovingSkipsThem() async throws {

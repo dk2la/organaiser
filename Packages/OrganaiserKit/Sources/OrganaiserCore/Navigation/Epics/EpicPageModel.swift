@@ -132,41 +132,45 @@ public final class EpicPageModel: SavesTypedTexts, CommandRunning {
     // MARK: The epic
 
     /// Saves the name; an empty one is taken back.
-    public func saveName() async {
+    public func saveName(leavingApp: Bool = false) async {
         guard name.hasChanges else { return }
         let new = name.text.trimmed
         guard !new.isEmpty, new != name.stored else {
-            name.takeStored()
+            if !leavingApp { name.takeStored() }
             return
         }
-        let before = name.stored
+        let before = name
         name.saving(new)
-        await run(EditEpic(epic: reference, name: new)) { name.savingFailed(stored: before) }
+        await run(EditEpic(epic: reference, name: new), quietly: leavingApp) {
+            name.savingFailed(new, before: before)
+        }
     }
 
-    public func saveDescription() async {
+    public func saveDescription(leavingApp: Bool = false) async {
         guard description.hasChanges else { return }
         let before = description.stored
         description.saving(description.text)
-        await run(EditEpic(epic: reference, description: description.text)) {
+        await run(EditEpic(epic: reference, description: description.text), quietly: leavingApp) {
             description.savingFailed(stored: before)
         }
     }
 
-    public func saveChangedTexts() async {
-        keepsNewMilestone = true
-        keepNewMilestone()
-        await saveName()
-        await saveDescription()
-        for milestone in details?.milestones ?? [] {
-            await saveName(of: milestone.id)
-            await saveDescription(of: milestone.id)
-        }
-    }
+    public func saveChangedTexts() async { await saveChanges(leavingApp: true) }
 
     public func saveTexts() async {
-        await saveChangedTexts()
+        await saveChanges(leavingApp: false)
         await addMilestone()
+    }
+
+    private func saveChanges(leavingApp: Bool) async {
+        keepsNewMilestone = true
+        keepNewMilestone()
+        await saveName(leavingApp: leavingApp)
+        await saveDescription(leavingApp: leavingApp)
+        for milestone in details?.milestones ?? [] {
+            await saveName(of: milestone.id, leavingApp: leavingApp)
+            await saveDescription(of: milestone.id, leavingApp: leavingApp)
+        }
     }
 
     public var unsavedCommands: [any Command] {
@@ -237,18 +241,19 @@ public final class EpicPageModel: SavesTypedTexts, CommandRunning {
     }
 
     /// Saves the name in the field of a milestone. An empty or refused one goes back to the stored one.
-    public func saveName(of milestone: Milestone.ID) async {
-        guard let (name, before) = milestoneNames.startSaving(milestone) else { return }
-        let succeeded = await run(EditMilestone(milestone: milestone.uuidString, name: name))
-        milestoneNames.endSaving(milestone, succeeded: succeeded, before: before)
-        if !succeeded, milestoneNames[milestone] == name { milestoneNames.takeStored(milestone) }
+    public func saveName(of milestone: Milestone.ID, leavingApp: Bool = false) async {
+        guard let saving = milestoneNames.startSaving(milestone, leavingApp: leavingApp) else { return }
+        let command = EditMilestone(milestone: milestone.uuidString, name: saving.text)
+        let succeeded = await run(command, quietly: leavingApp)
+        milestoneNames.endSaving(milestone, saving, succeeded: succeeded, takesBack: !leavingApp)
     }
 
     /// Saves the description in the field of a milestone; an empty one is removed.
-    public func saveDescription(of milestone: Milestone.ID) async {
-        guard let (text, before) = milestoneDescriptions.startSaving(milestone) else { return }
-        let succeeded = await run(EditMilestone(milestone: milestone.uuidString, description: text))
-        milestoneDescriptions.endSaving(milestone, succeeded: succeeded, before: before)
+    public func saveDescription(of milestone: Milestone.ID, leavingApp: Bool = false) async {
+        guard let saving = milestoneDescriptions.startSaving(milestone, leavingApp: leavingApp) else { return }
+        let command = EditMilestone(milestone: milestone.uuidString, description: saving.text)
+        let succeeded = await run(command, quietly: leavingApp)
+        milestoneDescriptions.endSaving(milestone, saving, succeeded: succeeded)
     }
 
     public func set(day: Day?, of milestone: Milestone.ID) async {

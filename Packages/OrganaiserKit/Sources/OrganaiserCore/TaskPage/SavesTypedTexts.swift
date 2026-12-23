@@ -9,7 +9,8 @@ public protocol SavesTypedTexts: AnyObject {
     /// something of it. Runs away from the main thread, which waits for the app to quit.
     var forgetsKeptText: @Sendable (_ command: any Command) -> Void { get }
     /// Saves the changed texts, for when the user leaves the app for a moment. Something new that is half typed stays
-    /// in its field and creates nothing.
+    /// in its field and creates nothing, and a text that is empty or refused stays as it is typed, without an error:
+    /// the user may be in the middle of it.
     func saveChangedTexts() async
     /// Saves everything the user has typed, also something new, for when the page closes.
     func saveTexts() async

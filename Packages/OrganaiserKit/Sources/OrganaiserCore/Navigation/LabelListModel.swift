@@ -94,11 +94,10 @@ public final class LabelListModel: SavesTypedTexts, CommandRunning {
 
     /// Saves the name in the field of a label. An empty one goes back to the stored one, and so does one that is
     /// taken; the message says why.
-    public func saveName(of label: TaskLabel.ID) async {
-        guard let (name, before) = names.startSaving(label) else { return }
-        let succeeded = await change(EditLabel(label: label.uuidString, name: name))
-        names.endSaving(label, succeeded: succeeded, before: before)
-        if !succeeded, names[label] == name { names.takeStored(label) }
+    public func saveName(of label: TaskLabel.ID, leavingApp: Bool = false) async {
+        guard let saving = names.startSaving(label, leavingApp: leavingApp) else { return }
+        let succeeded = await change(EditLabel(label: label.uuidString, name: saving.text), quietly: leavingApp)
+        names.endSaving(label, saving, succeeded: succeeded, takesBack: !leavingApp)
     }
 
     public var unsavedCommands: [any Command] {
@@ -109,11 +108,11 @@ public final class LabelListModel: SavesTypedTexts, CommandRunning {
     }
 
     public func saveChangedTexts() async {
-        for label in labels { await saveName(of: label.id) }
+        for label in labels { await saveName(of: label.id, leavingApp: true) }
     }
 
     public func saveTexts() async {
-        await saveChangedTexts()
+        for label in labels { await saveName(of: label.id) }
         await add()
     }
 
@@ -140,8 +139,8 @@ public final class LabelListModel: SavesTypedTexts, CommandRunning {
     }
 
     @discardableResult
-    private func change(_ command: some Command) async -> Bool {
-        guard await run(command) else { return false }
+    private func change(_ command: some Command, quietly: Bool = false) async -> Bool {
+        guard await run(command, quietly: quietly) else { return false }
         // Undo takes back the last change, so only the deletion that was the last one can be undone here.
         deleted = nil
         return true

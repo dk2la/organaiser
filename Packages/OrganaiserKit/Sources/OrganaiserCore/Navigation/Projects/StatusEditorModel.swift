@@ -72,10 +72,10 @@ public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
     }
 
     /// Saves the name in the field of a Status. An empty one goes back to the stored one; a refused one stays.
-    public func saveName(of status: Status.ID) async {
-        guard let (name, before) = names.startSaving(status) else { return }
-        let succeeded = await run(RenameStatus(statusID: status, name: name))
-        names.endSaving(status, succeeded: succeeded, before: before)
+    public func saveName(of status: Status.ID, leavingApp: Bool = false) async {
+        guard let saving = names.startSaving(status, leavingApp: leavingApp) else { return }
+        let succeeded = await run(RenameStatus(statusID: status, name: saving.text), quietly: leavingApp)
+        names.endSaving(status, saving, succeeded: succeeded)
     }
 
     public var unsavedCommands: [any Command] {
@@ -86,11 +86,11 @@ public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
     }
 
     public func saveChangedTexts() async {
-        for status in statuses { await saveName(of: status.id) }
+        for status in statuses { await saveName(of: status.id, leavingApp: true) }
     }
 
     public func saveTexts() async {
-        await saveChangedTexts()
+        for status in statuses { await saveName(of: status.id) }
         await createStatus()
     }
 

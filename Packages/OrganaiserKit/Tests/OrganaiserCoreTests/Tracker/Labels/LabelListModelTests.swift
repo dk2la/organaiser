@@ -114,6 +114,23 @@ struct LabelListModelTests {
         #expect(model.newName.isEmpty && model.unsavedCommands.isEmpty)
     }
 
+    @Test func leavingTheAppInTheMiddleOfARenameKeepsWhatIsTyped() async throws {
+        try await commands.label("Bug")
+        try await commands.label("Idea")
+        let model = await model()
+        let idea = try #require(model.groups.first?.labels.first { $0.name == "Idea" })
+        for typed in ["Bug ", ""] {  // Taken, on the way to “Bug report”, and empty.
+            model.names[idea.id] = typed
+            await model.saveChangedTexts()
+            #expect(model.names[idea.id] == typed)
+            #expect(model.errorMessage == nil)
+        }
+        #expect(names(model) == ["shared: Bug, Idea"])
+        model.names[idea.id] = "Bug report"
+        await model.saveChangedTexts()
+        #expect(names(model) == ["shared: Bug, Bug report"])
+    }
+
     @Test func aLabelTypedForAProjectThatIsGoneBecomesNoSharedOne() async throws {
         let org = try await project("ORG")
         let model = await model(from: org)

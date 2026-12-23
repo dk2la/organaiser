@@ -114,6 +114,18 @@ struct StatusEditorModelTests {
         #expect(model.unsavedCommands.isEmpty)
     }
 
+    @Test func leavingTheAppInTheMiddleOfARenameKeepsWhatIsTyped() async throws {
+        let model = try await open()
+        let review = try status("Review", in: model).id
+        for typed in ["In Progress ", ""] {
+            model.names[review] = typed
+            await model.saveChangedTexts()
+            #expect(model.names[review] == typed)
+            #expect(model.errorMessage == nil)
+        }
+        #expect(model.statuses(in: .started).map(\.name) == ["In Progress", "Review"])
+    }
+
     @Test func aNewStatusBelongsToTheProjectItWasTypedFor() async throws {
         let model = try await open()
         let home = try await commands.execute(CreateProject(name: "Home", key: "HOME"), as: .user).id
