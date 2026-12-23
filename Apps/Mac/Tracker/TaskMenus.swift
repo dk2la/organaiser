@@ -54,13 +54,15 @@ struct TaskCommands: Commands {
 
 /// A menu item that shows the keys of its action without taking them. As a real key equivalent AppKit would run it
 /// also while text is typed; the keys reach the action through `TaskActionsModel.press`.
-private struct ActionMenuItem: View {
+struct ActionMenuItem: View {
     let action: AppAction
+    /// Instead of the title of the action.
+    var title: String?
     var role: ButtonRole?
     let perform: () -> Void
 
     var body: some View {
-        Button(action.title, role: role, action: perform)
+        Button(title ?? action.title, role: role, action: perform)
             .badge(action.readableKeys.first.map { Text($0) })
     }
 }

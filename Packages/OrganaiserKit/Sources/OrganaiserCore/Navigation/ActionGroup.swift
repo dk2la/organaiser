@@ -8,6 +8,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case task
     case connections
     case order
+    case savedView
     case newTaskDialog
     case calendar
     case notes
@@ -23,6 +24,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .task: "Selected or Highlighted Tasks"
         case .connections: "Subtasks and Relations"
         case .order: "Manual Order"
+        case .savedView: "Saved Views"
         case .newTaskDialog: "New Task Dialog"
         case .calendar: "Calendar"
         case .notes: "Notes"
@@ -31,6 +33,9 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     }
 
     public var actions: [AppAction] { AppAction.allCases.filter { $0.group == self } }
+
+    /// Those the shortcut sheet lists.
+    public var actionsWithKeys: [AppAction] { actions.filter { !$0.shortcuts.isEmpty } }
 }
 
 extension AppAction {
@@ -45,6 +50,8 @@ extension AppAction {
         case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
              .moveToProject, .setEpic, .copyBranchName, .moveToTrash: .task
         case .addSubtask, .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: .connections
+        case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
+             .deleteView: .savedView
         case .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext: .calendar
@@ -67,6 +74,11 @@ extension AppAction {
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showShortcuts: ["Help"]
+        case .saveView: ["Create View"]
+        case .resetView: ["Discard Changes"]
+        case .pinView: ["Unpin", "Favorite"]
+        case .editView: ["Rename View", "Change Icon"]
+        case .deleteView: ["Remove View"]
         case .search: ["Find", "Filter"]
         default: []
         }

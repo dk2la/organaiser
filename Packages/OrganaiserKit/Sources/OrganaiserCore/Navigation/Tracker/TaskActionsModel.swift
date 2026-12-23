@@ -56,6 +56,8 @@ public final class TaskActionsModel {
     public private(set) var reveal: Reveal?
     /// Whether the sheet with all shortcuts shows.
     public var isShowingShortcuts = false
+    /// The dialog for the name and the icon of a Saved view; nil while it is closed.
+    public var savedViewEditor: SavedViewEditorModel?
     /// Finds and runs these actions, and opens Tasks and views.
     @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
@@ -140,26 +142,6 @@ public final class TaskActionsModel {
     /// The Task whose page the user sees, as a whole page or a peek.
     public var shownPage: Task.ID? { navigator.openTask ?? peekedTask }
 
-    func task(_ id: Task.ID) -> Task? {
-        search.isSearching
-            ? search.results.lazy.map(\.task).first { $0.id == id }
-            : tracker.groups.lazy.flatMap(\.allTasks).first { $0.id == id }
-    }
-
-    /// Those of the Tasks that are still on the screen.
-    func tasks(_ ids: [Task.ID]) -> [Task] {
-        guard ids.count > 1 else { return ids.compactMap(task) }
-        let shown = search.isSearching ? search.results.map(\.task) : tracker.groups.flatMap(\.allTasks)
-        let tasks = Dictionary(shown.map { ($0.id, $0) }) { first, _ in first }
-        return ids.compactMap { tasks[$0] }
-    }
-
-    func status(of task: Task) -> Status? {
-        search.isSearching
-            ? search.results.first { $0.id == task.id }?.status
-            : tracker.result?.status(of: task)
-    }
-
     /// The page that takes the actions in place of the list: that of the open Task, or of the one the user peeks at
     /// unless several Tasks are selected.
     var activePage: TaskPageModel? {
@@ -210,7 +192,7 @@ public final class TaskActionsModel {
         }
         if action == .clearSelection { return leave() }
         return performOnSelection(action) || performOnTasks(action, row: row) || performOnView(action)
-            || performInApp(action)
+            || performOnOpenView(action) || performInApp(action)
     }
 
     /// The actions that change only what is highlighted and selected.

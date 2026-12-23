@@ -16,8 +16,20 @@ struct PhoneTrackerView: View {
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
-        .safeAreaInset(edge: .top, spacing: 0) { messages }
-        .navigationTitle(TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                PhoneTrackerMessages(actions: actions)
+                if !tracker.search.isSearching {
+                    MissingProjectsNotice(tracker: tracker)
+                    SavedViewChanges(actions: actions)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, Spacing.xLarge)
+                        .padding(.bottom, tracker.hasUnsavedViewChanges ? Spacing.medium : 0)
+                }
+            }
+            .background((tracker.place.layout == .board ? ColorRole.surface : .background).color)
+        }
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .sheet(isPresented: $showsLabels) {
@@ -35,6 +47,10 @@ struct PhoneTrackerView: View {
                 }
             }
         }
+    }
+
+    private var title: String {
+        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
     }
 
     @ViewBuilder
@@ -77,40 +93,12 @@ struct PhoneTrackerView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                PhoneSavedViewActions(actions: actions)
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
                 Button("Edit Labels…", systemImage: "tag") { showsLabels = true }
             }
         }
-    }
-
-    /// Errors, and why an action did nothing; the latter goes away by itself.
-    @ViewBuilder private var messages: some View {
-        if let message = tracker.errorMessage {
-            banner(message, color: .danger) { tracker.errorMessage = nil }
-        } else if let notice = actions.notice {
-            banner(notice, color: .text) { actions.notice = nil }
-                .task(id: notice) {
-                    try? await _Concurrency.Task.sleep(for: .seconds(5))
-                    if !_Concurrency.Task.isCancelled { actions.notice = nil }
-                }
-        }
-    }
-
-    private func banner(_ text: String, color: ColorRole, close: @escaping () -> Void) -> some View {
-        HStack(spacing: Spacing.medium) {
-            Text(text)
-                .font(TextRole.callout.font)
-                .foregroundStyle(color.color)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Close", systemImage: "xmark", action: close)
-                .labelStyle(.iconOnly)
-                .frame(
-                    minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
-        }
-        .padding(.leading, Spacing.xLarge)
-        .padding(.trailing, Spacing.xSmall)
-        .background(ColorRole.trackerGroupHeader.color)
     }
 }

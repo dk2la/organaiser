@@ -42,7 +42,7 @@ struct ShortcutSheet: View {
                     Text(group.title)
                         .font(TextRole.body.font.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(group.actions, id: \.self) { row($0) }
+                    ForEach(group.actionsWithKeys, id: \.self) { row($0) }
                     if group == .newTaskDialog, let keys = Self.exampleWhileTyping {
                         Text("While you type, the keys that set a property need Control: \(keys) for the Status.")
                             .font(TextRole.callout.font)

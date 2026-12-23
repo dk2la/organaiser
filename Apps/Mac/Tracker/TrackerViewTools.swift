@@ -30,16 +30,15 @@ struct TrackerViewTools: ToolbarContent {
     }
 }
 
-/// The filter bar of the open view, over its Tasks.
+/// The filter bar of the open view, over its Tasks, with Save and Reset for a changed Saved view.
 struct TrackerFilterBar: View {
     let actions: TaskActionsModel
 
     var body: some View {
-        FilterBar(actions.tracker.options, menu: actions.filterMenu) { step in
-            actions.openFilterMenu(at: step)
-        } close: {
-            actions.closeFilterMenu()
-        }
+        FilterBar(
+            actions.tracker.options, menu: actions.filterMenu, open: { actions.openFilterMenu(at: $0) },
+            close: { actions.closeFilterMenu() }, showsWithoutFilter: actions.tracker.hasUnsavedViewChanges,
+            trailing: { SavedViewChanges(actions: actions) })
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.medium)
     }

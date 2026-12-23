@@ -193,11 +193,11 @@ public final class CommandPaletteModel {
     private var taskActions: [AppAction] { hasSubject ? actions.taskActions().flatMap(\.self) : [] }
 
     private var allActions: [Section] {
-        [Section(id: "actions", title: "Actions", entries: taskActions.map(Self.entry))]
-            + [ActionGroup.create, .goTo, .general, .select].map { group in
+        [Section(id: "actions", title: "Actions", entries: taskActions.map(entry))]
+            + [ActionGroup.create, .goTo, .savedView, .general, .select].map { group in
                 Section(
                     id: group.title, title: group.title,
-                    entries: group.actions.filter(actions.offers).map(Self.entry))
+                    entries: group.actions.filter(actions.offers).map(entry))
             }
     }
 
@@ -210,7 +210,7 @@ public final class CommandPaletteModel {
             offered.filter { !withKey.contains($0) }, insideWords: false, name: \.title, others: \.otherWords)
         return [
             Section(id: "key", title: "Task key", entries: found.tasks.withKey.map { [Self.entry($0)] } ?? []),
-            Section(id: "actions", title: "Actions", entries: actions.map(Self.entry)),
+            Section(id: "actions", title: "Actions", entries: actions.map(entry)),
             Section(id: "tasks", title: "Tasks", entries: found.tasks.others.map(Self.entry))
         ] + places.map { section in
             var section = section
@@ -235,8 +235,10 @@ public final class CommandPaletteModel {
         ]
     }
 
-    private static func entry(_ action: AppAction) -> Entry {
-        Entry(id: "action:\(action)", target: .action(action), title: action.title, keys: action.readableKeys.first)
+    private func entry(_ action: AppAction) -> Entry {
+        Entry(
+            id: "action:\(action)", target: .action(action), title: actions.title(of: action),
+            keys: action.readableKeys.first)
     }
 
     private static func entry(_ found: TaskSearchResult) -> Entry {
@@ -245,6 +247,9 @@ public final class CommandPaletteModel {
 
     /// The Statuses among the values: the icon of a Started one depends on the others.
     public var statuses: [Status] { step?.content.statuses ?? [] }
+
+    /// The Saved views, for their icons.
+    public var savedViews: [SavedView] { tracker.savedViews }
 
     // MARK: Moving and choosing
 

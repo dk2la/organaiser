@@ -27,7 +27,8 @@ struct OrganaiserMacApp: App {
         let navigator = AppNavigator(selectedArea: .calendar)
         _navigator = State(initialValue: navigator)
         let actions = TaskActionsModel(
-            tracker: TrackerModel(commands: commands, navigator: navigator),
+            tracker: TrackerModel(
+                commands: commands, navigator: navigator, unsavedViews: AppAdapters.current.unsavedViews),
             unfinishedTask: AppAdapters.current.unfinishedTask,
             commentDrafts: AppAdapters.current.commentDrafts)
         actions.copy = { Clipboard.copy($0) }

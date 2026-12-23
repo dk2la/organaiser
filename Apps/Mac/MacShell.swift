@@ -44,6 +44,7 @@ struct MacShell: View {
         .showsCommandPalette(actions.palette)
         .sheet(isPresented: Bindable(actions).isShowingShortcuts) { ShortcutSheet() }
         .newTaskDialog(Bindable(actions).newTask)
+        .editsSavedView(Bindable(actions).savedViewEditor)
         .sendsKeys(to: actions)
     }
 
