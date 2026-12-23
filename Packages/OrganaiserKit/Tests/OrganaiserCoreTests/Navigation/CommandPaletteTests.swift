@@ -26,10 +26,10 @@ struct CommandPaletteTests {
             "Actions: Open, Peek, Change Status…, Set Priority…, Set Labels…, Set Agent…, Move to Project…, "
                 + "Set Planned Date…, Set Deadline…, Set Parent Task…, Mark as Blocked by…, Mark as Blocking…, "
                 + "Mark as Related to…, Mark as Duplicate of…, Add Subtask, "
-                + "Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
+                + "Move Up, Move Down, Move to Top, Move to Bottom, Copy Branch Name, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
-            "General: Keyboard Shortcuts, Switch Between List and Board, Search, Undo",
+            "General: Keyboard Shortcuts, Switch Between List and Board, Filter…, Display Options, Search, Undo",
             "Select: Select All",
             "Projects: Work",
             "Views: All Tasks, No Project"
@@ -176,7 +176,7 @@ struct CommandPaletteTests {
             [.openTask, .peek],
             [.changeStatus, .setPriority, .setLabels, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
             [.setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask],
-            [.moveUp, .moveDown, .moveToTop, .moveToBottom], [.moveToTrash]
+            [.moveUp, .moveDown, .moveToTop, .moveToBottom], [.copyBranchName], [.moveToTrash]
         ])
         #expect(actions.taskActions(on: try screen.row("One")).first?.first == .changeStatus)
         await screen.openPalette()

@@ -116,7 +116,7 @@ struct CommandPaletteChangeTests {
         #expect(palette.sections[0].entries.map(\.title) == [
             "Change Status…", "Set Priority…", "Set Labels…", "Set Agent…", "Move to Project…", "Set Planned Date…",
             "Set Deadline…", "Set Parent Task…", "Mark as Blocked by…", "Mark as Blocking…", "Mark as Related to…",
-            "Mark as Duplicate of…", "Add Subtask", "Move to Trash"
+            "Mark as Duplicate of…", "Add Subtask", "Copy Branch Name", "Move to Trash"
         ])
         try await screen.chooseEntry("Set Priority…")
         try await screen.chooseEntry("High")

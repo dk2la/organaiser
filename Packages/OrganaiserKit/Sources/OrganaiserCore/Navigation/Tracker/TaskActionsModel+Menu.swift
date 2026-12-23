@@ -53,6 +53,7 @@ extension TaskActionsModel {
         let tasks = target(on: row)
         guard let row = row ?? menuRow(for: tasks) else { return true }
         menu = nil
+        closeViewMenus()
         isOpeningMenu = true
         enqueue { [self] in
             defer { isOpeningMenu = false }

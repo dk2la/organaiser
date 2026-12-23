@@ -56,7 +56,10 @@ extension TaskActionsModel {
         }
     }
 
-    private var hasOpenMenu: Bool { menu != nil || isOpeningMenu || palette.isOpen || activePage?.openMenu != nil }
+    private var hasOpenMenu: Bool {
+        menu != nil || isOpeningMenu || filterMenu != nil || isShowingDisplayOptions || palette.isOpen
+            || activePage?.openMenu != nil
+    }
 
     /// A key that reaches the window while a menu or the palette is open was typed before that took over the keyboard.
     /// It must not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar.

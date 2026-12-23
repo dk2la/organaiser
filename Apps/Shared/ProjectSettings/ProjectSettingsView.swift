@@ -51,6 +51,7 @@ struct ProjectSettingsView: View {
         ProjectLabelSection(project: project, model: model)
         ProjectSubtaskSection(project: project, model: model)
         ProjectEstimateSection(project: project, model: model)
+        ProjectGitHubSection(project: project, model: model)
         ProjectTrashSection(project: project, model: model, close: close)
     }
 

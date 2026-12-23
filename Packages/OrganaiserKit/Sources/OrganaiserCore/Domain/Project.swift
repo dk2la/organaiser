@@ -25,11 +25,14 @@ public struct Project: Identifiable, Hashable, Codable, Sendable {
     public var allowsZeroEstimates: Bool
     /// Whether a Task without an estimate counts as 1 in sums; otherwise it does not count.
     public var countsUnestimated: Bool
+    /// Whether copying the branch name of a Task that is not started moves it to Started.
+    public var startsWithBranchName: Bool
 
     public init(
         id: UUID, name: String, key: String, createdAt: Date, deletedAt: Date? = nil, closesParents: Bool = false,
         closesSubtasks: Bool = false, usesEstimates: Bool = false, estimateScale: EstimateScale = .exponential,
-        extendsEstimates: Bool = false, allowsZeroEstimates: Bool = false, countsUnestimated: Bool = true
+        extendsEstimates: Bool = false, allowsZeroEstimates: Bool = false, countsUnestimated: Bool = true,
+        startsWithBranchName: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -43,6 +46,7 @@ public struct Project: Identifiable, Hashable, Codable, Sendable {
         self.extendsEstimates = extendsEstimates
         self.allowsZeroEstimates = allowsZeroEstimates
         self.countsUnestimated = countsUnestimated
+        self.startsWithBranchName = startsWithBranchName
     }
 
     /// A setting that the record does not have, because an earlier version saved it, has its default.
@@ -61,6 +65,7 @@ public struct Project: Identifiable, Hashable, Codable, Sendable {
         extendsEstimates = try container.decodeIfPresent(Bool.self, forKey: .extendsEstimates) ?? false
         allowsZeroEstimates = try container.decodeIfPresent(Bool.self, forKey: .allowsZeroEstimates) ?? false
         countsUnestimated = try container.decodeIfPresent(Bool.self, forKey: .countsUnestimated) ?? true
+        startsWithBranchName = try container.decodeIfPresent(Bool.self, forKey: .startsWithBranchName) ?? false
     }
 
     /// Whether the Project is in Trash.

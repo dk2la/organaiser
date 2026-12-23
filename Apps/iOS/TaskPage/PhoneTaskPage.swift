@@ -81,6 +81,10 @@ struct PhoneTaskPage: View {
                     TaskPageSubtasks(model: model, open: open)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
                 }
+                if !model.pullRequests.isEmpty {
+                    TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
+                        .padding(.top, TaskPageMetrics.sectionSpacing)
+                }
                 TaskPageTimeline(model: model)
                     .padding(.top, TaskPageMetrics.sectionSpacing)
             }
@@ -121,6 +125,11 @@ struct PhoneTaskPage: View {
             Section(model.earlierKeys.map { "Earlier keys: \($0)" } ?? "") {
                 Button("Copy Task Key", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = model.details?.task.key.description
+                }
+                Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
+                    guard let task = model.details?.task else { return }
+                    Clipboard.copy(task.branchName)
+                    _Concurrency.Task { await model.branchNameWasCopied() }
                 }
             }
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {

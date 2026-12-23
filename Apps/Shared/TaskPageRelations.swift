@@ -83,6 +83,7 @@ private struct RelationRow: View {
 struct TaskPageBlockedMark: View {
     var body: some View {
         Label("Blocked", systemImage: TaskRelation.Kind.blockedBy.systemImage)
+            .labelStyle(.titleAndIcon)  // A title bar would drop the word.
             .font(TrackerMetrics.current.keyFont.font)
             .foregroundStyle(ColorRole.trackerDateDue.color)
             .help("Another open Task blocks this one")

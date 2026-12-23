@@ -104,7 +104,7 @@ struct PhoneTaskActions: View {
         switch TaskPropertyIcon(action) {
         case .symbol(let name): name
         case .priority: "cellularbars"
-        case .status, .labels: "circle.dashed"
+        case .status, .labels, .progress: "circle.dashed"
         }
     }
 }

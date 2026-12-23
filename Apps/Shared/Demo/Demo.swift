@@ -37,6 +37,16 @@ struct Demo {
 
     var area: Area? { value("area").flatMap(Area.init(rawValue:)) }
 
+    /// Reads made-up pull requests, and only when the user asks.
+    private var gitHub: GitHubReader? {
+        #if os(macOS)
+        GitHubReader(
+            client: DemoData.gitHub, tokens: InMemoryGitHubTokenStore(GitHubToken("github_pat_made_up_demo")))
+        #else
+        nil
+        #endif
+    }
+
     var adapters: AppAdapters {
         let calendar = InMemoryCalendarStore(calendars: DemoData.calendars, defaultCalendarID: "personal")
         let isEmpty = arguments.contains("--demo-empty")
@@ -52,7 +62,8 @@ struct Demo {
             notifications: InMemoryNotificationScheduler(),
             notificationTime: InMemoryNotificationTimeStore(isEnabled: false),
             unfinishedTask: InMemoryUnfinishedTaskStore(),
-            commentDrafts: InMemoryCommentDraftStore())
+            commentDrafts: InMemoryCommentDraftStore(),
+            gitHub: gitHub)
     }
 }
 

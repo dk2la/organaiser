@@ -108,7 +108,67 @@ struct TrackerModelTaskTests {
         #expect(tracker.outline.isEmpty)
     }
 
+    @Test func droppingWhereAColumnAndASwimlaneMeetSetsBoth() async throws {
+        let work = try await bed.project("Work", "WORK")
+        let dragged = try #require(UUID(uuidString: try await bed.task("Low", in: "WORK", priority: .low)))
+        try await bed.task("Urgent", in: "WORK", priority: .urgent)
+        tracker.open(.project(work.id))
+        tracker.switchLayout()
+        try divide(by: "Priority")
+        await tracker.refresh()
+        #expect(tracker.lanes?.map(\.name) == ["Urgent", "Low"])
+        #expect(tracker.lanes?.map(\.count) == [1, 1])
+
+        let lane = try #require(tracker.lanes?.first)
+        // Nothing is there yet, and it still takes Tasks.
+        let cell = try group("In Progress").part(in: lane)
+        #expect(cell.tasks.isEmpty)
+        #expect(tracker.acceptsDrop(on: cell))
+        #expect(tracker.canCreateTask(in: cell))
+        #expect(tracker.newTaskFields(in: cell).priority == .urgent)
+        await tracker.drop([dragged], on: cell)
+
+        #expect(try group("In Progress").part(in: lane).tasks.map(\.title) == ["Low"])
+        #expect(tracker.lanes?.map(\.name) == ["Urgent"])
+        #expect(try !tracker.canCreateTask(in: group("Done").part(in: lane)))
+    }
+
+    @Test func swimlanesAndPartsOfAListByStatusStartWithWhatIsUnderWay() async throws {
+        _ = try await bed.project("Work", "WORK")
+        try await bed.task("Later", in: "WORK", priority: .low)
+        try await bed.task("Now", in: "WORK", priority: .low, category: .started)
+        tracker.open(.allTasks)
+        tracker.options.select(grouping: try #require(tracker.options.groupings.first { $0.name == "Priority" }))
+        try divide(by: "Status category")
+        for _ in 0..<2 {
+            await tracker.refresh()
+            #expect(tracker.lanes?.map(\.name) == ["Started", "Backlog"])
+            tracker.switchLayout()
+        }
+        #expect(tracker.groups.first { $0.name == "Low" }?.parts.map { $0.subgroup?.name } == ["Started", "Backlog"])
+    }
+
+    private func divide(by name: String) throws {
+        tracker.options.select(subgrouping: try #require(tracker.options.subgroupings.first { $0.name == name }))
+    }
+
     // MARK: Creating a Task
+
+    @Test func aNewTaskTakesWhatTheUserFiltersBy() async throws {
+        _ = try await bed.project("Work", "WORK")
+        tracker.open(.allTasks)
+        await tracker.refresh()
+        await tracker.options.load()
+        for (property, value) in [(TaskProperty.priority, "high"), (.project, "Work")] {
+            let options = try #require(tracker.options.properties?[property]?.options)
+            let id = try #require(tracker.options.addCondition(on: property))
+            tracker.options.toggle(try #require(options.first { $0.id == value || $0.name == value }).id, for: id)
+        }
+
+        let fields = tracker.newTaskFields()
+        #expect(fields.priority == .high)
+        #expect(fields.projectKey == "WORK")
+    }
 
     @Test func aNewTaskGoesIntoTheOpenProjectsBacklog() async throws {
         let work = try await bed.project("Work", "WORK")

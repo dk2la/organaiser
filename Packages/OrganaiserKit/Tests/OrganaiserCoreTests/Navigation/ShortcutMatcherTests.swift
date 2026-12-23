@@ -153,6 +153,7 @@ struct USKey: ExpressibleByExtendedGraphemeClusterLiteral {
     static let space = USKey(code: 49, character: " ")
     static let delete = USKey(code: 51, character: "\u{7F}")
     static let escape = USKey(code: 53, character: "\u{1B}")
+    static let leftArrow = USKey(code: 123, character: "\u{F702}")
     static let rightArrow = USKey(code: 124, character: "\u{F703}")
     static let downArrow = USKey(code: 125, character: "\u{F701}")
     static let upArrow = USKey(code: 126, character: "\u{F700}")

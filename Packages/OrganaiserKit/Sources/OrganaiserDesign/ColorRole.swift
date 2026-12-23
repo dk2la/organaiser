@@ -195,6 +195,8 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case trackerDateDue = "tracker-date-due"
     /// A Deadline within a week.
     case trackerDateSoon = "tracker-date-soon"
+    /// The mark of a Task that another one blocks.
+    case trackerBlocked = "tracker-blocked"
     /// Behind the white symbols that a swiped row shows on the iPhone.
     case trackerSwipeComplete = "tracker-swipe-complete"
     case trackerSwipePlan = "tracker-swipe-plan"

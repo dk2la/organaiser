@@ -27,10 +27,10 @@ struct TaskPageSubtasks: View {
     }
 
     private var newSubtask: some View {
-        HStack(alignment: .firstTextBaseline, spacing: TrackerMetrics.current.iconSpacing) {
+        HStack(alignment: Self.lineAlignment, spacing: TrackerMetrics.current.iconSpacing) {
             TaskPropertyIconView(.symbol("plus"))
             // More than one line only for a moment: a pasted list becomes a subtask per line.
-            TextField("Add subtask…", text: $model.newSubtask, axis: .vertical)
+            TextField("Add subtask…", text: $model.newSubtask, prompt: prompt, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(TrackerMetrics.current.titleFont.font)
                 .focused($isWriting)
@@ -55,6 +55,17 @@ struct TaskPageSubtasks: View {
             }
         }
     }
+
+    private var prompt: Text {
+        Text("Add subtask…").foregroundStyle(ColorRole.trackerTextSecondary.color)
+    }
+
+    // On the iPhone an empty field of several lines has no baseline to line up with.
+    #if os(macOS)
+    private static let lineAlignment = VerticalAlignment.firstTextBaseline
+    #else
+    private static let lineAlignment = VerticalAlignment.center
+    #endif
 
     private func add() {
         _Concurrency.Task { await model.addSubtasks() }
