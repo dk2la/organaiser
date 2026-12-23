@@ -146,6 +146,28 @@ struct GitHubLoadTests {
         #expect(status?.needsToken == true)
     }
 
+    /// More of its issues wait for their Comments than one run reads.
+    @Test(arguments: [nil, FakeGitHubClient.Request.comments])
+    func aRepositoryThatFailsDoesNotHoldUpTheIssuesOfOthers(request: FakeGitHubClient.Request?) async throws {
+        let bed = try await GitHubBed.withIssues()
+        await bed.set(try (1...70).map { try bed.issue($0, comments: 1) })
+        #expect(try await bed.sync().newTasks == 30)
+        try await bed.run(CreateProject(name: "Site", key: "SITE"))
+        try await bed.run(ConnectRepository(projectKey: "SITE", repository: Self.site.description))
+        try await bed.switchIssues(true, project: "SITE", repository: Self.site.description)
+        await bed.set([try bed.issue(1, "Theirs", comments: 1, made: 60, minute: 60, repository: Self.site)],
+                      in: Self.site)
+        await bed.gitHub.fail(request, in: GitHubBed.repository, with: .http(status: 500, message: nil))
+
+        let sync = try await bed.sync()
+
+        #expect(sync.newTasks == 1)
+        #expect(try await bed.details("SITE-1").task.title == "Theirs")
+        #expect(!sync.hasMore)
+        await bed.gitHub.fail(request, in: GitHubBed.repository, with: nil)
+        #expect(try await bed.sync().newTasks == 30)
+    }
+
     @Test(arguments: [FakeGitHubClient.Request.issues, .comments])
     func issuesThatKeepFailingAreTriedLessAndLessOften(request: FakeGitHubClient.Request) async throws {
         let bed = try await GitHubBed.withIssues()

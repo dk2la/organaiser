@@ -254,13 +254,16 @@ public actor GitHubReader {
         repositories[name.identity]?.issues = Part()
     }
 
-    /// Reads the Comments on these issues, unless their repository could not be read, and stops at the first error.
-    /// Returns whether more can be read at once.
-    func readComments(on readings: [GitHubIssueReading]) async -> Bool {
+    /// Reads the Comments on the first `most` of these issues whose repository can be read. An error stops only the
+    /// repository it is about. Returns whether more can be read at once.
+    func readComments(on readings: [GitHubIssueReading], most: Int) async -> Bool {
+        var asked = 0
         for reading in readings {
+            guard asked < most else { break }
             let identity = reading.repository.identity
             guard canReadComments(of: reading.repository) else { continue }
             guard await meter.hasRoom else { return false }
+            asked += 1
             do {
                 try await issues.readComments(on: reading)
                 repositories[identity]?.comments = Part()
@@ -268,7 +271,7 @@ public actor GitHubReader {
                 return false
             } catch {
                 repositories[identity]?.comments.fail(with: error, at: clock.now)
-                return false
+                if Self.concernsAll(error) { return false }
             }
         }
         return true
