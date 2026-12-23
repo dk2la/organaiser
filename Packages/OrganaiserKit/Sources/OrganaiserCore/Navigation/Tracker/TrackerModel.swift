@@ -18,6 +18,8 @@ public final class TrackerModel {
     public private(set) var view: TrackerViewID = .today
     /// The filter and display options of the open view, its layout among them.
     public private(set) var options: ViewOptionsModel
+    /// Whether the list of views takes the place of the open one, as on the iPhone after going back from it.
+    public var showsViewList = false
     /// Every Project, for the sidebar.
     public private(set) var projects: [Project] = []
     /// The epics of all Projects, closed ones too. The sidebar shows epics only for a Project that has one.

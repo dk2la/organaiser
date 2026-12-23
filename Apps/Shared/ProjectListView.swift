@@ -2,7 +2,7 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// All Projects, a form to create one, and a link to each Project's screen.
+/// All Projects, a form to create one, and a link to the settings of each.
 struct ProjectListView: View {
     @State private var model: ProjectListModel
 
@@ -42,7 +42,7 @@ struct ProjectListView: View {
                     NavigationLink(value: AppRoute.projectSettings(project.id)) { row(for: project) }
                     #else
                     NavigationLink {
-                        ProjectView(commands: model.commands, projectKey: project.key)
+                        PhoneProjectSettings(commands: model.commands, projectID: project.id)
                     } label: {
                         row(for: project)
                     }

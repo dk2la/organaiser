@@ -14,6 +14,18 @@ struct OrganaiserShortcuts: AppShortcutsProvider {
             shortTitle: "Capture",
             systemImageName: "mic"
         )
+        AppShortcut(
+            intent: NewTaskIntent(),
+            phrases: [
+                "New Task in \(.applicationName)",
+                "New \(.applicationName) Task",
+                "Create a Task in \(.applicationName)",
+                "Add a Task in \(.applicationName)",
+                "Add a Task to \(.applicationName)"
+            ],
+            shortTitle: "New Task",
+            systemImageName: "plus"
+        )
     }
 
     static let shortcutTileColor: ShortcutTileColor = .orange
