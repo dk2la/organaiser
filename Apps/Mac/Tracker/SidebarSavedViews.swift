@@ -51,7 +51,7 @@ struct PinnedViews: View {
     private func isBelow(_ view: SavedView) -> Bool { dragged.map { actions.dropsBelow($0, on: view.id) } ?? false }
 }
 
-/// Where the dragged view will go. Plainer than the `DropLine` of Tasks: a row of the sidebar leaves no room for its knob.
+/// Where the dragged view will go. Plainer than the `DropLine` of Tasks, without its knob.
 private struct PinnedViewDropLine: View {
     var body: some View {
         Capsule().fill(.tint).frame(height: 2).allowsHitTesting(false)
