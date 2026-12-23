@@ -10,10 +10,16 @@ extension TaskActionsModel {
         let isOnPage = navigator.openTask != nil
         var groups: [[AppAction]] = []
         if !isOnPage, targetCount(on: row) == 1 { groups.append(isPeeking ? [.openTask] : [.openTask, .peek]) }
-        groups.append(EditableProperty.allCases.map(\.action))
+        groups.append(properties(on: row).map(\.action))
         if !isOnPage, !search.isSearching { groups.append(ActionGroup.order.actions) }
         groups.append([.moveToTrash])
         return groups
+    }
+
+    private func properties(on row: Row?) -> [EditableProperty] {
+        if row == nil, let page = activePage { return EditableProperty.allCases.filter(page.offers) }
+        let task = row?.task ?? selection.highlight?.task ?? selection.target.first
+        return task.map(properties) ?? []
     }
 
     private func targetCount(on row: Row?) -> Int {
@@ -41,13 +47,14 @@ extension TaskActionsModel {
         case .switchLayout: isShowingView && !search.isSearching
         case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
         // For Tasks: `taskActions(on:)` has them.
-        case .openTask, .peek, .changeStatus, .setPriority, .setDeadline, .setPlannedDate, .moveToProject,
-             .moveToTrash, .moveUp, .moveDown, .moveToTop, .moveToBottom: false
+        case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
+             .moveToProject, .setEpic, .moveToTrash, .moveUp, .moveDown, .moveToTop, .moveToBottom: false
         // They make sense only as keys.
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false
-        // Buttons of a screen, which `perform` does not reach.
-        case .showToday, .showPrevious, .showNext, .editNote, .saveNote, .makeProposals, .toggleRecording: false
+        // Buttons of a screen or a dialog, which `perform` does not reach.
+        case .showToday, .showPrevious, .showNext, .editNote, .saveNote, .makeProposals, .toggleRecording,
+             .addSubtask, .createTask: false
         }
     }
 

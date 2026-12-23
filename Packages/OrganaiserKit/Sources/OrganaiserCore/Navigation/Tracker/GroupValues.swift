@@ -1,24 +1,3 @@
-/// A Task being written into the field of a view or of one of its groups.
-public struct NewTaskDraft: Hashable, Sendable {
-    /// The text of the empty field.
-    public let prompt: String
-    /// The group whose `+` opened the field; nil for the view as a whole.
-    let group: TaskGroup.ID?
-    /// What the Task gets besides its title: the values of the group and the view.
-    let fields: TaskFields
-    public var title = "" {
-        didSet { errorMessage = nil }
-    }
-    /// Why the Task could not be created, until the user edits the title.
-    public internal(set) var errorMessage: String?
-
-    init(prompt: String, group: TaskGroup.ID?, fields: TaskFields) {
-        self.prompt = prompt
-        self.group = group
-        self.fields = fields
-    }
-}
-
 /// What a Task needs to be in a group.
 struct GroupValues {
     var fields = TaskFields()
@@ -49,7 +28,7 @@ extension TaskGroup {
         case .epic: TaskFields(epic: value)
         case .milestone: TaskFields(milestone: value)
         case .parent: TaskFields(parent: value)
-        case .relation, .created, .completed, .today, .text, nil: nil
+        case .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 
@@ -65,7 +44,7 @@ extension TaskGroup {
         case .epic: .epic
         case .milestone: .milestone
         case .parent: .parent
-        case .status, .statusCategory, .relation, .created, .completed, .today, .text, nil: nil
+        case .status, .statusCategory, .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 

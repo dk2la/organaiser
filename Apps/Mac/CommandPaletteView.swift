@@ -106,13 +106,15 @@ struct CommandPaletteView: View {
     }
 
     private var list: some View {
-        ScrollViewReader { scroll in
+        // Asked once for all rows: they are put together anew each time.
+        let (sections, highlightedID) = (palette.sections, palette.highlightedID)
+        return ScrollViewReader { scroll in
             ScrollView {
                 // Not lazy: there are few rows, and the first one to show can be any of them.
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(palette.sections) { section in
-                        if let title = section.title { header(title) }
-                        ForEach(section.entries) { row($0) }
+                    ForEach(sections) { section in
+                        if let title = section.title { header(title, isFirst: section == sections.first) }
+                        ForEach(section.entries) { row($0, isHighlighted: $0.id == highlightedID) }
                     }
                 }
                 .padding(.horizontal, Spacing.medium)
@@ -123,9 +125,9 @@ struct CommandPaletteView: View {
             .scrollIndicators(.never)
             .scrollBounceBehavior(.basedOnSize)
             .frame(height: min(max(listHeight, rowHeight) + 2 * Spacing.medium, maxListHeight))
-            .onChange(of: palette.highlightedID, initial: true) { _, id in
+            .onChange(of: highlightedID, initial: true) { _, id in
                 // Back at the first entry the title above it shows too.
-                let first = palette.sections.first
+                let first = palette.sections.first  // Those of now, not of the last drawing.
                 if let first, id == first.entries.first?.id, first.title != nil {
                     scroll.scrollTo(Self.top, anchor: .top)
                 } else if let id {
@@ -137,9 +139,8 @@ struct CommandPaletteView: View {
 
     private static let top = "top"
 
-    private func header(_ title: String) -> some View {
-        let isFirst = palette.sections.first?.title == title
-        return Text(title)
+    private func header(_ title: String, isFirst: Bool) -> some View {
+        Text(title)
             .font(TextRole.callout.font)
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
             .padding(.horizontal, Spacing.medium)
@@ -149,13 +150,12 @@ struct CommandPaletteView: View {
             .id(isFirst ? Self.top : title)
     }
 
-    private func row(_ entry: CommandPaletteModel.Entry) -> some View {
+    private func row(_ entry: CommandPaletteModel.Entry, isHighlighted: Bool) -> some View {
         Button {
             _Concurrency.Task { await palette.choose(entry.id) }
         } label: {
             CommandPaletteRow(
-                entry: entry, statuses: palette.statuses, isHighlighted: entry.id == palette.highlightedID,
-                height: rowHeight)
+                entry: entry, statuses: palette.statuses, isHighlighted: isHighlighted, height: rowHeight)
         }
         .buttonStyle(.plain)
         .focusable(false)

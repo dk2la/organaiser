@@ -28,7 +28,7 @@ struct TaskChangeWords {
                   epic(after.epicID, \.epics, namesAfter, namesBefore)),
             value("milestone", epic(before.milestoneID, \.milestones, namesBefore, namesAfter),
                   epic(after.milestoneID, \.milestones, namesAfter, namesBefore)),
-            value("Agent", before.agent, after.agent), parent(before, after),
+            estimate(before, after), value("Agent", before.agent, after.agent), parent(before, after),
             checklist(before, after), events(before, after)
         ].compactMap(\.self)
         return parts.isEmpty && Self.withToldFields(of: after, before) != after ? ["Changed the Task"] : parts
@@ -56,6 +56,7 @@ struct TaskChangeWords {
         result.agent = other.agent
         result.epicID = other.epicID
         result.milestoneID = other.milestoneID
+        result.estimate = other.estimate
         result.parentID = other.parentID
         result.checklist = other.checklist
         result.eventLinks = other.eventLinks
@@ -157,6 +158,16 @@ struct TaskChangeWords {
         _ id: UUID?, _ kind: KeyPath<RecordNames, [UUID: String]>, _ names: RecordNames, _ others: RecordNames
     ) -> String? {
         id.map { id in (names[keyPath: kind][id] ?? others[keyPath: kind][id]).map { "“\($0)”" } ?? "a deleted one" }
+    }
+
+    /// Points as the Project of the Task called them at the time. Without estimates there it is not told.
+    private func estimate(_ before: Task, _ after: Task) -> String? {
+        guard before.estimate != after.estimate else { return nil }
+        let name = { (task: Task, names: RecordNames) -> String? in
+            guard let points = task.estimate else { return nil }
+            return task.projectID.flatMap { names.estimateSettings[$0]?.value(of: points).name }
+        }
+        return value("estimate", name(before, namesBefore), name(after, namesAfter))
     }
 
     private func name(_ day: Day?) -> String? { day?.name(today: today) }

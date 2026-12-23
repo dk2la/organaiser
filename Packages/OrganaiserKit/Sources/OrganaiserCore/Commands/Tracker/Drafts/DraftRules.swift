@@ -25,7 +25,8 @@ extension TrackerState {
 }
 
 extension CommandContext {
-    /// `task` as a draft stores it: with ids, so renaming the Project, the Status or a label later changes nothing.
+    /// `task` as a draft stores it: with ids, so renaming the Project, the Status, a label or the epic later changes
+    /// nothing.
     /// A reference to nothing is kept as it is written; it must not cost the user the text.
     func draftContent(_ task: NewTask) -> TaskDraftContent {
         TaskDraftContent(task: withIDs(task, inheriting: nil))
@@ -39,11 +40,15 @@ extension CommandContext {
         let home = project?.id ?? parent?.projectID ?? inherited
         if let project { result.fields.projectKey = project.id.uuidString }
         if let parent { result.fields.parent = parent.id.uuidString }
+        let homeKey = home.flatMap { state.projects[$0]?.key }
         if let status = task.fields.status {
-            var scratch = self
-            let placed = try? scratch.createTask(NewTask(title: "-", fields: TaskFields(
-                projectKey: home.flatMap { state.projects[$0]?.key }, status: status)))
+            let placed = placed(TaskFields(projectKey: homeKey, status: status))
             result.fields.status = placed?.statusID.uuidString ?? status
+        }
+        if task.fields.epic != nil || task.fields.milestone != nil, let placed = placed(
+            TaskFields(projectKey: homeKey, epic: task.fields.epic, milestone: task.fields.milestone)) {
+            result.fields.epic = placed.epicID?.uuidString
+            result.fields.milestone = placed.milestoneID?.uuidString
         }
         // A new Task has no labels, so adding some is the same as setting them.
         let labels = (task.fields.labels ?? []) + (task.fields.addLabels ?? [])
@@ -59,6 +64,12 @@ extension CommandContext {
         return result
     }
 
+    /// The Task a new one with these fields would be; nil when they do not fit.
+    private func placed(_ fields: TaskFields) -> Task? {
+        var scratch = self
+        return try? scratch.createTask(NewTask(title: "-", fields: fields))
+    }
+
     func savedDraft(_ draft: TaskDraft) -> SavedDraft {
         var scratch = self
         let (task, dropped) = scratch.usable(draft.content.task, below: nil)
@@ -70,7 +81,7 @@ extension CommandContext {
     /// `stored` without the fields it could not be created with. Each field is tried by creating the Task, so every
     /// rule of a Task counts, also those of fields added later. Run it on a scratch copy: the Task stays there when it
     /// has subtasks, for them to be tried below it.
-    private mutating func usable(_ stored: NewTask, below parent: Task?) -> (task: NewTask, dropped: [String]) {
+    mutating func usable(_ stored: NewTask, below parent: Task?) -> (task: NewTask, dropped: [String]) {
         var stored = stored
         let subtasks = stored.subtasks ?? []
         stored.subtasks = nil

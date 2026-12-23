@@ -47,6 +47,39 @@ struct CommandPaletteChangeTests {
         #expect(try await screen.log().count == before + 1)
     }
 
+    @Test func severalLabelsAreSetWithoutLeavingThePalette() async throws {
+        for name in ["Bug", "Idea"] {
+            _ = try await screen.bed.commands.execute(CreateLabel(name: name), as: .user)
+        }
+        try await screen.tasks("One")
+        await screen.press(.us(.downArrow))
+        await screen.openPalette(typing: "labels")
+        try await screen.chooseEntry("Set Labels…")
+        try await screen.chooseEntry("Bug")
+        #expect(palette.isChoosingValue)
+        try await screen.chooseEntry("Idea")
+        #expect(palette.sections[0].entries.map(\.isCurrent) == [true, true])
+        #expect(screen.shownTasks[0].labelIDs?.count == 2)
+    }
+
+    @Test func anActionWithNothingToChooseSaysSo() async throws {
+        try await screen.tasks("One")
+        await screen.press(.us(.downArrow))
+        await screen.openPalette()
+        try await screen.chooseEntry("Set Agent…")
+        #expect(!palette.isOpen)
+        #expect(actions.notice == "No Agent has worked in Organaiser yet.")
+    }
+
+    @Test func theDialogForANewTaskKeepsThePaletteAway() async throws {
+        await screen.open(.allTasks)
+        await screen.openPalette()
+        actions.startNewTask()  // The + button of the window.
+        #expect(!palette.isOpen)
+        actions.perform(.commandPalette)
+        #expect(!palette.isOpen)
+    }
+
     @Test func goingBackFromAValueKeepsWhatWasTyped() async throws {
         try await screen.tasks("One")
         await screen.press(.us(.downArrow))

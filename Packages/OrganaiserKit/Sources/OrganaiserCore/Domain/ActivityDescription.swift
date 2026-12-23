@@ -290,6 +290,11 @@ private extension Project {
         var result = self
         result.closesParents = other.closesParents
         result.closesSubtasks = other.closesSubtasks
+        result.usesEstimates = other.usesEstimates
+        result.estimateScale = other.estimateScale
+        result.extendsEstimates = other.extendsEstimates
+        result.allowsZeroEstimates = other.allowsZeroEstimates
+        result.countsUnestimated = other.countsUnestimated
         return result
     }
 }

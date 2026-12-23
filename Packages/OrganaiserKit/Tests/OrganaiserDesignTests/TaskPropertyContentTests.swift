@@ -34,6 +34,25 @@ struct TaskPropertyContentTests {
         #expect(try #require(content(.deadline, task)).spoken == "Deadline: tomorrow")
     }
 
+    @Test func labelsShowTheirColorsAndVoiceOverReadsEveryName() throws {
+        let labels = [("Bug", LabelColor.red), ("Idea", .blue)].map {
+            TaskLabel(id: UUID(), name: $0.0, color: $0.1, createdAt: Date(timeIntervalSince1970: 0))
+        }
+        func content(_ labels: [TaskLabel]) -> TaskPropertyContent? {
+            TaskPropertyContent(
+                .labels, of: TaskPropertyValues(status: statuses[0], labels: labels, agent: "Claude"), in: statuses,
+                on: Fixtures.calendarDay)
+        }
+
+        #expect(content([]) == nil)
+        #expect(content([labels[0]])?.text == "Bug")
+        #expect(content([labels[0]])?.icon == .labels([.red]))
+        let both = try #require(content(labels))
+        #expect(both.text == "2 labels")
+        #expect(both.icon == .labels([.red, .blue]))
+        #expect(both.spoken == "Labels: Bug, Idea")
+    }
+
     @Test func whatIsNotSetHasNoContent() {
         let task = Fixtures.task(priority: nil)
         #expect(content(.priority, task) == nil)

@@ -34,6 +34,11 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
             Instead of labels: labels to take off the Task. One it does not have is ignored, so the same change fits \
             Tasks with different labels.
             """,
+        "estimate": """
+            How large the Task is, in points: a value on the scale of its Project, which has to use estimates \
+            (list_projects shows the settings, set_project_settings changes them). T-shirt sizes are the points \
+            1 (XS), 2 (S), 3 (M), 5 (L), 8 (XL), 13 (XXL) and 21 (XXXL).
+            """,
         "agent": """
             The name of the Agent the Task is for, e.g. yours as you gave it when connecting; an empty string \
             removes it.
@@ -68,6 +73,8 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     /// Instead of `labels`: names or ids of labels to add to or to take off the Task.
     public var addLabels: [String]?
     public var removeLabels: [String]?
+    /// Points on the scale of the Task's (new) Project.
+    public var estimate: Int?
     /// The name of the Agent the Task is for; an empty one removes it.
     public var agent: String?
     /// The name or id of an epic of the Task's (new) Project, and of a milestone in it.
@@ -79,8 +86,8 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     public init(
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
         description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
-        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil,
-        epic: String? = nil, milestone: String? = nil, parent: String? = nil
+        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, estimate: Int? = nil,
+        agent: String? = nil, epic: String? = nil, milestone: String? = nil, parent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -92,6 +99,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.labels = labels
         self.addLabels = addLabels
         self.removeLabels = removeLabels
+        self.estimate = estimate
         self.agent = agent
         self.epic = epic
         self.milestone = milestone
@@ -108,6 +116,7 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     case deadline
     case plannedDate
     case labels
+    case estimate
     case agent
     /// Takes the milestone away too.
     case epic
@@ -132,6 +141,7 @@ extension TaskFields {
             of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
         try applyLabels(to: &task, clearing: clearing, in: state)
         try applyEpic(to: &task, clearing: clearing, in: state)
+        try applyEstimate(to: &task, clearing: clearing, in: state)
         task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
             .flatMap(TrackerState.validAgentName)
         task.parentID = try parentID(for: task, clearing: clearing, in: state)

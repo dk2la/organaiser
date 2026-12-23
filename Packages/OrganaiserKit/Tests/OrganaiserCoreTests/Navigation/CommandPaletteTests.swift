@@ -23,8 +23,8 @@ struct CommandPaletteTests {
         await screen.openPalette()
         #expect(palette.context == "T-1 One")
         #expect(outline == [
-            "Actions: Open, Peek, Change Status…, Set Priority…, Move to Project…, Set Planned Date…, Set Deadline…, "
-                + "Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
+            "Actions: Open, Peek, Change Status…, Set Priority…, Set Agent…, Move to Project…, "
+                + "Set Planned Date…, Set Deadline…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
             "General: Keyboard Shortcuts, Switch Between List and Board, Search, Undo",
@@ -171,7 +171,7 @@ struct CommandPaletteTests {
         try await screen.tasks("One", "Two", "Three")
         try screen.select("One", "Two")
         #expect(actions.taskActions(on: try screen.row("Three")) == [
-            [.openTask, .peek], [.changeStatus, .setPriority, .moveToProject, .setPlannedDate, .setDeadline],
+            [.openTask, .peek], [.changeStatus, .setPriority, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
             [.moveUp, .moveDown, .moveToTop, .moveToBottom], [.moveToTrash]
         ])
         #expect(actions.taskActions(on: try screen.row("One")).first?.first == .changeStatus)

@@ -2,7 +2,6 @@ import Observation
 
 /// Something a menu command asks an Area to do once it is shown.
 public enum AreaRequest: Hashable, Sendable {
-    case newTask
     case newNote
     case newEvent
     /// Put the cursor into the Tracker's search field.
@@ -11,7 +10,7 @@ public enum AreaRequest: Hashable, Sendable {
     /// The Area that handles the request.
     public var area: Area {
         switch self {
-        case .newTask, .searchTasks: .tracker
+        case .searchTasks: .tracker
         case .newNote: .notes
         case .newEvent: .calendar
         }

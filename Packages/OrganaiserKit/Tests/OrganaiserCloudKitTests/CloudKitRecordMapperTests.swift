@@ -14,7 +14,8 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID(), parentID: UUID())
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID(), estimate: 8,
+        parentID: UUID())
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -44,7 +45,9 @@ struct CloudKitRecordMapperTests {
                 externalID: "8C1E-EXT", eventID: "local-1", title: "Write the report", start: created,
                 end: created.addingTimeInterval(3600))])),
         .project(Project(
-            id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true)),
+            id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true,
+            usesEstimates: true, estimateScale: .tShirt, extendsEstimates: true, allowsZeroEstimates: true,
+            countsUnestimated: false)),
         .project(Project(
             id: UUID(), name: "Old", key: "OLD", createdAt: created, deletedAt: created.addingTimeInterval(120))),
         .note(Note(

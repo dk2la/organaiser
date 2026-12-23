@@ -90,7 +90,8 @@ struct FilterWording {
                 return FilterValue(id: value, name: day?.name(today: list.today) ?? value, icon: icon)
             }
             // A value that is not a record is its own name.
-            let name = property.definition.takesAnyValue ? value : "Unknown \(info.name)"
+            let definition = property.definition
+            let name = definition.takesAnyValue || definition.isOwnName ? value : "Unknown \(info.name)"
             return FilterValue(id: value, name: name, icon: icon, isMissing: true)
         }
     }

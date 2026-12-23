@@ -7,6 +7,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case select
     case task
     case order
+    case newTaskDialog
     case calendar
     case notes
     case capture
@@ -20,6 +21,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .select: "Select"
         case .task: "Selected or Highlighted Tasks"
         case .order: "Manual Order"
+        case .newTaskDialog: "New Task Dialog"
         case .calendar: "Calendar"
         case .notes: "Notes"
         case .capture: "Capture"
@@ -38,8 +40,9 @@ extension AppAction {
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
-        case .openTask, .peek, .changeStatus, .setPriority, .setDeadline, .setPlannedDate, .moveToProject,
-             .moveToTrash: .task
+        case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
+             .moveToProject, .setEpic, .moveToTrash: .task
+        case .addSubtask, .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext: .calendar
         case .editNote, .saveNote: .notes
@@ -54,6 +57,7 @@ extension AppAction {
         case .showArea: ["Go to", "Open"]
         case .moveToTrash: ["Delete", "Remove"]
         case .setDeadline: ["Due Date"]
+        case .setAgent: ["Assign"]
         case .switchLayout: ["Layout", "View"]
         case .showShortcuts: ["Help"]
         case .search: ["Find", "Filter"]

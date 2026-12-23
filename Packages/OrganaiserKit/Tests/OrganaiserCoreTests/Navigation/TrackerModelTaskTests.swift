@@ -78,9 +78,7 @@ struct TrackerModelTaskTests {
         await tracker.drop([task], on: try group("Idea"))
         #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "Old bug"])
         #expect(try group("Idea").tasks.map(\.title).sorted() == ["Crash", "Old idea"])
-        tracker.startNewTask(in: try group("Bug"))
-        tracker.newTask?.title = "New bug"
-        await tracker.createTask()
+        try await create("New bug", in: "Bug")
         #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "New bug", "Old bug"])
     }
 
@@ -96,9 +94,7 @@ struct TrackerModelTaskTests {
 
         await tracker.drop([task], on: try group(name))
         #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Pack"])
-        tracker.startNewTask(in: try group(name))
-        tracker.newTask?.title = "Insure"
-        await tracker.createTask()
+        try await create("Insure", in: name)
         #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Insure", "Pack"])
     }
 
@@ -119,17 +115,8 @@ struct TrackerModelTaskTests {
         tracker.open(.project(work.id))
         tracker.switchLayout()
         await tracker.refresh()
-        tracker.startNewTask()
-        #expect(tracker.newTaskGroup == tracker.result?.newTaskGroupID)
-        #expect(tracker.newTask?.prompt == "New Task in Backlog")
-
-        tracker.newTask?.title = "Write report"
-        await tracker.createTask()
+        try await create("Write report")
         #expect(try group("Backlog").tasks.map(\.key.description) == ["WORK-1"])
-        // The field stays, empty, for the next Task.
-        #expect(tracker.newTask?.title == "")
-        tracker.cancelNewTask()
-        #expect(tracker.newTask == nil)
     }
 
     @Test func aNewTaskTakesTheValueOfItsGroup() async throws {
@@ -152,31 +139,35 @@ struct TrackerModelTaskTests {
         await tracker.refresh()
         #expect(!tracker.canCreateTask(in: try group("Overdue")))
         try await create("Call the bank", in: "Due today")
-        tracker.startNewTask()
-        #expect(tracker.newTaskGroup == nil)
-        #expect(tracker.newTask?.prompt == "New Task for today")
-        tracker.newTask?.title = "Buy milk"
-        await tracker.createTask()
+        try await create("Buy milk")
         #expect(tracker.outline == [
             "Overdue: Renew passport", "Due today: Pay rent, Call the bank", "Planned for today: Buy milk"
         ])
     }
 
-    @Test func aNewTaskWithoutATitleKeepsTheFieldAndSaysWhy() async {
-        tracker.startNewTask()
-        tracker.newTask?.title = "  "
-        await tracker.createTask()
-        #expect(tracker.newTask?.errorMessage != nil)
-        tracker.newTask?.title = "Buy milk"
-        #expect(tracker.newTask?.errorMessage == nil)
+    @Test func aNewTaskInAnEpicOrMilestoneOfAViewAcrossProjectsGetsItsProject() async throws {
+        _ = try await bed.project("Home", "HOME")
+        _ = try await bed.project("Work", "WORK")
+        try await bed.commands.epic("Launch", in: "WORK", milestones: ["Beta"])
+        _ = try await bed.commands.execute(CreateTasks([NewTask(title: "First", fields: TaskFields(
+            projectKey: "WORK", epic: "Launch", milestone: "Beta"))]), as: .user)
         tracker.open(.allTasks)
-        #expect(tracker.newTask == nil)
+        for (grouping, name) in [("Epic", "Launch"), ("Milestone", "Beta")] {
+            tracker.options.select(grouping: try #require(tracker.options.groupings.first { $0.name == grouping }))
+            await tracker.refresh()
+            let group = try #require(tracker.groups.first { $0.name.contains(name) })
+            #expect(tracker.newTaskFields(in: group).projectKey == "WORK")
+            try await create(grouping, in: group.name)
+        }
+        #expect(try await bed.commands.place(of: "WORK-2") == "Launch / -")
+        #expect(try await bed.commands.place(of: "WORK-3") == "Launch / Beta")
     }
 
-    private func create(_ title: String, in name: String) async throws {
-        tracker.startNewTask(in: try group(name))
-        tracker.newTask?.title = title
-        await tracker.createTask()
+    /// Creates a Task with what the dialog for it is filled in with.
+    private func create(_ title: String, in name: String? = nil) async throws {
+        let fields = tracker.newTaskFields(in: try name.map { try group($0) })
+        _ = try await bed.commands.execute(CreateTasks([NewTask(title: title, fields: fields)]), as: .user)
+        await tracker.refresh()
     }
 
     private func group(_ name: String) throws -> TaskGroup {

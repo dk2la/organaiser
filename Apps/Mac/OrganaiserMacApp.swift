@@ -25,7 +25,8 @@ struct OrganaiserMacApp: App {
         let navigator = AppNavigator(selectedArea: .calendar)
         _navigator = State(initialValue: navigator)
         _actions = State(initialValue: TaskActionsModel(
-            tracker: TrackerModel(commands: commands, navigator: navigator)))
+            tracker: TrackerModel(commands: commands, navigator: navigator),
+            unfinishedTask: AppAdapters.current.unfinishedTask))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)

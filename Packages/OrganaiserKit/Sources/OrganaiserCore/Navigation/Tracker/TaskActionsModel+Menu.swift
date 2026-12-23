@@ -9,10 +9,14 @@ extension TaskActionsModel {
         fileprivate let tasks: [Task]
     }
 
-    /// nil when there is nothing to change.
+    /// nil when there is nothing to change or to choose; `notice` says so then.
     func valueMenu(for property: EditableProperty) async -> ValueMenu? {
         await settle()  // An earlier change may give the Tasks other values.
         if let page = activePage {
+            guard page.offers(property) else {
+                notice = Self.nothingToChoose(for: property)
+                return nil
+            }
             return ValueMenu(property: property, content: page.menu(.property(property)), page: page, tasks: [])
         }
         let tasks = navigator.openTask == nil ? tasks(target(on: nil)) : []
@@ -34,6 +38,10 @@ extension TaskActionsModel {
     func openMenu(for property: EditableProperty, on row: Row?) -> Bool {
         if row == nil {
             if let page = activePage {
+                guard page.offers(property) else {
+                    notice = Self.nothingToChoose(for: property)
+                    return true
+                }
                 page.openMenu = .property(property)
                 return true
             }
@@ -59,7 +67,7 @@ extension TaskActionsModel {
         switch property {
         case .status: "Change Status of \(count) Tasks…"
         case .project: "Move \(count) Tasks to Project…"
-        case .priority, .plannedDate, .deadline: "Set \(property.name) of \(count) Tasks…"
+        case .priority, .labels, .agent, .epic, .plannedDate, .deadline: "Set \(property.name) of \(count) Tasks…"
         }
     }
 
@@ -82,7 +90,7 @@ extension TaskActionsModel {
     /// Gives the Tasks of the open menu what was chosen in it.
     public func choose(_ choice: PropertyChoice) {
         guard let menu else { return }
-        self.menu = nil
+        if case .label = choice {} else { self.menu = nil }  // The menu of labels stays for more.
         change(menu.property, of: menu.tasks, to: choice)
     }
 
@@ -105,6 +113,10 @@ extension TaskActionsModel {
         case .category: false  // The command leaves the ones in the category alone.
         case .priority(let priority): task.priority == priority
         case .project(let project): task.projectID == project?.id
+        // The menu stayed open, so the Tasks may have changed since.
+        case .label: false
+        case .agent(let agent): task.agent == agent
+        case .epic(let epic): task.epicID == epic?.id
         case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
         case .property, .schedule: true
         }
@@ -115,6 +127,9 @@ extension TaskActionsModel {
         case .status: await statusMenu(of: tasks)
         case .priority: .priority(values: Set(tasks.map(\.priority)))
         case .project: .project(tracker.projects, values: Set(tasks.map(\.projectID)))
+        case .labels: await labelMenu(of: tasks)
+        case .agent: await agentMenu(of: tasks)
+        case .epic: await epicMenu(of: tasks)
         case .plannedDate: .day(property, commands: tracker.commands, values: Set(tasks.map(\.plannedDate)))
         case .deadline: .day(property, commands: tracker.commands, values: Set(tasks.map(\.deadline)))
         }
@@ -140,6 +155,77 @@ extension TaskActionsModel {
             return nil
         }
     }
+
+    /// The one Project all the Tasks are in; nil when they are in several, or in none.
+    private func sharedProject(of tasks: [Task]) -> Project? {
+        let ids = Set(tasks.map(\.projectID))
+        return ids.count == 1 ? tracker.projects.first { $0.id == ids.first } : nil
+    }
+
+    /// The labels that all the Tasks can have. Those that all of them have are marked.
+    private func labelMenu(of tasks: [Task]) async -> PropertyMenuModel? {
+        await menu(for: .labels) { () async throws(CommandError) in
+            let labels = try await tracker.commands.labels(forTasksIn: sharedProject(of: tasks))
+            let current = labels.filter { label in tasks.allSatisfy { $0.labelIDs?.contains(label.id) ?? false } }
+            return labels.isEmpty ? nil : .labels(labels, current: current)
+        }
+    }
+
+    private func agentMenu(of tasks: [Task]) async -> PropertyMenuModel? {
+        await menu(for: .agent) { () async throws(CommandError) in
+            let agents = try await tracker.commands.agents()
+            return agents.isEmpty ? nil : .agent(agents, values: Set(tasks.map(\.agent)))
+        }
+    }
+
+    private func epicMenu(of tasks: [Task]) async -> PropertyMenuModel? {
+        guard let project = sharedProject(of: tasks) else {
+            notice = "Only Tasks of the same Project can be in an epic."
+            return nil
+        }
+        return await menu(for: .epic) { () async throws(CommandError) in
+            let epics = try await tracker.commands.epics(of: project)
+            // A Task that moved here can still name an epic of its old Project, which does not count.
+            let values = Set(tasks.map { task in epics.first { $0.id == task.epicID }?.id })
+            return epics.contains { !$0.state.isClosed || values.contains($0.id) }
+                ? .epic(epics, values: values) : nil
+        }
+    }
+
+    /// Runs `make`, and says why there is no menu when there is none.
+    private func menu(
+        for property: EditableProperty, make: () async throws(CommandError) -> PropertyMenuModel?
+    ) async -> PropertyMenuModel? {
+        do {
+            let menu = try await make()
+            if menu == nil { notice = Self.nothingToChoose(for: property) }
+            return menu
+        } catch {
+            tracker.errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    private static func nothingToChoose(for property: EditableProperty) -> String {
+        switch property {
+        case .labels: "There are no labels yet."
+        case .agent: "No Agent has worked in Organaiser yet."
+        case .epic: "The Project has no open epics."
+        case .status, .priority, .project, .plannedDate, .deadline: "There is nothing to choose from."
+        }
+    }
+
+    /// The properties to offer for a Task in its right-click menu: labels and the epic only where they are in use.
+    public func properties(for task: Task.ID) -> [EditableProperty] {
+        let projectID = self.task(task)?.projectID
+        return EditableProperty.allCases.filter { property in
+            switch property {
+            case .labels: tracker.result?.labels.isEmpty == false
+            case .epic: tracker.result?.epics.contains { $0.projectID == projectID && !$0.state.isClosed } == true
+            case .status, .priority, .agent, .project, .plannedDate, .deadline: true
+            }
+        }
+    }
 }
 
 extension PropertyChoice {
@@ -148,14 +234,23 @@ extension PropertyChoice {
         switch self {
         case .status(let status): GroupValues(fields: TaskFields(status: status.id.uuidString))
         case .category(let category): GroupValues(fields: TaskFields(category: category))
-        case .priority(let priority?): GroupValues(fields: TaskFields(priority: priority))
-        case .priority(nil): GroupValues(clear: [.priority])
-        case .project(let project?): GroupValues(fields: TaskFields(projectKey: project.key))
-        case .project(nil): GroupValues(clear: [.projectKey])
-        case .day(let day?):
-            GroupValues(fields: property == .deadline ? TaskFields(deadline: day) : TaskFields(plannedDate: day))
-        case .day(nil): GroupValues(clear: [property == .deadline ? .deadline : .plannedDate])
+        case .priority(let priority): Self.values(priority.map { TaskFields(priority: $0) }, or: .priority)
+        case .label(let label, let isOn):
+            GroupValues(fields: isOn
+                ? TaskFields(addLabels: [label.id.uuidString]) : TaskFields(removeLabels: [label.id.uuidString]))
+        case .agent(let agent): Self.values(agent.map { TaskFields(agent: $0) }, or: .agent)
+        case .project(let project): Self.values(project.map { TaskFields(projectKey: $0.key) }, or: .projectKey)
+        case .epic(let epic): Self.values(epic.map { TaskFields(epic: $0.id.uuidString) }, or: .epic)
+        case .day(let day):
+            Self.values(
+                day.map { property == .deadline ? TaskFields(deadline: $0) : TaskFields(plannedDate: $0) },
+                or: property == .deadline ? .deadline : .plannedDate)
         case .property, .schedule: nil
         }
+    }
+
+    /// The fields, or without them what clears `field`.
+    private static func values(_ fields: TaskFields?, or field: ClearableTaskField) -> GroupValues {
+        fields.map { GroupValues(fields: $0) } ?? GroupValues(clear: [field])
     }
 }

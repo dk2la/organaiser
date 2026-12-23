@@ -28,8 +28,6 @@ public final class TrackerModel {
     }
     /// How many Tasks the Today list has; nil until it is known.
     public private(set) var todayCount: Int?
-    /// The Task being written; nil when the field for it is closed.
-    public var newTask: NewTaskDraft?
     /// The last command error, shown until the next change or until the user closes it.
     public var errorMessage: String?
 
@@ -68,7 +66,6 @@ public final class TrackerModel {
         self.view = view
         self.options = options
         navigator.closeScreens(over: .tracker)
-        newTask = nil
         search.text = ""
     }
 
@@ -125,7 +122,7 @@ public final class TrackerModel {
     /// Whether a message takes the place of the groups. The columns of an empty board still take new Tasks, except
     /// those of Today, which are too different for a Task to start in.
     public var showsEmptyState: Bool {
-        guard let result, result.groups.allSatisfy(\.allTasks.isEmpty), newTaskGroup == nil else { return false }
+        guard let result, result.groups.allSatisfy(\.allTasks.isEmpty) else { return false }
         return place.layout == .list || view == .today
     }
 

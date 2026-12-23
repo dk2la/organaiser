@@ -50,7 +50,8 @@ struct Demo {
             capturePreferences: InMemoryCapturePreferencesStore(),
             captureAudio: InMemoryCaptureAudioStore(),
             notifications: InMemoryNotificationScheduler(),
-            notificationTime: InMemoryNotificationTimeStore(isEnabled: false))
+            notificationTime: InMemoryNotificationTimeStore(isEnabled: false),
+            unfinishedTask: InMemoryUnfinishedTaskStore())
     }
 }
 

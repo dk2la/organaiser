@@ -73,6 +73,7 @@ public final class CommandPaletteModel {
     }
 
     func open() {
+        guard actions.newTask == nil else { return }  // The dialog for a new Task stands over everything.
         actions.update()
         actions.closeMenu()
         actions.activePage?.openMenu = nil
@@ -290,15 +291,17 @@ public final class CommandPaletteModel {
             tracker.navigator.show(.tracker)
         case .value(let choice):
             guard let step else { return }
-            close()
+            if !step.content.keepsOpen(after: choice) { close() }  // A Task can have several labels.
             actions.choose(choice, in: step)
         }
     }
 
     private func openValues(of property: EditableProperty) async {
         let opening = opening
-        guard let menu = await actions.valueMenu(for: property) else { return }
+        let menu = await actions.valueMenu(for: property)
         // The user may have closed the palette or gone on meanwhile, and the Tasks may be gone.
-        if isOpen, opening == self.opening, hasSubject, openedStep == nil { openedStep = menu }
+        guard isOpen, opening == self.opening, hasSubject, openedStep == nil else { return }
+        openedStep = menu
+        if menu == nil { close() }  // There is nothing to choose, and a notice in the window says why.
     }
 }
