@@ -50,8 +50,8 @@ struct SearchTasksTests {
         _ = try await commands.execute(MoveTask(task: "T-1", statusID: Status.done.id), as: .user)
         clock.advance(by: 30 * 24 * 60 * 60)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         #expect(try await titles(commands, "passport") == ["Renew passport"])
     }
 

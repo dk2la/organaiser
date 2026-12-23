@@ -6,21 +6,21 @@ import SwiftUI
 /// The iPhone board (prototype `phoneTracker`): one column at a time, a Status or a category. Chips with the
 /// Task counts sit over a single column of Task cards; swipe or tap a chip to change the column.
 struct PhoneBoard: View {
-    let board: Board
+    let board: ViewResult
     let actions: BoardActions
     let newTaskField: NewTaskField
 
-    @State private var selectedColumnID: BoardColumn.ID?
+    @State private var selectedColumnID: TaskGroup.ID?
 
     /// The shown column: the chosen one while it exists, else the first.
-    private var shownColumnID: BoardColumn.ID? {
-        if let selectedColumnID, board.columns.contains(where: { $0.id == selectedColumnID }) {
+    private var shownColumnID: TaskGroup.ID? {
+        if let selectedColumnID, board.groups.contains(where: { $0.id == selectedColumnID }) {
             return selectedColumnID
         }
-        return board.columns.first?.id
+        return board.groups.first?.id
     }
 
-    private var selection: Binding<BoardColumn.ID?> {
+    private var selection: Binding<TaskGroup.ID?> {
         Binding(get: { shownColumnID }, set: { selectedColumnID = $0 })
     }
 
@@ -28,13 +28,13 @@ struct PhoneBoard: View {
         VStack(spacing: 0) {
             chips
             TabView(selection: selection) {
-                ForEach(Array(board.columns.enumerated()), id: \.element.id) { index, column in
+                ForEach(Array(board.groups.enumerated()), id: \.element.id) { index, column in
                     PhoneColumn(
                         column: column,
                         board: board,
                         index: index,
                         actions: actions,
-                        newTaskField: column.id == board.newTaskColumnID ? newTaskField : nil,
+                        newTaskField: column.id == board.newTaskGroupID ? newTaskField : nil,
                         show: { selectedColumnID = $0 }
                     )
                     .tag(Optional(column.id))
@@ -50,7 +50,7 @@ struct PhoneBoard: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Spacing.medium) {
-                    ForEach(board.columns) { column in
+                    ForEach(board.groups) { column in
                         Button {
                             selectedColumnID = column.id
                         } label: {
@@ -78,12 +78,12 @@ struct PhoneBoard: View {
 /// One column's Tasks on the iPhone: pager dots, the "+ New Task" field in the first Backlog column, the cards,
 /// the note about older closed Tasks and links to the neighboring columns.
 private struct PhoneColumn: View {
-    let column: BoardColumn
-    let board: Board
+    let column: TaskGroup
+    let board: ViewResult
     let index: Int
     let actions: BoardActions
     let newTaskField: NewTaskField?
-    let show: (BoardColumn.ID) -> Void
+    let show: (TaskGroup.ID) -> Void
 
     var body: some View {
         ScrollView {
@@ -104,11 +104,11 @@ private struct PhoneColumn: View {
                     }
                 }
                 if column.tasks.isEmpty {
-                    note(column.status == nil ? "No Tasks in this category." : "No Tasks in this Status.")
+                    note(board.status(of: column) == nil ? "No Tasks in this category." : "No Tasks in this Status.")
                 }
-                if column.category.isClosed {
-                    note(olderTasksNote(column)
-                        ?? "\(column.name) shows the last \(Board.recentlyClosedDays) days.")
+                if board.category(of: column)?.isClosed ?? false {
+                    note(olderTasksNote(column, of: board)
+                        ?? "\(column.name) shows the last \(ClosedTasks.daysInWeek) days.")
                 }
                 neighbors
             }
@@ -121,7 +121,7 @@ private struct PhoneColumn: View {
 
     private var pager: some View {
         HStack(spacing: Spacing.small) {
-            ForEach(board.columns.indices, id: \.self) { dot in
+            ForEach(board.groups.indices, id: \.self) { dot in
                 Circle()
                     .fill(dot == index ? ColorRole.text.color : ColorRole.textQuaternary.color)
                     .frame(width: BoardColumnStyle.pagerDotDiameter, height: BoardColumnStyle.pagerDotDiameter)
@@ -142,12 +142,12 @@ private struct PhoneColumn: View {
     private var neighbors: some View {
         HStack {
             if index > 0 {
-                let previous = board.columns[index - 1]
+                let previous = board.groups[index - 1]
                 Button("‹ \(previous.name)") { show(previous.id) }
             }
             Spacer()
-            if index < board.columns.count - 1 {
-                let next = board.columns[index + 1]
+            if index < board.groups.count - 1 {
+                let next = board.groups[index + 1]
                 Button("\(next.name) ›") { show(next.id) }
             }
         }

@@ -30,9 +30,9 @@ struct PlannedDateTests {
         _ = try await commands.execute(CreateTask(title: "Write the report"), as: .user)
         try await commands.execute(SetTaskPlannedDate(task: "T-1", plannedDate: friday), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
 
-        #expect(board.columns.flatMap(\.tasks).first?.plannedDate == friday)
+        #expect(board.groups.flatMap(\.tasks).first?.plannedDate == friday)
     }
 
     @Test func anImpossibleDayIsRefused() async throws {

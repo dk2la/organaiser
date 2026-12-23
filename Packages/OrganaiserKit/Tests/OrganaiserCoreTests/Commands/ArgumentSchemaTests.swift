@@ -107,7 +107,7 @@ private struct UndeclaredEnumArguments: Decodable {
 }
 
 private struct RecursiveArguments: Decodable {
-    struct Group: Decodable, ArgumentDescribing {
+    struct Group: Decodable, ArgumentsDescribing {
         static let argumentDescriptions = ["name": "What it is called.", "groups": "Groups inside this one."]
         var name: String
         var groups: [Group]?

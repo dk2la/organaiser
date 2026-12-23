@@ -9,18 +9,18 @@ struct BoardActions {
     let selectedTaskID: UUID?
     let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
     /// Moves a Task into a column: a Status, or the Task's first Status of a category.
-    let drop: (OrganaiserCore.Task.ID, BoardColumn) -> Void
+    let drop: (OrganaiserCore.Task.ID, TaskGroup) -> Void
     let open: (OrganaiserCore.Task) -> Void
     let delete: (OrganaiserCore.Task) -> Void
 
     /// What `task`'s card shows in `column`: its Status too when the column stands for a whole category.
-    func cardContent(for task: OrganaiserCore.Task, in column: BoardColumn, of board: Board) -> TaskCardContent {
+    func cardContent(for task: OrganaiserCore.Task, in column: TaskGroup, of board: ViewResult) -> TaskCardContent {
         TaskCardContent(
             task: task,
             status: board.status(of: task),
             project: task.projectID.flatMap { id in projects.first { $0.id == id } },
             on: RelativeDays(today: board.today, timeZone: .current, locale: .current),
-            showsStatus: column.status == nil
+            showsStatus: board.status(of: column) == nil
         )
     }
 }
@@ -82,29 +82,29 @@ struct MoveMenu: View {
 
 /// The note under a Completed or Canceled column about older Tasks, e.g. "3 Tasks completed more than 7
 /// days ago"; nil when there are none.
-func olderTasksNote(_ column: BoardColumn) -> String? {
-    let count = column.olderTaskCount
+func olderTasksNote(_ column: TaskGroup, of board: ViewResult) -> String? {
+    let count = column.hiddenClosedCount
     guard count > 0 else { return nil }
-    let closed = column.category == .canceled ? "canceled" : "completed"
-    return "\(count) \(count == 1 ? "Task" : "Tasks") \(closed) more than \(Board.recentlyClosedDays) days ago"
+    let closed = board.category(of: column) == .canceled ? "canceled" : "completed"
+    return "\(count) \(count == 1 ? "Task" : "Tasks") \(closed) more than \(ClosedTasks.daysInWeek) days ago"
 }
 
 #if os(macOS)
 /// The Mac board (prototype `.board`): columns side by side on the soft surface.
 struct MacBoard: View {
-    let board: Board
+    let board: ViewResult
     let actions: BoardActions
     let newTaskField: NewTaskField
 
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
             HStack(alignment: .top, spacing: BoardColumnStyle.columnSpacing) {
-                ForEach(board.columns) { column in
+                ForEach(board.groups) { column in
                     StatusColumnView(
                         column: column,
                         board: board,
                         actions: actions,
-                        newTaskField: column.id == board.newTaskColumnID ? newTaskField : nil
+                        newTaskField: column.id == board.newTaskGroupID ? newTaskField : nil
                     )
                 }
             }
@@ -118,8 +118,8 @@ struct MacBoard: View {
 /// One board column (prototype `.colb`): the name of its Status or category and the Task count, then its
 /// Task cards. Tasks dropped on it move there.
 private struct StatusColumnView: View {
-    let column: BoardColumn
-    let board: Board
+    let column: TaskGroup
+    let board: ViewResult
     let actions: BoardActions
     let newTaskField: NewTaskField?
 
@@ -143,7 +143,7 @@ private struct StatusColumnView: View {
                     Button("Delete", role: .destructive) { actions.delete(task) }
                 }
             }
-            if let note = olderTasksNote(column) {
+            if let note = olderTasksNote(column, of: board) {
                 Text(note)
                     .font(TextRole.caption.font)
                     .foregroundStyle(ColorRole.textSecondary.color)
@@ -172,7 +172,7 @@ private struct StatusColumnView: View {
                 .monospacedDigit()
                 .foregroundStyle(BoardColumnStyle.countColor.color)
             Spacer(minLength: Spacing.xSmall)
-            if let subtitle = BoardColumnStyle.subtitle(for: column.category) {
+            if let subtitle = board.category(of: column).flatMap(BoardColumnStyle.subtitle(for:)) {
                 Text(subtitle)
                     .fontWeight(.regular)
                     .foregroundStyle(BoardColumnStyle.countColor.color)

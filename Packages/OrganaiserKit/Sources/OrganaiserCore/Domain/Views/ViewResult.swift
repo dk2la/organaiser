@@ -31,6 +31,11 @@ public struct ViewResult: Hashable, Codable, Sendable {
             ? group.value.flatMap(StatusCategory.init(rawValue:)) : status(of: group)?.category
     }
 
+    /// The group new Tasks land in on a board: the first Backlog one.
+    public var newTaskGroupID: TaskGroup.ID? {
+        groups.first { category(of: $0) == .backlog }?.id
+    }
+
     /// Whether `task` is overdue or its Deadline is soon (see `DeadlineMark`); closed Tasks
     /// are never marked.
     public func deadlineMark(for task: Task) -> DeadlineMark? {

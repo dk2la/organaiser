@@ -118,7 +118,8 @@ extension ArgumentSchema {
         case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
             let path = Self.path(context.codingPath)
             guard !path.isEmpty else { return "the arguments must be a JSON object" }
-            let expected = schema(at: context.codingPath, in: definitions).map { " must be \($0.expectation)" } ?? " is invalid"
+            let expected = schema(at: context.codingPath, in: definitions)
+                .map { " must be \($0.expectation)" } ?? " is invalid"
             return "“\(path)”" + expected
         @unknown default:
             return "the arguments are invalid"

@@ -5,7 +5,7 @@ import Foundation
 ///
 /// It is derived from the command's `Decodable` conformance (`arguments(of:)`), so a new
 /// command needs no schema code: property names, types and optionality come from its fields,
-/// descriptions from `ArgumentDescribing.argumentDescriptions`, for the command and for types inside it.
+/// descriptions from `ArgumentsDescribing.argumentDescriptions`, for the command and for types inside it.
 ///
 /// A type that contains itself, such as a filter group with groups in it, becomes a `definition` with a
 /// name, and a `reference` to that name wherever it appears inside itself.
@@ -25,13 +25,6 @@ public indirect enum ArgumentSchema: Hashable, Sendable {
     case definition(name: String, ArgumentSchema)
     /// The `definition` with this name, which this schema is part of.
     case reference(String)
-}
-
-/// A type whose JSON arguments have descriptions, for the Agent. Every command is one; a type used inside
-/// a command's arguments can be one too.
-public protocol ArgumentDescribing {
-    /// A description per argument, keyed by JSON argument name.
-    static var argumentDescriptions: [String: String] { get }
 }
 
 /// One property of an object argument.
@@ -60,6 +53,12 @@ public protocol ArgumentSchemaProviding: Decodable {
 extension ArgumentSchemaProviding where Self: CaseIterable & RawRepresentable, RawValue == String {
     public static var argumentSchema: ArgumentSchema { .oneOf(allCases.map(\.rawValue)) }
     public static var schemaPlaceholder: Self { Array(allCases)[0] }
+}
+
+/// An object argument that describes its properties: a `Command`, or a type nested in its arguments.
+public protocol ArgumentsDescribing {
+    /// A description per property, keyed by JSON name.
+    static var argumentDescriptions: [String: String] { get }
 }
 
 /// Why a schema could not be derived. The description says how to fix the argument type.
@@ -100,6 +99,16 @@ extension ArgumentSchema {
         }
     }
 
+    /// The schema with the descriptions that `type` gives its properties.
+    private func described(by type: any Decodable.Type) -> ArgumentSchema {
+        guard case .object(var properties) = self,
+              let descriptions = (type as? any ArgumentsDescribing.Type)?.argumentDescriptions else { return self }
+        for index in properties.indices {
+            properties[index].description = descriptions[properties[index].name]
+        }
+        return .object(properties)
+    }
+
     /// The schema of `type` and a placeholder value of it.
     static func probe<T: Decodable>(_ type: T.Type, at path: ProbePath) throws(ArgumentSchemaError) -> Probe {
         if let primitiveSchema = primitive(type) { return primitiveSchema }
@@ -117,10 +126,7 @@ extension ArgumentSchema {
             let value = try T(from: decoder)
             if let error = decoder.recorder.error { throw error }
             // A type without fields (a command without arguments) decodes nothing.
-            var schema = decoder.recorder.schema ?? .object([])
-            if let describing = type as? any ArgumentDescribing.Type {
-                schema = schema.described(by: describing.argumentDescriptions)
-            }
+            let schema = (decoder.recorder.schema ?? .object([])).described(by: type)
             return Probe(schema.refers(to: name) ? .definition(name: name, schema) : schema, value)
         } catch let error as ArgumentSchemaError {
             throw error
@@ -130,14 +136,6 @@ extension ArgumentSchema {
                 Conform it to ArgumentSchemaProviding (String enums only need the conformance).
                 """)
         }
-    }
-
-    private func described(by descriptions: [String: String]) -> ArgumentSchema {
-        guard case .object(var properties) = self else { return self }
-        for index in properties.indices {
-            properties[index].description = descriptions[properties[index].name]
-        }
-        return .object(properties)
     }
 
     /// JSON's own types and the Foundation types that are strings in JSON.

@@ -24,6 +24,9 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case inTrash(String)
     /// A Capture step failed, e.g. the Proposal was already decided or the LLM could not be reached.
     indirect case capture(CaptureError)
+    /// One item of a bulk command is invalid, so nothing changed. `path` is its place in the arguments, e.g.
+    /// `updates[1]`; `name` is what the caller knows it by (a Task key or a title) and may be empty.
+    indirect case item(path: String, name: String, error: CommandError)
 
     public var errorDescription: String? {
         switch self {
@@ -42,6 +45,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .cannotUndo(let message): message
         case .inTrash(let what): "\(what) is in Trash. Restore it from Trash first (restore_from_trash)."
         case .capture(let error): error.localizedDescription
+        case .item(let path, let name, let error):
+            path + (name.isEmpty ? "" : " (\(name))") + ": \(error.localizedDescription) Nothing was changed."
         case .onlyStatusInCategory(let name, let category):
             "“\(name)” is the only Status in the category \(category.name), and every category keeps at least one. "
                 + "Rename it, or add another Status to the category first."

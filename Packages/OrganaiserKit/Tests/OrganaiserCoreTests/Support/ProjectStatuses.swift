@@ -25,7 +25,7 @@ extension CommandLayer {
 
     /// The titles in each column of the board that has Tasks.
     func board(_ projectKey: String) async throws -> [String: [String]] {
-        let columns = try await execute(ListBoard(projectKey: projectKey), as: .user).columns
+        let columns = try await execute(ListTasks(.board(.project(projectKey))), as: .user).groups
         return Dictionary(uniqueKeysWithValues: columns.filter { !$0.tasks.isEmpty }.map {
             ($0.name, $0.tasks.map(\.title))
         })

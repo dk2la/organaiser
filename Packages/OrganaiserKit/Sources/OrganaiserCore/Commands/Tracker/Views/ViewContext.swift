@@ -42,7 +42,7 @@ struct ViewContext {
         calendar.timeZone = timeZone
         return switch closed {
         case .day: calendar.date(byAdding: .day, value: -1, to: now)
-        case .week: calendar.date(byAdding: .day, value: -7, to: now)
+        case .week: calendar.date(byAdding: .day, value: -ClosedTasks.daysInWeek, to: now)
         case .month: calendar.date(byAdding: .month, value: -1, to: now)
         case .all: .distantPast
         case .hidden: nil

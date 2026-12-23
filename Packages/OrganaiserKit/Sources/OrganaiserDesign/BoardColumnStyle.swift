@@ -17,7 +17,7 @@ public enum BoardColumnStyle {
 
     /// "last 7 days" on Completed and Canceled columns, which show only Tasks closed that recently; nil elsewhere.
     public static func subtitle(for category: StatusCategory) -> String? {
-        category.isClosed ? "last \(Board.recentlyClosedDays) days" : nil
+        category.isClosed ? "last \(ClosedTasks.daysInWeek) days" : nil
     }
 
     /// Column width on the Mac board.

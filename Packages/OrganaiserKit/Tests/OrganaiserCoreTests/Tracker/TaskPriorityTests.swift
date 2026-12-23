@@ -17,8 +17,8 @@ struct TaskPriorityTests {
 
         try await commands.execute(SetTaskPriority(task: "T-1", priority: priority), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns[0].tasks.first?.priority == priority)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups[0].tasks.first?.priority == priority)
     }
 
     @Test func settingNoPriorityRemovesIt() async throws {

@@ -22,7 +22,7 @@ struct ImportMeetsICloudTests {
         _ = try await iPhone.execute(CreateStatus(name: "Doing", category: .started), as: .user)
         _ = try await iPhone.execute(DeleteStatus(statusID: inProgress.id), as: .user)
         let (mac, store) = folder.appWithSync()
-        _ = try await mac.execute(ListBoard(), as: .user)
+        _ = try await mac.execute(ListTasks(.board()), as: .user)
 
         try await fetch(try await iPhone.execute(ListStatuses(), as: .user).map { .status($0) }, to: store, of: mac)
 
@@ -121,7 +121,7 @@ struct ImportMeetsICloudTests {
     }
 
     private func tasksByStatus(in app: CommandLayer) async throws -> [String: [String]] {
-        let columns = try await app.execute(ListBoard(), as: .user).columns
+        let columns = try await app.execute(ListTasks(.board()), as: .user).groups
         return Dictionary(uniqueKeysWithValues: columns.map { ($0.name, $0.tasks.map(\.title)) })
     }
 
@@ -140,12 +140,12 @@ struct ImportMeetsICloudTests {
         _ = try await CommandLayer(store: iPhone, clock: FixedWallClock(now: iPhoneTime))
             .execute(CreateTask(title: "iPhone"), as: .user)
         let (mac, store) = folder.appWithSync()
-        _ = try await mac.execute(ListBoard(), as: .user)
+        _ = try await mac.execute(ListTasks(.board()), as: .user)
 
         try await fetch(try await iPhone.load(), to: store, of: mac)
 
         for app in [mac, folder.appWithSync().commands] {
-            let tasks = try await app.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+            let tasks = try await app.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
             #expect(Dictionary(uniqueKeysWithValues: tasks.map { ($0.title, $0.key.description) }) == expected)
             #expect(tasks.first { $0.key.description == "T-3" }?.aliases?.map(\.description) == ["T-1"])
         }
@@ -166,7 +166,7 @@ struct ImportMeetsICloudTests {
         _ = synced.store(records.map { .save($0) })
         try folder.syncFileOnDisk.save(synced)
 
-        let tasks = try await folder.appWithSync().commands.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        let tasks = try await folder.appWithSync().commands.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
 
         #expect(tasks.map(\.title) == ["New title"])
     }
@@ -189,7 +189,7 @@ struct ImportMeetsICloudTests {
             .status(review), .project(project), .task(task), .note(note), .capture(capture)
         ] + log.map { .activityEntry($0) }
         var (mac, store) = folder.appWithSync()
-        _ = try await mac.execute(ListBoard(), as: .user)
+        _ = try await mac.execute(ListTasks(.board()), as: .user)
 
         try await fetch(iPhoneIsInUse ? try await recordsOfAnIPhoneInUse() : [], to: store, of: mac)
         if restartsBeforeUploading { (mac, store) = folder.appWithSync() }
@@ -197,8 +197,8 @@ struct ImportMeetsICloudTests {
         let kept = try await store.load()
         #expect(Set(kept).isSuperset(of: imported))
         #expect(Set(try await store.recordsToUpload()).isSuperset(of: imported))
-        let columns = try await mac.execute(ListBoard(projectKey: "WORK"), as: .user).columns
-        #expect(columns.first { $0.status == review }?.tasks == [task])
+        let board = try await mac.execute(ListTasks(.board(.project("WORK"))), as: .user)
+        #expect(board.groups.first { board.status(of: $0) == review }?.tasks == [task])
     }
 
     /// E.g. a second Mac that was set up from the first, or a lost sync file.
@@ -217,10 +217,10 @@ struct ImportMeetsICloudTests {
         _ = try await iPhone.execute(RenameProject(projectKey: "WORK", name: "New"), as: .user)
         _ = try await iPhone.execute(CreateTask(title: "New 3"), as: .user)
         var (mac, store) = folder.appWithSync()
-        _ = try await mac.execute(ListBoard(), as: .user)
+        _ = try await mac.execute(ListTasks(.board()), as: .user)
         if restartsBeforeTheFetch {
             (mac, store) = folder.appWithSync()
-            _ = try await mac.execute(ListBoard(), as: .user)
+            _ = try await mac.execute(ListTasks(.board()), as: .user)
         }
 
         let records = try await iCloud.load().sorted { $0.id.name < $1.id.name }
@@ -230,7 +230,7 @@ struct ImportMeetsICloudTests {
         }
         try await store.fetch([])
 
-        let tasks = try await mac.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        let tasks = try await mac.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
         #expect(Set(tasks.map(\.title)) == ["New 1", "New 2", "New 3"])
         #expect(try await mac.execute(ListProjects(), as: .user).map(\.name) == ["New"])
         // Anything still queued has iCloud's own value.
@@ -251,7 +251,7 @@ struct ImportMeetsICloudTests {
         _ = try await mac.execute(DeleteTask(task: "T-2"), as: .user)
         _ = try await mac.execute(EmptyTrash(), as: .user)
         (mac, store) = folder.appWithSync()
-        _ = try await mac.execute(ListBoard(), as: .user)
+        _ = try await mac.execute(ListTasks(.board()), as: .user)
 
         try await fetch(iPhoneIsInUse ? try await recordsOfAnIPhoneInUse() : [], to: store, of: mac)
 

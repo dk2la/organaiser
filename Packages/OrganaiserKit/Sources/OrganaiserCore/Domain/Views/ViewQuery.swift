@@ -32,6 +32,11 @@ public struct ViewQuery: Hashable, Codable, Sendable {
         self.closed = closed.map { Choice($0) }
         self.showsEmptyGroups = showsEmptyGroups
     }
+
+    /// A board: a column per Status, or per Status category for Tasks from more than one set, also when it is empty.
+    public static func board(_ filter: TaskFilter? = nil) -> ViewQuery {
+        ViewQuery(filter: filter, grouping: .status, showsEmptyGroups: true)
+    }
 }
 
 /// A property that Tasks can be grouped by (`TaskPropertyDefinition.isGroupable`).
@@ -79,4 +84,7 @@ public enum ClosedTasks: String, Hashable, Codable, Sendable, CaseIterable {
     case all
     /// Not at all. (Not called `none`, which would read as nil, the default, in an optional.)
     case hidden = "none"
+
+    /// How many days `week` is, the default.
+    public static let daysInWeek = 7
 }

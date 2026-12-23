@@ -25,7 +25,7 @@ public struct TaskFilter: Hashable, Codable, Sendable {
     }
 }
 
-extension TaskFilter: ArgumentDescribing {
+extension TaskFilter: ArgumentsDescribing {
     public static let argumentDescriptions = [
         "match": "all (default): a Task has to pass every condition and group; any: one is enough.",
         "conditions": "The conditions on single properties.",
@@ -47,7 +47,7 @@ public struct TaskCondition: Hashable, Codable, Sendable {
     }
 }
 
-extension TaskCondition: ArgumentDescribing {
+extension TaskCondition: ArgumentsDescribing {
     public static let argumentDescriptions = [
         "property": "The property of the Task to look at. text is its title, description and Task keys.",
         "operator": """

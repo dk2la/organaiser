@@ -38,9 +38,9 @@ struct MCPContractTests {
     @Test func queriesAreMarkedReadOnly() async throws {
         let (client, server) = try await connectAgent(to: makeCommandLayer())
 
-        let listBoard = try #require(try await client.listTools().tools.first { $0.name == "list_board" })
+        let listTasks = try #require(try await client.listTools().tools.first { $0.name == "list_tasks" })
 
-        #expect(listBoard.annotations.readOnlyHint == true)
+        #expect(listTasks.annotations.readOnlyHint == true)
         await client.disconnect()
         await server.stop()
     }
@@ -110,11 +110,12 @@ struct MCPContractTests {
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
         let (client, server) = try await connectAgent(to: commands)
 
-        let result = try await client.callTool(name: "list_board")
+        let result = try await client.callTool(
+            name: "list_tasks", arguments: ["grouping": "status", "showsEmptyGroups": true])
 
         let json = try JSONSerialization.jsonObject(with: Data((result.text ?? "").utf8)) as? [String: Any]
-        let columns = json?["columns"] as? [[String: Any]]
-        #expect(columns?.count == Status.defaults.count)
+        let groups = json?["groups"] as? [[String: Any]]
+        #expect(groups?.count == Status.defaults.count)
         await client.disconnect()
         await server.stop()
     }
@@ -130,8 +131,8 @@ struct MCPContractTests {
 
         #expect(!undo.isError)
         #expect(!filtered.isError)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         await client.disconnect()
         await server.stop()
     }

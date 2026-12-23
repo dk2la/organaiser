@@ -59,7 +59,7 @@ struct CaptureTestbed {
 
     /// The titles of all Tasks on the board.
     func taskTitles() async throws -> [String] {
-        try await commands.execute(ListBoard(), as: .user).columns.flatMap(\.tasks).map(\.title)
+        try await commands.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks).map(\.title)
     }
 }
 
