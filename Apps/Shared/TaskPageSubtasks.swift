@@ -44,6 +44,9 @@ struct TaskPageSubtasks: View {
                 }
         }
         .padding(.vertical, Spacing.small)
+        .touchHeight()
+        .contentShape(Rectangle())
+        .onTapGesture { isWriting = true }
         .onChange(of: isWriting) { _, isWriting in
             if isWriting {
                 model.isAddingSubtask = true
@@ -75,6 +78,7 @@ private struct TaskPageSubtaskRow: View {
         TaskPageItemRow {
             Button(action: toggle) {
                 TaskPropertyIconView(.status(StatusMark(subtask.status, in: model.statuses)))
+                    .touchHeight()
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -94,6 +98,7 @@ private struct TaskPageSubtaskRow: View {
                         .monospacedDigit()
                         .foregroundStyle(ColorRole.trackerTextSecondary.color)
                 }
+                .touchHeight()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

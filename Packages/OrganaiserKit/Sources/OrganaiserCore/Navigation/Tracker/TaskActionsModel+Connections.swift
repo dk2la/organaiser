@@ -51,3 +51,11 @@ extension TaskActionsModel {
         enqueue { [self] in await run(command) }
     }
 }
+
+extension TaskActionsModel.OpenMenu {
+    /// What choosing in it changes.
+    enum Purpose {
+        case property(EditableProperty)
+        case connection(TaskConnection)
+    }
+}

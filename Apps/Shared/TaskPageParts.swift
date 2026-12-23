@@ -37,16 +37,48 @@ struct TaskPageItemRow<Mark: View, Content: View, Actions: View>: View {
     @State private var isHovered = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: TrackerMetrics.current.iconSpacing) {
+        HStack(alignment: Self.alignment, spacing: TrackerMetrics.current.iconSpacing) {
             mark
             content
             TaskPageMoreMenu(isShown: isHovered) { actions }
         }
         .font(TrackerMetrics.current.titleFont.font)
-        .padding(.vertical, Spacing.small)
+        .padding(.vertical, Self.padding)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .contextMenu { actions }
+    }
+
+    #if os(macOS)
+    private static var alignment: VerticalAlignment { .firstTextBaseline }
+    private static var padding: CGFloat { Spacing.small }
+    #else
+    // The parts are as high as a finger needs.
+    private static var alignment: VerticalAlignment { .center }
+    private static var padding: CGFloat { 0 }
+    #endif
+}
+
+extension View {
+    /// Makes room for a finger around something small on the iPhone; on the Mac it stays as it is.
+    @ViewBuilder
+    func touchTarget() -> some View {
+        #if os(macOS)
+        self
+        #else
+        frame(minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
+            .contentShape(Rectangle())
+        #endif
+    }
+
+    /// The same for something that is wide enough already.
+    @ViewBuilder
+    func touchHeight() -> some View {
+        #if os(macOS)
+        self
+        #else
+        frame(minHeight: TrackerMetrics.current.minimumTarget)
+        #endif
     }
 }
 
@@ -59,6 +91,7 @@ struct TaskPageMoreMenu<Actions: View>: View {
         Menu("Actions", systemImage: "ellipsis") { actions }
             .labelStyle(.iconOnly)
             .menuIndicator(.hidden)
+            .touchTarget()
             .fixedSize()
             #if os(macOS)
             .menuStyle(.borderlessButton)

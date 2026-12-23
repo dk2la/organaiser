@@ -34,13 +34,21 @@ private struct RelationRow: View {
 
     private var isClosed: Bool { relation.status.category.isClosed }
 
+    #if os(macOS)
+    private var showsRemove: Bool { isHovered }
+    private static let removeInset = Spacing.medium
+    #else
+    private var showsRemove: Bool { true }
+    private static let removeInset: CGFloat = 0
+    #endif
+
     var body: some View {
         Button { open(relation.taskID) } label: {
             TrackerActionLabel(
                 relation.title, icon: .status(StatusMark(relation.status, in: model.statuses)),
                 color: isClosed ? .trackerTextSecondary : .text)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, isHovered ? Spacing.xxLarge : 0)
+                .padding(.trailing, showsRemove ? Spacing.xxLarge : 0)
         }
         .buttonStyle(TrackerButtonStyle())
         .help("\(relation.key.description) \(relation.title)")
@@ -48,12 +56,14 @@ private struct RelationRow: View {
             "\(relation.kind.title) \(relation.key.description), \(relation.title), \(relation.status.name)")
         .accessibilityAction(named: "Remove Relation", remove)
         .overlay(alignment: .trailing) {
-            if isHovered {
+            if showsRemove {
                 Button("Remove Relation", systemImage: "xmark", action: remove)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
+                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
                     .imageScale(.small)
-                    .padding(.trailing, Spacing.medium)
+                    .touchTarget()
+                    .padding(.trailing, Self.removeInset)
                     .help("Remove from both Tasks")
             }
         }

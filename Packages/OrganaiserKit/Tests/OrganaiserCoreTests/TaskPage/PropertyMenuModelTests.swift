@@ -114,11 +114,24 @@ struct PropertyMenuModelTests {
         #expect(await menu.chooseHighlighted() == .day(nil))
     }
 
+    @Test func aSheetOffersAFieldOnlyForDaysAndManyValues() {
+        let projects = (1...8).map {
+            Project(id: UUID(), name: "Project \($0)", key: "P\($0)", createdAt: .distantPast)
+        }
+        #expect(PropertyMenuModel.day(.deadline, commands: commands, current: nil).offersSearch)
+        #expect(!PropertyMenuModel.priority(current: nil).offersSearch)
+        #expect(!PropertyMenuModel.project(Array(projects.prefix(7)), current: nil).offersSearch)
+        #expect(PropertyMenuModel.project(projects, current: nil).offersSearch)
+        #expect(PropertyMenuModel.priority(current: nil).title == "Priority")
+    }
+
     @Test func severalLabelsAreChosenWithoutLeavingTheMenu() async throws {
         let bug = try await commands.label("Bug", .red)
         let idea = try await commands.label("Idea")
         let menu = PropertyMenuModel.labels([bug, idea], current: [bug])
         #expect(menu.entries.filter(\.isCurrent).map(\.name) == ["Bug"])
+        #expect(menu.takesSeveral)
+        #expect(menu.title == "Labels")
 
         menu.text = "id"
         let choice = try #require(await menu.chooseHighlighted())

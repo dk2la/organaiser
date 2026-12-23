@@ -55,6 +55,8 @@ public final class TaskActionsModel {
     @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
+    /// The dialog for a new Task over other apps. While it is open there is none here.
+    @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
     /// Where this device keeps Comments that are written but not sent.
     @ObservationIgnored public let commentDrafts: any CommentDraftStore
@@ -238,12 +240,21 @@ public final class TaskActionsModel {
         startNewTask(with: navigator.selectedArea == .tracker ? tracker.newTaskFields(in: group) : TaskFields())
     }
 
-    func startNewTask(with fields: TaskFields) {
-        guard newTask == nil else { return }
+    func startNewTask(with fields: TaskFields) { openNewTask(.new(fields)) }
+
+    /// Opens a draft in the dialog, to finish it.
+    public func open(_ draft: SavedDraft) { openNewTask(.draft(draft)) }
+
+    private func openNewTask(_ start: NewTaskModel.Start) {
+        guard newTask == nil, newTaskWindow?.newTask == nil else { return }
         palette.close()
         closeMenu()
         page?.openMenu = nil
-        newTask = NewTaskModel(.new(fields), commands: tracker.commands, unfinished: unfinishedTask)
+        newTask = makeNewTask(start)
+    }
+
+    func makeNewTask(_ start: NewTaskModel.Start) -> NewTaskModel {
+        NewTaskModel(start, commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     private func moveHighlight(_ direction: TaskSelectionModel.Direction) {
@@ -380,13 +391,5 @@ extension TaskActionsModel {
             await tracker.refresh()
             await showChanges()
         }
-    }
-}
-
-extension TaskActionsModel.OpenMenu {
-    /// What choosing in it changes.
-    enum Purpose {
-        case property(EditableProperty)
-        case connection(TaskConnection)
     }
 }

@@ -82,7 +82,8 @@ extension PropertyMenuModel {
     ) -> PropertyMenuModel {
         let removal = Entry(choice: .task(nil), name: "Remove from Parent")
         let menu = PropertyMenuModel(
-            prompt: connection.action.title, entries: connection == .parent && hasParent ? [removal] : [],
+            title: connection.name, prompt: connection.action.title,
+            entries: connection == .parent && hasParent ? [removal] : [],
             lookup: { text in
                 let query = FindTasksToLink(text: text, tasks: tasks, excluded: excluded)
                 let found = (try? await commands.execute(query, as: .user)) ?? []
@@ -95,7 +96,7 @@ extension PropertyMenuModel {
     /// The kinds of Relations, for whoever does not know their keys.
     static func relations() -> PropertyMenuModel {
         PropertyMenuModel(
-            prompt: "Add Relation…",
+            title: "Relation", prompt: "Add Relation…",
             entries: TaskConnection.allCases.filter { $0.relation != nil }.map {
                 Entry(choice: .connection($0), name: $0.name, detail: $0.action.readableKeys.first)
             })
