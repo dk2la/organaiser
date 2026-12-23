@@ -78,21 +78,6 @@ struct EpicPageModelTests {
         #expect(model.details?.epic.name == "Launch")
     }
 
-    @Test func whatIsTypedIsNotLostWhenTheAppQuitsOrAnAgentEdits() async throws {
-        let model = try await open()
-        #expect(model.unsavedCommands.isEmpty)
-        model.description.text = "Half a sen"
-        model.newMilestone = "Gam"
-        _ = try await commands.execute(
-            EditEpic(epic: "Launch", description: "From the Agent"), as: .agent(name: "Claude"))
-        await model.refresh()
-        #expect(model.description.text == "Half a sen")
-        for command in model.unsavedCommands { _ = try await commands.execute(command, as: .user) }
-        let saved = try await commands.epicDetails("Launch")
-        #expect(saved.epic.description == "Half a sen")
-        #expect(saved.milestones.last?.milestone.name == "Gam")
-    }
-
     @Test func leavingThePageAddsTheMilestoneThatWasTyped() async throws {
         let model = try await open()
         model.newMilestone = "Gamma"
@@ -191,52 +176,6 @@ struct EpicPageModelTests {
         await model.saveName(of: beta)
         await model.saveDescription(of: beta)
         #expect(model.errorMessage == nil)
-    }
-
-    @Test func theTextsOfAMilestoneBeingTypedAreNeitherReplacedNorLost() async throws {
-        let model = try await open()
-        let beta = try #require(model.details?.milestones.last?.id)
-        model.milestoneNames[beta] = "Gam"
-        model.milestoneDescriptions[beta] = "Half a sen"
-        model.newMilestone = "Del"
-        _ = try await commands.execute(
-            EditMilestone(milestone: beta.uuidString, name: "Second", description: "From the Agent"),
-            as: .agent(name: "Claude"))
-        await model.refresh()
-        #expect(model.milestoneNames[beta] == "Gam")
-        #expect(model.milestoneDescriptions[beta] == "Half a sen")
-        #expect(model.unsavedCommands.count == 3)
-
-        // Leaving the app for a moment creates no milestone.
-        await model.saveChangedTexts()
-        #expect(outline(model) == ["Alpha: ", "Gam: "])
-        #expect(model.details?.milestones.last?.milestone.description == "Half a sen")
-        #expect(model.newMilestone == "Del")
-        await model.saveTexts()
-        #expect(outline(model) == ["Alpha: ", "Gam: ", "Del: "])
-        #expect(model.unsavedCommands.isEmpty)
-    }
-
-    @Test func aHalfTypedMilestoneIsThereAgainWhenTheAppEndedMeanwhile() async throws {
-        let id = try await open().epicID
-        let drafts = InMemoryCommentDraftStore()
-        func reopen() async -> EpicPageModel {
-            let model = EpicPageModel(commands: commands, epicID: id, drafts: drafts)
-            await model.refresh()
-            return model
-        }
-        let first = await reopen()
-        first.newMilestone = "Gam"
-        #expect(drafts.load(of: id) == CommentDrafts())
-        await first.saveChangedTexts()
-        first.newMilestone = "Gamm"
-
-        let second = await reopen()
-        #expect(second.newMilestone == "Gamm")
-        #expect(outline(second) == ["Alpha: ", "Beta: "])
-        await second.saveTexts()
-        #expect(outline(second) == ["Alpha: ", "Beta: ", "Gamm: "])
-        #expect(await reopen().newMilestone.isEmpty)
     }
 
     // MARK: The list

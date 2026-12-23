@@ -14,7 +14,11 @@ public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
     public private(set) var statuses: [Status] = []
     /// The names as they stand in their fields.
     public var names = TextDrafts<Status.ID>()
-    public var newStatusName = ""
+    public var newStatusName = "" {
+        didSet { if oldValue.isEmpty { newStatusProjectID = projectID } }
+    }
+    /// The Project the new Status was typed for, which stays its Project when another one is shown.
+    @ObservationIgnored private var newStatusProjectID: Project.ID?
     public var newStatusCategory = StatusCategory.started
     /// The last command error (e.g. a duplicate name or deleting the only Status of a category), shown above the list.
     public var errorMessage: String?
@@ -24,12 +28,16 @@ public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
         self.projectID = projectID
     }
 
-    private var projectKey: String? { projects.first { $0.id == projectID }?.key }
+    private var projectKey: String? { key(of: projectID) }
+
+    private func key(of project: Project.ID?) -> String? { projects.first { $0.id == project }?.key }
 
     public func refresh() async {
         do {
             projects = try await commands.execute(ListProjects(), as: .user)
-            if projectKey == nil { projectID = nil }  // The Project is gone.
+            // A Project that is gone takes along what was typed for it.
+            if newStatusProjectID != nil, key(of: newStatusProjectID) == nil { newStatusName = "" }
+            if projectKey == nil { projectID = nil }
             let shown = projectID
             let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
             guard projectID == shown else { return }  // Another Project was chosen meanwhile.
@@ -48,21 +56,26 @@ public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
     /// Adds the Status in `newStatusName`. A refused name stays there.
     public func createStatus() async {
         guard let command = creation else { return }
-        let name = newStatusName
+        let (name, project) = (newStatusName, newStatusProjectID)
         newStatusName = ""  // At once: Return, leaving the field and closing the page can all ask for it.
-        if await !run(command), newStatusName.isEmpty { newStatusName = name }
+        if await !run(command), newStatusName.isEmpty {
+            newStatusName = name
+            newStatusProjectID = project
+        }
     }
 
     private var creation: CreateStatus? {
-        newStatusName.trimmed.isEmpty
-            ? nil : CreateStatus(name: newStatusName, category: newStatusCategory, projectKey: projectKey)
+        guard !newStatusName.trimmed.isEmpty else { return nil }
+        let key = key(of: newStatusProjectID)
+        guard key != nil || newStatusProjectID == nil else { return nil }  // Not one for the Tasks without a Project.
+        return CreateStatus(name: newStatusName, category: newStatusCategory, projectKey: key)
     }
 
     /// Saves the name in the field of a Status. An empty one goes back to the stored one; a refused one stays.
-    public func saveName(of status: Status.ID) async {
-        guard let (name, before) = names.startSaving(status) else { return }
-        let succeeded = await run(RenameStatus(statusID: status, name: name))
-        names.endSaving(status, succeeded: succeeded, before: before)
+    public func saveName(of status: Status.ID, leavingApp: Bool = false) async {
+        guard let saving = names.startSaving(status, leavingApp: leavingApp) else { return }
+        let succeeded = await run(RenameStatus(statusID: status, name: saving.text), quietly: leavingApp)
+        names.endSaving(status, saving, succeeded: succeeded)
     }
 
     public var unsavedCommands: [any Command] {
@@ -73,11 +86,11 @@ public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
     }
 
     public func saveChangedTexts() async {
-        for status in statuses { await saveName(of: status.id) }
+        for status in statuses { await saveName(of: status.id, leavingApp: true) }
     }
 
     public func saveTexts() async {
-        await saveChangedTexts()
+        for status in statuses { await saveName(of: status.id) }
         await createStatus()
     }
 

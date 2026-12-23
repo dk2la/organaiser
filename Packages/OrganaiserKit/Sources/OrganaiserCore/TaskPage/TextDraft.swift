@@ -44,4 +44,10 @@ public struct TextDraft: Hashable, Sendable {
     mutating func savingFailed(stored: String) {
         self.stored = stored
     }
+
+    /// Saving `text` failed: the field is as it was `before`, except for what the user has typed since.
+    mutating func savingFailed(_ text: String, before: TextDraft) {
+        stored = before.stored
+        if self.text == text { self.text = before.text }
+    }
 }

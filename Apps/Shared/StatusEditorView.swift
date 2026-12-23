@@ -35,8 +35,9 @@ struct StatusEditorView: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .savesTypedTexts(of: model)
             .task(id: model.projectID) {
-                await model.saveChangedTexts()  // Those of the Project shown until now.
+                await model.saveTexts()  // Those of the Project shown until now.
                 await model.refresh()
             }
         }

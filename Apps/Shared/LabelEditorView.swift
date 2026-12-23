@@ -114,6 +114,7 @@ struct LabelRow: View {
     let label: TaskLabel
     @Bindable var model: LabelListModel
     @FocusState private var isFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
@@ -137,7 +138,7 @@ struct LabelRow: View {
                 .multilineTextAlignment(.leading)
                 .focused($isFocused)
                 .onSubmit(rename)
-                .onChange(of: isFocused) { _, isFocused in if !isFocused { rename() } }
+                .onChange(of: isFocused) { if !isFocused, !scenePhase.isLeavingApp { rename() } }
             Menu("Actions", systemImage: "ellipsis") {
                 Menu("Move To") {
                     if label.projectID != nil { move(to: nil) }

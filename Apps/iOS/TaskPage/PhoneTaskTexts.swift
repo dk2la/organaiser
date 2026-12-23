@@ -10,7 +10,7 @@ struct PhoneTaskTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
             TextField("Title", text: $model.title.text, axis: .vertical)
-                .endsOnReturn($model.title.text) { focus.wrappedValue = nil }
+                .endsOnReturn($model.title.text, stored: model.title.stored) { focus.wrappedValue = nil }
                 .font(TextRole.title2.font.weight(.semibold))
                 .foregroundStyle(ColorRole.text.color)
                 .submitLabel(.done)
