@@ -190,7 +190,7 @@ struct SubtaskTests {
             TaskUpdate(task: "ORG-2", fields: TaskFields(parent: "ORG-1"))
         ]
 
-        let message = await bed.message {
+        let message = await message {
             try await bed.run(UpdateTasks(isReversed ? updates.reversed() : updates))
         }
 
