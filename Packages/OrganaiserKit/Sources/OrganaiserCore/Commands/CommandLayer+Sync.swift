@@ -34,17 +34,21 @@ extension CommandLayer {
 
     /// Merges changes another device made. Without loaded data they are kept for the next load,
     /// which may already have read the store before they arrived.
-    func receiveRemote(_ changes: [TrackerChange]) async {
+    func receiveRemote(_ remote: RemoteChanges) async {
         guard var current = state else {
-            remoteDuringLoad.append(changes)
+            remoteDuringLoad.append(remote)
             return
         }
-        let writeBack = current.merge(remote: changes)
+        let writeBack = current.merge(remote: remote)
+        // The end of a fetch can be all the app waits for (see `rollOverSprints`).
+        let isEndOfFetch = isFetching && remote.isComplete
+        isFetching = !remote.isComplete
+        guard !remote.changes.isEmpty || !writeBack.isEmpty || isEndOfFetch else { return }
         state = current
-        notifyUpdate()
+        defer { notifyUpdate() }
         guard !writeBack.isEmpty else { return }
         do {
-            try await store.apply(writeBack.map { .save($0) })
+            try await store.apply(writeBack)
         } catch {
             state = nil  // Reload (and repair again) on the next command.
         }

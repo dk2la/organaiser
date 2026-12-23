@@ -1,7 +1,7 @@
 import Foundation
 
 /// What Capture offers the LLM and how it reads the answer: the allowed create commands as tools,
-/// the instructions with the current date, time zone and existing Projects, and the translation of
+/// the instructions with the current date, time zone and existing Projects and labels, and the translation of
 /// tool calls into Proposals (refusing everything else).
 public enum CaptureTools {
     /// The commands Capture may always propose, in the order they are offered.
@@ -19,10 +19,12 @@ public enum CaptureTools {
 
     /// The commands Capture may propose, as tools: `create_project` only when the transcript
     /// explicitly asks for a new project (`allowsNewProject`). A Project key argument may only name
-    /// an existing Project; without Projects it is left out.
-    public static func tools(projects: [Project], allowsNewProject: Bool = false) -> [LLMTool] {
-        var tools = everydayCommands.map { tool($0, projects: projects) }
-        if allowsNewProject { tools.append(tool(CreateProject.self, projects: projects)) }
+    /// an existing Project; without Projects it is left out. The same goes for labels.
+    public static func tools(
+        projects: [Project], labels: [TaskLabel] = [], allowsNewProject: Bool = false
+    ) -> [LLMTool] {
+        var tools = everydayCommands.map { tool($0, projects: projects, labels: labels) }
+        if allowsNewProject { tools.append(tool(CreateProject.self, projects: projects, labels: labels)) }
         return tools
     }
 
@@ -55,7 +57,7 @@ public enum CaptureTools {
 
     /// The system instructions for one Capture.
     public static func instructions(
-        projects: [Project], now: Date, timeZone: TimeZone, allowsNewProject: Bool = false
+        projects: [Project], labels: [TaskLabel] = [], now: Date, timeZone: TimeZone, allowsNewProject: Bool = false
     ) -> String {
         let projectList = projects.isEmpty
             ? "The user has no Projects yet: leave projectKey out."
@@ -73,9 +75,11 @@ public enum CaptureTools {
             Resolve relative dates and times ("tomorrow at 10", "by Friday", "next Monday") against these days. \
             Write days as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM in the user's time zone, without an offset.
             \(projectList) Never invent Projects.
+            \(labelLine(labels, projects: projects))
             Make one tool call for each separate thing the user mentions:
             - create_task for something the user has to do; add deadline when they say by when it must be done \
-            and plannedDate when they say on which day they will do it.
+            and plannedDate when they say on which day they will do it; add priority only when they say how urgent or \
+            important it is.
             - create_event for an appointment, meeting or trip at a time or on days (isAllDay for whole days; \
             then start and end are days, end being the last day).
             - create_note for an idea or information to keep; structure its body in Markdown.
@@ -112,14 +116,27 @@ public enum CaptureTools {
         return "\(formatter.string(from: day.start(in: .gmt))) (\(day))"
     }
 
+    /// Which labels exist, and which of them are only for one Project.
+    private static func labelLine(_ labels: [TaskLabel], projects: [Project]) -> String {
+        guard !labels.isEmpty else { return "The user has no labels: never mention one." }
+        let shared = labels.filter { $0.projectID == nil }.map(\.name)
+        var parts = shared.isEmpty ? [] : ["for every Task: " + shared.joined(separator: ", ")]
+        for project in projects {
+            let own = labels.filter { $0.projectID == project.id }.map(\.name)
+            if !own.isEmpty { parts.append("only with projectKey \(project.key): " + own.joined(separator: ", ")) }
+        }
+        return "Existing labels, " + parts.joined(separator: "; ")
+            + ". Add labels to a Task only when the text names them or clearly asks for them. Never invent labels."
+    }
+
     // MARK: - Tasks from a Note
 
     /// Why a call other than `create_task` is refused when generating Tasks from a Note.
     static let onlyTasksReason = "From a Note, only Tasks are generated."
 
     /// The tools offered when generating Tasks from a Note: only `create_task`.
-    public static func noteTools(projects: [Project]) -> [LLMTool] {
-        [tool(CreateTask.self, projects: projects)]
+    public static func noteTools(projects: [Project], labels: [TaskLabel] = []) -> [LLMTool] {
+        [tool(CreateTask.self, projects: projects, labels: labels)]
     }
 
     /// What the LLM reads when generating Tasks from a Note: the Note's title and Markdown text.
@@ -129,7 +146,7 @@ public enum CaptureTools {
 
     /// The system instructions for generating Tasks from a Note in `project` (nil: no Project).
     public static func noteInstructions(
-        project: Project?, projects: [Project], now: Date, timeZone: TimeZone
+        project: Project?, projects: [Project], labels: [TaskLabel] = [], now: Date, timeZone: TimeZone
     ) -> String {
         let projectLine = if let project {
             "The Note belongs to Project \(project.key) (\(project.name)); its Tasks go there. "
@@ -145,34 +162,46 @@ public enum CaptureTools {
             You turn the user's Note (Markdown, in Russian, English or both) into Tasks for their personal \
             organizer: one create_task call for each concrete thing the Note says has to be done.
             \(calendarLines(now: now, timeZone: timeZone))
-            Add deadline or plannedDate (YYYY-MM-DD) only when the Note says by when or on which day.
+            Add deadline or plannedDate (YYYY-MM-DD) only when the Note says by when or on which day, and priority \
+            only when it says how urgent or important the Task is.
             \(projectLine) Never invent Projects.
+            \(labelLine(labels, projects: projects))
             Write each title short, in the language of the Note. If the Note contains nothing to do, call no tool.
             """
     }
 
     // MARK: - Schemas
 
-    private static func tool(_ command: any Command.Type, projects: [Project]) -> LLMTool {
+    private static func tool(
+        _ command: any Command.Type, projects: [Project], labels: [TaskLabel]
+    ) -> LLMTool {
         // Catalog commands always have a schema (ArgumentSchemaTests checks it).
         var parameters = (try? ArgumentSchema.arguments(of: command)) ?? .object([])
         if case .object(let properties) = parameters {
-            parameters = .object(properties.compactMap { adjusted($0, of: command.name, projects: projects) })
+            parameters = .object(properties.compactMap {
+                adjusted($0, of: command.name, projects: projects, labels: labels)
+            })
         }
         return LLMTool(name: command.name, description: command.summary, parameters: parameters)
     }
 
     /// An argument as Capture offers it, or nil when Capture leaves it out.
     private static func adjusted(
-        _ property: ArgumentProperty, of commandName: String, projects: [Project]
+        _ property: ArgumentProperty, of commandName: String, projects: [Project], labels: [TaskLabel]
     ) -> ArgumentProperty? {
         var result = property
         switch (commandName, property.name) {
         case (_, "projectKey"):
             guard !projects.isEmpty else { return nil }
             result.schema = .oneOf(projects.map(\.key))
+        case (CreateTask.name, "labels"):
+            guard !labels.isEmpty else { return nil }
+            var names: [String] = []
+            for label in labels where !names.contains(label.name) { names.append(label.name) }
+            result.schema = .array(items: .oneOf(names))
+            result.description = "Existing labels for the Task; omit for none."
         case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"), (CreateTask.name, "note"),
-            (CreateTask.name, "statusID"):
+            (CreateTask.name, "statusID"), (CreateTask.name, "parent"), (CreateTask.name, "clear"):
             return nil
         case (CreateEvent.name, "start"):
             result.schema = .string()

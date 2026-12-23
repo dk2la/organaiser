@@ -15,7 +15,7 @@ struct ChecklistActivityTests {
             _ = try await commands.execute(SetChecklistItemDone(task: "T-1", item: item.id, isDone: true), as: .user)
         }
 
-        let cards = try await commands.execute(ListBoard(), as: .user).columns[0].tasks
+        let cards = try await commands.execute(ListTasks(.board()), as: .user).groups[0].tasks
         #expect(cards.map { $0.checklistProgress?.description } == ["2/5", nil])
     }
 
@@ -39,7 +39,7 @@ struct ChecklistActivityTests {
         let task = try await commands.execute(AddChecklistItem(task: "T-1", title: "B"), as: .user)
         let ids = task.checklistItems.map(\.id)
         _ = try await commands.execute(SetChecklistItemDone(task: "T-1", item: ids[1], isDone: true), as: .user)
-        let boardBefore = try await commands.execute(ListBoard(), as: .user)
+        let boardBefore = try await commands.execute(ListTasks(.board()), as: .user)
         let (command, name) = Self.checklistCommands(items: ids)[commandIndex]
 
         _ = try await commands.execute(command, as: .agent(name: "Claude"))
@@ -47,9 +47,9 @@ struct ChecklistActivityTests {
         let entry = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
         #expect(entry.commandName == name)
         #expect(entry.actor == .agent(name: "Claude"))
-        #expect(try await commands.execute(ListBoard(), as: .user) != boardBefore)
+        #expect(try await commands.execute(ListTasks(.board()), as: .user) != boardBefore)
         try await commands.execute(UndoChange(entryID: entry.id), as: .user)
-        #expect(try await commands.execute(ListBoard(), as: .user) == boardBefore)
+        #expect(try await commands.execute(ListTasks(.board()), as: .user) == boardBefore)
     }
 
     @Test func checklistChangesHaveReadableSummaries() async throws {

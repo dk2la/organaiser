@@ -25,7 +25,7 @@ public struct CaptureTranscript: PreparedCommand {
     }
 
     public func prepared(in context: PreparationContext) async throws(CommandError) -> Self {
-        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = transcript.trimmed
         guard !text.isEmpty else { throw .capture(.emptyTranscript) }
         let pipeline = try context.requireCapture()
         var capture = Capture(id: UUID(), transcript: text, createdAt: context.now)

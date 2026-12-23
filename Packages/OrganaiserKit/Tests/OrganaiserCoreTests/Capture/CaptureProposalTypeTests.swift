@@ -40,7 +40,7 @@ struct CaptureProposalTypeTests {
         }
         #expect(eventArguments.map(\.name) == ["title", "start", "end", "isAllDay", "notes"])
         #expect(eventArguments.filter(\.isRequired).map(\.name) == ["title", "start"])
-        #expect(taskArguments.map(\.name) == ["title", "deadline", "plannedDate"])
+        #expect(taskArguments.map(\.name) == ["title", "deadline", "plannedDate", "priority"])
     }
 
     @Test func anyOtherToolCallIsRejectedAndRecordedOnTheCapture() async throws {

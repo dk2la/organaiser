@@ -34,6 +34,7 @@ struct ActivityLogView: View {
                     Text("Everyone").tag(ActorFilter?.none)
                     Text("You").tag(ActorFilter?.some(.user))
                     Text("Agents").tag(ActorFilter?.some(.agent))
+                    Text("Automatic").tag(ActorFilter?.some(.automatic))
                 }
                 .pickerStyle(.segmented)
             }

@@ -7,7 +7,7 @@ struct StorageFailureTests {
     @Test func aFailedSaveIsAStorageErrorAndTheChangeIsNotKept() async throws {
         let store = InMemoryTrackerStore()
         let commands = makeCommandLayer(store: store)
-        _ = try await commands.execute(ListBoard(), as: .user)
+        _ = try await commands.execute(ListTasks(.board()), as: .user)
         await store.failNextApply(with: DiskFull())
 
         let error = await #expect(throws: CommandError.self) {
@@ -19,8 +19,8 @@ struct StorageFailureTests {
             return
         }
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)
     }
 }

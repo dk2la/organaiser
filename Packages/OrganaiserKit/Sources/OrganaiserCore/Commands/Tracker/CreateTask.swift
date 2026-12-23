@@ -5,16 +5,30 @@ import Foundation
 public struct CreateTask: Command, Hashable {
     public static let name = "create_task"
     public static let summary = """
-        Create a Task. It lands in Backlog unless a Status is given, and gets the next Task key: from its \
-        Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter (e.g. T-12).
+        Create a Task. It lands in the first Backlog Status of its Project unless a Status is given, and gets the next \
+        Task key: from its Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter \
+        (e.g. T-12).
         """
     public static let argumentDescriptions = [
         "title": "The Task's title.",
         "projectKey": "The Project key of the Project to put the Task in (any case); omit to leave it untriaged.",
         "deadline": "The day by which the Task must be done, as YYYY-MM-DD; omit for no Deadline.",
         "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD; omit for no Planned date.",
+        "priority": "How much the Task matters; omit for no priority.",
+        "labels": """
+            Labels for the Task, by name (any case) or id: those of its Project and the shared ones, as list_labels \
+            returns them; omit for none.
+            """,
         "note": "The id of the Note the Task comes from (as list_notes returns it); omit when it comes from no Note.",
-        "statusID": "The id of the Status to put the Task in (as list_statuses returns it); omit for Backlog."
+        "statusID": """
+            The id of the Status to put the Task in, one of its Project's own (from list_statuses with its projectKey) \
+            or, without a Project, one of those for Tasks without a Project; omit for Backlog.
+            """,
+        "parent": """
+            The Task key or id of the Task to make this one a subtask of; it takes the Project, the priority and, in \
+            the same Project, the epic of its parent unless they are given. Omit when it is no subtask.
+            """,
+        "clear": "The fields the Task is to be without, e.g. priority: a subtask then does not take it from its parent."
     ]
 
     public var title: String
@@ -24,51 +38,42 @@ public struct CreateTask: Command, Hashable {
     public var deadline: Day?
     /// The Task's Planned date; nil for none.
     public var plannedDate: Day?
+    public var priority: Priority?
+    /// Names or ids of the Task's labels; nil for none.
+    public var labels: [String]?
     /// The Note the Task comes from (it then lists the Task); nil for none.
     public var note: Note.ID?
     /// The Status to put the Task in; nil for Backlog.
     public var statusID: Status.ID?
+    /// The Task key or id of the Task it is a subtask of; nil for none.
+    public var parent: String?
+    /// The fields the Task is to be without, although it would take them from its parent; nil for none.
+    public var clear: [ClearableTaskField]?
 
     public init(
         title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
-        note: Note.ID? = nil, statusID: Status.ID? = nil
+        priority: Priority? = nil, labels: [String]? = nil, note: Note.ID? = nil, statusID: Status.ID? = nil,
+        parent: String? = nil, clear: [ClearableTaskField]? = nil
     ) {
         self.title = title
         self.projectKey = projectKey
         self.deadline = deadline
         self.plannedDate = plannedDate
+        self.priority = priority
+        self.labels = labels
         self.note = note
         self.statusID = statusID
+        self.parent = parent
+        self.clear = clear
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else {
-            throw .validation(field: "title", message: "A Task needs a title.")
-        }
-        let status = try statusID.map { id throws(CommandError) in try context.state.status(withID: id) }
-            ?? context.state.backlog
-        guard let status else { throw .notFound("The Backlog Status") }
-        for (field, day) in [("deadline", deadline), ("plannedDate", plannedDate)] {
-            if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
-        }
-        let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
-        let source = try note.map { id throws(CommandError) in try context.state.requireNote(id) }
-
-        let task = Task(
-            id: context.newID(),
-            key: context.state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix),
-            title: title,
-            statusID: status.id,
-            createdAt: context.now,
-            doneAt: status.role == .done ? context.now : nil,
-            projectID: project?.id,
-            deadline: deadline,
-            plannedDate: plannedDate,
-            noteID: source?.id
-        )
-        context.state.tasks[task.id] = task
-        return task
+        try context.createTask(
+            title: title, status: statusID.map(StatusChoice.id), note: note,
+            properties: TaskFields(
+                projectKey: projectKey, priority: priority, deadline: deadline, plannedDate: plannedDate,
+                labels: labels, parent: parent),
+            clearing: Set(clear ?? []))
     }
 }
 

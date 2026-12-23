@@ -109,6 +109,12 @@ public final class CaptureModel {
         }
     }
 
+    /// Starts recording when `launcher` has a pending request, and takes the request.
+    public func startRecording(ifRequestedBy launcher: Launcher) async {
+        guard launcher.takePendingStart() else { return }
+        await startRecording()
+    }
+
     /// Asks for the microphone, then records and transcribes until `stopRecording()`.
     public func startRecording() async {
         guard let recorder, let transcriber, !isRecording, recording == nil, !isMakingProposals else { return }

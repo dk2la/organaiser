@@ -8,7 +8,7 @@ import Foundation
 /// logs itself: the command layer diffs the state,
 /// persists the changes and records one Activity log entry for every command that changed something.
 /// Commands are `Codable` so they can be logged, sent as MCP tool calls and held by Proposals.
-public protocol Command: Codable, Sendable {
+public protocol Command: Codable, Sendable, ArgumentsDescribing {
     associatedtype Output: Sendable
 
     /// Stable snake_case name, used as the MCP tool name and in the Activity log, e.g. `create_task`.
@@ -20,6 +20,10 @@ public protocol Command: Codable, Sendable {
     /// A description per argument, keyed by JSON argument name; shown in the MCP tool's input schema.
     /// The schema itself is derived from the command's fields (`ArgumentSchema.arguments(of:)`).
     static var argumentDescriptions: [String: String] { get }
+
+    /// The rule whose work the command does, whoever asked for it: its changes are then recorded as automatic. nil for
+    /// every command that does what its Actor wants.
+    static var automaticRule: AutomaticRule? { get }
 
     /// `async` so calendar commands can await the calendar boundary; Tracker commands may stay synchronous.
     func execute(in context: inout CommandContext) async throws(CommandError) -> Output
@@ -36,14 +40,36 @@ public struct CommandContext: Sendable {
     public let now: Date
     /// The user's time zone, for resolving days.
     public let timeZone: TimeZone
+    /// The day the user's weeks start on: 1 = Sunday, 2 = Monday, …
+    public let firstWeekday: Int
+    /// How the user writes dates.
+    public let locale: Locale
     /// Who runs the command.
     public let actor: Actor
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
     /// Call `requireCalendarAccess()` before using it.
     public let calendar: any CalendarStore
+    /// The sprints, once a command asked for them (see `sprints()`).
+    var sprintIndex: SprintIndex?
+    /// The Tasks for which the command was asked for a sprint, or for none: no rule changes that.
+    var settledSprints: Set<Task.ID> = []
+    /// The user's changes on this device that can still be undone, oldest first; only `UndoLastChange` uses it.
+    var ownChanges: [ActivityEntry.ID] = []
     /// The Events this command created, changed or deleted, in order. Filled by `saveEvent` and
     /// `deleteEvent`; the command layer records them in the Activity log entry.
     public internal(set) var eventChanges: [EventChange] = []
+
+    /// The id of the Activity log entry, for a command that must not be logged twice when two devices run it at the
+    /// same moment; nil for a new one.
+    var entryID: UUID?
+
+    /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
+    mutating func sprints() -> SprintIndex {
+        if let sprintIndex { return sprintIndex }
+        let index = SprintIndex(state, now: now)
+        sprintIndex = index
+        return index
+    }
 
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
@@ -52,6 +78,7 @@ public struct CommandContext: Sendable {
 extension Command {
     public static var summary: String { "" }
     public static var argumentDescriptions: [String: String] { [:] }
+    public static var automaticRule: AutomaticRule? { nil }
 }
 
 /// A command with slow work, such as an LLM call or transcribing audio, that must not hold up other
@@ -73,6 +100,10 @@ public struct PreparationContext: Sendable {
     public let actor: Actor
     /// The Capture pipeline (LLM, speech recognition, queued audio); nil when the app has none.
     let capture: CapturePipeline?
+    /// Reads GitHub; nil on a device that does not.
+    let gitHub: GitHubReader?
+    /// Whether the app may change data by a rule now (see `TrackerStore`).
+    let canRunAutomaticRules: Bool
 
     /// The Capture pipeline, or an error saying Capture is not set up.
     func requireCapture() throws(CommandError) -> CapturePipeline {

@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <!--
   Export options for the Mac release build (Developer ID, outside the App Store).
-  Used only by .github/workflows/release.yml. teamID is a placeholder: the
-  workflow replaces it with the APPLE_TEAM_ID repository variable.
+  Used only by .github/workflows/release.yml. teamID and the profile are
+  placeholders: the workflow replaces them with the APPLE_TEAM_ID repository
+  variable and the UUID of the profile in DEVELOPER_ID_PROFILE_BASE64.
 -->
 <plist version="1.0">
 <dict>
@@ -15,6 +16,13 @@
 	<string>Developer ID Application</string>
 	<key>teamID</key>
 	<string>APPLE_TEAM_ID</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.dk2la.organaiser</key>
+		<string>DEVELOPER_ID_PROFILE</string>
+	</dict>
+	<key>iCloudContainerEnvironment</key>
+	<string>Production</string>
 	<key>destination</key>
 	<string>export</string>
 </dict>

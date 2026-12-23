@@ -7,12 +7,8 @@ struct EventUndoTests {
         try await commands.execute(ListEvents(start: day(0), end: day(7)), as: .user)
     }
 
-    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
-        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
-    }
-
     private func undoLatest(_ commands: CommandLayer) async throws {
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
     }
 
     @Test func undoingTheCreationOfAnEventDeletesIt() async throws {
@@ -25,7 +21,7 @@ struct EventUndoTests {
         try await undoLatest(commands)
 
         #expect(try await events(commands).isEmpty)
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.commandName == "undo_change")
         #expect(entry.summary == "Undo: removed Event “Run”")
     }
@@ -62,7 +58,7 @@ struct EventUndoTests {
         // EventKit gives a re-created Event a new identifier; everything else is as before.
         let restored = try #require(try await events(commands).first)
         #expect(restored.details == run.details)
-        #expect(try await latestEntry(commands).summary == "Undo: created Event “Run”")
+        #expect(try await commands.lastEntry().summary == "Undo: created Event “Run”")
     }
 
     @Test func undoingAnUndoRedoesTheChange() async throws {
@@ -80,7 +76,7 @@ struct EventUndoTests {
         let run = Event.sample("Run", calendar: .home, start: day(1, hour: 7))
         let commands = makeCommandLayer(calendar: InMemoryCalendarStore(calendars: [.home], events: [run]))
         _ = try await commands.execute(UpdateEvent(event: run.ref, title: "Walk"), as: .user)
-        let edit = try await latestEntry(commands)
+        let edit = try await commands.lastEntry()
         let moved = try await commands.execute(MoveEvent(event: run.ref, start: day(2, hour: 9)), as: .user)
 
         let error = await #expect(throws: CommandError.self) {

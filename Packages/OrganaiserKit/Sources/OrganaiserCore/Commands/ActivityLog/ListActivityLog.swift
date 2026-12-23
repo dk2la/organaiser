@@ -2,7 +2,7 @@
 public struct ListActivityLog: Query {
     public static let name = "list_activity_log"
     public static let summary = """
-        List the Activity log, newest first: every change with its Actor (the user or an Agent), \
+        List the Activity log, newest first: every change with its Actor (the user, an Agent or an automatic rule), \
         time, command and changed records. Use an entry's id with undo_change.
         """
     public static let argumentDescriptions = [
@@ -29,12 +29,14 @@ public enum ActorFilter: String, Hashable, Codable, Sendable, CaseIterable, Iden
     case user
     /// Changes by any Agent.
     case agent
+    /// Changes the app made by a rule, e.g. the sprint rollover.
+    case automatic
 
     public var id: String { rawValue }
 
     public func matches(_ actor: Actor) -> Bool {
         switch (self, actor) {
-        case (.user, .user), (.agent, .agent): true
+        case (.user, .user), (.agent, .agent), (.automatic, .automatic): true
         default: false
         }
     }

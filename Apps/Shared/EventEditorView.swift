@@ -84,6 +84,14 @@ struct EventForm: Identifiable {
         return change.recurrence != nil || change.repeats != nil
     }
 
+    /// Whether the user changed the Event in the form.
+    var hasChanges: Bool {
+        guard let event else { return true }
+        let saved = EventForm(editing: event)
+        return title != saved.title || calendarID != saved.calendarID || notes != saved.notes
+            || start != saved.start || end != saved.end || isAllDay != saved.isAllDay || changesRecurrence
+    }
+
     private static func endOfDay(_ date: Date) -> Date {
         let calendar = Calendar.current
         let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date
@@ -184,7 +192,7 @@ struct EventEditorView: View {
                     RecurrenceSection(form: $form)
                 }
                 if let taskID = form.event?.linkedTaskID {
-                    EventTaskSection(taskID: taskID, commands: commands)
+                    EventTaskSection(taskID: taskID, commands: commands, hasChanges: form.hasChanges)
                 }
                 Section {
                     TextEditor(text: $form.notes)

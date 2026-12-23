@@ -47,8 +47,8 @@ struct TrashActivityTests {
 
         try await commands.execute(UndoChange(entryID: deletion.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.flatMap(\.tasks).map(\.title) == ["Buy milk"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.flatMap(\.tasks).map(\.title) == ["Buy milk"])
         #expect(try await commands.execute(ListTrash(), as: .user).isEmpty)
         let log = try await commands.execute(ListActivityLog(), as: .user)
         #expect(log.first?.summary == "Undo: restored Task T-1 “Buy milk” from Trash")

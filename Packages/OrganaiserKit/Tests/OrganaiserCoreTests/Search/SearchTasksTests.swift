@@ -47,11 +47,11 @@ struct SearchTasksTests {
         let clock = FixedWallClock(now: Date(timeIntervalSince1970: 1_800_000_000))
         let commands = CommandLayer(store: InMemoryTrackerStore(), calendar: InMemoryCalendarStore(), clock: clock)
         _ = try await commands.execute(CreateTask(title: "Renew passport"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "T-1", statusID: Status.defaults[4].id), as: .user)
+        _ = try await commands.execute(MoveTask(task: "T-1", statusID: Status.done.id), as: .user)
         clock.advance(by: 30 * 24 * 60 * 60)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         #expect(try await titles(commands, "passport") == ["Renew passport"])
     }
 
@@ -59,7 +59,7 @@ struct SearchTasksTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship search", projectKey: "ORG"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "ORG-1", statusID: Status.defaults[2].id), as: .user)
+        _ = try await commands.execute(MoveTask(task: "ORG-1", category: .started), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship snacks"), as: .user)
 
         let results = try await commands.execute(SearchTasks(text: "ship"), as: .user)
@@ -83,6 +83,21 @@ struct SearchTasksTests {
         let results = try await commands.execute(SearchTasks(text: "T-1"), as: .user)
 
         #expect(results.map(\.task.title) == ["Old", "Follow up on T-1", "Read T-1 again"])
+    }
+
+    @Test func ofEqualTasksTheOneChangedLastComesFirst() async throws {
+        let clock = FixedWallClock(now: Date(timeIntervalSince1970: 1_800_000_000))
+        let commands = CommandLayer(store: InMemoryTrackerStore(), clock: clock)
+        for title in ["Call Ann", "Call Ben", "Call Cid"] {
+            clock.advance(by: 60)
+            _ = try await commands.execute(CreateTask(title: title), as: .user)
+        }
+        clock.advance(by: 60)
+        _ = try await commands.execute(SetTaskPriority(task: "T-1", priority: .high), as: .user)
+
+        let results = try await commands.execute(SearchTasks(text: "call"), as: .user)
+
+        #expect(results.map(\.task.title) == ["Call Ann", "Call Cid", "Call Ben"])
     }
 
     @Test func blankTextIsRefused() async throws {

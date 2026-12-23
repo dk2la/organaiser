@@ -13,14 +13,14 @@ struct BoardFilterTests {
         return commands
     }
 
-    private func keys(_ board: Board) -> [String] {
-        board.columns.flatMap(\.tasks).map(\.key.description)
+    private func keys(_ board: ViewResult) -> [String] {
+        board.groups.flatMap(\.tasks).map(\.key.description)
     }
 
     @Test func withoutAFilterTheBoardShowsEveryTask() async throws {
         let commands = try await commandsWithTasks()
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
 
         #expect(Set(keys(board)) == ["ORG-1", "WORK-1", "T-1"])
     }
@@ -28,38 +28,17 @@ struct BoardFilterTests {
     @Test func theBoardCanShowOneProject() async throws {
         let commands = try await commandsWithTasks()
 
-        let board = try await commands.execute(ListBoard(projectKey: "org"), as: .user)
+        let board = try await commands.execute(ListTasks(.board(.project("org"))), as: .user)
 
         #expect(keys(board) == ["ORG-1"])
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
+        #expect(board.groups.map(\.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
     }
 
     @Test func theBoardCanShowOnlyUntriagedTasks() async throws {
         let commands = try await commandsWithTasks()
 
-        let board = try await commands.execute(ListBoard(untriaged: true), as: .user)
+        let board = try await commands.execute(ListTasks(.board(.project(nil))), as: .user)
 
         #expect(keys(board) == ["T-1"])
-    }
-
-    @Test func filteringByAnUnknownProjectIsNotFound() async throws {
-        let commands = try await commandsWithTasks()
-
-        await #expect(throws: CommandError.notFound("Project XYZ")) {
-            try await commands.execute(ListBoard(projectKey: "XYZ"), as: .user)
-        }
-    }
-
-    @Test func aProjectAndUntriagedTogetherAreRefused() async throws {
-        let commands = try await commandsWithTasks()
-
-        let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(ListBoard(projectKey: "ORG", untriaged: true), as: .user)
-        }
-
-        guard case .validation(field: "untriaged", _) = error else {
-            Issue.record("Expected a validation error, got \(String(describing: error))")
-            return
-        }
     }
 }

@@ -1,0 +1,97 @@
+import Foundation
+
+/// Creating and changing Tasks from the open view.
+extension TrackerModel {
+    // MARK: Creating a Task
+
+    /// Whether the group can take a new Task. Groups of closed Tasks and of a sprint that is over do not: nobody writes
+    /// down a finished Task.
+    public func canCreateTask(in group: TaskGroup) -> Bool { canCreateTask(in: GroupPart(group)) }
+
+    public func canCreateTask(in part: GroupPart) -> Bool {
+        guard !isShowingPastSprint, let result,
+              part.newTaskFields(projects: projects, today: result.today) != nil else { return false }
+        return ![part.group, part.subgroup].compactMap(\.self).contains {
+            result.category(of: $0)?.isClosed == true || result.sprint(of: $0)?.phase == .past
+        }
+    }
+
+    /// The column of a board that shows one at a time, if a new Task can start in it: pass it to
+    /// `TaskActionsModel.startNewTask(in:)`.
+    public var shownColumnForNewTask: TaskGroup? {
+        guard place.layout == .board, let column = groups.first(where: { $0.id == shownColumn }) else { return nil }
+        return canCreateTask(in: column) ? column : nil
+    }
+
+    public func newTaskFields(in group: TaskGroup? = nil) -> TaskFields {
+        newTaskFields(in: group.map { GroupPart($0) })
+    }
+
+    /// What a new Task gets from the open view, and from the group or the part of it whose `+` was used: the values
+    /// the dialog for it starts with (`NewTaskModel`).
+    public func newTaskFields(in part: GroupPart?) -> TaskFields {
+        let today = result?.today
+        var fields = TaskFields()
+        if let part, let today { fields = part.newTaskFields(projects: projects, today: today) ?? fields }
+        switch view {
+        case .project(let id): fields.projectKey = projects.first { $0.id == id }?.key
+        case .epic(let id, _):
+            let ofEpic = newTaskFields(inEpic: id)
+            fields.projectKey = ofEpic.projectKey
+            // A milestone brings its epic.
+            if fields.milestone == nil { fields.epic = ofEpic.epic }
+        case .sprint(let number, let project):
+            fields.projectKey = projects.first { $0.id == project }?.key
+            let isGroupedBySprint = [part?.group, part?.subgroup].contains { $0?.property == .sprint }
+            if !isGroupedBySprint, !isShowingPastSprint {
+                fields.sprint = Sprint.id(number, of: project).uuidString
+            }
+        case .today where part == nil: fields.plannedDate = today
+        case .today, .allTasks, .withoutProject, .saved: break
+        }
+        // What the view and the group give counts more than the filter.
+        var wanted = options.settings.query.filter?.newTaskFields(projects: projects) ?? TaskFields()
+        if fields.epic != nil || fields.milestone != nil { (wanted.epic, wanted.milestone) = (nil, nil) }
+        fields = fields.merging(wanted)
+        fields.projectKey = fields.projectKey ?? owner(of: fields)?.key
+        return fields
+    }
+
+    /// The Project whose Tasks can have the epic, milestone, sprint and labels of `fields`; nil when any can.
+    private func owner(of fields: TaskFields) -> Project? {
+        guard let result else { return nil }
+        let milestone = result.milestones.first { $0.id.uuidString == fields.milestone }
+        let epic = result.epics.first { $0.id.uuidString == fields.epic || $0.id == milestone?.epicID }
+        let label = result.labels.first {
+            $0.projectID != nil && fields.addLabels?.contains($0.id.uuidString) == true
+        }
+        let sprint = result.sprints?.first { $0.id.uuidString == fields.sprint }
+        guard let id = epic?.projectID ?? sprint?.projectID ?? label?.projectID else { return nil }
+        return projects.first { $0.id == id }
+    }
+
+    // MARK: Changing Tasks
+
+    public func move(_ task: Task.ID, to status: Status.ID) async {
+        await run(MoveTask(task: task.uuidString, statusID: status))
+    }
+
+    public func moveToTrash(_ task: Task.ID) async {
+        if await run(DeleteTask(task: task.uuidString)) { navigator.close(task: task) }
+    }
+
+    // MARK: Going to a Task
+
+    /// Opens the Task that has this Task key or had it earlier, in any case.
+    public func openTask(withKey text: String) async {
+        let key = text.trimmed
+        guard !key.isEmpty else { return }
+        do {
+            let details = try await commands.execute(GetTask(task: key), as: .user)
+            errorMessage = nil
+            navigator.open(task: details.task.id)
+        } catch {
+            errorMessage = "No Task has the key “\(key.uppercased())”."
+        }
+    }
+}

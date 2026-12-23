@@ -24,10 +24,6 @@ struct RecurringEventChangeTests {
         try #require(try await events(commands).first { $0.ref.occurrenceDate == day(offset, hour: 7) })
     }
 
-    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
-        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
-    }
-
     @Test func changingThisOccurrenceLeavesTheOthersAsTheyWere() async throws {
         let commands = makeCommands()
         let wednesday = try await occurrence(2, of: commands)
@@ -38,7 +34,7 @@ struct RecurringEventChangeTests {
 
         #expect(changed.ref == wednesday.ref)
         #expect(try await events(commands).map(\.title) == ["Run", "Run", "Long run", "Run", "Run", "Run", "Run"])
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.eventChanges == [EventChange(before: wednesday, after: changed, span: .thisOccurrence)])
         #expect(entry.summary == "Changed Event “Long run” (this occurrence)")
     }
@@ -56,7 +52,7 @@ struct RecurringEventChangeTests {
         #expect(listed.map(\.start) == (0...6).map { day($0, hour: 7) })
         #expect(changed.start == day(2, hour: 7))
         #expect(changed.isRecurring)
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.eventChanges.map(\.span) == [.futureOccurrences])
         #expect(entry.summary == "Changed Event “Long run” (this and future occurrences)")
     }
@@ -71,7 +67,7 @@ struct RecurringEventChangeTests {
 
         #expect(try await events(commands).map(\.start)
             == [day(0, hour: 7), day(1, hour: 18)] + (2...6).map { day($0, hour: 7) })
-        #expect(try await latestEntry(commands).summary == "Moved Event “Run” (this occurrence)")
+        #expect(try await commands.lastEntry().summary == "Moved Event “Run” (this occurrence)")
     }
 
     @Test func movingAllFutureOccurrencesMovesTheLaterOnesToo() async throws {
@@ -93,7 +89,7 @@ struct RecurringEventChangeTests {
         try await commands.execute(DeleteEvent(event: friday.ref, span: .thisOccurrence), as: .user)
 
         #expect(try await events(commands).map(\.start) == [0, 1, 2, 3, 5, 6].map { day($0, hour: 7) })
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.eventChanges == [EventChange(before: friday, after: nil, span: .thisOccurrence)])
         #expect(entry.summary == "Removed Event “Run” (this occurrence)")
     }
@@ -105,7 +101,7 @@ struct RecurringEventChangeTests {
         try await commands.execute(DeleteEvent(event: friday.ref, span: .futureOccurrences), as: .user)
 
         #expect(try await events(commands).map(\.start) == (0...3).map { day($0, hour: 7) })
-        #expect(try await latestEntry(commands).summary == "Removed Event “Run” (this and future occurrences)")
+        #expect(try await commands.lastEntry().summary == "Removed Event “Run” (this and future occurrences)")
     }
 
     @Test func deletingAllFutureOccurrencesFromTheFirstDeletesTheWholeEvent() async throws {
@@ -128,7 +124,7 @@ struct RecurringEventChangeTests {
         )
 
         #expect(try await events(commands).map(\.start) == [0, 1, 2, 4].map { day($0, hour: 7) })
-        #expect(try await latestEntry(commands).eventChanges.map(\.span) == [.futureOccurrences])
+        #expect(try await commands.lastEntry().eventChanges.map(\.span) == [.futureOccurrences])
     }
 
     @Test func anEventCanStopRepeatingFromAnOccurrenceOn() async throws {
@@ -154,7 +150,7 @@ struct RecurringEventChangeTests {
 
         #expect(changed.isRecurring)
         #expect(try await events(commands).map(\.start) == [day(5, hour: 10), day(6, hour: 10)])
-        #expect(try await latestEntry(commands).summary == "Changed Event “Walk”")
+        #expect(try await commands.lastEntry().summary == "Changed Event “Walk”")
     }
 
     @Test func repeatsTrueNeedsARecurrence() async throws {
@@ -172,7 +168,7 @@ struct RecurringEventChangeTests {
     // MARK: Undo
 
     private func undoLatest(_ commands: CommandLayer) async throws {
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
     }
 
     @Test func undoingTheCreationOfARecurringEventDeletesAllItsOccurrences() async throws {
@@ -197,7 +193,7 @@ struct RecurringEventChangeTests {
         try await undoLatest(commands)
 
         #expect(try await events(commands) == before)
-        #expect(try await latestEntry(commands).summary == "Undo: moved Event “Run” (this occurrence)")
+        #expect(try await commands.lastEntry().summary == "Undo: moved Event “Run” (this occurrence)")
     }
 
     @Test func undoingMakingAOneOffEventRepeatMakesItOneOffAgain() async throws {
