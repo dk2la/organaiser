@@ -34,7 +34,7 @@ struct GitHubReadingTests {
         _ = try await bed.commands.execute(
             DisconnectRepository(projectKey: "WORK", repository: "dk2la/SITE"), as: .user)
         #expect(try await names() == ["dk2la/organaiser"])
-        try await bed.commands.execute(UndoLastChange(), as: .user)
+        _ = try await bed.commands.execute(UndoLastChange(), as: .user)
         #expect(try await names() == ["dk2la/organaiser", "dk2la/site"])
 
         await #expect(throws: CommandError.self) {
