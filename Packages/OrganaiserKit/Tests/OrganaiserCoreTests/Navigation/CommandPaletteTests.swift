@@ -28,7 +28,7 @@ struct CommandPaletteTests {
                 + "Copy Branch Name, Move to Trash",
             "Create: New Task, New Note, New Event",
             "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
-            "General: Keyboard Shortcuts, Switch Between List and Board, Search, Undo",
+            "General: Keyboard Shortcuts, Switch Between List and Board, Filter…, Display Options, Search, Undo",
             "Select: Select All",
             "Projects: Work",
             "Views: All Tasks, No Project"

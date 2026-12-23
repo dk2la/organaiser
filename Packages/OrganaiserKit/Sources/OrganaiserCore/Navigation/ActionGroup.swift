@@ -34,7 +34,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
 extension AppAction {
     public var group: ActionGroup {
         switch self {
-        case .commandPalette, .showShortcuts, .search, .switchLayout, .undo: .general
+        case .commandPalette, .showShortcuts, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
         case .newTask, .newNote, .newEvent: .create
         case .showArea, .goToToday: .goTo
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
@@ -60,6 +60,7 @@ extension AppAction {
         case .setAgent: ["Assign"]
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
+        case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showShortcuts: ["Help"]
         case .search: ["Find", "Filter"]
         default: []

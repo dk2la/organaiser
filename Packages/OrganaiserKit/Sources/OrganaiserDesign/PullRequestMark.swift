@@ -8,6 +8,25 @@ public struct PullRequestMark: Hashable, Sendable {
     /// The state in words.
     public let name: String
 
+    /// A link of any kind.
+    public init(_ link: GitHubLink) {
+        guard link.kind.known == .commit else {
+            self.init(link.state.known)
+            return
+        }
+        let isMerged = link.state.known == .merged
+        self.init(
+            symbol: isMerged ? "arrow.triangle.merge" : "arrow.up.circle",
+            color: isMerged ? .trackerLabelPurple : .trackerLabelGreen,
+            name: isMerged ? "On the default branch" : "Pushed")
+    }
+
+    private init(symbol: String, color: ColorRole, name: String) {
+        self.symbol = symbol
+        self.color = color
+        self.name = name
+    }
+
     /// - Parameter state: nil for one that only a later version of Organaiser knows.
     public init(_ state: GitHubLink.State?) {
         name = state?.name ?? "Open"

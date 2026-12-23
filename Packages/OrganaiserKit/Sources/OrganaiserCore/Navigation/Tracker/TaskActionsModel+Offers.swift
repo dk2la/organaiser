@@ -31,7 +31,9 @@ extension TaskActionsModel {
     /// The actions that have nothing to do with the Tracker's Tasks.
     func performInApp(_ action: AppAction) -> Bool {
         switch action {
-        case .commandPalette: palette.toggle()
+        case .commandPalette:
+            closeViewMenus()
+            palette.toggle()
         case .showShortcuts: isShowingShortcuts = true
         case .showArea(let area): navigator.show(area)
         case .newNote: navigator.perform(.newNote)
@@ -45,7 +47,7 @@ extension TaskActionsModel {
     func offers(_ action: AppAction) -> Bool {
         switch action {
         case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
-        case .switchLayout: isShowingView && !search.isSearching
+        case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
         case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
         // For Tasks: `taskActions(on:)` has them.
         case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,

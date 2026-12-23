@@ -68,6 +68,15 @@ public final class GitHubSettingsModel {
 
     // MARK: Changing
 
+    /// Switches linking the commits of the repository on or off, and reads them.
+    public func linkCommits(of row: Row, _ isOn: Bool) async {
+        let isChanged = await change { key in
+            _ = try await self.commands.execute(
+                SetCommitLinking(projectKey: key, repository: row.repository.repository, isOn: isOn), as: .user)
+        }
+        if isChanged, isOn { await read() }
+    }
+
     /// Connects the repository the user typed, and reads it.
     public func connect() async {
         let name = newRepository
@@ -125,6 +134,7 @@ public final class GitHubSettingsModel {
         defer { isReading = false }
         do {
             while try await commands.execute(RefreshGitHub(), as: .user).hasMore {}
+            try await commands.applyStatusRules()
             await commands.followGitHubIssues(as: .user)
         } catch {
             errorMessage = error.localizedDescription

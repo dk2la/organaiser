@@ -39,15 +39,26 @@ struct GitHubRESTClientTests {
         _ = try await client.issues(in: repository, updatedSince: nil, validator: nil)
         _ = try await client.subIssues(of: 7, in: repository, validator: nil)
         _ = try await client.comments(on: 7, in: repository, validator: nil)
+        _ = try await client.branches(in: repository, validator: nil)
+        _ = try await client.pullRequests(with: "abc123", in: repository)
 
         #expect(await http.requests.map { $0.url?.absoluteString ?? "" } == [
             "commits?per_page=100",
             "commits?sha=feature%2Fa%26b%2Bc&per_page=100",
             "issues?state=all&sort=updated&direction=desc&per_page=100",
             "issues/7/sub_issues?per_page=100",
-            "issues/7/comments?per_page=100"
+            "issues/7/comments?per_page=100",
+            "branches?per_page=100",
+            "commits/abc123/pulls?per_page=100"
         ].map { "https://api.github.com/repos/dk2la/organaiser/" + $0 })
         #expect(await http.requests.allSatisfy { $0.httpMethod == "GET" && $0.httpBody == nil })
+    }
+
+    @Test func branchesAreReadWithTheCommitTheyAreAt() async throws {
+        await http.reply(json: #"[{"name": "main", "commit": {"sha": "abc", "url": "x"}, "protected": true}]"#)
+        guard case .changed(let branches, _) = try await client.branches(in: repository, validator: nil)
+        else { return #expect(Bool(false), "Nothing was read") }
+        #expect(branches == [GitHubBranch(name: "main", sha: "abc")])
     }
 
     @Test func withoutATokenThereIsNoRequest() async {

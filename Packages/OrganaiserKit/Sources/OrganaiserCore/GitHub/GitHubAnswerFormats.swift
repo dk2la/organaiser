@@ -89,6 +89,25 @@ struct CommitAnswer: GitHubListItem {
     }
 }
 
+struct BranchAnswer: GitHubListItem {
+    struct Commit: Decodable {
+        let sha: String
+    }
+
+    let name: String
+    let commit: Commit
+
+    enum CodingKeys: String, CodingKey {
+        case name, commit
+    }
+
+    var id: String { name }
+    /// GitHub gives none, and the list is never cut off by it.
+    var date: Date { .distantPast }
+
+    var branch: GitHubBranch { GitHubBranch(name: name, sha: commit.sha) }
+}
+
 /// GitHub gives a label as an object or only as its name.
 struct LabelAnswer: Decodable {
     let name: String?

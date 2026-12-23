@@ -15,7 +15,7 @@ extension TrackerRecord {
         case .taskDraft(let draft): "draft “\(draft.name)”"
         case .sprintResult(let result): Sprint.name(result.number)
         // How they are told is in `ActivityDescription+GitHub`.
-        case .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository: nil
+        case .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .statusRule: nil
         case .sprintPlan, .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }

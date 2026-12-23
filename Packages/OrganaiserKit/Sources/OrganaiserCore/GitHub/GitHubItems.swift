@@ -153,6 +153,17 @@ public struct GitHubCommit: Hashable, Sendable, Identifiable {
     }
 }
 
+/// A branch and the commit it is at.
+public struct GitHubBranch: Hashable, Sendable {
+    public var name: String
+    public var sha: String
+
+    public init(name: String, sha: String) {
+        self.name = name
+        self.sha = sha
+    }
+}
+
 /// An issue as GitHub has it now. Never a pull request, although GitHub lists those as issues too.
 public struct GitHubIssue: Hashable, Sendable, Identifiable {
     public enum State: Hashable, Sendable {

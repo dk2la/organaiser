@@ -120,8 +120,16 @@ _Avoid_: attachment, Relation (that is between two Tasks)
 An issue of a connected repository that a Task follows, one way: what changes on GitHub changes on the Task, and nothing is written to GitHub. An edit of the Task stays until the same thing changes on GitHub.
 _Avoid_: ticket, synced Task, import
 
+**Status rule**:
+Says to which Status the Tasks of a Project go when something happens to their pull requests (drafted, opened, review requested, ready for merge, merged), for every target branch or for those that fit a pattern. Without one a Task goes to the first Started Status when its pull request opens and to the first Completed one when it merges.
+_Avoid_: automation, workflow, trigger
+
+**Commit link**:
+Shows on a Task a commit that names it after a magic word; only where that is switched on for the connected repository. A pushed commit counts as an opened pull request, one on the default branch as a merged one.
+_Avoid_: commit reference
+
 **Magic word**:
-A word before a Task key in the title or description of a pull request that says what merging means for the Task, e.g. "Fixes ORG-12" or "Part of ORG-12". "Skip" and "ignore" prevent the link.
+A word before a Task key in the title or description of a pull request, or in a commit message, that says what merging means for the Task, e.g. "Fixes ORG-12" or "Part of ORG-12". "Skip" and "ignore" prevent the link.
 _Avoid_: keyword, command
 
 **Blocked**:

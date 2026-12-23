@@ -55,6 +55,16 @@ struct TaskGrouper {
         }
     }
 
+    /// The groups by `property` alone that have Tasks, with their counts but without the Tasks.
+    func totals(of shown: [Task], hidden: [Task], by property: TaskProperty) -> [TaskGroup] {
+        groups(of: shown, hidden: hidden, by: [property]).compactMap { group in
+            guard !group.tasks.isEmpty else { return nil }
+            var group = group
+            group.tasks = []
+            return group
+        }
+    }
+
     private struct GroupValue {
         var id: String?
         var name: String

@@ -17,6 +17,8 @@ public struct ConnectedRepository: Identifiable, Hashable, Codable, Sendable {
     public var issuesSince: Date?
     /// Whether issues from before that become Tasks too while they are open; nil means no.
     public var includesOlderIssues: Bool?
+    /// Since when its commits are linked too; nil while they are not.
+    public var commitsSince: Date?
 
     public init(_ repository: GitHubRepository, to project: Project.ID, at date: Date) {
         id = Self.id(of: repository, in: project)

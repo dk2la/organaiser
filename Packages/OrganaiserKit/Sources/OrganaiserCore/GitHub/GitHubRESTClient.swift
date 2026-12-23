@@ -49,6 +49,23 @@ public struct GitHubRESTClient: GitHubClient {
         ).map { $0.map(\.gitHubCommit) }
     }
 
+    public func branches(
+        in repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<[GitHubBranch]> {
+        try await list(
+            BranchAnswer.self, GitHubResource(repository, "branches?" + Self.pageSize), validator: validator,
+            order: .other
+        ).map { $0.map(\.branch) }
+    }
+
+    public func pullRequests(with sha: String, in repository: GitHubRepository) async throws -> [GitHubPullRequest] {
+        let resource = GitHubResource(
+            repository, "commits/\(GitHubResource.encoded(sha))/pulls?" + Self.pageSize)
+        guard case .changed(let found, _) = try await list(
+            PullRequestAnswer.self, resource, validator: nil, order: .other) else { return [] }
+        return found.map(\.pullRequest)
+    }
+
     public func issues(
         in repository: GitHubRepository, updatedSince date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubIssue]> {

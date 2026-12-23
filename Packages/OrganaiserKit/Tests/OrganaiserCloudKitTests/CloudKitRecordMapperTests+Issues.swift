@@ -9,6 +9,7 @@ extension CloudKitRecordMapperTests {
     /// Its new issues and those from before become Tasks.
     static let repository: ConnectedRepository = {
         var repository = ConnectedRepository(GitHubRepository(owner: "dk2la", name: "site"), to: UUID(), at: created)
+        repository.commitsSince = created
         repository.issuesSince = created
         repository.includesOlderIssues = true
         return repository

@@ -10,8 +10,8 @@ public struct TaskValueLabel: View {
 
     public var body: some View {
         HStack(spacing: Spacing.xSmall + 1) {
-            Image(systemName: value.systemImage).imageScale(.medium)
-            Text(value.text).monospacedDigit()
+            TaskPropertyIconView(value.icon, color: value.color)
+            if !value.text.isEmpty { Text(value.text).monospacedDigit() }
         }
         .font(TrackerMetrics.current.valueFont.font)
         .foregroundStyle(value.color.color)

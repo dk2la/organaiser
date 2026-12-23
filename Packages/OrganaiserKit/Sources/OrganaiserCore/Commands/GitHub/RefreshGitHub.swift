@@ -9,10 +9,11 @@ public struct RefreshGitHub: PreparedCommand {
     public static let automaticRule: AutomaticRule? = .gitHub
     public static let summary = """
         Read the pull requests of all connected repositories now, and link them to the Tasks they name. Organaiser \
-        does this by itself about once a minute, so call it only to see a change at once. A pull request is linked \
-        by a Task key in its branch name or title, or after a word such as Fixes or Part of in its title or \
-        description. Returns how many links are new, changed or gone, and for each repository when it was read and \
-        what went wrong; hasMore says that there is more to link: call it again. Works only on the Mac.
+        does this by itself about once a minute, so call it only to see a change at once. A pull request is linked by \
+        a Task key in its branch name or title, or after a word such as Fixes or Part of in its title or description, \
+        and it moves the Task by the Status rules of its Project shortly after. Returns how many links are new, \
+        changed or gone, and for each repository when it was read and what went wrong; hasMore says that there is \
+        more to link: call it again. Works only on the Mac.
         """
 
     /// How many links one run changes at most, so that one Activity log entry stays small enough to sync.
@@ -21,6 +22,7 @@ public struct RefreshGitHub: PreparedCommand {
     /// Whether the schedule decides what is read; otherwise somebody asked for it.
     var isScheduled = false
     var pullRequests: [GitHubPullRequestReading]?
+    var work = GitHubWork()
     var status: [GitHubRepositoryStatus] = []
 
     private enum CodingKeys: CodingKey {}
@@ -41,6 +43,7 @@ public struct RefreshGitHub: PreparedCommand {
         var result = self
         result.pullRequests = await gitHub.read(
             names, issues: context.state.issueSources, isAsked: !isScheduled)
+        result.work = await gitHub.readWork(for: context.state, isAsked: !isScheduled)
         result.status = await gitHub.status(of: names)
         return result
     }
@@ -58,8 +61,10 @@ public struct RefreshGitHub: PreparedCommand {
             }
             linker.link(pullRequest)
         }
+        if !refresh.hasMore { refresh.hasMore = !linker.link(work) }
+        if !refresh.hasMore { linker.settleNewsWithoutEffect() }
         // Left alone when nothing changed: then the command layer has nothing to compare.
-        if linker.changed > 0 { context.state = linker.state }
+        if linker.changed > 0 || linker.hasSettled { context.state = linker.state }
         refresh.changedLinks = linker.changed
         return refresh
     }
@@ -100,9 +105,13 @@ extension TrackerState {
 
 /// Brings the links in line with pull requests as they were read. Linking the same again changes nothing.
 struct GitHubLinker {
-    private(set) var state: TrackerState
+    var state: TrackerState
     /// How many links changed.
-    private(set) var changed = 0
+    var changed = 0
+    /// Whether news were noted that move no Task.
+    var hasSettled = false
+    /// Since when each repository is connected, by `GitHubRepository.identity`.
+    let connectedAt: [String: Date]
     private let linksByItem: [String: [GitHubLink.ID]]
     /// Every prefix a Task key has or had; saves looking up words such as `UTF-8`.
     private let prefixes: Set<String>
@@ -110,6 +119,9 @@ struct GitHubLinker {
 
     init(_ state: TrackerState) {
         self.state = state
+        connectedAt = Dictionary(
+            state.connectedRepositories(of: nil).map { ($0.repository.lowercased(), $0.connectedAt) },
+            uniquingKeysWith: min)
         linksByItem = Dictionary(grouping: state.gitHubLinks.values, by: \.itemID).mapValues { $0.map(\.id) }
         prefixes = Set(state.tasks.values.lazy.flatMap { [$0.key] + ($0.aliases ?? []) }.map { $0.prefix.uppercased() })
     }
@@ -135,8 +147,7 @@ struct GitHubLinker {
             guard let mention = GitHubLink.Mention(mention.kind) else { continue }
             let link = GitHubLink(pullRequest, task: task, mention: mention)
             guard state.gitHubLinks[link.id] == nil, !state.isRemoved(link) else { continue }
-            state.gitHubLinks[link.id] = link
-            changed += 1
+            add(link)
         }
     }
 
@@ -156,7 +167,7 @@ struct GitHubLinker {
 
     /// The Tasks that are here and not in Trash, with the mention that decides for each: a Task can be named by its
     /// current and by an earlier Task key.
-    private mutating func mentionedTasks(_ mentions: [TaskMention]) -> [Task.ID: TaskMention] {
+    mutating func mentionedTasks(_ mentions: [TaskMention]) -> [Task.ID: TaskMention] {
         var byTask: [Task.ID: [TaskMention]] = [:]
         for mention in mentions where prefixes.contains(mention.key.prefix.uppercased()) {
             if let task = task(withKey: mention.key) { byTask[task, default: []].append(mention) }
@@ -173,7 +184,7 @@ struct GitHubLinker {
     }
 }
 
-private extension GitHubLink.Mention {
+extension GitHubLink.Mention {
     /// nil when the mention prevents the link.
     init?(_ kind: TaskMention.Kind) {
         switch kind {

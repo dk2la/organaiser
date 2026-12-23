@@ -38,10 +38,15 @@ public struct GitHubPoller: Sendable {
     func poll(after last: Date?) async {
         guard let repositories = try? await commands.execute(ListRepositories(), as: .automatic(rule: .gitHub)),
               !repositories.isEmpty else { return }
-        if last.map({ clock.now.timeIntervalSince($0) > Self.longPause }) ?? true { await sync() }
+        let isAfterPause = last.map { clock.now.timeIntervalSince($0) > Self.longPause } ?? true
+        if isAfterPause { await sync() }
         while !_Concurrency.Task.isCancelled {
             let refresh = try? await commands.execute(RefreshGitHub.scheduled, as: .automatic(rule: .gitHub))
-            guard refresh?.hasMore == true else { break }
+            guard let refresh else { return }
+            if refresh.hasMore { continue }
+            // Right after the first fetch another one would bring nothing new.
+            try? await commands.applyStatusRules { if !isAfterPause { await sync() } }
+            break
         }
         await commands.followGitHubIssues(as: .automatic(rule: .gitHub))
     }

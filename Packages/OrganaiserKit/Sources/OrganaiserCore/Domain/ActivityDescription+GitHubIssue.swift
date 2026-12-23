@@ -30,7 +30,9 @@ extension RecordChange {
 
     /// What changed about the issues of a connected repository; nil when nothing did.
     var issueSyncWords: String? {
-        guard let earlier = before?.repository, let repository = after?.repository, earlier != repository
+        guard let earlier = before?.repository, let repository = after?.repository,
+              earlier.issuesSince != repository.issuesSince
+                || earlier.includesOlderIssues != repository.includesOlderIssues
         else { return nil }
         let name = "“\(repository.repository)”"
         guard repository.issuesSince != nil else { return "Issues of \(name) no longer become Tasks" }
