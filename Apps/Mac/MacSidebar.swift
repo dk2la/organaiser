@@ -33,7 +33,7 @@ struct MacSidebar: View {
                 ForEach(tracker.projects) { project in
                     view(.project(project.id))
                         .contextMenu {
-                            Button("Edit Project…") { showProjects(.project(key: project.key)) }
+                            Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
                         }
                 }
             }

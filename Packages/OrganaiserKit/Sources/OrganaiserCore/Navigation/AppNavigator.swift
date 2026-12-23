@@ -21,7 +21,7 @@ public enum AreaRequest: Hashable, Sendable {
 public enum AppRoute: Hashable, Sendable {
     /// Every Project, to create and edit them.
     case projects
-    case project(key: String)
+    case projectSettings(Project.ID)
     case task(Task.ID)
     case note(Note.ID)
 }
