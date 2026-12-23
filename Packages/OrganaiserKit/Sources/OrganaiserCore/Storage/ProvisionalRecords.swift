@@ -13,13 +13,20 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
     private var changed: Set<TrackerRecordID>?
     /// Whether the store has to fetch everything from the server before it uploads anything.
     public private(set) var awaitsFetch = false
+    /// Whether one of them was not worked out from synced data, also once the server's version of it arrived: the rest
+    /// of that fetch may still be missing. nil in files from before sprints.
+    private var addedUnsynced: Bool?
 
     public init() {}
 
     /// Whether this device has yet to find out what the server has. The end of a sprint is provisional too, to let that
     /// of another device win, but it is worked out from data that was synced.
     public var awaitsFirstFetch: Bool {
-        awaitsFetch && ids.contains { $0.kind != .sprintResult && $0.kind != .activityEntry }
+        awaitsFetch && (addedUnsynced == true || ids.contains(where: Self.isUnsynced))
+    }
+
+    private static func isUnsynced(_ id: TrackerRecordID) -> Bool {
+        id.kind != .sprintResult && id.kind != .activityEntry
     }
 
     public func contains(_ id: TrackerRecordID) -> Bool { ids.contains(id) }
@@ -28,6 +35,7 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
     public mutating func add(_ id: TrackerRecordID) {
         ids.insert(id)
         awaitsFetch = true
+        if Self.isUnsynced(id) { addedUnsynced = true }
     }
 
     /// An Actor changed the record. Before the first complete fetch it stays provisional.
@@ -50,6 +58,7 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
     ) -> (dropped: [TrackerRecordID], toUpload: [TrackerRecordID]) {
         guard awaitsFetch else { return ([], []) }
         awaitsFetch = false
+        addedUnsynced = nil
         ids = ids.filter { records[$0] != nil }
         defer { changed = nil }
 
