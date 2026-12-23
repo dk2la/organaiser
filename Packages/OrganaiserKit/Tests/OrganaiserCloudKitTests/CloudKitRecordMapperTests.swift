@@ -96,12 +96,13 @@ struct CloudKitRecordMapperTests {
         .relation(Relation(.blocks, from: UUID(), to: UUID())),
         .gitHubLink(gitHubLink),
         .gitHubLinkRemoval(GitHubLinkRemoval(id: UUID(), taskID: UUID(), removedAt: created)),
-        .repository({
-            var repository = ConnectedRepository(
-                GitHubRepository(owner: "dk2la", name: "organaiser"), to: UUID(), at: created)
-            repository.commitsSince = created
-            return repository
-        }()),
+        .repository(ConnectedRepository(
+            GitHubRepository(owner: "dk2la", name: "organaiser"), to: UUID(), at: created)),
+        .repository(repository),
+        .gitHubIssue(gitHubIssue),
+        .comment(Comment(
+            id: UUID(), taskID: UUID(), text: "Me too", actor: .automatic(rule: .gitHub), createdAt: created,
+            editedAt: created, gitHubAuthor: "octocat")),
         .statusRule(statusRule),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),

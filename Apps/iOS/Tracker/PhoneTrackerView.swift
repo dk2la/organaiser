@@ -5,7 +5,7 @@ import SwiftUI
 /// The open view of the Tracker on the iPhone: a list, or a board that shows one column at a time.
 struct PhoneTrackerView: View {
     let actions: TaskActionsModel
-    @State private var isEditingProject = false
+    @State private var showsProjectSettings = false
 
     private var tracker: TrackerModel { actions.tracker }
 
@@ -31,12 +31,14 @@ struct PhoneTrackerView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
-        .sheet(isPresented: $isEditingProject) {
+        .sheet(isPresented: $showsProjectSettings) {
             if let project {
                 NavigationStack {
-                    ProjectView(commands: tracker.commands, projectKey: project.key)
+                    PhoneProjectSettings(commands: tracker.commands, projectID: project.id)
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Done") { isEditingProject = false } }
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { showsProjectSettings = false }
+                            }
                         }
                 }
             }
@@ -89,7 +91,7 @@ struct PhoneTrackerView: View {
             Menu("More", systemImage: "ellipsis") {
                 PhoneSavedViewActions(actions: actions)
                 if project != nil {
-                    Button("Edit Project…", systemImage: "pencil") { isEditingProject = true }
+                    Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
             }
         }

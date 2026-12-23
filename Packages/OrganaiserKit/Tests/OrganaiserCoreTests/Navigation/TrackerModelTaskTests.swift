@@ -14,76 +14,18 @@ struct TrackerModelTaskTests {
 
     // MARK: Changing Tasks
 
-    @Test func droppingATaskOnAStatusMovesItToTheTopThere() async throws {
-        let work = try await bed.project("Work", "WORK")
-        try await bed.task("First", in: "WORK", category: .started)
-        let dragged = try await bed.task("Second", in: "WORK")
-        tracker.open(.project(work.id))
-        tracker.switchLayout()
-        await tracker.refresh()
-
-        await tracker.drop([try #require(UUID(uuidString: dragged))], on: try group("In Progress"))
-        #expect(try group("In Progress").tasks.map(\.title) == ["Second", "First"])
-        #expect(try group("Backlog").tasks.isEmpty)
-    }
-
-    @Test func droppingOnACategoryUsesTheFirstStatusOfTheTasksOwnSet() async throws {
-        _ = try await bed.project("Work", "WORK")
-        let dragged = try await bed.task("Write report", in: "WORK")
-        tracker.open(.allTasks)
-        tracker.switchLayout()
-        await tracker.refresh()
-
-        await tracker.drop([try #require(UUID(uuidString: dragged))], on: try group("Unstarted"))
-        let task = try #require(try group("Unstarted").tasks.first)
-        #expect(tracker.result?.status(of: task)?.name == "To Do")
-        #expect(tracker.result?.status(of: task)?.projectID == task.projectID)
-    }
-
-    @Test func groupsOfTodayTakeNoDrop() async throws {
-        let task = try await bed.task("Pay rent", deadline: .december(13))
-        try await bed.task("Call", planned: .december(14))
-        await tracker.refresh()
-        let planned = try group("Planned for today")
-        #expect(!tracker.acceptsDrop(on: planned))
-        await tracker.drop([try #require(UUID(uuidString: task))], on: planned)
-        #expect(tracker.outline == ["Overdue: Pay rent", "Planned for today: Call"])
-    }
-
-    @Test func droppingOnAPriorityOrOnNoneSetsIt() async throws {
-        let task = try #require(UUID(uuidString: try await bed.task("Low", priority: .low)))
-        try await bed.task("Urgent", priority: .urgent)
-        try await bed.task("Other")
-        tracker.open(.allTasks)
-        tracker.options.select(grouping: try #require(tracker.options.groupings.first { $0.name == "Priority" }))
-        await tracker.refresh()
-
-        await tracker.drop([task], on: try group("Urgent"))
-        #expect(try group("Urgent").tasks.map(\.title).sorted() == ["Low", "Urgent"])
-        await tracker.drop([task], on: try group("No priority"))
-        #expect(try group("No priority").tasks.map(\.title).sorted() == ["Low", "Other"])
-    }
-
-    @Test func aLabelGroupAddsItsLabelToDroppedAndNewTasks() async throws {
-        for name in ["Bug", "Idea"] { _ = try await bed.commands.execute(CreateLabel(name: name), as: .user) }
-        let task = try #require(UUID(uuidString: try await bed.task("Crash")))
-        for (title, label) in [("Old bug", "Bug"), ("Old idea", "Idea")] {
-            _ = try await bed.commands.execute(CreateTask(title: title, labels: [label]), as: .user)
-        }
+    @Test func aLabelGroupAddsItsLabelToNewTasks() async throws {
+        _ = try await bed.commands.execute(CreateLabel(name: "Bug"), as: .user)
+        _ = try await bed.commands.execute(CreateTask(title: "Old bug", labels: ["Bug"]), as: .user)
         tracker.open(.allTasks)
         tracker.options.select(grouping: try #require(tracker.options.groupings.first { $0.name == "Label" }))
         await tracker.refresh()
 
-        await tracker.drop([task], on: try group("Bug"))
-        await tracker.drop([task], on: try group("Idea"))
-        #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "Old bug"])
-        #expect(try group("Idea").tasks.map(\.title).sorted() == ["Crash", "Old idea"])
         try await create("New bug", in: "Bug")
-        #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "New bug", "Old bug"])
+        #expect(try group("Bug").tasks.map(\.title).sorted() == ["New bug", "Old bug"])
     }
 
-    @Test func aParentGroupMakesDroppedAndNewTasksItsSubtasks() async throws {
-        let task = try #require(UUID(uuidString: try await bed.task("Pack")))
+    @Test func aParentGroupMakesNewTasksItsSubtasks() async throws {
         let trip = try await bed.commands.execute(CreateTask(title: "Trip"), as: .user)
         _ = try await bed.commands.execute(
             CreateTasks([NewTask(title: "Book", fields: TaskFields(parent: trip.key.description))]), as: .user)
@@ -92,10 +34,8 @@ struct TrackerModelTaskTests {
         await tracker.refresh()
         let name = try #require(tracker.result?.groups.first { $0.tasks.contains { $0.title == "Book" } }?.name)
 
-        await tracker.drop([task], on: try group(name))
-        #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Pack"])
         try await create("Insure", in: name)
-        #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Insure", "Pack"])
+        #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Insure"])
     }
 
     @Test func aTaskMovesToAnotherStatusOrToTrash() async throws {
@@ -108,9 +48,9 @@ struct TrackerModelTaskTests {
         #expect(tracker.outline.isEmpty)
     }
 
-    @Test func droppingWhereAColumnAndASwimlaneMeetSetsBoth() async throws {
+    @Test func aNewTaskWhereAColumnAndASwimlaneMeetGetsBoth() async throws {
         let work = try await bed.project("Work", "WORK")
-        let dragged = try #require(UUID(uuidString: try await bed.task("Low", in: "WORK", priority: .low)))
+        try await bed.task("Low", in: "WORK", priority: .low)
         try await bed.task("Urgent", in: "WORK", priority: .urgent)
         tracker.open(.project(work.id))
         tracker.switchLayout()
@@ -120,16 +60,11 @@ struct TrackerModelTaskTests {
         #expect(tracker.lanes?.map(\.count) == [1, 1])
 
         let lane = try #require(tracker.lanes?.first)
-        // Nothing is there yet, and it still takes Tasks.
+        // Nothing is there yet, and it still takes new ones.
         let cell = try group("In Progress").part(in: lane)
         #expect(cell.tasks.isEmpty)
-        #expect(tracker.acceptsDrop(on: cell))
         #expect(tracker.canCreateTask(in: cell))
         #expect(tracker.newTaskFields(in: cell).priority == .urgent)
-        await tracker.drop([dragged], on: cell)
-
-        #expect(try group("In Progress").part(in: lane).tasks.map(\.title) == ["Low"])
-        #expect(tracker.lanes?.map(\.name) == ["Urgent"])
         #expect(try !tracker.canCreateTask(in: group("Done").part(in: lane)))
     }
 
