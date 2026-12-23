@@ -60,7 +60,7 @@ enum AppDependencies {
     }
 
     /// The Capture screen's model: the Capture pipeline plus voice input from the microphone,
-    /// transcribed by the STT provider chosen in settings (ADR 0003).
+    /// transcribed by the STT provider chosen in settings.
     @MainActor
     static func makeCaptureModel(commands: CommandLayer) -> CaptureModel {
         CaptureModel(

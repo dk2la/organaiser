@@ -1,4 +1,4 @@
-/// A semantic color: named by its role, not its value (ADR 0004). One role per color token of the
+/// A semantic color: named by its role, not its value. One role per color token of the
 /// signed-off prototype (`prototype/organizer-mvp.prototype.html`, "Design tokens"); the raw value is the
 /// token's name there. Each role has a light and a dark value in `ColorPalette`; views use `role.color`.
 ///

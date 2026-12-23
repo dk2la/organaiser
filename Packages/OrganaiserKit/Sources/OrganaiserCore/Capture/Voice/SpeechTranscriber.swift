@@ -8,7 +8,7 @@ public enum TranscriptUpdate: Equatable, Sendable {
     case committed(String)
 }
 
-/// The STT adapter (ADR 0003): turns a stream of recorded audio into transcript updates.
+/// The STT adapter: turns a stream of recorded audio into transcript updates.
 /// The update stream finishes after the audio stream finishes and the service has settled the
 /// last words, so the caller stops recording and then waits for the stream to end.
 /// Audio is 16 kHz mono 16-bit little-endian PCM (`AudioFormat.pcm16kMono`).

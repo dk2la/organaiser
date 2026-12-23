@@ -1,62 +1,8 @@
-# Plan
+# Releasing
 
-What we are building and in what order. Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md); architectural decisions are in [docs/adr](adr/).
+The repository secrets, the Release workflow and the CloudKit steps. The git flow is in [CLAUDE.md](../CLAUDE.md).
 
-## Product in one paragraph
-
-A personal organizer for a single user on macOS and iOS (built in parallel). Two independent areas, each in its own tab: **Calendar** (Events, stored in the user's external calendars) and **Tracker** (Projects, Tasks, Notes, stored in CloudKit). Voice **Capture** turns one dictation into Proposals the user confirms. Everything the user can do by hand, an **Agent** (Claude) can do through an MCP server hosted by the Mac app. UI is English only; voice understands Russian and English.
-
-## Decisions so far
-
-### Tracker
-- Task: title, description, Project (optional), Status, priority (none / Low / Medium / High), Checklist items, Deadline, Planned date, Task key (`ORG-12`; `T-41` without a Project; old key kept as an alias after a move).
-- Statuses: one global, user-editable set; default Backlog → To Do → In Progress → On Hold → Done. Backlog and Done can be renamed but not deleted; deleting another column moves its Tasks to Backlog.
-- New Tasks land in Backlog. A Task without a Project is "untriaged" — a filter, not a separate place.
-- Done shows only Tasks completed in the last 7 days; older ones stay searchable.
-- Planned date fires one morning notification (09:00, configurable) listing the day's Tasks.
-- Notes: flat Markdown list with an optional Project; Tasks generated from a Note go through Proposals and link back to it.
-
-### Calendar
-- Events live in external calendars, read and written through EventKit (Google via the system account). Full create / edit / move / delete.
-- Recurring Events cover routines; no habit tracking.
-- No Projects on Events; color comes from the calendar.
-- Tasks are never shown in the calendar. "Schedule" on a Task creates an Event that links to it; the two stay independent.
-- Showing two tabs side by side: later.
-
-### Capture
-- See [ADR 0003](adr/0003-capture-pipeline.md): cloud streaming STT (ElevenLabs Scribe realtime by default, behind an adapter) → one OpenRouter LLM call (default Claude Haiku) with the create commands as tools → Proposals.
-- MVP creates only: Events, Tasks (with their Deadline and Planned date), Notes, and a Project with starter Tasks only when the user explicitly gives the instruction "new project …". It never changes existing items (no Deadline or Planned date for an existing Task). The LLM picks existing Projects, never invents them.
-- Every Capture step is a command (`capture_transcript`, `confirm_proposal`, `discard_proposal`, `change_proposal_type`, `retry_capture`, `generate_tasks_from_note`, `list_captures`), so it is logged, undoable and open to the Agent. Captures (transcripts, statuses, Proposals and links to created items) and Note → Tasks generations are Tracker records and sync through CloudKit (record type `Capture`).
-- Offline: audio queued on the recording device, deleted right after transcription; only that device transcribes it. The transcript is kept and linked to everything created from it.
-- Entry points: Mac — global hotkey + menu bar icon; iPhone — in-app button + App Intent (Action Button, widget, Control Center, Siri).
-- API keys in the Keychain, synced via iCloud Keychain.
-
-### Agents
-- See [ADR 0001](adr/0001-cloudkit-and-local-mcp.md) and [ADR 0002](adr/0002-single-command-layer.md): one command layer, UI and MCP are thin wrappers; MCP server runs inside the Mac app.
-- Agent scope: Tracker, Notes and Calendar.
-- Agent writes directly; safety nets are Trash (soft delete) and the Activity log (every change with its Actor, undoable).
-
-### Design
-- See [ADR 0004](adr/0004-design-direction.md): the prototype is the design. Native macOS/iOS base; identity from the red Capture button, calendar-colored Events, Tracker cards with Task keys and pills, and Proposal cards. Light and dark, following the system.
-- One shared design layer, the `OrganaiserDesign` target in `Packages/OrganaiserKit`; the design lint (`Tools/design_lint.py`, run by `./run.sh lint`) flags raw colors and fonts outside it. It is a plain scanner, not the SwiftLint custom rule ADR 0004 first named, because CI's Linux SwiftLint skips custom rules.
-- Every area pull request shows side-by-side screenshots (app next to prototype, Mac and iPhone, light and dark), checked by the owner.
-
-### Deferred
-Automated snapshot tests of the design, Jira / Notion integration, Jev as a splitter stage before the LLM, editing existing items by voice, side-by-side tabs, own backend (Postgres) for cloud Agents.
-
-## Milestones
-
-0. **Repository setup.** *(done)* Public GitHub repo, `develop` branch, branch protection on `master` and `develop`, CLAUDE.md, README, repository secrets and variables (see below).
-1. **Prototype iteration 3.** Update the HTML prototype to the model above (Events-only calendar, Backlog and editable Statuses, Task keys, Proposals, English UI) and check it by hand.
-2. **Project skeleton and CI.** XcodeGen `project.yml`; a shared Swift package (domain model + command layer); macOS and iOS app targets; `run.sh` for local build and tests (same steps as CI); CI: lint and security on `ubuntu-latest`, build and tests on `macos-latest`; make its checks required status checks on `master` and `develop`.
-3. **Tracker MVP.** Projects, Tasks, Statuses, Task keys, Checklist items, Deadline, Planned date + notification, Notes; CloudKit storage behind one storage boundary; Trash; Activity log.
-4. **Calendar.** EventKit read/write, week and month views, Schedule action.
-5. **Agent access.** MCP server in the Mac app exposing the whole command layer.
-6. **Capture.** STT adapter, OpenRouter client, Proposals UI, offline queue, Mac hotkey and menu bar, iOS App Intents, Note → Tasks.
-7. **Release pipeline.** Mac: Developer ID signing + notarization → GitHub Release. iOS: TestFlight upload. Release notes for every release.
-8. **Design (0.2.0).** Prototype iteration 4 (iPhone screens, dark theme, app icon) signed off by the owner; then the `OrganaiserDesign` target; then each area restyled to match: Calendar, Tracker, Notes, Capture, and Settings / Trash / Activity log.
-
-## GitHub secrets and variables (expected)
+## GitHub secrets and variables
 
 The owner has a paid Apple Developer account, so signing, notarization, CloudKit, App Intents and TestFlight are all available.
 

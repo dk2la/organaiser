@@ -1,6 +1,6 @@
 import Foundation
 
-/// The single entry point of the organizer (ADR 0002): takes a command and an Actor
+/// The single entry point of the organizer: takes a command and an Actor
 /// and returns the command's output or a `CommandError`.
 public actor CommandLayer {
     let store: any TrackerStore

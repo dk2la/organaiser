@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The one custom motion in the app (ADR 0004): in the Capture sheet the live transcript and then each
+/// The one custom motion in the app: in the Capture sheet the live transcript and then each
 /// Proposal card rise into place, one after another. With Reduce Motion on, they just appear.
 /// Every other change uses the standard system animations.
 public struct CaptureMotion: Hashable, Sendable {

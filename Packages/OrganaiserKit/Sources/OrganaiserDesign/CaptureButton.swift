@@ -61,7 +61,7 @@ public extension CaptureButtonStyle {
     static let floatingHeight: CGFloat = 50
 }
 
-/// The red Capture button, the same on Mac and iPhone (ADR 0004).
+/// The red Capture button, the same on Mac and iPhone.
 public struct CaptureButton: View {
     private let style: CaptureButtonStyle
     private let action: () -> Void

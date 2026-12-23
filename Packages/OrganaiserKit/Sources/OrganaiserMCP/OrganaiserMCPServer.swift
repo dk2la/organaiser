@@ -2,7 +2,7 @@ import Foundation
 import MCP
 import OrganaiserCore
 
-/// The organizer's MCP server (ADR 0001, ADR 0002): one tool per command of the command layer.
+/// The organizer's MCP server: one tool per command of the command layer.
 ///
 /// The tool list is generated from `CommandCatalog.all`, so a command added there is a tool
 /// without any MCP code: its name is the tool name, `Command.summary` the description, and its

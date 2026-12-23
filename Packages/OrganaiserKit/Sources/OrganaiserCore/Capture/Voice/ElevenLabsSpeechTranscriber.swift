@@ -8,7 +8,7 @@ public protocol TranscriptionSocket: Sendable {
     func close() async
 }
 
-/// The production `SpeechTranscriber`: ElevenLabs Scribe realtime over a WebSocket (ADR 0003).
+/// The production `SpeechTranscriber`: ElevenLabs Scribe realtime over a WebSocket.
 /// The API key is read from the `SecretStore` when a recording starts and never logged.
 /// Audio goes out as base64 `input_audio_chunk` messages; the service settles segments on pauses
 /// (`commit_strategy=vad`), and the last chunk commits whatever is left. After that the adapter

@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// The spacing scale (ADR 0004), in points: padding and stack spacing come from here.
+/// The spacing scale, in points: padding and stack spacing come from here.
 public enum Spacing {
     public static let tiny: CGFloat = 2
     public static let xSmall: CGFloat = 4

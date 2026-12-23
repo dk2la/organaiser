@@ -1,6 +1,6 @@
 import Foundation
 
-/// One operation of the organizer (ADR 0002). The SwiftUI views and the MCP server
+/// One operation of the organizer. The SwiftUI views and the MCP server
 /// are thin wrappers that build commands and pass them to `CommandLayer.execute(_:as:)`.
 ///
 /// A command reads and changes `context.state` (and reaches the user's calendars through

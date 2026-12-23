@@ -1,7 +1,7 @@
 import Foundation
 
 /// The production `CaptureLLM`: one OpenRouter chat completion with the create commands as
-/// function tools (ADR 0003). The API key is read from the `SecretStore` at call time and never logged.
+/// function tools. The API key is read from the `SecretStore` at call time and never logged.
 /// Not unit-tested over the network; the request and answer formats are (`urlRequest`, `toolCalls`).
 public struct OpenRouterCaptureLLM: CaptureLLM {
     public static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!

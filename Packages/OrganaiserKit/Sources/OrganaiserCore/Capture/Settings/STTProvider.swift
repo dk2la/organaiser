@@ -1,4 +1,4 @@
-/// The speech-to-text service behind the STT adapter (ADR 0003).
+/// The speech-to-text service behind the STT adapter.
 public enum STTProvider: String, CaseIterable, Identifiable, Sendable {
     case elevenLabsScribeRealtime = "elevenlabs-scribe-realtime"
 

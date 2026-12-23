@@ -1,6 +1,6 @@
 import Foundation
 
-/// The slow part of Capture (ADR 0003): the LLM call that turns a transcript into Proposals, and the
+/// The slow part of Capture: the LLM call that turns a transcript into Proposals, and the
 /// transcription of audio queued without a network. The Capture commands use it while they prepare
 /// (`PreparedCommand`), so other commands are not held up. Queued audio stays on this device.
 public actor CapturePipeline {
