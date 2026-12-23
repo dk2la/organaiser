@@ -5,14 +5,14 @@ import SwiftUI
 /// rules and paragraphs, with inline styles (bold, italic, code, links) inside each block.
 struct MarkdownView: View {
     let markdown: String
-    /// Whether the user can select the text. Turn it off where a click means something else.
-    var isSelectable = true
+    /// Leaves clicks to what is behind the text, except in blocks with links. The text cannot be selected then.
+    var letsClicksThrough = false
 
     var body: some View {
-        if isSelectable {
-            blocks.textSelection(.enabled)
-        } else {
+        if letsClicksThrough {
             blocks
+        } else {
+            blocks.textSelection(.enabled)
         }
     }
 
@@ -20,6 +20,7 @@ struct MarkdownView: View {
         VStack(alignment: .leading, spacing: MarkdownStyle.blockSpacing) {
             ForEach(Array(MarkdownBlock.parse(markdown).enumerated()), id: \.offset) { _, block in
                 view(for: block)
+                    .allowsHitTesting(!letsClicksThrough || hasLink(block))
             }
         }
         .lineSpacing(MarkdownStyle.lineSpacing)
@@ -57,6 +58,15 @@ struct MarkdownView: View {
                 )
         case .rule:
             Divider()
+        }
+    }
+
+    private func hasLink(_ block: MarkdownBlock) -> Bool {
+        switch block {
+        case .heading(_, let text), .paragraph(let text), .listItem(_, _, let text), .quote(let text):
+            inline(text).runs.contains { $0.link != nil }
+        case .code, .rule:
+            false
         }
     }
 

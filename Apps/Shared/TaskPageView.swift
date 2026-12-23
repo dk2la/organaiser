@@ -83,6 +83,7 @@ struct TaskPageView: View {
                 Divider()
                 ScrollView {
                     properties(.sidebar)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Spacing.medium)
                         .padding(.vertical, Spacing.xLarge)
                 }
@@ -127,7 +128,7 @@ struct TaskPageView: View {
             case .description: await model.saveDescription()
             case .item(let item): await model.saveItem(item)
             case .newItem: await model.addItem()
-            case .descriptionPreview, nil: break
+            case nil: break
             }
         }
     }
@@ -149,8 +150,6 @@ struct TaskPageView: View {
 /// The fields of the page that can have the keyboard focus.
 enum TaskPageField: Hashable {
     case title
-    /// The rendered description: getting the focus starts editing.
-    case descriptionPreview
     case description
     case item(ChecklistItem.ID)
     case newItem

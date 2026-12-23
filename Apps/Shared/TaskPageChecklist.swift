@@ -49,7 +49,7 @@ struct TaskPageChecklist: View {
                 }
                 .leavesOnEscape(focus)
         }
-        .frame(minHeight: TaskPageChecklistRow.minHeight)
+        .padding(.vertical, TaskPageChecklistRow.verticalPadding)
     }
 }
 
@@ -60,7 +60,7 @@ private struct TaskPageChecklistRow: View {
     let focus: FocusState<TaskPageField?>.Binding
     @State private var isHovered = false
 
-    static let minHeight: CGFloat = 28
+    static let verticalPadding = Spacing.small
 
     private var style: ChecklistItemStyle { ChecklistItemStyle(isDone: item.isDone) }
 
@@ -94,7 +94,7 @@ private struct TaskPageChecklistRow: View {
                 .fixedSize()
                 .opacity(isHovered ? 1 : 0)
         }
-        .frame(minHeight: Self.minHeight)
+        .padding(.vertical, Self.verticalPadding)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .contextMenu { actions }

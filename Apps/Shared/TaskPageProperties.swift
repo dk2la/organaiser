@@ -73,10 +73,12 @@ struct TaskPageProperties: View {
         let isOpen = isOpen(menu)
         return Button { model.openMenu = menu } label: { label() }
             .buttonStyle(TrackerButtonStyle(isOpen: isOpen.wrappedValue))
-            .popover(isPresented: isOpen, arrowEdge: placement == .sidebar ? .leading : .bottom) {
-                if let open = model.openMenu {
-                    // A new menu for each step of "Add".
-                    TaskPageMenu(model: model, menu: open).id(open)
+            .popover(isPresented: isOpen, arrowEdge: placement == .sidebar ? .trailing : .bottom) {
+                if let content = model.menuContent {
+                    PropertyMenu(content) { choice in
+                        _Concurrency.Task { await model.choose(choice) }
+                    }
+                    .id(model.openMenu)  // Each step of "Add" is a new menu.
                 }
             }
     }
@@ -122,28 +124,10 @@ struct TaskPageProperties: View {
             }
             .buttonStyle(TrackerButtonStyle(isOpen: showsCapture))
             .help("What you said when this Task was made")
-            .popover(isPresented: $showsCapture, arrowEdge: placement == .sidebar ? .leading : .bottom) {
+            .popover(isPresented: $showsCapture, arrowEdge: placement == .sidebar ? .trailing : .bottom) {
                 TaskPageCapture(capture: capture)
             }
         }
-    }
-}
-
-/// One menu of the page, made when it opens.
-private struct TaskPageMenu: View {
-    let model: TaskPageModel
-    let menu: TaskPageModel.Menu
-    @State private var content: PropertyMenuModel?
-
-    var body: some View {
-        Group {
-            if let content {
-                PropertyMenu(content) { choice in
-                    _Concurrency.Task { await model.choose(choice, in: menu) }
-                }
-            }
-        }
-        .onAppear { content = model.menu(menu) }
     }
 }
 
