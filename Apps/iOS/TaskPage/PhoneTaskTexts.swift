@@ -5,7 +5,7 @@ import SwiftUI
 /// The title of the Task page. It wraps, but Return ends it: a title is one line.
 struct PhoneTaskTitle: View {
     @Bindable var model: TaskPageModel
-    let focus: FocusState<PhoneTaskField?>.Binding
+    let focus: FocusState<TaskPageField?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
@@ -25,7 +25,7 @@ struct PhoneTaskTitle: View {
 /// The description: rendered Markdown, which a tap turns into its source to edit.
 struct PhoneTaskDescription: View {
     @Bindable var model: TaskPageModel
-    let focus: FocusState<PhoneTaskField?>.Binding
+    let focus: FocusState<TaskPageField?>.Binding
     /// The field has to be on the screen before it can take the focus.
     @State private var isEditing = false
 

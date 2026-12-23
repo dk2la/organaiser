@@ -7,7 +7,7 @@ import SwiftUI
 /// left, the rest at once.
 struct PhoneTaskPage: View {
     @State private var model: TaskPageModel
-    @FocusState private var focus: PhoneTaskField?
+    @FocusState private var focus: TaskPageField?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     private let commands: CommandLayer
@@ -45,7 +45,7 @@ struct PhoneTaskPage: View {
                     }
                 }
             }
-            .onChange(of: focus) { old, _ in save(old) }
+            .onChange(of: focus) { old, _ in _Concurrency.Task { await model.save(leaving: old) } }
             .onChange(of: scenePhase) { if scenePhase != .active { saveTexts() } }
             .onDisappear { saveTexts() }
             .task { await model.follow() }
@@ -55,7 +55,7 @@ struct PhoneTaskPage: View {
         switch model.state {
         case .loading: Color.clear
         case .shown: page
-        case .inTrash: inTrash
+        case .inTrash: TaskPageInTrash(model: model)
         case .gone: ContentUnavailableView("This Task no longer exists", systemImage: "questionmark.square.dashed")
         }
     }
@@ -160,16 +160,6 @@ struct PhoneTaskPage: View {
         }
     }
 
-    private var inTrash: some View {
-        ContentUnavailableView {
-            Label("This Task is in Trash", systemImage: "trash")
-        } description: {
-            if let message = model.errorMessage { Text(message) }
-        } actions: {
-            Button("Restore") { _Concurrency.Task { await model.restore() } }
-        }
-    }
-
     // MARK: Sheets
 
     /// The menu of a property, or scheduling, which "Add" leads to. One sheet for both, so that it stays up between
@@ -194,30 +184,9 @@ struct PhoneTaskPage: View {
 
     // MARK: Saving
 
-    /// Saves the field the user has just left.
-    private func save(_ field: PhoneTaskField?) {
-        _Concurrency.Task {
-            switch field {
-            case .title: await model.saveTitle()
-            case .description: await model.saveDescription()
-            case .item(let item): await model.saveItem(item)
-            case .newItem: await model.addItem()
-            case nil: break
-            }
-        }
-    }
-
     private func saveTexts() {
         _Concurrency.Task { await model.saveTexts() }
     }
-}
-
-/// The fields of the page that can have the keyboard focus.
-enum PhoneTaskField: Hashable {
-    case title
-    case description
-    case item(ChecklistItem.ID)
-    case newItem
 }
 
 /// A Task in a sheet: opened from a Note, an Event or a Task link.
