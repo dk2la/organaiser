@@ -35,6 +35,21 @@ struct TaskActionsMenuTests {
         #expect(current() == ["Bug", "Idea"])
     }
 
+    @Test func theEpicMenuAlsoSetsAMilestoneAndTakesItAway() async throws {
+        let work = try await screen.bed.project("Work", "WORK")
+        try await screen.bed.commands.epic("Launch", in: "WORK", milestones: ["Beta"])
+        try await screen.bed.task("First", in: "WORK")
+        await screen.open(.project(work.id))
+        await screen.press(.us(.downArrow), .us("p", [.shift]))
+        #expect(actions.menu?.content.entries.map(\.name) == ["No epic", "Launch", "Beta"])
+        try await screen.choose("Beta")
+        #expect(try await screen.bed.commands.place(of: "WORK-1") == "Launch / Beta")
+        await screen.press(.us("p", [.shift]))
+        #expect(actions.menu?.content.entries.filter(\.isCurrent).map(\.name) == ["Beta"])
+        try await screen.choose("Launch")
+        #expect(try await screen.bed.commands.place(of: "WORK-1") == "Launch / -")
+    }
+
     @Test func tasksOfOneProjectGetItsEpicAndLeaveIt() async throws {
         _ = try await screen.bed.project("Work", "WORK")
         try await screen.bed.commands.epic("Launch", in: "WORK")

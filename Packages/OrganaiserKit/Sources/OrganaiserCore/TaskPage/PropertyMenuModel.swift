@@ -11,7 +11,10 @@ public enum PropertyChoice: Hashable, Sendable {
     case label(TaskLabel, isOn: Bool)
     case agent(String?)
     case project(Project?)
+    /// In the epic but in none of its milestones.
     case epic(EpicSummary?)
+    /// Also brings its epic.
+    case milestone(MilestoneSummary)
     case day(Day?)
     /// Goes on to the values of this property ("Add").
     case property(EditableProperty)
@@ -42,6 +45,7 @@ public final class PropertyMenuModel: Identifiable {
             case .agent(let name): "agent:\(name ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
             case .epic(let epic): "epic:\(epic?.id.uuidString ?? "")"
+            case .milestone(let milestone): "milestone:\(milestone.id)"
             case .day(let day): "day:\(day?.description ?? "")"
             case .property(let property): "property:\(property.rawValue)"
             case .schedule: "schedule"
@@ -265,18 +269,36 @@ extension PropertyMenuModel {
             entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: values == [$0]) })
     }
 
+    /// The epics, each with its milestones below it.
     /// - Parameter epics: those of the Task's Project. Closed ones are offered only while a Task is in them.
-    public static func epic(_ epics: [EpicSummary], current: EpicSummary?) -> PropertyMenuModel {
-        epic(epics, values: [current?.id])
+    public static func epic(
+        _ epics: [EpicSummary], milestones: [MilestoneSummary] = [], current: EpicSummary?,
+        milestone: MilestoneSummary? = nil
+    ) -> PropertyMenuModel {
+        epic(epics, milestones: milestones, values: [EpicPlace(epic: current?.id, milestone: milestone?.id)])
     }
 
-    static func epic(_ epics: [EpicSummary], values: Set<Epic.ID?>) -> PropertyMenuModel {
-        let choices: [EpicSummary?] = [nil] + epics.filter { !$0.state.isClosed || values.contains($0.id) }
+    /// Where a Task is among the epics of its Project.
+    struct EpicPlace: Hashable {
+        var epic: Epic.ID?
+        var milestone: Milestone.ID?
+    }
+
+    static func epic(
+        _ epics: [EpicSummary], milestones: [MilestoneSummary], values: Set<EpicPlace>
+    ) -> PropertyMenuModel {
+        let open = epics.filter { epic in !epic.state.isClosed || values.contains { $0.epic == epic.id } }
+        let entries = open.flatMap { epic in
+            [Entry(choice: .epic(epic), name: epic.name, isCurrent: values == [EpicPlace(epic: epic.id)])]
+                + milestones.filter { $0.epicID == epic.id }.map {
+                    Entry(
+                        choice: .milestone($0), name: $0.name, detail: epic.name,
+                        isCurrent: values == [EpicPlace(epic: epic.id, milestone: $0.id)])
+                }
+        }
         return PropertyMenuModel(
             title: EditableProperty.epic.name, prompt: AppAction.setEpic.title,
-            entries: choices.map {
-                Entry(choice: .epic($0), name: $0?.name ?? "No epic", isCurrent: values == [$0?.id])
-            })
+            entries: [Entry(choice: .epic(nil), name: "No epic", isCurrent: values == [EpicPlace()])] + entries)
     }
 
     public static func project(_ projects: [Project], current: Project?) -> PropertyMenuModel {

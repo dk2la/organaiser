@@ -69,9 +69,7 @@ struct TrackerItem: View {
                 }
             }
             .onTapGesture { actions.click(row, modifiers: .pressedNow) }
-            .draggable(row.task.uuidString) {
-                TaskBoardCard(content).frame(width: TrackerBoard.columnWidth)
-            }
+            .dragsTasks(from: row, content: content, actions: actions)
             .contextMenu { TaskContextMenu(actions: actions, row: row) }
             .popover(isPresented: showsMenu, attachmentAnchor: menuAnchor, arrowEdge: menuEdge) {
                 if let menu = actions.menu {
@@ -131,24 +129,6 @@ struct OlderTasksNote: View {
             Text(note)
                 .font(TextRole.callout.font)
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
-        }
-    }
-}
-
-extension View {
-    /// Lets dragged Tasks be dropped here to get into `part`; one that takes none does not light up.
-    func dropsTasks(on part: GroupPart, of tracker: TrackerModel, target: Binding<GroupPart.ID?>) -> some View {
-        dropDestination(for: String.self) { items, _ in
-            let tasks = items.compactMap(UUID.init(uuidString:))
-            guard !tasks.isEmpty, tracker.acceptsDrop(on: part) else { return false }
-            _Concurrency.Task { await tracker.drop(tasks, on: part) }
-            return true
-        } isTargeted: { isTargeted in
-            if isTargeted, tracker.acceptsDrop(on: part) {
-                target.wrappedValue = part.id
-            } else if target.wrappedValue == part.id {
-                target.wrappedValue = nil
-            }
         }
     }
 }

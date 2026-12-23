@@ -140,6 +140,8 @@ extension NewTaskModel {
             (content.fields.epic, content.fields.milestone) = (epic?.id.uuidString, nil)
         case .day(let day):
             if property == .deadline { content.fields.deadline = day } else { content.fields.plannedDate = day }
+        case .milestone(let milestone):
+            (content.fields.epic, content.fields.milestone) = (milestone.epicID.uuidString, milestone.id.uuidString)
         case .category, .property, .schedule: break
         }
     }
