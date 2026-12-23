@@ -13,7 +13,7 @@ extension TaskActionsModel {
 
     /// Opens the dialog when `launcher` has a request from outside the app, and takes the request. Nothing is filled
     /// in: the user does not see which view is open. A dialog that is open already stays, ready to write.
-    public func startNewTask(ifRequestedBy launcher: NewTaskLauncher) {
+    public func startNewTask(ifRequestedBy launcher: Launcher) {
         guard launcher.takePendingStart() else { return }
         if let newTask, !newTask.isClosed {
             newTask.openMenu = nil

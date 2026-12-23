@@ -32,8 +32,8 @@ struct OrganaiserIOSApp: App {
                 .opensTaskLinks(commands: commands)
                 // The widgets open organaiser://capture and organaiser://new-task.
                 .onOpenURL { url in
-                    CaptureLauncher.shared.open(url)
-                    NewTaskLauncher.shared.open(url)
+                    Launcher.capture.open(url)
+                    Launcher.newTask.open(url)
                 }
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {

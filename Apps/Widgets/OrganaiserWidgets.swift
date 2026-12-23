@@ -46,7 +46,7 @@ struct CaptureWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "com.dk2la.organaiser.capture-widget", provider: LaunchWidgetProvider()) { _ in
             LaunchWidgetView(title: "Capture", symbol: "mic.fill", largeSymbol: "mic.circle.fill")
-                .widgetURL(CaptureLink.url)
+                .widgetURL(LaunchLink.capture.url)
         }
         .configurationDisplayName("Capture")
         .description("Tap to start a Capture.")
@@ -59,7 +59,7 @@ struct NewTaskWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "com.dk2la.organaiser.new-task-widget", provider: LaunchWidgetProvider()) { _ in
             LaunchWidgetView(title: "New Task", symbol: "plus", largeSymbol: "plus.circle.fill")
-                .widgetURL(NewTaskLink.url)
+                .widgetURL(LaunchLink.newTask.url)
         }
         .configurationDisplayName("New Task")
         .description("Tap to write a new Task.")

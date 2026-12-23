@@ -10,8 +10,8 @@ struct IOSShell: View {
     let notificationSettings: NotificationSettingsModel
     let actions: TaskActionsModel
     @State private var selectedTab = IOSTab.start
-    private let captureLauncher = CaptureLauncher.shared
-    private let newTaskLauncher = NewTaskLauncher.shared
+    private let captureLauncher = Launcher.capture
+    private let newTaskLauncher = Launcher.newTask
 
     private var tracker: TrackerModel { actions.tracker }
 
