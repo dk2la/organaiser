@@ -30,6 +30,9 @@ extension ViewSettings {
         return property.isShownByDefault || shownProperties?.contains(name) ?? false
     }
 
+    /// The names of the properties the user chose to show or to hide.
+    var visiblePropertyNames: [Choice<VisibleProperty>] { (shownProperties ?? []) + (hiddenProperties ?? []) }
+
     public mutating func set(_ property: VisibleProperty, isShown: Bool) {
         let name = Choice(property)
         var shown = (shownProperties ?? []).filter { $0 != name }
@@ -40,6 +43,15 @@ extension ViewSettings {
         shownProperties = shown.isEmpty ? nil : shown
         hiddenProperties = hidden.isEmpty ? nil : hidden
     }
+}
+
+extension ViewSettings: ArgumentsDescribing {
+    public static let argumentDescriptions = [
+        "query": "Which Tasks, in which groups and in which order; omit for every Task in one group.",
+        "layout": "list (default) or board. A board has a column per group, by default per Status.",
+        "shownProperties": "Properties to show on rows and cards that are hidden by default, e.g. project.",
+        "hiddenProperties": "Properties not to show on rows and cards that show by default."
+    ]
 }
 
 extension ViewSettings: Codable {
@@ -87,6 +99,44 @@ extension ViewSettings {
     var effectiveShowsEmptyGroups: Bool { query.showsEmptyGroups ?? showsEmptyGroupsByDefault }
 
     var showsEmptyGroupsByDefault: Bool { effectiveLayout == .board }
+}
+
+extension ViewSettings {
+    /// Whether both show the same: it makes no difference whether a default is stored or left out, nor in which
+    /// order properties were switched on.
+    func isSame(as other: ViewSettings) -> Bool { withoutDefaults == other.withoutDefaults }
+
+    private var withoutDefaults: ViewSettings {
+        var result = self
+        result.query.showsEmptyGroups = effectiveShowsEmptyGroups == showsEmptyGroupsByDefault
+            ? nil : effectiveShowsEmptyGroups
+        if layout?.known == .list { result.layout = nil }
+        if query.ordering?.known == .manual { result.query.ordering = nil }
+        if query.closed?.known == .week { result.query.closed = nil }
+        result.query.filter = query.filter?.withoutDefaults
+        result.shownProperties = Self.sorted(shownProperties)
+        result.hiddenProperties = Self.sorted(hiddenProperties)
+        return result
+    }
+
+    private static func sorted(_ names: [Choice<VisibleProperty>]?) -> [Choice<VisibleProperty>]? {
+        names.flatMap { $0.isEmpty ? nil : $0.sorted { $0.rawValue < $1.rawValue } }
+    }
+}
+
+private extension TaskFilter {
+    /// nil when it lets every Task pass.
+    var withoutDefaults: TaskFilter? {
+        var result = TaskFilter(conditions: conditions ?? [], groups: groups ?? [])
+        guard result != TaskFilter() else { return nil }
+        result.conditions = result.conditions?.map { condition in
+            var condition = condition
+            if condition.values?.isEmpty ?? false { condition.values = nil }
+            return condition
+        }
+        result.match = match?.known == .all ? nil : match
+        return result
+    }
 }
 
 /// How a view lays out its Tasks.

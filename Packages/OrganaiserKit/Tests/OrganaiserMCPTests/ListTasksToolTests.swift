@@ -18,8 +18,8 @@ struct ListTasksToolTests {
         #expect(arguments["filter"]?.objectValue?["$ref"] == "#/$defs/TaskFilter")
         #expect(arguments["grouping"]?.objectValue?["enum"]
             == [
-                "project", "status", "statusCategory", "priority", "label", "deadline", "plannedDate", "agent",
-                "parent", "today"
+                "project", "status", "statusCategory", "priority", "label", "epic", "milestone", "deadline",
+                "plannedDate", "agent", "parent", "today"
             ])
         let filter = try #require(schema["$defs"]?.objectValue?["TaskFilter"]?.objectValue)
         let parts = try #require(filter["properties"]?.objectValue)

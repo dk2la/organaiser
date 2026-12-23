@@ -10,7 +10,7 @@ public struct MoveTaskToProject: Command {
         from its new Project's counter (e.g. ORG-3 becomes WORK-7); its old keys stay valid as aliases. \
         Each Project has its own Statuses: the Task takes the Status with the same name and category there, \
         otherwise the first one of the category. Labels of its old Project are swapped for labels with the same \
-        name (of the new Project, or shared), or removed when there are none. \
+        name (of the new Project, or shared), or removed when there are none. It leaves its epic and milestone. \
         Its subtasks from the same Project move along in the same way, at every depth.
         """
     public static let argumentDescriptions = [

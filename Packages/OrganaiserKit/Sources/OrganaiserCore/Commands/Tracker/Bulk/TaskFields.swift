@@ -38,10 +38,18 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
             The name of the Agent the Task is for, e.g. yours as you gave it when connecting; an empty string \
             removes it.
             """,
+        "epic": """
+            The epic, by name (any case) or id: one of the Task's Project; when projectKey is given too, of that \
+            Project. Another epic takes the milestone away unless one is given too. list_epics lists them.
+            """,
+        "milestone": """
+            The milestone, by name (any case) or id: one of the given epic, otherwise of the epic the Task has. A Task \
+            without an epic gets the epic of the milestone.
+            """,
         "parent": """
-            The Task key or id of the Task this one is a subtask of. A new subtask takes the Project and the priority \
-            of its parent unless they are given; an existing Task keeps its own. Subtasks can have subtasks, but a \
-            Task cannot be below itself.
+            The Task key or id of the Task this one is a subtask of. A new subtask takes the Project, the priority \
+            and, in the same Project, the epic of its parent unless they are given; an existing Task keeps its own. \
+            Subtasks can have subtasks, but a Task cannot be below itself.
             """
     ]
 
@@ -62,6 +70,9 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     public var removeLabels: [String]?
     /// The name of the Agent the Task is for; an empty one removes it.
     public var agent: String?
+    /// The name or id of an epic of the Task's (new) Project, and of a milestone in it.
+    public var epic: String?
+    public var milestone: String?
     /// The Task key or id of the Task this one is a subtask of.
     public var parent: String?
 
@@ -69,7 +80,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
         description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
         labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil,
-        parent: String? = nil
+        epic: String? = nil, milestone: String? = nil, parent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -82,6 +93,8 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.addLabels = addLabels
         self.removeLabels = removeLabels
         self.agent = agent
+        self.epic = epic
+        self.milestone = milestone
         self.parent = parent
     }
 }
@@ -96,6 +109,9 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     case plannedDate
     case labels
     case agent
+    /// Takes the milestone away too.
+    case epic
+    case milestone
     /// Makes the Task no subtask any more.
     case parent
 }
@@ -115,6 +131,7 @@ extension TaskFields {
         task.plannedDate = try clearing.value(
             of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
         try applyLabels(to: &task, clearing: clearing, in: state)
+        try applyEpic(to: &task, clearing: clearing, in: state)
         task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
             .flatMap(TrackerState.validAgentName)
         task.parentID = try parentID(for: task, clearing: clearing, in: state)
@@ -132,21 +149,20 @@ extension TaskFields {
         return .nameOrID(status)
     }
 
-    private static func valid(_ day: Day?, _ field: String) throws(CommandError) -> Day? {
+    static func valid(_ day: Day?, _ field: String) throws(CommandError) -> Day? {
         if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
         return day
     }
 }
 
-extension Set<ClearableTaskField> {
+extension Set where Element: RawRepresentable, Element.RawValue == String {
     /// The value `field` gets: none when it is cleared, else the given one, else the current one.
-    func value<Value>(
-        of field: ClearableTaskField, given: Value?, current: Value?
-    ) throws(CommandError) -> Value? {
+    func value<Value>(of field: Element, given: Value?, current: Value?) throws(CommandError) -> Value? {
         guard contains(field) else { return given ?? current }
         guard given == nil else {
+            let article = field.rawValue.first.map("aeiou".contains) ?? false ? "an" : "a"
             throw .validation(
-                field: field.rawValue, message: "Give a \(field.rawValue) or clear it, not both.")
+                field: field.rawValue, message: "Give \(article) \(field.rawValue) or clear it, not both.")
         }
         return nil
     }

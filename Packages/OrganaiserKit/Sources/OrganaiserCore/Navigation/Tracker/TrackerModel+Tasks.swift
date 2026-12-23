@@ -26,6 +26,13 @@ extension TrackerModel {
         case .today where group == nil:
             fields.plannedDate = today
             prompt = "New Task for today"
+        case .saved:
+            // What the group gives counts more than the filter.
+            let wanted = options.settings.query.filter?.newTaskFields(projects: projects) ?? TaskFields()
+            fields.projectKey = fields.projectKey ?? wanted.projectKey
+            fields.priority = fields.priority ?? wanted.priority
+            fields.agent = fields.agent ?? wanted.agent
+            fields.addLabels = fields.addLabels.map { $0 + (wanted.addLabels ?? []) } ?? wanted.addLabels
         case .today, .allTasks, .withoutProject:
             break
         }
@@ -81,16 +88,20 @@ extension TrackerModel {
     /// Runs `command` as the user, keeps its error for the screen and shows the result.
     @discardableResult
     func run(_ command: some Command) async -> Bool {
-        var succeeded = false
+        await output(of: command) != nil
+    }
+
+    /// What `command` returns, run like `run`; nil when it failed.
+    func output<C: Command>(of command: C) async -> C.Output? {
+        var output: C.Output?
         do {
-            _ = try await commands.execute(command, as: .user)
+            output = try await commands.execute(command, as: .user)
             errorMessage = nil
-            succeeded = true
         } catch {
             errorMessage = error.messageForOneTask
         }
         await refresh()
-        return succeeded
+        return output
     }
 
     // MARK: Going to a Task

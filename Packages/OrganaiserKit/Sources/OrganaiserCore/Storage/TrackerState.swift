@@ -12,6 +12,9 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var notes: [Note.ID: Note] = [:]
     /// All labels by id, also those merged into another one (see `TrackerState+Labels`).
     public internal(set) var labels: [TaskLabel.ID: TaskLabel] = [:]
+    /// Epics of Projects, and their milestones by their own ids (see `TrackerState+Epics`).
+    public internal(set) var epics: [Epic.ID: Epic] = [:]
+    public internal(set) var milestones: [Milestone.ID: Milestone] = [:]
     /// Comments on Tasks. One whose Task is not here yet is kept, and is in no list.
     public internal(set) var comments: [Comment.ID: Comment] = [:]
     /// Relations between Tasks, also those with a Task in Trash (see `TrackerState+Relations`).
@@ -19,6 +22,8 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
+    public internal(set) var taskDrafts: [TaskDraft.ID: TaskDraft] = [:]
+    public internal(set) var savedViews: [SavedView.ID: SavedView] = [:]
     /// The Agents that have connected. Kept out of the diff: that is no change by an Actor.
     var connectedAgents: [ConnectedAgent.ID: ConnectedAgent] = [:]
     /// The Activity log, oldest first. Kept out of the diff: the command layer appends to it.
@@ -61,27 +66,45 @@ public struct TrackerState: Sendable, Equatable {
         for project in projects.values { insert(.project(project), into: &result) }
         for note in notes.values { insert(.note(note), into: &result) }
         for label in labels.values { insert(.label(label), into: &result) }
+        for epic in epics.values { insert(.epic(epic), into: &result) }
+        for milestone in milestones.values { insert(.milestone(milestone), into: &result) }
         for comment in comments.values { insert(.comment(comment), into: &result) }
         for relation in relations.values { insert(.relation(relation), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         for capture in captures.values { insert(.capture(capture), into: &result) }
+        for draft in taskDrafts.values { insert(.taskDraft(draft), into: &result) }
+        for view in savedViews.values { insert(.savedView(view), into: &result) }
         return result
     }
 
     /// Puts `record` in place of the record with `id`, or removes that record when `record` is nil.
     /// Activity log entries and connected Agents are not handled here: only the command layer and sync add them.
-    mutating func setRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
+    mutating func setRecord( // swiftlint:disable:this cyclomatic_complexity
+        _ record: TrackerRecord?, for id: TrackerRecordID
+    ) {
         switch id.kind {
         case .status: Self.set(&statuses, name: id.name, to: record?.status)
         case .task: Self.set(&tasks, name: id.name, to: record?.task)
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note: Self.set(&notes, name: id.name, to: record?.note)
         case .label: Self.set(&labels, name: id.name, to: record?.label)
+        case .epic: Self.set(&epics, name: id.name, to: record?.epic)
+        case .milestone: Self.set(&milestones, name: id.name, to: record?.milestone)
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
-        case .capture: Self.set(&captures, name: id.name, to: record?.capture)
+        case .capture, .savedView, .taskDraft: setRecordBesideTasks(record, for: id)
         case .activityEntry, .connectedAgent: break
+        }
+    }
+
+    /// `setRecord` for the kinds that stand beside the Tasks: no Task refers to them.
+    private mutating func setRecordBesideTasks(_ record: TrackerRecord?, for id: TrackerRecordID) {
+        switch id.kind {
+        case .capture: Self.set(&captures, name: id.name, to: record?.capture)
+        case .savedView: Self.set(&savedViews, name: id.name, to: record?.savedView)
+        case .taskDraft: Self.set(&taskDrafts, name: id.name, to: record?.taskDraft)
+        default: break
         }
     }
 

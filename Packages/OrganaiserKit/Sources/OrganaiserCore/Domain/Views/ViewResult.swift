@@ -13,12 +13,18 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var statuses: [Status]
     /// The labels Tasks of the view can have, by name. The `labelIDs` of the Tasks are ids of these.
     public var labels: [TaskLabel]
+    /// The epics Tasks of the view can be in, and their milestones, both in the user's order.
+    public var epics: [EpicSummary]
+    public var milestones: [MilestoneSummary]
     /// The Tasks shown that an open Task blocks.
     public var blockedTaskIDs: Set<Task.ID>
     /// The Tasks that Tasks of the view are subtasks of, also those the view does not show; in no particular order.
     public var parents: [TaskSummary]
     /// How much of its subtasks is done, by the id of the Task. Tasks without subtasks that count are not in it.
     var progress: [String: TaskProgress]
+
+    /// The Projects the filter asks for that are in Trash or no longer exist: the view cannot show their Tasks.
+    public var missingProjects: [MissingProject] = []
 
     /// Whether to mark `task` as blocked.
     public func isBlocked(_ task: Task) -> Bool { blockedTaskIDs.contains(task.id) }
@@ -44,6 +50,16 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public func labels(of task: Task) -> [TaskLabel] {
         guard let ids = task.labelIDs else { return [] }
         return labels.filter { ids.contains($0.id) }
+    }
+
+    /// The epic of `task`.
+    public func epic(of task: Task) -> EpicSummary? {
+        task.epicID.flatMap { id in epics.first { $0.id == id } }
+    }
+
+    /// The milestone of `task`.
+    public func milestone(of task: Task) -> MilestoneSummary? {
+        task.milestoneID.flatMap { id in milestones.first { $0.id == id } }
     }
 
     /// The Statuses `task` can move to: those of its own set without the reserved Duplicate.

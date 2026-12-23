@@ -6,6 +6,8 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case project(Project)
     case note(Note)
     case label(TaskLabel)
+    case epic(Epic)
+    case milestone(Milestone)
     case comment(Comment)
     case relation(Relation)
     case taskKeyCounter(TaskKeyCounter)
@@ -14,6 +16,8 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     /// audio stays on the recording device).
     case capture(Capture)
     case connectedAgent(ConnectedAgent)
+    case savedView(SavedView)
+    case taskDraft(TaskDraft)
 
     public var id: TrackerRecordID {
         switch self {
@@ -22,12 +26,16 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .project(let project): TrackerRecordID(kind: .project, name: project.id.uuidString)
         case .note(let note): TrackerRecordID(kind: .note, name: note.id.uuidString)
         case .label(let label): TrackerRecordID(kind: .label, name: label.id.uuidString)
+        case .epic(let epic): TrackerRecordID(kind: .epic, name: epic.id.uuidString)
+        case .milestone(let milestone): TrackerRecordID(kind: .milestone, name: milestone.id.uuidString)
         case .comment(let comment): TrackerRecordID(kind: .comment, name: comment.id.uuidString)
         case .relation(let relation): TrackerRecordID(kind: .relation, name: relation.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
         case .connectedAgent(let agent): TrackerRecordID(kind: .connectedAgent, name: agent.id.uuidString)
+        case .savedView(let view): TrackerRecordID(kind: .savedView, name: view.id.uuidString)
+        case .taskDraft(let draft): TrackerRecordID(kind: .taskDraft, name: draft.id.uuidString)
         }
     }
 }
@@ -38,9 +46,13 @@ extension TrackerRecord {
     var project: Project? { if case .project(let value) = self { value } else { nil } }
     var note: Note? { if case .note(let value) = self { value } else { nil } }
     var label: TaskLabel? { if case .label(let value) = self { value } else { nil } }
+    var epic: Epic? { if case .epic(let value) = self { value } else { nil } }
+    var milestone: Milestone? { if case .milestone(let value) = self { value } else { nil } }
     var comment: Comment? { if case .comment(let value) = self { value } else { nil } }
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
+    var savedView: SavedView? { if case .savedView(let value) = self { value } else { nil } }
+    var taskDraft: TaskDraft? { if case .taskDraft(let value) = self { value } else { nil } }
     var capture: Capture? { if case .capture(let value) = self { value } else { nil } }
 }
 
@@ -63,12 +75,16 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case project
         case note
         case label
+        case epic
+        case milestone
         case comment
         case relation
         case taskKeyCounter
         case activityEntry
         case capture
         case connectedAgent
+        case savedView
+        case taskDraft
     }
 
     public var kind: Kind
