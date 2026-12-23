@@ -82,11 +82,6 @@ extension TrackerModel {
 
     // MARK: Changing Saved views
 
-    /// What is nil stays as it is.
-    public func editSavedView(_ id: SavedView.ID, name: String? = nil, icon: SavedViewIcon? = nil) async {
-        await run(EditSavedView(view: id.uuidString, name: name, icon: icon))
-    }
-
     public func setPinned(_ isPinned: Bool, for id: SavedView.ID) async {
         await run(EditSavedView(view: id.uuidString, isPinned: isPinned))
     }

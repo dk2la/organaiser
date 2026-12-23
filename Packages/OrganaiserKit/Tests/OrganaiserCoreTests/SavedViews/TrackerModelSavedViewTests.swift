@@ -235,7 +235,9 @@ struct TrackerModelSavedViewTests {
         await tracker.moveSavedView(views[2].id, after: views[1].id)
         #expect(tracker.pinnedViews.map(\.name) == ["B", "C"])
 
-        await tracker.editSavedView(views[0].id, name: "First", icon: .star)
+        _ = try await bed.commands.execute(
+            EditSavedView(view: views[0].id.uuidString, name: "First", icon: .star), as: .user)
+        await tracker.refresh()
         #expect(tracker.savedViews.last?.name == "First")
         #expect(tracker.savedViews.last?.icon == .star)
         await tracker.duplicateSavedView(views[0].id)
