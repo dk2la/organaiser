@@ -3,8 +3,9 @@ public struct GetTask: Query {
     public static let name = "get_task"
     public static let summary = """
         Get one Task by its Task key (e.g. T-3), any earlier key it had before it moved (an alias), \
-        or its id, with its Status, its labels, its epic and milestone, its parent and its subtasks (not \
-        those of its subtasks; progress counts the completed ones, without the canceled), the Note it was generated \
+        or its id, with its Status, its labels, its epic and milestone, its estimate (when its \
+        Project uses estimates), its parent and its subtasks (not those of its subtasks; progress counts the \
+        completed ones, without the canceled, in estimate points where it says isInPoints), the Note it was generated \
         from, its Relations to other Tasks \
         (add_relation explains the kinds; isBlocked says whether an open Task blocks it) and its timeline: \
         the latest Comments and changes, oldest first. A key and its aliases return the same Task. omitted counts \
@@ -29,6 +30,7 @@ public struct GetTask: Query {
         return TaskDetails(
             task: context.state.withVisibleReferences(task), status: status, labels: context.state.labels(of: task),
             epic: context.state.epic(of: task), milestone: context.state.milestone(of: task),
+            estimate: context.state.estimate(of: task), estimateSettings: context.state.estimateSettings(for: task),
             parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
             subtasks: subtasks.compactMap(context.state.summary(of:)),
             progress: context.state.progress(of: subtasks), note: note,
@@ -48,11 +50,15 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var epic: Epic?
     /// The milestone of that epic the Task is part of; nil when it is part of none.
     public var milestone: Milestone?
+    /// The Task's estimate as its Project names it; nil when it has none, or its Project does not use estimates.
+    public var estimate: EstimateValue?
+    /// How the Task can be estimated; nil when it cannot, and then nothing about estimates is shown.
+    public var estimateSettings: EstimateSettings?
     /// The Task this one is a subtask of; nil for none, or while that one is in Trash or not here.
     public var parent: TaskSummary?
     /// The direct subtasks that are not in Trash, in Manual order.
     public var subtasks: [TaskSummary]
-    /// How many of the subtasks are done; nil when there are none, or all are canceled.
+    /// How much of the subtasks is done, in points or Tasks; nil when there are none, or all are canceled.
     public var progress: TaskProgress?
     /// The Note the Task was generated from; nil when it has none, or the Note is gone or in Trash.
     public var note: Note?
@@ -65,6 +71,7 @@ public struct TaskDetails: Hashable, Codable, Sendable {
 
     public init(
         task: Task, status: Status, labels: [TaskLabel] = [], epic: Epic? = nil, milestone: Milestone? = nil,
+        estimate: EstimateValue? = nil, estimateSettings: EstimateSettings? = nil,
         parent: TaskSummary? = nil, subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
         relations: [TaskRelation] = [], isBlocked: Bool = false, timeline: TaskTimeline = TaskTimeline()
     ) {
@@ -73,6 +80,8 @@ public struct TaskDetails: Hashable, Codable, Sendable {
         self.labels = labels
         self.epic = epic
         self.milestone = milestone
+        self.estimate = estimate
+        self.estimateSettings = estimateSettings
         self.parent = parent
         self.subtasks = subtasks
         self.progress = progress

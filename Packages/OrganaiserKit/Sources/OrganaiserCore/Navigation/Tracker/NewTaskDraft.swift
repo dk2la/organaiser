@@ -49,7 +49,7 @@ extension TaskGroup {
         case .epic: TaskFields(epic: value)
         case .milestone: TaskFields(milestone: value)
         case .parent: TaskFields(parent: value)
-        case .relation, .created, .completed, .today, .text, nil: nil
+        case .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 
@@ -65,7 +65,7 @@ extension TaskGroup {
         case .epic: .epic
         case .milestone: .milestone
         case .parent: .parent
-        case .status, .statusCategory, .relation, .created, .completed, .today, .text, nil: nil
+        case .status, .statusCategory, .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 
