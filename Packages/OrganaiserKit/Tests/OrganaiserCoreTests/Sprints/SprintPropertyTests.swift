@@ -110,6 +110,9 @@ struct SprintPropertyTests {
         try await setUp()
         actions.perform(.commandPalette)
         actions.palette.text = "sprint 2"
+        await actions.palette.settle()
+        let entries = actions.palette.sections.flatMap(\.entries)
+        #expect(entries.first { $0.title == "Sprint 2" }?.sprintPhase == .upcoming)
         await actions.palette.chooseHighlighted()
         let work = try #require(screen.tracker.projects.first { $0.key == "WORK" })
         #expect(screen.tracker.view == .sprint(2, project: work.id))

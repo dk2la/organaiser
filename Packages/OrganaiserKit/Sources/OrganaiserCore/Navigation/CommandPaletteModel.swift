@@ -28,6 +28,8 @@ public final class CommandPaletteModel {
         public var keys: String?
         /// Whether the Tasks have this value now.
         public var isCurrent = false
+        /// Whether the sprint that the entry opens runs now or is still to come.
+        public var sprintPhase: SprintPhase?
 
         public var action: AppAction? { if case .action(let action) = target { action } else { nil } }
     }
@@ -228,7 +230,7 @@ public final class CommandPaletteModel {
                 tracker.sprints(of: project.id).map {
                     Entry(
                         id: "sprint:\($0.id)", target: .view(.sprint($0.number, project: project.id)), title: $0.name,
-                        detail: "\(project.name), \($0.dates)")
+                        detail: "\(project.name), \($0.dates)", sprintPhase: $0.phase)
                 }
             }),
             Section(id: "views", title: "Views", entries: [
