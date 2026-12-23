@@ -11,17 +11,20 @@ enum StatusChoice: Hashable, Sendable {
 /// Creating and changing one Task: the rules all commands share.
 extension CommandContext {
     /// Creates a Task in a Project (nil: without one) and a Status (nil: Backlog), with the next Task key.
-    /// A subtask takes what is not given from its parent, for which `parent` counts before the one in `properties`.
+    /// A subtask takes what is neither given nor cleared from its parent, for which `parent` counts before the one in
+    /// `properties`.
     mutating func createTask(
-        title: String, status: StatusChoice?, note: Note.ID?, properties: TaskFields, parent: Task? = nil
+        title: String, status: StatusChoice?, note: Note.ID?, properties: TaskFields,
+        clearing: Set<ClearableTaskField> = [], parent: Task? = nil
     ) throws(CommandError) -> Task {
         let title = try Self.validTitle(title)
         var properties = properties
-        let given = try properties.parent.map { reference throws(CommandError) in
+        let given = try clearing.value(of: .parent, given: properties.parent, current: nil).map { reference throws(CommandError) in
             try state.task(referencedBy: reference)
         }
-        if let parent = parent ?? given { properties.inherit(from: parent, in: state) }
-        let project = try properties.projectKey.map { key throws(CommandError) in
+        if let parent = parent ?? given { properties.inherit(from: parent, clearing: clearing, in: state) }
+        let projectKey = try clearing.value(of: .projectKey, given: properties.projectKey, current: nil)
+        let project = try projectKey.map { key throws(CommandError) in
             try state.requireProject(withKey: key)
         }
         let status = if let status {
@@ -40,11 +43,11 @@ extension CommandContext {
             noteID: source?.id
         )
         task.enter(status, at: now)
-        try properties.applyProperties(to: &task, in: state)
-        if properties.sprint == nil, let parent = parent ?? given {
+        try properties.applyProperties(to: &task, clearing: clearing, in: state)
+        if properties.sprint == nil, !clearing.contains(.sprint), let parent = parent ?? given {
             properties.sprint = sprint(sharedBy: parent, withNew: task)?.uuidString
         }
-        try setSprint(of: &task, to: properties.sprint)
+        try setSprint(of: &task, to: properties.sprint, clearing: clearing)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         task = state.add(task)
         return task

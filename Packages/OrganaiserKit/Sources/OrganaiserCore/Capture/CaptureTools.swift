@@ -201,7 +201,7 @@ public enum CaptureTools {
             result.schema = .array(items: .oneOf(names))
             result.description = "Existing labels for the Task; omit for none."
         case (CreateEvent.name, "calendarID"), (CreateEvent.name, "recurrence"), (CreateTask.name, "note"),
-            (CreateTask.name, "statusID"), (CreateTask.name, "parent"):
+            (CreateTask.name, "statusID"), (CreateTask.name, "parent"), (CreateTask.name, "clear"):
             return nil
         case (CreateEvent.name, "start"):
             result.schema = .string()

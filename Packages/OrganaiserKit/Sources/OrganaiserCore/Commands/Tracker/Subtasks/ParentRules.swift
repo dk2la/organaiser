@@ -1,11 +1,16 @@
+import Foundation
+
 extension TaskFields {
     /// Makes these the fields of a new subtask of `parent`: it takes the Project and the priority that are not given,
     /// and in the parent's Project also its epic, unless an epic or a milestone (which brings its epic) is given.
-    mutating func inherit(from parent: Task, in state: TrackerState) {
+    /// What is `cleared` it does not take.
+    mutating func inherit(from parent: Task, clearing cleared: Set<ClearableTaskField>, in state: TrackerState) {
         self.parent = parent.id.uuidString
-        projectKey = projectKey ?? parent.projectID.flatMap { state.projects[$0]?.key }
-        priority = priority ?? parent.priority
-        if epic == nil, milestone == nil, let shared = state.epic(of: parent),
+        if !cleared.contains(.projectKey) {
+            projectKey = projectKey ?? parent.projectID.flatMap { state.projects[$0]?.key }
+        }
+        if !cleared.contains(.priority) { priority = priority ?? parent.priority }
+        if !cleared.contains(.epic), epic == nil, milestone == nil, let shared = state.epic(of: parent),
            projectKey.flatMap(state.project(withKey:))?.id == shared.projectID {
             epic = shared.id.uuidString
         }

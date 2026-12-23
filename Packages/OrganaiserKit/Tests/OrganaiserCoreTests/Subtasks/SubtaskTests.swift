@@ -197,6 +197,42 @@ struct SubtaskTests {
         #expect(message?.contains("directly or through others, so it cannot be its parent") == true)
         #expect(try await bed.parent("ORG-1") == nil)
     }
+
+    /// Leaving a field out means the parent's; `clear` means none.
+    @Test func aNewSubtaskCanBeWithoutWhatItsParentHas() async throws {
+        let bed = try await SubtaskBed()
+        _ = try await bed.commands.epic("Launch", in: "ORG")
+        try await bed.run(SetUpSprints(projectKey: "ORG", isOn: true))
+        try await bed.create(NewTask(title: "Trip", fields: TaskFields(
+            projectKey: "ORG", category: .unstarted, priority: .high, epic: "Launch", sprint: "current")))
+
+        try await bed.create(
+            NewTask(title: "Plain", fields: TaskFields(category: .unstarted, parent: "ORG-1"),
+                    clear: [.priority, .epic, .sprint]),
+            NewTask(title: "Loose", fields: TaskFields(parent: "ORG-1"), clear: [.projectKey]),
+            NewTask(title: "Day", fields: TaskFields(projectKey: "ORG", priority: .low), subtasks: [
+                NewTask(title: "Hour", clear: [.priority])
+            ]))
+        try await bed.run(CreateTask(title: "Single", parent: "ORG-1", clear: [.priority]))
+
+        let plain = try await bed.details("ORG-2")
+        #expect(plain.parent?.key.description == "ORG-1")
+        #expect(plain.task.priority == nil)
+        #expect(plain.epic == nil)
+        #expect(plain.task.sprintID == nil)
+        #expect(try await bed.details("T-1").task.priority == .high)
+        #expect(try await bed.parent("T-1") == "ORG-1")
+        #expect(try await bed.details("ORG-4").task.priority == nil)
+        #expect(try await bed.details("ORG-5").task.priority == nil)
+        #expect(try await bed.details("ORG-5").epic?.name == "Launch")
+
+        for new in [
+            NewTask(title: "Both", fields: TaskFields(priority: .low), clear: [.priority]),
+            NewTask(title: "Top", subtasks: [NewTask(title: "Below", clear: [.parent])])
+        ] {
+            await #expect(throws: CommandError.self) { try await bed.create(new) }
+        }
+    }
 }
 
 /// Titles from a list pasted from elsewhere.

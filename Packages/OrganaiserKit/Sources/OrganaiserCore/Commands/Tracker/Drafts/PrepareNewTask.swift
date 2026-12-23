@@ -19,7 +19,7 @@ public struct PrepareNewTask: Query {
         var scratch = context
         var (task, dropped) = scratch.fitting(task)
         let parent = task.fields.parent.flatMap { try? state.task(referencedBy: $0) }
-        if let parent { task.fields.inherit(from: parent, in: state) }
+        if let parent { task.fields.inherit(from: parent, clearing: Set(task.clear ?? []), in: state) }
         let project = task.fields.projectKey.flatMap(state.project(withKey:))
         let statuses = state.statuses(of: project?.id)
         let chosen = task.fields.status.flatMap(UUID.init(uuidString:))
@@ -29,7 +29,7 @@ public struct PrepareNewTask: Query {
             try state.backlog(of: project?.id)
         }
         // Creating it tells which sprint it gets, whichever way: by name, as "current", or from its parent.
-        let created = try? scratch.createTask(NewTask(title: "-", fields: task.fields))
+        let created = try? scratch.createTask(NewTask(title: "-", fields: task.fields, clear: task.clear))
         return NewTaskForm(
             task: task, dropped: dropped, project: project, parent: parent.flatMap(state.summary(of:)),
             status: status, milestone: task.fields.milestone.flatMap(state.milestoneSummary),
@@ -95,7 +95,7 @@ extension CommandContext {
     private func moved(_ task: NewTask, inheriting inherited: Project.ID?) -> NewTask {
         var task = task
         let parent = task.fields.parent.flatMap { try? state.task(referencedBy: $0) }
-        let home = task.fields.projectKey.flatMap(state.project(withKey:))?.id ?? parent?.projectID ?? inherited
+        let home = task.isWithoutProject ? nil : task.fields.projectKey.flatMap(state.project(withKey:))?.id ?? parent?.projectID ?? inherited
         if let category = task.fields.category, task.fields.status == nil {
             task.fields.status = state.statuses(in: category, of: home).first?.id.uuidString
             task.fields.category = nil
