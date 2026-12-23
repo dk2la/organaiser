@@ -63,6 +63,35 @@ extension TrackerState {
         return name
     }
 
+    /// Statuses that are not in `earlier` (undo brings them back) get the first free name when another Status of their
+    /// set has theirs by now, or when it is reserved. It depends on the Statuses only, so two devices with the same
+    /// ones choose the same name.
+    mutating func giveFreeNamesToReturnedStatuses(since earlier: TrackerState) {
+        let returned = statuses.values.filter { earlier.statuses[$0.id] == nil && !$0.isDuplicate }
+        for status in returned.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+            let others = statuses(of: status.projectID).filter { $0.id != status.id }
+            // Statuses that come back together, with their Project, keep the names they had.
+            let taken = others.filter { earlier.statuses[$0.id] != nil }.map(\.name) + [Status.duplicateName]
+            guard Status.freeName(like: status.name, besides: taken) != status.name else { continue }
+            statuses[status.id]?.name = Status.freeName(
+                like: status.name, besides: others.map(\.name) + [Status.duplicateName])
+        }
+    }
+
+    /// Why a Status that has another name than in `earlier` cannot have it, or nil. Two with the same name that sync
+    /// brought do not count. Worded like `ruleViolation`.
+    func takenStatusNameProblem(since earlier: TrackerState) -> String? {
+        let renamed = statuses.values.filter { status in
+            earlier.statuses[status.id].map { $0.name != status.name } ?? false
+        }
+        let taken = renamed.compactMap { status in
+            statuses(of: status.projectID).first {
+                $0.id != status.id && $0.name.caseInsensitiveCompare(status.name) == .orderedSame
+            }?.name
+        }
+        return taken.min().map { "there is already a Status named “\($0)” in this set." }
+    }
+
     /// The first other Status of the same set and category, or an error when `status` is the only one there.
     func otherStatus(inCategoryOf status: Status) throws(CommandError) -> Status {
         let siblings = statuses(in: status.category, of: status.projectID)

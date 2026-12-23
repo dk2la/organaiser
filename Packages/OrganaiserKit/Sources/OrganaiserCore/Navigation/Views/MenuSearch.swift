@@ -10,6 +10,9 @@ struct MenuSearch {
 
     var isEmpty: Bool { readings.allSatisfy(\.isEmpty) }
 
+    /// Whether the user typed `text` and nothing else.
+    func isExactly(_ text: String) -> Bool { readings.contains(Self.folded(text)) }
+
     /// `entries` whose name fits, best first: the name itself, names that begin with the text, names with a word
     /// that does, names that contain it, and entries where only another word for it fits. Entries that fit
     /// equally well stay in order; without a text all stay.
