@@ -80,7 +80,7 @@ private struct TimelineComment: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let actor = ActorMarker.pill(for: comment.actor)
+        let actor = ActorMarker.pill(for: comment)
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(spacing: TrackerMetrics.current.iconSpacing) {
                 TaskPropertyIconView(.symbol(actor.systemImage ?? "circle"))

@@ -45,6 +45,8 @@ public final class TaskActionsModel {
     public var isShowingDisplayOptions = false
     /// Whether the highlighted Task shows over the list.
     var isPeeking = false
+    /// What the open list or board shows about the drop that would happen now; nil while nothing is dragged over it.
+    public internal(set) var dropMark: DropMark?
     /// Why an action did nothing, or what it did; it goes away by itself.
     public var notice: String?
     /// The dialog for a new Task over the whole window; nil while it is closed. While it is
@@ -68,8 +70,13 @@ public final class TaskActionsModel {
 
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
+    /// The Tasks dragged last. macOS does not say when a drag ends without a drop, so they may stay here.
+    @ObservationIgnored var drag: TaskDrag?
+    /// Where the pointer drags them now.
+    @ObservationIgnored var dropArea: DropArea?
+    @ObservationIgnored var isInLowerHalf = false
     @ObservationIgnored var matcher = ShortcutMatcher()
-    @ObservationIgnored private let unfinishedTask: any UnfinishedTaskStore
+    @ObservationIgnored let unfinishedTask: any UnfinishedTaskStore
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
     @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
@@ -254,49 +261,6 @@ public final class TaskActionsModel {
         default: return false
         }
         return true
-    }
-
-    /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
-    /// from the group whose `+` was used.
-    public func startNewTask(in group: TaskGroup? = nil) {
-        startNewTask(in: group.map { GroupPart($0) })
-    }
-
-    /// The same from the `+` of a group or of a part of one.
-    public func startNewTask(in part: GroupPart?) {
-        let showsView = navigator.selectedArea == .tracker && !tracker.showsViewList
-        startNewTask(with: showsView ? tracker.newTaskFields(in: part) : TaskFields())
-    }
-
-    /// Opens the dialog when `launcher` has a request from outside the app, and takes the request. Nothing is filled
-    /// in: the user does not see which view is open. A dialog that is open already stays, ready to write.
-    public func startNewTask(ifRequestedBy launcher: NewTaskLauncher) {
-        guard launcher.takePendingStart() else { return }
-        if let newTask, !newTask.isClosed {
-            newTask.openMenu = nil
-            newTask.keepWriting()
-        } else {
-            newTask = nil
-            openNewTask(.new())
-        }
-    }
-
-    func startNewTask(with fields: TaskFields) { openNewTask(.new(fields)) }
-
-    /// Opens a draft in the dialog, to finish it.
-    public func open(_ draft: SavedDraft) { openNewTask(.draft(draft)) }
-
-    private func openNewTask(_ start: NewTaskModel.Start) {
-        guard newTask == nil, newTaskWindow?.newTask == nil else { return }
-        palette.close()
-        closeMenu()
-        closeViewMenus()
-        page?.openMenu = nil
-        newTask = makeNewTask(start)
-    }
-
-    func makeNewTask(_ start: NewTaskModel.Start) -> NewTaskModel {
-        NewTaskModel(start, commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     func moveHighlight(_ direction: TaskSelectionModel.Direction) {

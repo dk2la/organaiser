@@ -15,7 +15,7 @@ struct TaskPageRelations: View {
                     let isBlocker = group.kind == .blockedBy && model.isBlocked
                     Label(group.kind.title, systemImage: group.kind.systemImage)
                         .font(TrackerMetrics.current.valueFont.font)
-                        .foregroundStyle((isBlocker ? ColorRole.trackerDateDue : .trackerTextSecondary).color)
+                        .foregroundStyle((isBlocker ? ColorRole.trackerBlocked : .trackerTextSecondary).color)
                         .padding(.horizontal, Spacing.medium)
                         .padding(.bottom, Spacing.tiny)
                         .accessibilityAddTraits(.isHeader)
@@ -82,10 +82,10 @@ private struct RelationRow: View {
 /// Says in the bar of the page that the Task cannot go on.
 struct TaskPageBlockedMark: View {
     var body: some View {
-        Label("Blocked", systemImage: TaskRelation.Kind.blockedBy.systemImage)
+        Label("Blocked", systemImage: "xmark.octagon.fill")  // As in rows and on cards.
             .labelStyle(.titleAndIcon)  // A title bar would drop the word.
             .font(TrackerMetrics.current.keyFont.font)
-            .foregroundStyle(ColorRole.trackerDateDue.color)
+            .foregroundStyle(ColorRole.trackerBlocked.color)
             .help("Another open Task blocks this one")
     }
 }

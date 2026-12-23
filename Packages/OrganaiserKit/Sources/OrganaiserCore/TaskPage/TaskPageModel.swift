@@ -31,6 +31,7 @@ public final class TaskPageModel {
     public private(set) var labels: [TaskLabel] = []
     public private(set) var agents: [String] = []
     public private(set) var epics: [EpicSummary] = []
+    private(set) var milestones: [MilestoneSummary] = []
     public var title = TextDraft()
     public var description = TextDraft()
     /// The text of the Checklist item being added.
@@ -124,12 +125,14 @@ public final class TaskPageModel {
             let labels = try await commands.labels(forTasksIn: project)
             let agents = try await commands.agents()
             let epics = try await commands.epics(of: project)
+            let milestones = try await commands.milestones(of: project)
             // `details` has only the latest items, and long Comments shortened.
             let timeline = try await commands.execute(
                 ListTaskTimeline(task: reference, limit: timelineLimit), as: .user)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
-            (self.labels, self.agents, self.epics) = (labels, agents, epics)
+            (self.labels, self.agents) = (labels, agents)
+            (self.epics, self.milestones) = (epics, milestones)
             let isFirst = self.details == nil
             show(details)
             receive(timeline)

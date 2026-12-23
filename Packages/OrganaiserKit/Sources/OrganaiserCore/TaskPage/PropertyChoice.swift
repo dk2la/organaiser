@@ -10,7 +10,10 @@ public enum PropertyChoice: Hashable, Sendable {
     case newLabel(NewLabel)
     case agent(String?)
     case project(Project?)
+    /// In the epic but in none of its milestones.
     case epic(EpicSummary?)
+    /// Also brings its epic.
+    case milestone(MilestoneSummary)
     case day(Day?)
     /// Goes on to the values of this property ("Add").
     case property(EditableProperty)
