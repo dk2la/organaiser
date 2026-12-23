@@ -30,7 +30,9 @@ extension TaskActionsModel {
     /// The actions that have nothing to do with the Tracker's Tasks.
     func performInApp(_ action: AppAction) -> Bool {
         switch action {
-        case .commandPalette: palette.toggle()
+        case .commandPalette:
+            closeViewMenus()
+            palette.toggle()
         case .showShortcuts: isShowingShortcuts = true
         case .showArea(let area): navigator.show(area)
         case .newNote: navigator.perform(.newNote)

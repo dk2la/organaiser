@@ -56,5 +56,10 @@ extension ViewResult {
             .map(\.element)
     }
 
+    /// The first group with Tasks in the order a list has them, so that a board starts with what is under way.
+    var columnToStartWith: TaskGroup.ID? {
+        (arranged(for: .list).groups.first { !$0.allTasks.isEmpty } ?? groups.first)?.id
+    }
+
     private static let listOrder: [StatusCategory] = [.started, .unstarted, .backlog, .completed, .canceled]
 }

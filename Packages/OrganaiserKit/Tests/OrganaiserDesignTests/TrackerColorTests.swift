@@ -10,7 +10,8 @@ struct TrackerColorTests {
         .trackerTextSecondary, .trackerBorder, .trackerHover, .trackerHighlight, .trackerGroupHeader,
         .trackerStatusIdle, .trackerStatusStarted, .trackerStatusCompleted,
         .trackerPriority, .trackerPriorityUnfilled, .trackerPriorityUrgent,
-        .trackerDateDue, .trackerDateSoon, .trackerBlocked
+        .trackerDateDue, .trackerDateSoon, .trackerBlocked,
+        .trackerSwipeComplete, .trackerSwipePlan, .trackerSwipeTrash
     ]).union(LabelColor.allCases.map(\.role))
 
     private static let texts: [ColorRole] = [.text, .trackerTextSecondary, .trackerDateDue, .trackerDateSoon]
@@ -45,6 +46,13 @@ struct TrackerColorTests {
                 #expect(ratio >= 4.5, "\(role): \(ratio)")
             }
         }
+    }
+
+    /// The symbols of the swipe actions are white, whatever is behind them.
+    @Test(arguments: [ColorRole.trackerSwipeComplete, .trackerSwipePlan, .trackerSwipeTrash], [Appearance.light, .dark])
+    func swipeActionsAreReadable(role: ColorRole, appearance: Appearance) throws {
+        let white = ColorValue(red: 1, green: 1, blue: 1, opacity: 1)
+        #expect(try color(role, .iPhone, appearance).contrastRatio(with: white) >= 4.5)
     }
 
     /// The surfaces a row, card or header sits on, alone and under each state's fill.

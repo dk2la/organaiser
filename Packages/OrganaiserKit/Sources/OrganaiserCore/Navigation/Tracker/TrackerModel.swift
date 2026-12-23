@@ -33,6 +33,8 @@ public final class TrackerModel {
 
     /// The latest Tasks of each place shown so far, so going back to one shows it at once.
     private var results: [TrackerPlace: ViewResult] = [:]
+    /// The column each board shows where only one fits on the screen.
+    private var shownColumns: [TrackerViewID: TaskGroup.ID] = [:]
     @ObservationIgnored private var optionsOfViews: [TrackerViewID: ViewOptionsModel] = [:]
     @ObservationIgnored private var scrollOffsets: [ScrollArea: Double] = [:]
 
@@ -111,6 +113,22 @@ public final class TrackerModel {
         }
     }
 
+    // MARK: One column at a time
+
+    /// The column a board shows on a screen that has room for one: the one the user went to last. A board starts
+    /// with what is under way.
+    public var shownColumn: TaskGroup.ID? { shownColumn(of: place) }
+
+    public func showColumn(_ column: TaskGroup.ID) {
+        shownColumns[view] = column
+    }
+
+    private func shownColumn(of place: TrackerPlace) -> TaskGroup.ID? {
+        shownColumns[place.view].flatMap { id in
+            results[place]?.groups.contains { $0.id == id } == true ? id : nil
+        }
+    }
+
     // MARK: The Tasks
 
     /// The Tasks of the open view; nil until they are loaded.
@@ -139,6 +157,12 @@ public final class TrackerModel {
 
     public var request: Request { Request(place: place, query: options.query) }
 
+    /// Shows the Tasks of a group in this order until the next refresh.
+    func showOrder(_ tasks: [Task], in group: TaskGroup) {
+        guard let index = groups.firstIndex(where: { $0.id == group.id }) else { return }
+        results[place]?.groups[index].tasks = tasks
+    }
+
     /// Loads what the open view shows.
     public func refresh() async {
         do {
@@ -158,6 +182,9 @@ public final class TrackerModel {
             let result = try await commands.execute(ListTasks(request.query), as: .user).arranged(for: place.layout)
             // An answer to a question that changed meanwhile could arrive after the newer one's.
             if request == self.request || place != self.place, results[place] != result { results[place] = result }
+            if place.layout == .board, shownColumn(of: place) == nil {
+                shownColumns[place.view] = result.columnToStartWith
+            }
             let count = try await commands.execute(ListTasks(.today()), as: .user).count
             if count != todayCount { todayCount = count }
         } catch {

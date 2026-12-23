@@ -46,7 +46,7 @@ extension TaskActionsModel {
     }
 
     /// The groups with only the open Tasks, which are in the Manual order; the closed ones follow them.
-    private var openGroups: [TaskGroupRows] {
+    var openGroups: [TaskGroupRows] {
         tracker.groups.flatMap(\.parts).map { part in
             TaskGroupRows(id: part.id, tasks: part.tasks.filter { task in
                 tracker.result?.status(of: task)?.category.isClosed != true

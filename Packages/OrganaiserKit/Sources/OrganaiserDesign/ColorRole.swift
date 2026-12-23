@@ -197,6 +197,10 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case trackerDateSoon = "tracker-date-soon"
     /// The mark of a Task that another one blocks.
     case trackerBlocked = "tracker-blocked"
+    /// Behind the white symbols that a swiped row shows on the iPhone.
+    case trackerSwipeComplete = "tracker-swipe-complete"
+    case trackerSwipePlan = "tracker-swipe-plan"
+    case trackerSwipeTrash = "tracker-swipe-trash"
     /// The dot of a label, by its `LabelColor`.
     case trackerLabelGray = "tracker-label-gray"
     case trackerLabelRed = "tracker-label-red"
