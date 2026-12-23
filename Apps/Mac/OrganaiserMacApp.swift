@@ -143,6 +143,10 @@ struct OrganaiserCommands: Commands {
             Button(AppAction.switchLayout.title) { actions.tracker.switchLayout() }
                 .keyboardShortcut(.switchLayout)
                 .disabled(navigator?.selectedArea != .tracker)
+            ForEach([AppAction.addFilter, .displayOptions], id: \.self) { action in
+                Button(action.title) { actions.perform(action) }
+                    .disabled(navigator?.selectedArea != .tracker || navigator?.path.isEmpty == false)
+            }
             Divider()
         }
         CommandMenu("Go") {

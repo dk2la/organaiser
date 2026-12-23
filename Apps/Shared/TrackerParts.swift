@@ -16,11 +16,9 @@ struct MoveMenu: View {
     }
 }
 
-/// The note under a Completed or Canceled column about older Tasks, e.g. "3 Tasks completed more than 7
-/// days ago"; nil when there are none.
-func olderTasksNote(_ column: TaskGroup, of board: ViewResult) -> String? {
-    let count = column.hiddenClosedCount
-    guard count > 0 else { return nil }
-    let closed = board.category(of: column) == .canceled ? "canceled" : "completed"
-    return "\(count) \(count == 1 ? "Task" : "Tasks") \(closed) more than \(ClosedTasks.daysInWeek) days ago"
+/// The note under a group about its Tasks that are closed and not shown, e.g. "3 Tasks completed more than a week
+/// ago"; nil when there are none.
+/// - Parameter closed: which closed Tasks the view shows.
+func olderTasksNote(_ group: TaskGroup, of result: ViewResult, closed: ClosedTasks = .week) -> String? {
+    closed.note(leavingOut: group.hiddenClosedCount, of: result.category(of: group))
 }

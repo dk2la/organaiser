@@ -65,8 +65,11 @@ struct TrackerView: View {
             TrackerSearchResults(actions: actions)
         } else if let result = tracker.result {
             VStack(spacing: 0) {
+                TrackerFilterBar(actions: actions)
                 if tracker.showsEmptyState {
                     TrackerEmptyView(actions: actions, hiddenClosedCount: result.hiddenClosedCount)
+                } else if tracker.place.layout == .board, let lanes = tracker.lanes {
+                    TrackerLaneBoard(actions: actions, result: result, lanes: lanes).id(tracker.place)
                 } else if tracker.place.layout == .board {
                     TrackerBoard(actions: actions, result: result).id(tracker.place)
                 } else {
@@ -100,11 +103,12 @@ struct TrackerView: View {
                     .accessibilityLabel("Board")
             }
             .pickerStyle(.segmented)
-            .help(help(.switchLayout))
+            .help(AppAction.switchLayout.help)
         }
+        TrackerViewTools(actions: actions)
         ToolbarItem {
             Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
-                .help(help(.newTask))
+                .help(AppAction.newTask.help)
         }
         ToolbarItem {
             // Today and All Tasks have no Statuses of their own.
@@ -118,9 +122,5 @@ struct TrackerView: View {
                 .menuIndicator(.hidden)
             }
         }
-    }
-
-    private func help(_ action: AppAction) -> String {
-        ([action.title] + (action.menuKeys.map { ["(\($0))"] } ?? [])).joined(separator: " ")
     }
 }
