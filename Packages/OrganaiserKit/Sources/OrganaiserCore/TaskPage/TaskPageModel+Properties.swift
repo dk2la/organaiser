@@ -39,8 +39,7 @@ extension TaskPageModel {
         }
     }
 
-    /// A new menu with the current values. Pass its choice to `choose(_:in:)`.
-    public func menu(_ menu: Menu) -> PropertyMenuModel {
+    func menu(_ menu: Menu) -> PropertyMenuModel {
         let task = details?.task
         return switch menu {
         case .add: .add(addableProperties)
@@ -52,19 +51,20 @@ extension TaskPageModel {
         }
     }
 
-    /// Carries out what was chosen in a menu: closes it and saves the value, or goes on to the next step.
-    public func choose(_ choice: PropertyChoice, in menu: Menu) async {
-        switch (menu, choice) {
+    /// Carries out what was chosen in the open menu: closes it and saves the value, or goes on to the next step.
+    public func choose(_ choice: PropertyChoice) async {
+        guard let openMenu else { return }
+        switch (openMenu, choice) {
         case (.add, .property(let property)):
-            openMenu = .property(property)
+            self.openMenu = .property(property)
         case (.add, .schedule):
-            openMenu = nil
+            self.openMenu = nil
             isScheduling = true
         case (.property(let property), _):
-            openMenu = nil
+            self.openMenu = nil
             await set(property, to: choice)
         case (.add, _):
-            openMenu = nil
+            self.openMenu = nil
         }
     }
 

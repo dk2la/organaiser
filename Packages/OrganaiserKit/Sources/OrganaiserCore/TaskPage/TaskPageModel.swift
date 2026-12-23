@@ -44,7 +44,11 @@ public final class TaskPageModel {
     public internal(set) var captureSource: Capture?
 
     /// The open menu. A shortcut opens one by setting it.
-    public var openMenu: Menu?
+    public var openMenu: Menu? {
+        didSet { if openMenu != oldValue { menuContent = openMenu.map(menu) } }
+    }
+    /// The entries of the open menu, with the values as they were when it opened. Pass its choice to `choose(_:)`.
+    public private(set) var menuContent: PropertyMenuModel?
     /// Whether the user is asked for a calendar and a time for a new Event.
     public var isScheduling = false
     /// Why the last change was not saved, in user-facing English.

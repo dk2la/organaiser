@@ -73,18 +73,19 @@ struct TaskPagePropertyTests {
     @Test func addLeadsToTheValuesOfTheChosenProperty() async throws {
         let page = try await TaskPageTestbed()
         page.model.openMenu = .add
-        let menu = page.model.menu(.add)
+        let menu = try #require(page.model.menuContent)
         #expect(menu.entries.map(\.name) == ["Priority", "Project", "Planned date", "Deadline", "Schedule…"])
 
         menu.text = "dead"
-        await page.model.choose(try #require(await menu.chooseHighlighted()), in: .add)
+        await page.model.choose(try #require(await menu.chooseHighlighted()))
         #expect(page.model.openMenu == .property(.deadline))
         #expect(page.model.isAtAddControl(.property(.deadline)))
 
-        let dates = page.model.menu(.property(.deadline))
+        let dates = try #require(page.model.menuContent)
         dates.text = "tomorrow"
-        await page.model.choose(try #require(await dates.chooseHighlighted()), in: .property(.deadline))
+        await page.model.choose(try #require(await dates.chooseHighlighted()))
         #expect(page.model.openMenu == nil)
+        #expect(page.model.menuContent == nil)
         #expect(try await page.stored().deadline == friday.adding(days: 1))
         #expect(!page.model.isAtAddControl(.property(.deadline)))
     }

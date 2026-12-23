@@ -39,7 +39,9 @@ public struct PropertyMenu: View {
             }
         }
         .frame(width: Self.width)
-        .onAppear { isFieldFocused = true }
+        .defaultFocus($isFieldFocused, true)
+        // As the menu appears its window may not take the focus yet.
+        .task { isFieldFocused = true }
     }
 
     private var field: some View {
