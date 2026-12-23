@@ -25,8 +25,8 @@ public struct CreateTask: Command, Hashable {
             or, without a Project, one of those for Tasks without a Project; omit for Backlog.
             """,
         "parent": """
-            The Task key or id of the Task to make this one a subtask of; it takes the Project and the priority of its \
-            parent unless they are given. Omit when it is no subtask.
+            The Task key or id of the Task to make this one a subtask of; it takes the Project, the priority and, in \
+            the same Project, the epic of its parent unless they are given. Omit when it is no subtask.
             """
     ]
 

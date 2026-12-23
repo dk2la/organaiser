@@ -22,7 +22,7 @@ struct BulkCommandToolTests {
         let (client, server) = try await connectAgent(to: makeCommandLayer())
         let fields: Set = [
             "projectKey", "status", "category", "description", "priority", "deadline", "plannedDate", "labels",
-            "addLabels", "removeLabels", "agent", "parent"
+            "addLabels", "removeLabels", "agent", "epic", "milestone", "parent"
         ]
 
         let newTask = try await itemSchema(of: "create_tasks", "tasks", on: client)
@@ -40,7 +40,8 @@ struct BulkCommandToolTests {
         #expect(newTaskFields["subtasks"]?.objectValue?["items"] == ["$ref": "#/$defs/NewTask"])
         #expect(updateFields["deadline"]?.objectValue?["format"] == "date")
         #expect(updateFields["clear"]?.objectValue?["items"]?.objectValue?["enum"]
-            == ["projectKey", "description", "priority", "deadline", "plannedDate", "labels", "agent", "parent"])
+            == ["projectKey", "description", "priority", "deadline", "plannedDate", "labels", "agent", "epic",
+                "milestone", "parent"])
         await client.disconnect()
         await server.stop()
     }
@@ -88,7 +89,8 @@ struct BulkCommandToolTests {
         #expect(mistyped.isError)
         #expect(mistyped.text == """
             Invalid arguments for update_tasks: “updates[0].clear[0]” must be one of: \
-            projectKey, description, priority, deadline, plannedDate, labels, agent, parent.
+            projectKey, description, priority, deadline, plannedDate, labels, agent, epic, \
+            milestone, parent.
             """)
         #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.title == "Buy milk")
         await client.disconnect()

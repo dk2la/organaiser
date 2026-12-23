@@ -53,8 +53,10 @@ extension ActivityEntry {
         let tasksAddedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.task?.id
         })
+        let toldByOwner = changes.toldByTheirOwner
         let shown = changes.filter { change in
             let record = change.after ?? change.before
+            if let id = record?.id, toldByOwner.contains(id) { return false }
             if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
             if isToldByDuplicate(change) { return false }
             // A draft goes when its Task is created, and comes back when that is undone.
@@ -190,6 +192,7 @@ extension RecordChange {
                 (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
                     ? "Scheduled \(name)" : "Unscheduled \(name)"
             }
+        case (_?, _?) where reorderedEpicSummary != nil: reorderedEpicSummary
         case (.savedView(let before)?, .savedView(let after)?): before.changeSummary(to: after)
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
@@ -312,24 +315,6 @@ private extension Status {
     }
 }
 
-extension TrackerRecord {
-    /// How the record is named in the Activity log; nil for records the user never sees.
-    var readableName: String? {
-        switch self {
-        case .status(let status): "Status “\(status.name)”"
-        case .task(let task): "Task \(task.key) “\(task.title)”"
-        case .project(let project): "Project \(project.key) “\(project.name)”"
-        case .note(let note): "Note “\(note.title)”"
-        case .label(let label): "Label “\(label.name)”"
-        case .capture(let capture): capture.readableName
-        case .comment(let comment): "Comment “\(comment.excerpt)”"
-        case .savedView(let view): "Saved view “\(view.name)”"
-        case .taskDraft(let draft): "draft “\(draft.name)”"
-        case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
-        }
-    }
-}
-
 private extension TrackerRecord {
     /// Whether the record is a Task, Note or Project in Trash.
     var isInTrash: Bool {
@@ -337,8 +322,8 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
-             .savedView, .taskDraft: false
+        case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
+             .connectedAgent, .savedView, .taskDraft: false
         }
     }
 
@@ -357,8 +342,8 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
-             .savedView, .taskDraft:
+        case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
+             .connectedAgent, .savedView, .taskDraft:
             return self
         }
     }

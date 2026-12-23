@@ -32,10 +32,6 @@ _Avoid_: ID, task number, ticket
 A Task that is part of another one, its parent. It is a full Task with its own Status, Deadline and Task key, can be in another Project than its parent, and can have subtasks of its own. It goes to Trash and comes back with its parent.
 _Avoid_: child task, sub-issue, Checklist item (that is a step without a Status)
 
-**Progress**:
-How much of a Task's subtasks is done: the completed ones out of all that are not canceled. Only its direct subtasks count.
-_Avoid_: completion, percentage
-
 **Status**:
 The board column a Task is in (e.g. To Do, In Progress). Each Project has its own Statuses, and so do Tasks without a Project.
 _Avoid_: stage, phase, column (as a model term)
@@ -51,6 +47,18 @@ _Avoid_: duplicate category
 **Label**:
 A named, colored mark on Tasks, of which a Task can have several (e.g. Bug, Idea). A shared label works on every Task, a label of a Project only on the Tasks of that Project.
 _Avoid_: tag, category
+
+**Epic**:
+A larger piece of work that gathers Tasks of one Project, with a goal, a state of its own (Backlog, Planned, In Progress, Completed, Canceled), and optional start and target days. It is not a Task and has no Task key; a Task is in at most one.
+_Avoid_: project (that is a Project), initiative, theme
+
+**Milestone**:
+A stage of an Epic, with an optional day. A Task can be part of one, always of the Epic it is in.
+_Avoid_: phase, sub-epic, release
+
+**Progress**:
+How many Tasks of an Epic, a Milestone or a parent Task are completed, out of all that are not canceled. Of a parent Task only its direct subtasks count.
+_Avoid_: completion, percentage, burndown
 
 **Saved view**:
 A named set of filters and display options over Tasks (e.g. "Work" for three Projects) that the user can open again on every device. Changes to an open one stay on the device until the user saves or resets them.

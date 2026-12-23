@@ -15,7 +15,7 @@ public struct TaskSummary: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// How much of a Task's subtasks is done.
+/// How much of a Task's subtasks, of an epic or of a milestone is done.
 public struct TaskProgress: Hashable, Codable, Sendable {
     public var completed: Int
     public var total: Int

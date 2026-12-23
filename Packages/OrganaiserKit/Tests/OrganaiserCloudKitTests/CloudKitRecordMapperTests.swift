@@ -14,7 +14,7 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30), labelIDs: [UUID(), UUID()],
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", parentID: UUID())
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude", epicID: UUID(), milestoneID: UUID(), parentID: UUID())
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -57,6 +57,16 @@ struct CloudKitRecordMapperTests {
         .label(TaskLabel(id: UUID(), name: "Idea", color: .gray, createdAt: created)),
         .label(TaskLabel(
             id: UUID(), name: "Bug", color: .red, projectID: UUID(), createdAt: created, mergedInto: UUID())),
+        .epic(Epic(
+            id: UUID(), name: "Launch", projectID: UUID(), description: "Ship **it**", priority: .urgent,
+            state: .inProgress, startDay: Day(year: 2026, month: 12, day: 14),
+            targetDay: Day(year: 2027, month: 1, day: 31), manualOrder: "SSm3kD1Q9wZa", createdAt: created)),
+        .epic(Epic(id: UUID(), name: "Polish", projectID: UUID(), manualOrder: "SSm3kD1Rab12", createdAt: created)),
+        .milestone(Milestone(
+            id: UUID(), name: "Beta", epicID: UUID(), description: "For friends",
+            day: Day(year: 2027, month: 1, day: 15), manualOrder: "SSm3kD1Q9wZa", createdAt: created)),
+        .milestone(Milestone(
+            id: UUID(), name: "Final", epicID: UUID(), manualOrder: "SSm3kD1Rab12", createdAt: created)),
         .comment(Comment(
             id: UUID(), taskID: UUID(), text: "**Done**\n- twice", actor: .agent(name: "Claude"), createdAt: created,
             editedAt: created.addingTimeInterval(60))),

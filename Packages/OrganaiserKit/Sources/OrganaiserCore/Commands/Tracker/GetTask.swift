@@ -3,7 +3,7 @@ public struct GetTask: Query {
     public static let name = "get_task"
     public static let summary = """
         Get one Task by its Task key (e.g. T-3), any earlier key it had before it moved (an alias), \
-        or its id, with its Status, its labels, its parent and its subtasks (not \
+        or its id, with its Status, its labels, its epic and milestone, its parent and its subtasks (not \
         those of its subtasks; progress counts the completed ones, without the canceled), the Note it was generated \
         from, its Relations to other Tasks \
         (add_relation explains the kinds; isBlocked says whether an open Task blocks it) and its timeline: \
@@ -28,6 +28,7 @@ public struct GetTask: Query {
         let subtasks = context.state.subtasks(of: task.id)
         return TaskDetails(
             task: context.state.withVisibleReferences(task), status: status, labels: context.state.labels(of: task),
+            epic: context.state.epic(of: task), milestone: context.state.milestone(of: task),
             parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
             subtasks: subtasks.compactMap(context.state.summary(of:)),
             progress: context.state.progress(of: subtasks), note: note,
@@ -43,6 +44,10 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var status: Status
     /// The Task's labels, by name.
     public var labels: [TaskLabel]
+    /// The epic the Task is in; nil when it is in none.
+    public var epic: Epic?
+    /// The milestone of that epic the Task is part of; nil when it is part of none.
+    public var milestone: Milestone?
     /// The Task this one is a subtask of; nil for none, or while that one is in Trash or not here.
     public var parent: TaskSummary?
     /// The direct subtasks that are not in Trash, in Manual order.
@@ -59,13 +64,15 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var timeline: TaskTimeline
 
     public init(
-        task: Task, status: Status, labels: [TaskLabel] = [], parent: TaskSummary? = nil,
-        subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
+        task: Task, status: Status, labels: [TaskLabel] = [], epic: Epic? = nil, milestone: Milestone? = nil,
+        parent: TaskSummary? = nil, subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
         relations: [TaskRelation] = [], isBlocked: Bool = false, timeline: TaskTimeline = TaskTimeline()
     ) {
         self.task = task
         self.status = status
         self.labels = labels
+        self.epic = epic
+        self.milestone = milestone
         self.parent = parent
         self.subtasks = subtasks
         self.progress = progress

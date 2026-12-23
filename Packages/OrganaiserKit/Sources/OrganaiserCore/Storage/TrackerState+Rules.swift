@@ -41,7 +41,8 @@ extension TrackerState {
             return "Task \(task.key) would be in “\(status?.name ?? "")”, which is a Status of \(owner), "
                 + "and each Project has its own Statuses now."
         }
-        return repeatedLabelProblem ?? mutualBlockProblem ?? loopProblem ?? repeatedSavedViewProblem
+        return epicProblem ?? repeatedLabelProblem ?? mutualBlockProblem ?? loopProblem
+            ?? repeatedSavedViewProblem
     }
 
     /// A Task below itself.

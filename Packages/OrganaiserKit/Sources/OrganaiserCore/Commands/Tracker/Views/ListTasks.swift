@@ -10,7 +10,8 @@ public struct ListTasks: Query {
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
         Statuses of all of them, to look up the statusID of a Task, and labels the labels to look up \
-        its labelIDs. blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. A Task with a \
+        its labelIDs; epics and milestones do the same for its epicID and milestoneID. \
+        blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. A Task with a \
         parentID is a subtask: parents has the parents, also those the filter hides, and progress the completed and \
         the total number of subtasks (without canceled ones) by Task id. To find a Task by its \
         text only, use search_tasks. missingProjects has the Projects of the filter that are in Trash or gone.
@@ -52,16 +53,18 @@ public struct ListTasks: Query {
                 hidden.append(task)
                 continue
             }
-            var visible = view.state.withVisibleLabels(task)
+            var visible = view.state.withVisibleEpic(view.state.withVisibleLabels(task))
             visible.parentID = view.tree.parent(of: task.id)
             shown.append(visible)
         }
         shown = TaskSorter(ordering ?? .manual, in: view).sorted(shown)
+        let epics = view.epics
         let grouper = TaskGrouper(context: view, filter: filter, showsEmptyGroups: query.showsEmptyGroups ?? false)
         return ViewResult(
             today: view.today, groups: grouper.groups(of: shown, hidden: hidden, by: properties[...]),
             count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses,
-            labels: view.labels,
+            labels: view.labels, epics: epics.map(EpicSummary.init),
+            milestones: epics.flatMap { view.state.milestones(of: $0.id) }.map(MilestoneSummary.init),
             blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }),
             parents: Set(shown.compactMap(\.parentID)).compactMap { view.state.tasks[$0] }
                 .compactMap(view.state.summary(of:)),

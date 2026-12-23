@@ -70,7 +70,7 @@ TestFlight, App Store and Developer ID builds of Organaiser use the **Production
 
 Production schema changes are additive only: record types and fields can be added but never deleted or renamed, so review the diff before deploying.
 
-The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView` and `TaskDraft` with all their fields. Easy to miss, because they need an action of their own:
+The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView` and `TaskDraft` with all their fields. Easy to miss, because they need an action of their own:
 
 | Fields | How to give them a value |
 |---|---|
@@ -79,6 +79,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Task.checklist`, `description`, `priority`, `deadline`, `plannedDate` | Fill them in |
 | `Task.labelIDs`, `Label.projectID` | Create a label of a Project and set it on a Task |
 | `Label.mergedInto` | Create a label with the same name on two devices while both are offline, then connect them |
+| `Epic`, `Milestone` (all fields), `Task.epicID`, `Task.milestoneID` | Create an epic with every field and a milestone with a description and a day, and put a Task in that milestone |
 | `Task.agent` | Give a Task an Agent |
 | `Task.parentID`, `Task.deletedWithTask` | Create a subtask, and move its parent to the Trash |
 | `Project.closesParents`, `Project.closesSubtasks` | Create or change any Project |

@@ -26,14 +26,14 @@ extension TrackerState {
         status(of: task).map { TaskSummary(id: task.id, key: task.key, title: task.title, status: $0) }
     }
 
-    /// How much of these subtasks is done; nil when none counts.
-    func progress(of subtasks: some Sequence<Task>) -> TaskProgress? {
-        TaskProgress(of: subtasks.lazy.compactMap { status(of: $0)?.category })
+    /// How much of these Tasks, such as subtasks or those of an epic, is done; nil when none counts.
+    func progress(of tasks: some Sequence<Task>) -> TaskProgress? {
+        TaskProgress(of: tasks.lazy.compactMap { status(of: $0)?.category })
     }
 
-    /// `task` with the references to show only, for results: its labels, and its parent.
+    /// `task` with the references to show only, for results: its labels, epic, milestone and parent.
     func withVisibleReferences(_ task: Task) -> Task {
-        var task = withVisibleLabels(task)
+        var task = withVisibleEpic(withVisibleLabels(task))
         if task.parentID != nil { task.parentID = parent(of: task)?.id }
         return task
     }
