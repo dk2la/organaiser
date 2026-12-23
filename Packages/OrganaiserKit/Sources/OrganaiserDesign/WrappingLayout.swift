@@ -18,7 +18,8 @@ struct WrappingLayout: Layout {
             var left = bounds.minX
             for index in row.indices {
                 let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: left, y: top + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
+                let origin = CGPoint(x: left, y: top + (row.height - size.height) / 2)
+                subviews[index].place(at: origin, proposal: ProposedViewSize(size))
                 left += size.width + spacing
             }
             top += row.height + spacing
