@@ -5,6 +5,8 @@ public struct ListTasks: Query {
     public static let summary = """
         List Tasks (not those in Trash), filtered, grouped and ordered as you ask, with a count per group. \
         Without arguments it lists every open Task and those closed in the last week, in one group. \
+        For the Today list, group by today, order by priority, and filter on today is overdue, dueToday, planned or \
+        started. \
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
         Statuses of all of them, to look up the statusID of a Task. To find a Task by its text only, use search_tasks.
@@ -17,9 +19,10 @@ public struct ListTasks: Query {
             """,
         "subgrouping": "A second property to divide each group by. The Tasks are then in the subgroups.",
         "ordering": """
-            The order within a group: manual (default; the user's own order, which starts oldest first, with closed \
-            Tasks last), priority (urgent first), deadline or plannedDate (earliest first), created or updated \
-            (latest first) or status (as on the board). Tasks without a value come last.
+            The order within a group: manual (default; the user's own order, which starts oldest first and changes \
+            with reorder_tasks; closed Tasks last, the latest closed first), priority (urgent first), deadline or \
+            plannedDate (earliest first), created or updated (latest first) or status (as on the board). \
+            Tasks without a value come last.
             """,
         "closed": """
             How long completed and canceled Tasks show after closing: day, week (default), month, all or none. \

@@ -6,6 +6,7 @@ public enum CommandCatalog {
         CreateTasks.self,
         UpdateTasks.self,
         MoveTask.self,
+        ReorderTasks.self,
         ListStatuses.self,
         CreateStatus.self,
         RenameStatus.self,

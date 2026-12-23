@@ -6,7 +6,8 @@ public struct UpdateTasks: Command, Hashable {
     public static let summary = """
         Change several Tasks in one step, each with its own values. Fields left out (or null) stay as they are; \
         list the fields to remove in clear. If one update is invalid nothing changes, and the error names it. The \
-        whole call is one Activity log entry, undone together. Returns the changed Tasks in the order given.
+        whole call is one Activity log entry, undone together. Returns the changed Tasks in the order given. \
+        Tasks that get another open Status go to the top of it in the Manual order.
         """
     public static let argumentDescriptions = [
         "updates": "The changes, one per Task; at least one, and each Task only once."
@@ -22,7 +23,8 @@ public struct UpdateTasks: Command, Hashable {
         guard !updates.isEmpty else {
             throw .validation(field: "updates", message: "Give at least one Task to change.")
         }
-        var updated: [Task] = []
+        var updated: [Task.ID] = []
+        var inNewGroup: Set<Task.ID> = []
         var indexes: [Task.ID: Int] = [:]
         for (index, update) in updates.enumerated() {
             var name = update.task
@@ -33,14 +35,16 @@ public struct UpdateTasks: Command, Hashable {
                     throw .validation(
                         field: "task", message: "updates[\(earlier)] already changes this Task; give each Task once.")
                 }
-                updated.append(try context.updateTask(
-                    task.id.uuidString, title: update.title, fields: update.fields,
-                    clearing: Set(update.clear ?? [])))
+                let changed = try context.changeTask(
+                    task.id, title: update.title, fields: update.fields, clearing: Set(update.clear ?? []))
+                updated.append(task.id)
+                if update.fields.changesStatus, changed.statusID != task.statusID { inNewGroup.insert(task.id) }
             } catch {
                 throw .item(path: "updates[\(index)]", name: name, error: error)
             }
         }
-        return updated
+        context.state.placeAtTopOfGroup(inNewGroup, now: context.now)
+        return updated.compactMap { context.state.tasks[$0] }
     }
 }
 

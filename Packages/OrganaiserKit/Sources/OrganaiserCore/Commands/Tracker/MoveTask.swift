@@ -1,14 +1,16 @@
 import Foundation
 
 /// Moves a Task to another Status (a board column). Moving it into the category Completed or Canceled records
-/// the time (`Task.doneAt`, `Task.canceledAt`); moving it out clears that.
+/// the time (`Task.doneAt`, `Task.canceledAt`); moving it out clears that. The Task goes to the top of its new
+/// Status; `ReorderTasks` moves it to a given place there.
 public struct MoveTask: Command {
     public static let name = "move_task"
     public static let summary = """
         Move a Task to another Status (a board column). Its Status category says what that means: Completed \
         finishes the Task and Canceled drops it without finishing it (both record when), any other reopens it. \
         Give either a Status or a Status category. Each Project has its own Statuses: get their ids and categories \
-        from list_statuses with the projectKey of the Task's Project (without one for a Task without a Project).
+        from list_statuses with the projectKey of the Task's Project (without one for a Task without a Project). \
+        The Task goes to the top of its new Status in the Manual order; to choose its place use reorder_tasks.
         """
     public static let argumentDescriptions = [
         "task": "The Task key (e.g. T-3) or the Task id.",
@@ -37,9 +39,12 @@ public struct MoveTask: Command {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
         var task = try context.state.task(referencedBy: task)
+        let status = task.statusID
         try context.move(&task, to: try choice())
+        guard task.statusID != status else { return task }
         context.state.tasks[task.id] = task
-        return task
+        context.state.placeAtTopOfGroup([task.id], now: context.now)
+        return context.state.tasks[task.id] ?? task
     }
 
     private func choice() throws(CommandError) -> StatusChoice {

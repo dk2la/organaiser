@@ -17,7 +17,7 @@ struct ListTasksToolTests {
             == ["filter", "grouping", "subgrouping", "ordering", "closed", "showsEmptyGroups"])
         #expect(arguments["filter"]?.objectValue?["$ref"] == "#/$defs/TaskFilter")
         #expect(arguments["grouping"]?.objectValue?["enum"]
-            == ["project", "status", "statusCategory", "priority", "deadline", "plannedDate"])
+            == ["project", "status", "statusCategory", "priority", "deadline", "plannedDate", "today"])
         let filter = try #require(schema["$defs"]?.objectValue?["TaskFilter"]?.objectValue)
         let parts = try #require(filter["properties"]?.objectValue)
         #expect(parts["match"]?.objectValue?["enum"] == ["all", "any"])
@@ -60,6 +60,33 @@ struct ListTasksToolTests {
         let view = try JSONCoding.decoder.decode(ViewResult.self, from: Data((result.text ?? "").utf8))
         #expect(view.groups.map(\.name) == ["Work", "No Project"])
         #expect(view.groups.map { $0.tasks.map(\.title) } == [["Plan"], ["Buy milk"]])
+        await client.disconnect()
+        await server.stop()
+    }
+
+    @Test func anAgentGetsTheSameTodayListAsTheApps() async throws {
+        let commands = makeCommandLayer()
+        let (client, server) = try await connectAgent(to: commands)
+        _ = try await client.callTool(name: "create_tasks", arguments: ["tasks": [
+            ["title": "Report", "deadline": "2020-01-01"],
+            ["title": "Call", "plannedDate": "2020-01-01"],
+            ["title": "Taxes", "deadline": "2020-01-02"],
+            ["title": "Someday"]
+        ]])
+        let moved = try await client.callTool(name: "reorder_tasks", arguments: ["tasks": ["T-3"], "before": "T-1"])
+        #expect(!moved.isError)
+
+        let result = try await client.callTool(name: "list_tasks", arguments: [
+            "filter": ["conditions": [[
+                "property": "today", "operator": "is", "values": ["overdue", "dueToday", "planned", "started"]
+            ]]],
+            "grouping": "today",
+            "ordering": "priority"
+        ])
+
+        let view = try JSONCoding.decoder.decode(ViewResult.self, from: Data((result.text ?? "").utf8))
+        #expect(view.groups.map { $0.tasks.map(\.title) } == [["Taxes", "Report"], ["Call"]])
+        #expect(view.groups == (try await commands.execute(ListTasks(.today()), as: .user)).groups)
         await client.disconnect()
         await server.stop()
     }

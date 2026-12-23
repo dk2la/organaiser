@@ -39,6 +39,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var deletedWithProject: Bool?
     /// The Note the Task was generated from; nil when it comes from no Note.
     public var noteID: Note.ID?
+    /// The Task's place in the user's own order; nil until it is moved: then its place follows from when it was
+    /// created (see `ManualOrder`).
+    public var manualOrder: String?
 
     public init(
         id: UUID,
@@ -58,7 +61,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         eventLinks: [EventLink]? = nil,
         deletedAt: Date? = nil,
         deletedWithProject: Bool? = nil,
-        noteID: Note.ID? = nil
+        noteID: Note.ID? = nil,
+        manualOrder: String? = nil
     ) {
         self.id = id
         self.key = key
@@ -78,6 +82,7 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.deletedAt = deletedAt
         self.deletedWithProject = deletedWithProject
         self.noteID = noteID
+        self.manualOrder = manualOrder
     }
 
     /// Whether the Task is in Trash.

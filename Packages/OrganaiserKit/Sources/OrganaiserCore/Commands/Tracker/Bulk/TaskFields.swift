@@ -74,6 +74,9 @@ extension TaskFields {
             of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
     }
 
+    /// Whether the fields ask for a Status.
+    var changesStatus: Bool { status != nil || category != nil }
+
     /// The Status the fields ask for; nil when they leave it alone.
     func statusChoice() throws(CommandError) -> StatusChoice? {
         guard let status else { return category.map(StatusChoice.category) }

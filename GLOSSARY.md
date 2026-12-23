@@ -56,6 +56,14 @@ _Avoid_: due date
 The day the user intends to work on a Task; a reminder fires on that day.
 _Avoid_: do date, start date, Slot
 
+**Manual order**:
+The user's own order of Tasks: one for the whole Tracker, shared by all views. It starts oldest first and changes when the user moves a Task.
+_Avoid_: rank, position, sort order
+
+**Today**:
+The list of open Tasks that need attention today, in four groups: overdue, due today, planned for today or earlier, and started. Each Task is in the first group that fits.
+_Avoid_: My Issues, agenda
+
 **Note**:
 Free-form text in the Tracker with an optional Project; Tasks may later be generated from it and link back to it.
 _Avoid_: memo

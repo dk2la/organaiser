@@ -45,7 +45,7 @@ public struct CreateProject: Command, Hashable {
             let task = Task(
                 id: context.newID(), key: context.state.nextTaskKey(prefix: key), title: title,
                 statusID: backlog.id, createdAt: context.now, projectID: project.id)
-            context.state.tasks[task.id] = task
+            _ = context.state.add(task)
         }
         return project
     }
