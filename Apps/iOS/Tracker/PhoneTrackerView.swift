@@ -77,29 +77,11 @@ struct PhoneTrackerView: View {
     private func shown(_ result: ViewResult) -> some View {
         let items = TrackerItemContext(actions: actions, result: result)
         if tracker.showsEmptyState {
-            emptyState(result)
+            TrackerEmptyView(actions: actions, hiddenClosedCount: result.hiddenClosedCount)
         } else if tracker.place.layout == .board {
             PhoneTrackerBoard(items: items).id(tracker.place)
         } else {
             PhoneTrackerList(items: items).id(tracker.place)
-        }
-    }
-
-    private func emptyState(_ result: ViewResult) -> some View {
-        let content = TrackerEmptyContent(
-            view: tracker.view, sprint: tracker.sprintPhase, hasFilter: tracker.options.hasFilter,
-            hiddenClosedCount: result.hiddenClosedCount)
-        return ContentUnavailableView {
-            Label(content.title, systemImage: content.systemImage)
-        } description: {
-            Text(content.message)
-        } actions: {
-            if tracker.options.hasFilter {
-                Button("Remove Filters") { tracker.options.clearFilter() }
-            }
-            if content.offersNewTask {
-                Button(AppAction.newTask.title) { actions.startNewTask() }
-            }
         }
     }
 

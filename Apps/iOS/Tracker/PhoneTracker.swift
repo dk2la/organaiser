@@ -241,7 +241,7 @@ struct PhoneTrackerSearch<Content: View>: View {
                     ForEach(search.results) { result in
                         let row = TaskActionsModel.Row(group: TaskActionsModel.searchGroup, task: result.id)
                         Button { actions.perform(.openTask, on: row) } label: {
-                            TaskRow(content(of: result, on: days))
+                            TaskRow(TaskItemContent(result, on: days))
                         }
                             .buttonStyle(TrackerRowButtonStyle())
                             .contextMenu { PhoneTaskActions(row: row, key: result.task.key, actions: actions) }
@@ -254,12 +254,5 @@ struct PhoneTrackerSearch<Content: View>: View {
             .listStyle(.plain)
             .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
         }
-    }
-
-    private func content(of result: TaskSearchResult, on days: RelativeDays) -> TaskItemContent {
-        // The Status is the only one known here, so a Started one shows half full.
-        var content = TaskItemContent(task: result.task, status: result.status, in: [result.status], on: days)
-        content.add(.earlierKeys(result.task.aliases ?? []))
-        return content
     }
 }

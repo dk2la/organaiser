@@ -102,29 +102,3 @@ struct OlderTasksNote: View {
         }
     }
 }
-
-/// What a view without Tasks shows.
-struct TrackerEmptyView: View {
-    let actions: TaskActionsModel
-    let hiddenClosedCount: Int
-
-    var body: some View {
-        let tracker = actions.tracker
-        let content = TrackerEmptyContent(
-            view: tracker.view, sprint: tracker.sprintPhase, hasFilter: tracker.options.hasFilter,
-            hiddenClosedCount: hiddenClosedCount)
-        ContentUnavailableView {
-            Label(content.title, systemImage: content.systemImage)
-        } description: {
-            Text(content.message)
-        } actions: {
-            if tracker.options.hasFilter {
-                Button("Remove Filters") { tracker.options.clearFilter() }
-            }
-            if content.offersNewTask {
-                Button(AppAction.newTask.title) { actions.startNewTask() }
-            }
-        }
-        .frame(maxHeight: .infinity)
-    }
-}
