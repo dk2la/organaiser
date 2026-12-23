@@ -259,7 +259,7 @@ extension AppAction {
         case .setPriority: "cellularbars"
         case .setLabels: "tag"
         case .setAgent: "sparkles"
-        case .setEpic: "flag"
+        case .setEpic: "square.stack.3d.up"
         case .moveToProject: "folder"
         case .setPlannedDate: "sun.max"
         case .setDeadline: "calendar"
