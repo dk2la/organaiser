@@ -14,6 +14,14 @@ enum RelativeSprint: String, CaseIterable {
         case .previous: "Previous sprint"
         }
     }
+
+    var phase: SprintPhase {
+        switch self {
+        case .current: .current
+        case .next: .upcoming
+        case .previous: .past
+        }
+    }
 }
 
 /// How Tasks get a sprint.

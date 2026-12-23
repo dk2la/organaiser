@@ -24,8 +24,8 @@ struct ProjectSprintsModelTests {
         await model.change { $0.isOn = true }
         #expect(model.settings?.weeks == 2)
         #expect(model.settings?.startDay == .monday)
-        #expect(model.current?.dates == "Dec 14 – 27")
-        #expect(model.next?.dates == "Dec 28 – Jan 10")
+        #expect(model.current?.dates(in: Locale(identifier: "en_US")) == "Dec 14 – 27")
+        #expect(model.next?.dates(in: Locale(identifier: "en_US")) == "Dec 28 – Jan 10")
 
         await model.change { $0.isOn = false }
         #expect(model.settings == nil)
@@ -40,8 +40,8 @@ struct ProjectSprintsModelTests {
         await model.change { $0.upcomingSprints = 5 }
         await model.change { $0.addsStarted = true }
         await model.change { $0.addsCompleted = true }
-        #expect(model.current?.dates == "Dec 14 – 27")
-        #expect(model.next?.dates == "Jan 4 – 10")
+        #expect(model.current?.dates(in: Locale(identifier: "en_US")) == "Dec 14 – 27")
+        #expect(model.next?.dates(in: Locale(identifier: "en_US")) == "Jan 4 – 10")
         let settings = try #require(model.settings)
         #expect(settings.upcomingSprints == 5 && settings.addsStarted && settings.addsCompleted)
         #expect(screen.errorMessage == nil)
@@ -64,6 +64,6 @@ struct ProjectSprintsModelTests {
         #expect(model.followsOtherTime(than: try #require(TimeZone(identifier: "Asia/Tokyo"))))
         await model.useTimeZoneOfUser()
         #expect(model.settings?.timeZone == zone.identifier)
-        #expect(model.next?.dates == "Dec 28 – Jan 10")
+        #expect(model.next?.dates(in: Locale(identifier: "en_US")) == "Dec 28 – Jan 10")
     }
 }

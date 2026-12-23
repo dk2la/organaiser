@@ -45,6 +45,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.dk2la.organaiser.task-link
             CFBundleURLSchemes: [organaiser]
+        # Tasks dragged inside the Tracker (#100).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.dk2la.organaiser.task-drag
+            UTTypeDescription: Tasks
+            UTTypeConformsTo: [public.data]
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
@@ -109,7 +114,7 @@ targets:
         product: OrganaiserCloudKit
       - package: OrganaiserKit
         product: OrganaiserDesign
-      # The Capture widget and Control Center control (#32), embedded in the app.
+      # The widgets and Control Center controls (#32, #102), embedded in the app.
       - target: OrganaiserWidgets
     settings:
       base:
@@ -129,8 +134,8 @@ targets:
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you Capture by voice and sends the audio to your speech-to-text service to write down what you say."
 
-  # iPhone widget extension: the Capture widget (Home and Lock Screen) and the Capture control
-  # (Control Center, Lock Screen, Action Button). Its intent runs in the app (openAppWhenRun).
+  # iPhone widget extension: a widget (Home and Lock Screen) and a control (Control Center, Lock Screen,
+  # Action Button) each for a Capture and for a new Task. Their intents run in the app (openAppWhenRun).
   OrganaiserWidgets:
     type: app-extension
     platform: iOS

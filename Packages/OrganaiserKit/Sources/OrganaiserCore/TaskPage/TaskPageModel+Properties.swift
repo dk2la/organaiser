@@ -71,8 +71,9 @@ extension TaskPageModel {
         case .property(.labels): .labels(labels, current: details?.labels ?? [])
         case .property(.agent): .agent(agents, current: task?.agent)
         case .property(.project): .project(projects, current: project)
-        case .property(.epic): .epic(epics, current: values?.epic)
-        case .property(.sprint): .sprint(sprints, current: details?.sprint)
+        case .property(.epic):
+            .epic(epics, milestones: milestones, current: values?.epic, milestone: values?.milestone)
+        case .property(.sprint): .sprint(sprints, current: details?.sprint, in: commands.locale)
         case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
         case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
         }
@@ -109,7 +110,10 @@ extension TaskPageModel {
             await run(SetTaskPriority(task: reference, priority: priority))
         case (.labels, .label): await update(property, to: choice)
         case (.agent, .agent(let agent)) where agent != task.agent: await update(property, to: choice)
-        case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id: await update(property, to: choice)
+        case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id || details?.milestone != nil:
+            await update(property, to: choice)
+        case (.epic, .milestone(let milestone)) where milestone.id != details?.milestone?.id:
+            await update(property, to: choice)
         case (.sprint, .sprint(let sprint)) where sprint?.id != details?.sprint?.id:
             await update(property, to: choice)
         case (.project, .project(let project)) where project?.id != task.projectID:

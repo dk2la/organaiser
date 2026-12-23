@@ -64,8 +64,9 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     }
 
     /// A sprint below its Project, with the day it ends or starts.
-    public static func sprint(_ sprint: Sprint) -> TrackerSidebarContent {
-        TrackerSidebarContent(title: sprint.name, systemImage: sprint.phase.systemImage, detail: sprint.nextDate)
+    public static func sprint(_ sprint: Sprint, in locale: Locale) -> TrackerSidebarContent {
+        TrackerSidebarContent(
+            title: sprint.name, systemImage: sprint.phase.systemImage, detail: sprint.nextDate(in: locale))
     }
 
     /// Another part of the app, in the same sidebar.

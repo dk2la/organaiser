@@ -111,7 +111,7 @@ extension NewTaskModel {
         case .agent: .agent(form.agents, current: values.agent)
         case .project: .project(form.projects, current: values.project)
         case .epic: .epic(form.epics, current: values.epic)
-        case .sprint: .sprint(form.sprints, current: values.sprint)
+        case .sprint: .sprint(form.sprints, current: values.sprint, in: commands.locale)
         case .plannedDate: .day(.plannedDate, commands: commands, current: values.plannedDate)
         case .deadline: .day(.deadline, commands: commands, current: values.deadline)
         }
@@ -146,6 +146,8 @@ extension NewTaskModel {
         case .sprint(let sprint): content.fields.sprint = sprint?.id.uuidString
         case .day(let day):
             if property == .deadline { content.fields.deadline = day } else { content.fields.plannedDate = day }
+        case .milestone(let milestone):
+            (content.fields.epic, content.fields.milestone) = (milestone.epicID.uuidString, milestone.id.uuidString)
         case .category, .property, .schedule: break
         }
     }

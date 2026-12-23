@@ -75,7 +75,7 @@ struct TrackerView: View {
     /// Whose sprint is open, and its days.
     private var subtitle: String {
         guard case .sprint = tracker.view else { return "" }
-        return [project?.name, tracker.openSprint?.dates].compactMap(\.self).joined(separator: ", ")
+        return [project?.name, tracker.openSprint?.dates(in: .current)].compactMap(\.self).joined(separator: ", ")
     }
 
     /// The Project whose view, or one of whose sprints, is open.

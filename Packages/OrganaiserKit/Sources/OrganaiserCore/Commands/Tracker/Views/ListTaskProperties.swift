@@ -1,3 +1,5 @@
+import Foundation
+
 /// What a view can be filtered, grouped and shown by, with the values to choose from: for the filter bar and its
 /// menus. It is not in `CommandCatalog`: an Agent gets the same from the arguments of `list_tasks`, `list_projects`
 /// and `list_statuses`.
@@ -17,7 +19,7 @@ public struct ListTaskProperties: Query {
         view.narrow(to: filter)
         let everything = ViewContext(context, includingTrash: true)
         return TaskPropertyList(
-            today: view.today,
+            today: view.today, locale: context.locale,
             properties: TaskProperty.allCases.map { Self.info($0, in: view, everything: everything, filter: filter) })
     }
 
@@ -55,6 +57,8 @@ public struct ListTaskProperties: Query {
 public struct TaskPropertyList: Hashable, Sendable {
     /// The current day in the user's time zone.
     public var today: Day
+    /// How the user writes dates.
+    public var locale: Locale
     public var properties: [TaskPropertyInfo]
 
     public subscript(property: TaskProperty) -> TaskPropertyInfo? {

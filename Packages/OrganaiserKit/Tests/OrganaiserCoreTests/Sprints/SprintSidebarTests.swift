@@ -45,7 +45,7 @@ struct SprintSidebarTests {
         tracker.open(.sprint(1, project: work.id))
         await tracker.refresh()
         #expect(tracker.outline == ["To Do: Now"])
-        #expect(tracker.openSprint?.dates == "Dec 14 – 20")
+        #expect(tracker.openSprint?.dates(in: Locale(identifier: "en_US")) == "Dec 14 – 20")
         tracker.open(.sprint(2, project: work.id))
         await tracker.refresh()
         #expect(tracker.outline == ["To Do: Later"])

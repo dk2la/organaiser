@@ -63,7 +63,7 @@ extension TrackerRecordID.Kind {
         case .comment:
             CloudKitRecordMapper.Schema(recordType: "Comment", fields: [
                 .string("id"), .string("taskID"), .string("text"), .json("actor"), .date("createdAt"),
-                .date("editedAt")
+                .date("editedAt"), .string("gitHubAuthor")
             ])
         case .relation:
             CloudKitRecordMapper.Schema(recordType: "Relation", fields: [
@@ -82,9 +82,17 @@ extension TrackerRecordID.Kind {
             CloudKitRecordMapper.Schema(recordType: "GitHubLinkRemoval", fields: [
                 .string("id"), .string("taskID"), .date("removedAt")
             ])
+        case .gitHubIssue:
+            CloudKitRecordMapper.Schema(recordType: "GitHubIssue", fields: [
+                .string("id"), .string("taskID"), .string("itemID"), .string("repository"), .int("number"),
+                .string("address"), .string("title"), .string("descriptionDigest"), .string("state"), .json("labels"),
+                .string("parent"), .bool("isParentSet"), .json("comments"), .string("statusBeforeClosing"),
+                .date("updatedAt")
+            ])
         case .repository:
             CloudKitRecordMapper.Schema(recordType: "ConnectedRepository", fields: [
-                .string("id"), .string("projectID"), .string("repository"), .date("connectedAt"), .date("commitsSince")
+                .string("id"), .string("projectID"), .string("repository"), .date("connectedAt"),
+                .date("commitsSince"), .date("issuesSince"), .bool("includesOlderIssues")
             ])
         case .statusRule:
             CloudKitRecordMapper.Schema(recordType: "StatusRule", fields: [
@@ -141,6 +149,7 @@ extension TrackerRecordID.Kind {
         case .relation: { .relation(try value($0)) }
         case .gitHubLink: { .gitHubLink(try value($0)) }
         case .gitHubLinkRemoval: { .gitHubLinkRemoval(try value($0)) }
+        case .gitHubIssue: { .gitHubIssue(try value($0)) }
         case .repository: { .repository(try value($0)) }
         case .statusRule: { .statusRule(try value($0)) }
         case .taskKeyCounter: { .taskKeyCounter(try value($0)) }
@@ -170,6 +179,7 @@ extension TrackerRecord {
         case .relation(let value): value
         case .gitHubLink(let value): value
         case .gitHubLinkRemoval(let value): value
+        case .gitHubIssue(let value): value
         case .repository(let value): value
         case .statusRule(let value): value
         case .taskKeyCounter(let value): value

@@ -83,7 +83,7 @@ struct ProjectSprintSection: View {
 
     private func sprint(_ title: String, _ sprint: Sprint) -> some View {
         LabeledContent(title) {
-            Text("\(sprint.name), \(sprint.dates)").monospacedDigit()
+            Text("\(sprint.name), \(sprint.dates(in: .current))").monospacedDigit()
         }
     }
 

@@ -25,11 +25,12 @@ public struct Sprint: Identifiable, Hashable, Codable, Sendable {
     }
 
     /// Its days, e.g. "Dec 14 – 27".
-    public var dates: String { startDay.name(through: endDay) }
+    public func dates(in locale: Locale) -> String { startDay.name(through: endDay, in: locale) }
 
     /// The day that matters now, for narrow places: "until Dec 27", or "from Dec 28" for one that has not started.
-    public var nextDate: String {
-        phase == .upcoming ? "from \(startDay.monthAndDay)" : "until \(endDay.monthAndDay)"
+    public func nextDate(in locale: Locale) -> String {
+        phase == .upcoming
+            ? "from \(startDay.monthAndDay(in: locale))" : "until \(endDay.monthAndDay(in: locale))"
     }
 
     public static func name(_ number: Int) -> String { "Sprint \(number)" }

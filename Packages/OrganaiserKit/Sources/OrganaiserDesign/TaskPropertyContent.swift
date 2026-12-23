@@ -25,6 +25,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .project: .symbol("folder")
         case .epic(nil): .symbol("xmark")
         case .epic: TaskPropertyIcon(.epic)
+        case .milestone: .symbol("diamond")
         case .sprint(nil): .symbol("xmark")
         case .sprint(let sprint?): .symbol(sprint.phase.systemImage)
         case .day(nil): .symbol("xmark")
@@ -101,7 +102,7 @@ public struct TaskPropertyContent: Hashable, Sendable {
             guard let sprint = values.sprint else { return nil }
             icon = .symbol(sprint.phase.systemImage)
             text = sprint.name
-            value = "\(sprint.name), \(sprint.dates)"
+            value = "\(sprint.name), \(sprint.dates(in: days.locale))"
         case .plannedDate:
             guard let day = values.plannedDate else { return nil }
             text = days.short(day)
