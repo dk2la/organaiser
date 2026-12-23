@@ -32,7 +32,10 @@ extension TaskActionsModel {
     ) -> Bool {
         guard target == .screen, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
-            return false
+            // From one field of the page to that for a subtask.
+            guard target == .text, newTask == nil, activePage != nil, let keys = AppAction.addSubtask.menuKeys,
+                  key.combinations.contains(keys) else { return false }
+            return isRepeat || perform(.addSubtask)
         }
         update()
         if hasOpenMenu { return pressUnderMenu(key) }

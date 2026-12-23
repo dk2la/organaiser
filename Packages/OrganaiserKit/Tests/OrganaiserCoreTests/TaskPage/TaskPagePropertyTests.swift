@@ -94,7 +94,8 @@ struct TaskPagePropertyTests {
         page.model.openMenu = .add
         let menu = try #require(page.model.menuContent)
         #expect(menu.entries.map(\.name) == [
-            "Priority", "Labels", "Agent", "Project", "Planned date", "Deadline", "Schedule…"
+            "Priority", "Labels", "Agent", "Project", "Planned date", "Deadline", "Subtask", "Relation…",
+            "Parent Task…", "Schedule…"
         ])
 
         menu.text = "dead"

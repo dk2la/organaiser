@@ -13,7 +13,7 @@ public final class TaskActionsModel {
 
     /// A property menu open over the list or board.
     public struct OpenMenu {
-        let property: EditableProperty
+        let purpose: Purpose
         /// The Tasks it changes, as they were when it opened.
         let tasks: [Task]
         /// The row it opens next to.
@@ -195,7 +195,7 @@ public final class TaskActionsModel {
         case .peek: isPeeking = !isPeeking && selection.highlight != nil
         case .moveToTrash: moveToTrash(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
-        default: return false
+        default: return performOnConnections(action, row: row)
         }
         return true
     }
@@ -218,13 +218,14 @@ public final class TaskActionsModel {
     /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
     /// from the group whose `+` was used.
     public func startNewTask(in group: TaskGroup? = nil) {
+        startNewTask(with: navigator.selectedArea == .tracker ? tracker.newTaskFields(in: group) : TaskFields())
+    }
+
+    func startNewTask(with fields: TaskFields) {
         guard newTask == nil else { return }
         closeMenu()
         page?.openMenu = nil
-        let isInTracker = navigator.selectedArea == .tracker
-        newTask = NewTaskModel(
-            .new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()), commands: tracker.commands,
-            unfinished: unfinishedTask)
+        newTask = NewTaskModel(.new(fields), commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     private func moveHighlight(_ direction: TaskSelectionModel.Direction) {
@@ -271,40 +272,6 @@ public final class TaskActionsModel {
         guard let row, !selection.isSelected(row.task) else { return selection.target }
         return [row.task]
     }
-
-    // MARK: The mouse
-
-    /// A click opens the Task; with Command it selects it, with Shift it selects everything up to it.
-    public func click(_ row: Row, modifiers: Set<KeyCombination.Modifier> = []) {
-        update()
-        menu = nil
-        if modifiers.contains(.shift) {
-            selection.highlight(row.task, in: row.group)
-            selection.extendSelection()
-        } else if modifiers.contains(.command) {
-            selection.highlight(row.task, in: row.group)
-            selection.toggleSelection()
-        } else {
-            open(row)
-        }
-    }
-
-    /// The pointer moved to a row: the highlight follows it, so the keys act on the Task the user points at. Not
-    /// while a menu or a peek belongs to another row.
-    public func point(at row: Row) {
-        guard menu == nil, !isOpeningMenu, !isPeeking, selection.highlight != row else { return }
-        update()
-        selection.highlight(row.task, in: row.group)
-    }
-
-    /// Return in the search field: on to the first Task found.
-    public func enterSearchResults() {
-        update()
-        if selection.highlight == nil { moveHighlight(.down) }
-    }
-
-    /// Closes the peek, e.g. by a click beside it.
-    public func stopPeeking() { isPeeking = false }
 
     // MARK: Changes
 
@@ -357,5 +324,49 @@ public final class TaskActionsModel {
             await tracker.refresh()
             await showChanges()
         }
+    }
+}
+
+// MARK: The mouse
+
+extension TaskActionsModel {
+    /// A click opens the Task; with Command it selects it, with Shift it selects everything up to it.
+    public func click(_ row: Row, modifiers: Set<KeyCombination.Modifier> = []) {
+        update()
+        menu = nil
+        if modifiers.contains(.shift) {
+            selection.highlight(row.task, in: row.group)
+            selection.extendSelection()
+        } else if modifiers.contains(.command) {
+            selection.highlight(row.task, in: row.group)
+            selection.toggleSelection()
+        } else {
+            open(row)
+        }
+    }
+
+    /// The pointer moved to a row: the highlight follows it, so the keys act on the Task the user points at. Not
+    /// while a menu or a peek belongs to another row.
+    public func point(at row: Row) {
+        guard menu == nil, !isOpeningMenu, !isPeeking, selection.highlight != row else { return }
+        update()
+        selection.highlight(row.task, in: row.group)
+    }
+
+    /// Return in the search field: on to the first Task found.
+    public func enterSearchResults() {
+        update()
+        if selection.highlight == nil { moveHighlight(.down) }
+    }
+
+    /// Closes the peek, e.g. by a click beside it.
+    public func stopPeeking() { isPeeking = false }
+}
+
+extension TaskActionsModel.OpenMenu {
+    /// What choosing in it changes.
+    enum Purpose {
+        case property(EditableProperty)
+        case connection(TaskConnection)
     }
 }

@@ -28,6 +28,11 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .day: .symbol("calendar")
         case .property(let property): TaskPropertyIcon(property)
         case .schedule: .symbol("clock")
+        case .subtask, .connection(.parent): .symbol("arrow.turn.down.right")
+        case .relations: .symbol(TaskRelation.Kind.related.systemImage)
+        case .connection(let connection): .symbol((connection.relation ?? .related).systemImage)
+        case .task(nil): .symbol("xmark")
+        case .task(let task?): .status(StatusMark(task.status, in: statuses))
         }
     }
 

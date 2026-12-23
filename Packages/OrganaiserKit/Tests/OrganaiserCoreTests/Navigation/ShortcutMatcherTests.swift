@@ -52,22 +52,22 @@ struct ShortcutMatcherTests {
             #expect(matcher.press(key, in: .openTask, isEditingText: true, at: 0) == .none)
         }
         // The G typed into the text did not start a sequence.
-        #expect(matcher.press(.us("m"), in: .openTask, at: 0.1) == .none)
+        #expect(matcher.press(.us("m"), in: .openTask, at: 0.1) == .waitingForNextKey)
     }
 
-    // MARK: Two keys
+    // MARK: Two keys. A forgotten G shows in M starting a shortcut of its own (`M then B`) instead of ending one.
 
     @Test func twoKeysOneAfterTheOtherRunTheirAction() {
         var matcher = ShortcutMatcher()
         #expect(matcher.press(.us("g"), in: .list, at: 10) == .waitingForNextKey)
         #expect(matcher.press(.us("m"), in: .list, at: 10.5) == .action(.goToToday))
-        #expect(matcher.press(.us("m"), in: .list, at: 10.6) == .none)
+        #expect(matcher.press(.us("m"), in: .list, at: 10.6) == .waitingForNextKey)
     }
 
     @Test func aSequenceRunsOutAfterItsTimeLimit() {
         var matcher = ShortcutMatcher(timeLimit: 1)
         _ = matcher.press(.us("g"), in: .list, at: 10)
-        #expect(matcher.press(.us("m"), in: .list, at: 11.1) == .none)
+        #expect(matcher.press(.us("m"), in: .list, at: 11.1) == .waitingForNextKey)
 
         _ = matcher.press(.us("g"), in: .list, at: 20)
         #expect(matcher.press(.us("s"), in: .list, at: 21.1) == .action(.changeStatus))
@@ -77,14 +77,14 @@ struct ShortcutMatcherTests {
         var matcher = ShortcutMatcher()
         _ = matcher.press(.us("g"), in: .list, at: 0)
         #expect(matcher.press(.us("s"), in: .list, at: 0.2) == .cancelled)
-        #expect(matcher.press(.us("m"), in: .list, at: 0.4) == .none)
+        #expect(matcher.press(.us("m"), in: .list, at: 0.4) == .waitingForNextKey)
     }
 
     @Test func editingTextOrGoingElsewhereEndsTheSequence() {
         var matcher = ShortcutMatcher()
         _ = matcher.press(.us("g"), in: .list, at: 0)
         _ = matcher.press(.us("a"), in: .list, isEditingText: true, at: 0.1)
-        #expect(matcher.press(.us("m"), in: .list, at: 0.2) == .none)
+        #expect(matcher.press(.us("m"), in: .list, at: 0.2) == .waitingForNextKey)
 
         _ = matcher.press(.us("g"), in: .list, at: 1)
         #expect(matcher.press(.us("s"), in: .openTask, at: 1.2) == .action(.changeStatus))
@@ -145,7 +145,8 @@ struct ShortcutMatcherTests {
 /// A key of a US keyboard: its Mac virtual key code and what it types.
 struct USKey: ExpressibleByExtendedGraphemeClusterLiteral {
     private static let codes: [Character: UInt16] = [
-        "a": 0, "s": 1, "d": 2, "g": 5, "z": 6, "x": 7, "c": 8, "j": 38, "n": 45, "m": 46, "/": 44
+        "a": 0, "s": 1, "d": 2, "g": 5, "z": 6, "x": 7, "c": 8, "b": 11, "r": 15,
+        "o": 31, "p": 35, "j": 38, "n": 45, "m": 46, "/": 44
     ]
 
     static let `return` = USKey(code: 36, character: "\r")

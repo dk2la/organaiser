@@ -4,6 +4,10 @@ extension TaskPageModel {
         case property(EditableProperty)
         /// The one control that reaches everything that is not set.
         case add
+        /// The kinds of Relations.
+        case relations
+        /// The Tasks to link this one to.
+        case connection(TaskConnection)
     }
 
     /// The properties to list: those with a value.
@@ -49,23 +53,31 @@ extension TaskPageModel {
     public func isAtAddControl(_ menu: Menu) -> Bool {
         guard menu != openMenu else { return openedAtAddControl }
         return switch menu {
-        case .add: true
+        case .add, .relations, .connection: true
         case .property(let property): !setProperties.contains(property)
         }
     }
 
     func menu(_ menu: Menu) -> PropertyMenuModel {
+        switch menu {
+        case .add: .add(addableProperties, hasParent: parent != nil)
+        case .relations: .relations()
+        case .connection(let connection): self.menu(connection)
+        case .property(let property): self.menu(property)
+        }
+    }
+
+    private func menu(_ property: EditableProperty) -> PropertyMenuModel {
         let task = details?.task
-        return switch menu {
-        case .add: .add(addableProperties)
-        case .property(.status): .status(statusesWithCurrent, current: details?.status)
-        case .property(.priority): .priority(current: task?.priority)
-        case .property(.labels): .labels(labels, current: details?.labels ?? [], project: project)
-        case .property(.agent): .agent(agents, current: task?.agent)
-        case .property(.project): .project(projects, current: project)
-        case .property(.epic): .epic(epics, current: values?.epic)
-        case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
-        case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
+        return switch property {
+        case .status: .status(statusesWithCurrent, current: details?.status)
+        case .priority: .priority(current: task?.priority)
+        case .labels: .labels(labels, current: details?.labels ?? [], project: project)
+        case .agent: .agent(agents, current: task?.agent)
+        case .project: .project(projects, current: project)
+        case .epic: .epic(epics, current: values?.epic)
+        case .plannedDate: .day(.plannedDate, commands: commands, current: task?.plannedDate)
+        case .deadline: .day(.deadline, commands: commands, current: task?.deadline)
         }
     }
 
@@ -79,11 +91,11 @@ extension TaskPageModel {
     public func choose(_ choice: PropertyChoice) async {
         guard let openMenu else { return }
         switch (openMenu, choice) {
-        case (.add, .property(let property)):
-            self.openMenu = .property(property)
-        case (.add, .schedule):
+        case (.add, _), (.relations, _):
+            goOn(with: choice)
+        case (.connection(let connection), .task(let other)):
             self.openMenu = nil
-            isScheduling = true
+            await connect(connection, to: other?.id)
         case (.property, .newLabel(let new)):
             let menu = menuContent
             guard let label = await run(new.command) else { return }
@@ -94,9 +106,21 @@ extension TaskPageModel {
         case (.property(let property), _):
             self.openMenu = nil
             await set(property, to: choice)
-        case (.add, _):
+        case (.connection, _):
             self.openMenu = nil
         }
+    }
+
+    /// From "Add" and the kinds of Relations to what was chosen there.
+    private func goOn(with choice: PropertyChoice) {
+        openMenu = switch choice {
+        case .property(let property): .property(property)
+        case .relations: .relations
+        case .connection(let connection): .connection(connection)
+        default: nil
+        }
+        if case .subtask = choice { isAddingSubtask = true }
+        if case .schedule = choice { isScheduling = true }
     }
 
     /// Gives a property a value, or removes it. Does nothing when the Task has that value.

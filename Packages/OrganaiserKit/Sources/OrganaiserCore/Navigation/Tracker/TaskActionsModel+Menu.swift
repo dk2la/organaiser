@@ -23,7 +23,7 @@ extension TaskActionsModel {
             let tasks = tasks.compactMap(task)
             guard !tasks.isEmpty, let content = await content(for: property, of: tasks), isOpeningMenu else { return }
             if tasks.count > 1 { content.prompt = Self.prompt(for: property, count: tasks.count) }
-            menu = OpenMenu(property: property, tasks: tasks, row: row, content: content)
+            menu = OpenMenu(purpose: .property(property), tasks: tasks, row: row, content: content)
         }
         return true
     }
@@ -38,7 +38,7 @@ extension TaskActionsModel {
     }
 
     /// The highlighted row; without one the first of the Tasks, which then is highlighted.
-    private func menuRow(for tasks: [Task.ID]) -> Row? {
+    func menuRow(for tasks: [Task.ID]) -> Row? {
         if selection.highlight == nil, let first = tasks.first,
            let group = selection.groups.first(where: { $0.tasks.contains(first) }) {
             selection.highlight(first, in: group.id)
@@ -57,10 +57,15 @@ extension TaskActionsModel {
     /// they are.
     public func choose(_ choice: PropertyChoice) {
         guard let menu else { return }
+        guard case .property(let property) = menu.purpose else {
+            self.menu = nil
+            if case .connection(let connection) = menu.purpose { connect(connection, menu.tasks, to: choice) }
+            return
+        }
         if case .newLabel(let new) = choice { return makeLabel(new, in: menu) }
         if case .label = choice {} else { self.menu = nil }  // The menu of labels stays for more.
-        guard let change = choice.change(of: menu.property) else { return }
-        let changed = menu.tasks.filter { !has(choice, $0, menu.property) }
+        guard let change = choice.change(of: property) else { return }
+        let changed = menu.tasks.filter { !has(choice, $0, property) }
         guard !changed.isEmpty else { return }
         enqueue { [self] in
             await run(UpdateTasks(changed.map {
@@ -95,7 +100,7 @@ extension TaskActionsModel {
         case .agent(let agent): task.agent == agent
         case .epic(let epic): task.epicID == epic?.id
         case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
-        case .property, .schedule: true
+        default: true
         }
     }
 
@@ -219,7 +224,7 @@ extension PropertyChoice {
             Self.values(
                 day.map { property == .deadline ? TaskFields(deadline: $0) : TaskFields(plannedDate: $0) },
                 or: property == .deadline ? .deadline : .plannedDate)
-        case .newLabel, .property, .schedule: nil
+        default: nil
         }
     }
 
