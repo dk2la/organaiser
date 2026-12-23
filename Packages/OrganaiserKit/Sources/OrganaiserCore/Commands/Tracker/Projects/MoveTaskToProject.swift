@@ -11,6 +11,7 @@ public struct MoveTaskToProject: Command {
         Each Project has its own Statuses: the Task takes the Status with the same name and category there, \
         otherwise the first one of the category. Labels of its old Project are swapped for labels with the same \
         name (of the new Project, or shared), or removed when there are none. It leaves its epic and milestone. \
+        It keeps the points of its estimate, which show if the new Project uses estimates. \
         Its subtasks from the same Project move along in the same way, at every depth.
         """
     public static let argumentDescriptions = [

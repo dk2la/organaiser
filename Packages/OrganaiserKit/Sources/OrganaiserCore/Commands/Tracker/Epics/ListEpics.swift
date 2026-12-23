@@ -3,8 +3,8 @@ public struct ListEpics: Query {
     public static let name = "list_epics"
     public static let summary = """
         List the epics of a Project, or of all Projects, in the user's order, each with its milestones and how many \
-        of its Tasks are completed (canceled Tasks do not count; no progress means no Tasks yet). list_tasks filters \
-        and groups by epic and milestone.
+        of its Tasks are completed (canceled Tasks do not count; no progress means no Tasks yet; with isInPoints the \
+        numbers are estimate points). list_tasks filters and groups by epic and milestone.
         """
     public static let argumentDescriptions = [
         "projectKey": "The Project key (any case) of a Project; omit for the epics of all Projects."
@@ -31,8 +31,8 @@ public struct GetEpic: Query {
     public static let name = "get_epic"
     public static let summary = """
         Get one epic with its milestones in order and how many Tasks of the epic and of each milestone are completed \
-        (canceled Tasks do not count; no progress means no Tasks yet). list_tasks with a filter on the epic lists \
-        its Tasks.
+        (canceled Tasks do not count; no progress means no Tasks yet; with isInPoints the numbers are estimate \
+        points). list_tasks with a filter on the epic lists its Tasks.
         """
     public static let argumentDescriptions = [
         "epic": EpicArguments.epic,

@@ -57,8 +57,12 @@ A stage of an Epic, with an optional day. A Task can be part of one, always of t
 _Avoid_: phase, sub-epic, release
 
 **Progress**:
-How many Tasks of an Epic, a Milestone or a parent Task are completed, out of all that are not canceled. Of a parent Task only its direct subtasks count.
+How much of an Epic, a Milestone or a parent Task is completed, out of all its Tasks that are not canceled. It counts Tasks, or the points of their Estimates where the Project uses them. Of a parent Task only its direct subtasks count.
 _Avoid_: completion, percentage, burndown
+
+**Estimate**:
+How large a Task is, as a value on the scale its Project chose: exponential, Fibonacci, linear or T-shirt sizes. Every value counts as a number of points, and points add up across Tasks. Only Projects that switch estimates on have them; a Task without one counts as 1 point unless the Project leaves such Tasks out.
+_Avoid_: story points, size, effort, duration
 
 **Saved view**:
 A named set of filters and display options over Tasks (e.g. "Work" for three Projects) that the user can open again on every device. Changes to an open one stay on the device until the user saves or resets them.

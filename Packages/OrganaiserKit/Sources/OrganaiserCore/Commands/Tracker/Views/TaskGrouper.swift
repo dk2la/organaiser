@@ -8,8 +8,8 @@ struct TaskGrouper {
     func groups(of shown: [Task], hidden: [Task], by properties: ArraySlice<TaskProperty>) -> [TaskGroup] {
         guard let property = properties.first else {
             return [TaskGroup(
-                property: nil, value: nil, name: "", count: shown.count, hiddenClosedCount: hidden.count,
-                tasks: shown, subgroups: nil)]
+                property: nil, value: nil, name: "", count: shown.count,
+                points: context.state.points(of: shown), hiddenClosedCount: hidden.count, tasks: shown, subgroups: nil)]
         }
         let definition = property.definition
         let options: [PropertyOption]
@@ -49,7 +49,8 @@ struct TaskGrouper {
             let rest = properties.dropFirst()
             return TaskGroup(
                 property: property, value: value.id, name: value.name, count: tasks.count,
-                hiddenClosedCount: hidden.count, tasks: rest.isEmpty ? tasks : [],
+                points: context.state.points(of: tasks), hiddenClosedCount: hidden.count,
+                tasks: rest.isEmpty ? tasks : [],
                 subgroups: rest.isEmpty ? nil : groups(of: tasks, hidden: hidden, by: rest))
         }
     }

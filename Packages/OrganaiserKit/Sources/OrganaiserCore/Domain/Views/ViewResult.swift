@@ -6,6 +6,9 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var groups: [TaskGroup]
     /// How many Tasks the view shows; a Task that is in several groups counts once.
     public var count: Int
+    /// The sum of the estimates of the Tasks the view shows, each counted once; nil when none of them is of a Project
+    /// with estimates. See `TaskGroup.points`.
+    public var points: Int?
     /// How many Tasks pass the filter but were closed too long ago to show.
     public var hiddenClosedCount: Int
     /// The Statuses of every set the view can show Tasks of, each set in board order, with Duplicate while a
@@ -22,6 +25,8 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var parents: [TaskSummary]
     /// How much of its subtasks is done, by the id of the Task. Tasks without subtasks that count are not in it.
     var progress: [String: TaskProgress]
+    /// How the Projects of the view that use estimates count them, by the id of the Project; nil when none does.
+    var estimateSettings: [String: EstimateSettings]?
 
     /// The Projects the filter asks for that are in Trash or no longer exist: the view cannot show their Tasks.
     public var missingProjects: [MissingProject] = []
@@ -41,6 +46,19 @@ public struct ViewResult: Hashable, Codable, Sendable {
 
     /// How much of the subtasks of `task` is done, whether the view shows them or not; nil when it has none that count.
     public func progress(of task: Task) -> TaskProgress? { progress[task.id.uuidString] }
+
+    /// Whether Tasks of the view can have an estimate, so that there is something to show about estimates.
+    public var usesEstimates: Bool { estimateSettings != nil }
+
+    /// How `task` can be estimated; nil when it cannot.
+    public func estimateSettings(for task: Task) -> EstimateSettings? {
+        task.projectID.flatMap { estimateSettings?[$0.uuidString] }
+    }
+
+    /// The estimate of `task`, as its Project names it.
+    public func estimate(of task: Task) -> EstimateValue? {
+        task.estimate.flatMap { estimateSettings(for: task)?.value(of: $0) }
+    }
 
     public func status(of task: Task) -> Status? {
         statuses.first { $0.id == task.statusID }
@@ -104,6 +122,10 @@ public struct TaskGroup: Hashable, Codable, Sendable, Identifiable {
     public var name: String
     /// How many Tasks the group shows, in its subgroups too.
     public var count: Int
+    /// The sum of the estimates of the Tasks the group shows, in points, whatever their scales. One without an estimate
+    /// counts as 1, unless its Project leaves such Tasks out, and so does one of a Project without estimates. nil when
+    /// no Task of the group is of a Project with estimates.
+    public var points: Int?
     /// How many Tasks of the group were closed too long ago to show.
     public var hiddenClosedCount: Int
     /// The Tasks in order; empty when they are in `subgroups`.

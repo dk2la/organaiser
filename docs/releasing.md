@@ -83,6 +83,8 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Task.agent` | Give a Task an Agent |
 | `Task.parentID`, `Task.deletedWithTask` | Create a subtask, and move its parent to the Trash |
 | `Project.closesParents`, `Project.closesSubtasks` | Create or change any Project |
+| `Project.usesEstimates`, `Project.estimateScale`, `Project.extendsEstimates`, `Project.allowsZeroEstimates`, `Project.countsUnestimated` | Create or change any Project |
+| `Task.estimate` | Switch estimates on for a Project and estimate a Task |
 | `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |
