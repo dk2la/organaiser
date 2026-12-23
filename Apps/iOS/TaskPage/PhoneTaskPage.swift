@@ -183,8 +183,8 @@ struct PhoneTaskPage: View {
 
     // MARK: Saving
 
-    /// Saves the field the user has just left. When it lost the focus because the user left the app, the page saves what
-    /// is complete, and a new Checklist item stays in its field.
+    /// Saves the field the user has just left. When it lost the focus because the user left the app, the page saves
+    /// what is complete, and a new Checklist item stays in its field.
     private func save(_ field: TaskPageField?) {
         guard !scenePhase.isLeavingApp else { return }
         _Concurrency.Task { await model.save(leaving: field) }

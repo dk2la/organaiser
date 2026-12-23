@@ -2,9 +2,9 @@ import OrganaiserCore
 import SwiftUI
 
 extension View {
-    /// Saves what the user has typed on this page when it closes and when the app quits. On the iPhone the changed texts
-    /// are saved as the user leaves the app: it may end there without another word. It belongs on the whole page: a part
-    /// of a form can also disappear by being scrolled away.
+    /// Saves what the user has typed on this page when it closes and when the app quits. On the iPhone the changed
+    /// texts are saved as the user leaves the app: it may end there without another word. It belongs on the whole
+    /// page: a part of a form can also disappear by being scrolled away.
     func savesTypedTexts(of model: some SavesTypedTexts) -> some View {
         modifier(TypedTextsSaver(model: model))
     }
