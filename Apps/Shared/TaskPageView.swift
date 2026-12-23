@@ -47,7 +47,7 @@ struct TaskPageView: View {
             switch model.state {
             case .loading: Color.clear
             case .shown: page
-            case .inTrash: inTrash
+            case .inTrash: TaskPageInTrash(model: model)
             case .gone: ContentUnavailableView("This Task no longer exists", systemImage: "questionmark.square.dashed")
             }
         }
@@ -56,7 +56,7 @@ struct TaskPageView: View {
         .modifier(PageTitle(presentation: presentation, title: model.details?.task.key.description ?? "Task"))
         .onAppear { actions?.page = model }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .onChange(of: focus) { old, _ in save(old) }
+        .onChange(of: focus) { old, _ in _Concurrency.Task { await model.save(leaving: old) } }
         .onDisappear {
             if actions?.page === model { actions?.page = nil }
             _Concurrency.Task { await model.saveTexts() }
@@ -149,29 +149,6 @@ struct TaskPageView: View {
             .padding(.bottom, Spacing.large)
         }
     }
-
-    private var inTrash: some View {
-        ContentUnavailableView {
-            Label("This Task is in Trash", systemImage: "trash")
-        } description: {
-            if let message = model.errorMessage { Text(message) }
-        } actions: {
-            Button("Restore") { _Concurrency.Task { await model.restore() } }
-        }
-    }
-
-    /// Saves the field the user has just left.
-    private func save(_ field: TaskPageField?) {
-        _Concurrency.Task {
-            switch field {
-            case .title: await model.saveTitle()
-            case .description: await model.saveDescription()
-            case .item(let item): await model.saveItem(item)
-            case .newItem: await model.addItem()
-            case nil: break
-            }
-        }
-    }
 }
 
 /// Names the window after the Task; a peek leaves it to the list.
@@ -182,14 +159,6 @@ private struct PageTitle: ViewModifier {
     func body(content: Content) -> some View {
         if case .page = presentation { content.navigationTitle(title) } else { content }
     }
-}
-
-/// The fields of the page that can have the keyboard focus.
-enum TaskPageField: Hashable {
-    case title
-    case description
-    case item(ChecklistItem.ID)
-    case newItem
 }
 
 /// The bar on top: the way back, where the Task is, and what can be done with it as a whole.

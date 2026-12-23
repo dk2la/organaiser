@@ -59,7 +59,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "parent": """
             The Task key or id of the Task this one is a subtask of. A new subtask takes the Project, the priority \
             and, in the same Project, the epic of its parent unless they are given, and its sprint too when its Status \
-            is Unstarted or Started; an existing Task keeps its own. \
+            is Unstarted or Started; clear keeps it from taking one. An existing Task keeps its own. \
             Subtasks can have subtasks, but a Task cannot be below itself.
             """
     ]

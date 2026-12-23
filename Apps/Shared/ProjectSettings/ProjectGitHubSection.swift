@@ -1,9 +1,9 @@
+#if os(macOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The repositories of a Project on GitHub and how reading them goes, and the token. The iPhone shows the repositories
-/// only, because the Mac reads them.
+/// The repositories of a Project on GitHub and how reading them goes, and the token. Only on the Mac, which reads them.
 struct ProjectGitHubSection: View {
     private let project: Project
     private let settings: ProjectSettingsModel
@@ -19,7 +19,7 @@ struct ProjectGitHubSection: View {
         repositories
             .task { await model.follow() }
         ProjectStatusRulesSection(project: project, settings: settings, gitHub: model)
-        if model.readsGitHub { GitHubTokenSection(model: model) }
+        GitHubTokenSection(model: model)
     }
 
     private var repositories: some View {
@@ -31,9 +31,6 @@ struct ProjectGitHubSection: View {
             HStack {
                 TextField("Repository", text: $model.newRepository, prompt: Text("owner/name"))
                     .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
                     .onSubmit(connect)
                 Button("Connect", action: connect)
                     .disabled(model.newRepository.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -46,10 +43,8 @@ struct ProjectGitHubSection: View {
         } header: {
             Text("GitHub")
         } footer: {
-            Text(model.readsGitHub
-                ? "Pull requests that name a Task key, in the branch, the title or after a word such as “Fixes”, "
-                    + "are linked to the Task."
-                : "The Mac app reads these repositories. What it finds arrives here through iCloud.")
+            Text("Pull requests that name a Task key, in the branch, the title or after a word such as “Fixes”, "
+                + "are linked to the Task.")
         }
     }
 
@@ -160,3 +155,4 @@ private struct GitHubTokenSection: View {
         isReplacing = false
     }
 }
+#endif

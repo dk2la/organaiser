@@ -1,3 +1,4 @@
+#if os(macOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
@@ -35,3 +36,4 @@ struct ProjectIssueSwitches: View {
         }
     }
 }
+#endif

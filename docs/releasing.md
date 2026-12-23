@@ -77,6 +77,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Task.doneAt`, `Task.canceledAt` | Move a Task to a Completed and another to a Canceled Status |
 | `Task.aliases` | Move a Task with a Task key to another Project |
 | `Task.checklist`, `description`, `priority`, `deadline`, `plannedDate` | Fill them in |
+| `Task.manualOrder` | Drag a Task to another place in a view with the Manual order |
 | `Task.labelIDs`, `Label.projectID` | Create a label of a Project and set it on a Task |
 | `Label.mergedInto` | Create a label with the same name on two devices while both are offline, then connect them |
 | `Epic`, `Milestone` (all fields), `Task.epicID`, `Task.milestoneID` | Create an epic with every field and a milestone with a description and a day, and put a Task in that milestone |
@@ -91,7 +92,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |
 | `TaskDraft` (all fields) | Save a draft of a new Task, e.g. with `save_draft` |
-| `ConnectedRepository` (all fields) | Connect a Project to a repository in the GitHub settings of the Project, and switch on linking its commits, that new issues become Tasks and that older open ones do too |
+| `ConnectedRepository` (all fields) | Connect a Project to a repository in the GitHub settings of the Project, and switch on linking its commits, that new issues become Tasks and that older open ones do too. `gitHubID` gets its value when the repository is read for the first time, which needs a GitHub token |
 | `StatusRule` (all fields) | Set a Status rule for a target branch in the GitHub settings of the Project |
 | `Project.startsWithBranchName` | Create or change any Project |
 | `GitHubLink` (all fields) | Set a Status rule for “Ready for merge”. Open a pull request as a draft with a Task key in its title, then make it ready, request a review, wait until its checks pass and merge it, refreshing GitHub in between |
@@ -118,7 +119,7 @@ Before you start: the backup of `Tracker.json` exists, and in CloudKit Console t
 4. **Mac, Status editor.** The Status editor and the Canceled column look right. Rename a default Status, for example To Do.
 5. **iPhone.** Install the TestFlight build and start it. The old Mac Tasks appear, and the renamed Status has its new name.
 6. **Mac again.** The Status still has its new name: the iPhone did not bring the default back.
-7. **iPhone, Status editor.** It looks right there too.
+7. **iPhone, Statuses.** The Project settings on the iPhone show the Project's Statuses with the note “Statuses are set up on the Mac.”; they cannot be edited there.
 8. **Both ways.** Edit a Task on the Mac: the edit reaches the iPhone. Edit another on the iPhone: it reaches the Mac.
 9. **Sync error banner.** It shows above every Area, so if one appears during these checks, look at it on that device. To see it on the Mac on purpose, use a separate macOS user account: put a text file that is not JSON at `~/Library/Application Support/com.dk2la.organaiser/Tracker.json` and start the app there. On the iPhone it shows for example when the iCloud storage is full.
 
@@ -163,7 +164,7 @@ The iOS target has its entitlements in every configuration; its TestFlight build
 
 ### CloudKit
 
-- Container: `iCloud.com.dk2la.organaiser` (not a secret). Tracker data lives in the custom zone `Tracker` of the user's private database, one record per Task, Status, Task key counter and Activity log entry (`Packages/OrganaiserKit/Sources/OrganaiserCloudKit`).
+- Container: `iCloud.com.dk2la.organaiser` (not a secret). Tracker data lives in the custom zone `Tracker` of the user's private database, one record per Task, Project, Status, Activity log entry and so on; the [release checklist](#release-checklist-cloudkit-schema) lists all record types (`Packages/OrganaiserKit/Sources/OrganaiserCloudKit`).
 - Each environment has its own file in Application Support, because the file holds the sync engine's state and the server's record metadata: `Tracker-CloudKit.json` for Development (Debug builds) and `Tracker-CloudKit-Production.json` for Production (Release builds).
 - The first start of a build that syncs imports `Tracker.json`, the file of builds without sync, once per environment (`SyncFileOnDisk`). It only reads that file; if it cannot, the app says so and tries again at the next launch. Where iCloud already has the same record, iCloud's copy wins. Known limit: when the file is imported a second time (a second Mac set up from the first, a lost sync file), Tasks permanently deleted since then come back.
 - A new device adds the default Statuses (and an updated one the default Status of any category it lacks) as provisional records and uploads nothing until it has fetched everything once, so it never resets the Statuses in iCloud (`ProvisionalRecords`).

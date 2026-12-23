@@ -94,4 +94,34 @@ struct ViewEpicTests {
             == ["Launch", "Launch", "Polish", "Polish"])
         #expect(try await info(.epic, .project(nil)).options.isEmpty)
     }
+
+    /// The Tasks of one epic are of one Project, so its Statuses are the groups.
+    @Test func theProjectOfTheEpicDecidesWhichStatusesTheGroupsAre() async throws {
+        try await fill()
+        _ = try await bed.commands.execute(
+            CreateStatus(name: "In Review", category: .started, projectKey: "ORG"), as: .user)
+        func board(_ conditions: TaskCondition..., match: TaskFilter.Match = .all) async throws -> ViewResult {
+            try await bed.view(.board(TaskFilter(match: match, conditions: conditions)))
+        }
+        let own = ["Backlog", "To Do", "In Progress", "In Review", "Done", "Canceled"]
+
+        let epic = try await board(TaskCondition(.epic, .isOneOf, ["Launch"]))
+        #expect(epic.groups.map(\.name) == own)
+        #expect(epic.statuses.count == own.count)
+        #expect(try await board(TaskCondition(.milestone, .isOneOf, ["Final"])).groups.map(\.name) == own)
+        #expect(try await board(TaskCondition(.epic, .isOneOf, ["Launch", "Polish"])).groups.map(\.name) == own)
+        // Tasks from several Projects, or from who knows where.
+        for several in [
+            try await board(TaskCondition(.epic, .isOneOf, ["Launch", "Report"])),
+            try await board(TaskCondition(.epic, .isNot, ["Report"])),
+            try await board(
+                TaskCondition(.epic, .isOneOf, ["Launch"]), TaskCondition(.priority, .isOneOf, ["high"]), match: .any)
+        ] {
+            #expect(several.groups.allSatisfy { $0.property == .statusCategory })
+        }
+        // The epic is gone: nothing says which Project it was in.
+        let gone = try await board(TaskCondition(.epic, .isOneOf, [UUID().uuidString]))
+        #expect(gone.groups.count == 5)
+        #expect(gone.groups.allSatisfy { $0.tasks.isEmpty })
+    }
 }

@@ -74,7 +74,7 @@ struct SprintHeader: View {
             if !textSize.isAccessibilitySize { time(content, of: sprint).lineLimit(1) }
             Spacer(minLength: 0)
             Button(
-                showsGraph ? "Hide Progress" : "Show Progress", systemImage: showsGraph ? "chevron.up" : "chevron.down"
+                showsGraph ? "Hide Details" : "Show Details", systemImage: showsGraph ? "chevron.up" : "chevron.down"
             ) { showsGraph.toggle() }
                 .modifier(SmallButton())
         }

@@ -74,19 +74,6 @@ struct IOSShell: View {
     }
 }
 
-private extension View {
-    /// Loads the open view when it, the Tracker data or the day changes.
-    func keepsUpToDate(_ tracker: TrackerModel) -> some View {
-        task { await tracker.followUpdates() }
-            .task(id: tracker.request) { await tracker.refresh() }
-            .onReceive(
-                NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
-                    .merge(with: NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange))
-                    .receive(on: DispatchQueue.main)
-            ) { _ in _Concurrency.Task { await tracker.refresh() } }
-    }
-}
-
 /// The "More" tab: the Areas without their own tab, and the settings.
 private struct MoreView: View {
     let commands: CommandLayer

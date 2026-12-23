@@ -133,7 +133,7 @@ struct StatusRuleTests {
         try await bed.poll()
         try await bed.poll()
         // Without a rule GitHub is not asked.
-        #expect(await bed.gitHub.requestCount == 2)
+        #expect(await bed.gitHub.requestCount == 4)
         #expect(try await bed.links("WORK-1").first?.state.known == .open)
 
         try await bed.setRule(.readyForMerge, to: "Ready")

@@ -2,7 +2,7 @@
 
 A personal organizer for macOS and iOS: plan your time, track what needs doing and keep valuable ideas — by hand, by voice, or through an AI agent.
 
-> Status: early development. The apps show empty Calendar, Tracker and Notes areas; a throwaway HTML prototype lives in [`prototype/`](prototype/).
+> Status: early development. Calendar, Tracker, Notes and voice Capture work on the Mac and the iPhone, Agent access on the Mac. The throwaway HTML prototype they started from lives in [`prototype/`](prototype/).
 
 ## What it does
 
@@ -40,6 +40,18 @@ Good to know:
 - The server listens on `127.0.0.1` only: other devices on your network cannot reach it, and requests from web pages are refused. It has no password, so any app running on your Mac can use it while it is on.
 - If port 47821 is taken by another app, Settings shows an error instead of turning on.
 
+## Connect GitHub
+
+In the settings of a Project on the Mac, connect repositories and add a fine-grained personal access token with read access to Pull requests, Issues and Contents. Pull requests that name a Task key then show on the Task and move it by the Status rules of the Project; commits and new issues can be switched on for each repository. Organaiser only reads GitHub and never writes to it.
+
+Good to know:
+
+- **Only the Mac app reads GitHub**, about once a minute while it runs. The iPhone gets what it finds through iCloud. With many busy repositories each one is read less often, to stay well below GitHub's limit of 5,000 requests an hour.
+- **A pull request from outside never moves a Task.** It is shown on the Task, but only one by an owner, member or collaborator, or by a person from a branch of the repository itself, changes its Status. Pull requests by apps, such as Dependabot, do not either.
+- **A connection is to one repository, not to its name.** After a rename it goes on. If another repository gets the name, reading stops and the settings of the Project say so.
+- **A merge completes the Task**, unless somebody reopened it after the merge.
+- Known limit: there is **one token for all Projects**. A fine-grained token covers the repositories of one owner, so private repositories of two owners, such as yours and those of an organization, cannot both be read.
+
 ## Docs
 
 - [Glossary](GLOSSARY.md) — the words we use and what they mean
@@ -53,8 +65,8 @@ Native Swift (SwiftUI), macOS and iOS, data in CloudKit, calendars through Event
 ### Layout
 
 - `project.yml` — the XcodeGen spec for `Organaiser.xcodeproj` (generated, not committed).
-- `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both.
-- `Packages/OrganaiserKit` — the shared Swift package: `OrganaiserCore` (domain model and command layer) and `OrganaiserMCP` (the Mac app's MCP server over the command layer), with their tests.
+- `Apps/Mac`, `Apps/iOS` — the macOS and iOS app targets; `Apps/Shared` — SwiftUI code compiled into both; `Apps/Widgets` and `Apps/Intents` — the iPhone widgets and the App Intents.
+- `Packages/OrganaiserKit` — the shared Swift package: `OrganaiserCore` (domain model and command layer), `OrganaiserCloudKit` (storage and sync in CloudKit), `OrganaiserDesign` (design tokens and shared views) and `OrganaiserMCP` (the Mac app's MCP server over the command layer), with their tests.
 - `Config/` — xcconfig files. Put your signing team into the gitignored `Config/Signing.local.xcconfig` (`DEVELOPMENT_TEAM = …`) if you need a signed local build: `./run.sh run-mac` then signs the app with that team's Apple Development certificate, so macOS keeps the calendar and microphone permissions. Unsigned Debug builds need nothing.
 
 ### `run.sh`
@@ -63,7 +75,7 @@ Requirements: Xcode, and `brew install xcodegen swiftlint actionlint gitleaks`.
 
 | Subcommand | What it does |
 |---|---|
-| `./run.sh lint` | SwiftLint in strict mode |
+| `./run.sh lint` | The design guard rail, the tests of the release signing checks, then SwiftLint in strict mode |
 | `./run.sh actionlint` | Lints the GitHub Actions workflows |
 | `./run.sh secrets` | Scans the repository and its history for secrets (gitleaks) |
 | `./run.sh prechecks` | `lint` + `actionlint` + `secrets`; run before every pull request |

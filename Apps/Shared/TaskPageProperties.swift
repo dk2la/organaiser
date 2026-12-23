@@ -23,7 +23,7 @@ struct TaskPageProperties: View {
     var body: some View {
         layout {
             ForEach(model.setProperties) { property in
-                if let content = content(of: property) {
+                if let content = model.content(of: property) {
                     button(.property(property)) { TaskPropertyLabel(content) }
                         .help(help(for: property))
                 }
@@ -52,12 +52,6 @@ struct TaskPageProperties: View {
         switch placement {
         case .sidebar: AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.tiny))
         case .belowTitle: AnyLayout(WrappingLayout(spacing: Spacing.tiny))
-        }
-    }
-
-    private func content(of property: EditableProperty) -> TaskPropertyContent? {
-        model.details.flatMap {
-            TaskPropertyContent(property, of: $0, in: model.statuses, project: model.project, on: .current())
         }
     }
 
@@ -140,16 +134,17 @@ private struct TaskPageEvent: View {
     var body: some View {
         if let event = linked.event {
             Button { editing = EventForm(editing: event) } label: {
-                TrackerActionLabel(when(event.start, isAllDay: event.isAllDay), icon: .symbol("clock"))
+                TrackerActionLabel(eventTime(event.start, isAllDay: event.isAllDay), icon: .symbol("clock"))
             }
             .buttonStyle(TrackerButtonStyle())
             .help("Event “\(event.title)”")
-            .accessibilityLabel("Event \(event.title), \(when(event.start, isAllDay: event.isAllDay))")
+            .accessibilityLabel("Event \(event.title), \(eventTime(event.start, isAllDay: event.isAllDay))")
         } else {
             Button { _Concurrency.Task { await model.removeLink(linked.link) } } label: {
                 HStack(spacing: Spacing.small) {
                     TrackerActionLabel(
-                        when(linked.link.start, isAllDay: false), icon: .symbol("clock"), color: .trackerTextSecondary)
+                        eventTime(linked.link.start, isAllDay: false), icon: .symbol("clock"),
+                        color: .trackerTextSecondary)
                         .strikethrough()
                     Image(systemName: "xmark")
                         .imageScale(.small)
@@ -160,11 +155,6 @@ private struct TaskPageEvent: View {
             .help("The Event “\(linked.link.title)” was deleted. Click to remove the link.")
             .accessibilityLabel("Remove the link to the deleted Event \(linked.link.title)")
         }
-    }
-
-    private func when(_ start: Date, isAllDay: Bool) -> String {
-        let day = RelativeDays.current().short(Day(containing: start, in: .current))
-        return isAllDay ? day : "\(day), \(start.formatted(date: .omitted, time: .shortened))"
     }
 }
 

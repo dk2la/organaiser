@@ -86,13 +86,20 @@ public struct GitHubPullRequest: Hashable, Sendable, Identifiable {
     /// When it was closed or merged; nil while it is open.
     public var closedAt: Date?
     public var authorAssociation: GitHubAuthorAssociation
+    /// Whether a person opened it from a branch of the repository itself, which only those who may push there can.
+    public var isFromOwnBranch: Bool
+
+    /// Whether what it says may change a Task: nobody from outside opened it. GitHub calls some members of a private
+    /// organization mere contributors, but their branch tells. An app may push too, yet it can repeat what outsiders
+    /// wrote, such as the release notes of a dependency.
+    public var isByCollaborator: Bool { authorAssociation.isCollaborator || isFromOwnBranch }
 
     public init(
         id: Int, number: Int, title: String, body: String = "", address: URL,
         branch: String, targetBranch: String, state: State = .open, isDraft: Bool = false,
         isReviewRequested: Bool = false, mergeState: GitHubMergeState? = nil,
         createdAt: Date, updatedAt: Date, mergedAt: Date? = nil, closedAt: Date? = nil,
-        authorAssociation: GitHubAuthorAssociation = .other
+        authorAssociation: GitHubAuthorAssociation = .other, isFromOwnBranch: Bool = false
     ) {
         self.id = id
         self.number = number
@@ -110,6 +117,7 @@ public struct GitHubPullRequest: Hashable, Sendable, Identifiable {
         self.mergedAt = mergedAt
         self.closedAt = closedAt
         self.authorAssociation = authorAssociation
+        self.isFromOwnBranch = isFromOwnBranch
     }
 }
 

@@ -5,7 +5,7 @@ import SwiftUI
 /// The Checklist items of the Task page, each edited in place, and a field for the next one.
 struct PhoneTaskChecklist: View {
     @Bindable var model: TaskPageModel
-    let focus: FocusState<PhoneTaskField?>.Binding
+    let focus: FocusState<TaskPageField?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,7 +45,7 @@ struct PhoneTaskChecklist: View {
 private struct PhoneChecklistRow: View {
     let item: ChecklistItem
     let model: TaskPageModel
-    let focus: FocusState<PhoneTaskField?>.Binding
+    let focus: FocusState<TaskPageField?>.Binding
 
     static let spacing = Spacing.mediumPlus
     static let tickWidth: CGFloat = 26
@@ -68,10 +68,12 @@ private struct PhoneChecklistRow: View {
             .accessibilityLabel(item.isDone ? "Untick" : "Tick")
             .accessibilityValue(item.title)
             text
-            Menu("Actions for \(item.title)", systemImage: "ellipsis") { actions }
-                .labelStyle(.iconOnly)
-                .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                .frame(minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
+            Menu("Actions for \(item.title)", systemImage: "ellipsis") {
+                TaskPageChecklistActions(item: item.id, model: model)
+            }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(ColorRole.trackerTextSecondary.color)
+            .frame(minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
         }
         .sensoryFeedback(.selection, trigger: item.isDone)
     }
@@ -97,23 +99,5 @@ private struct PhoneChecklistRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private var actions: some View {
-        Button("Promote to Subtask", systemImage: "arrow.up.forward.square") {
-            _Concurrency.Task { await model.promoteItem(item.id) }
-        }
-        Button("Move Up", systemImage: "arrow.up") {
-            _Concurrency.Task { await model.moveItem(item.id, by: -1) }
-        }
-        .disabled(!model.canMoveItem(item.id, by: -1))
-        Button("Move Down", systemImage: "arrow.down") {
-            _Concurrency.Task { await model.moveItem(item.id, by: 1) }
-        }
-        .disabled(!model.canMoveItem(item.id, by: 1))
-        Divider()
-        Button("Remove", systemImage: "trash", role: .destructive) {
-            _Concurrency.Task { await model.removeItem(item.id) }
-        }
     }
 }

@@ -102,7 +102,7 @@ struct TrackerSearchResults: View {
                 LazyVStack(spacing: 0) {
                     ForEach(search.results.map(FoundTask.init)) { found in
                         TrackerItem(
-                            row: found.id, content: content(of: found.result, on: days), actions: actions,
+                            row: found.id, content: TaskItemContent(found.result, on: days), actions: actions,
                             layout: .list)
                     }
                 }
@@ -116,13 +116,6 @@ struct TrackerSearchResults: View {
     private struct FoundTask: Identifiable {
         let result: TaskSearchResult
         var id: TaskActionsModel.Row { .init(group: TaskActionsModel.searchGroup, task: result.id) }
-    }
-
-    private func content(of result: TaskSearchResult, on days: RelativeDays) -> TaskItemContent {
-        // The Status is the only one known here, so a Started one shows half full.
-        var content = TaskItemContent(task: result.task, status: result.status, in: [result.status], on: days)
-        content.add(.earlierKeys(result.task.aliases ?? []))
-        return content
     }
 }
 

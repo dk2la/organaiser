@@ -27,7 +27,7 @@ struct GitHubIssueTests {
         await bed.set(try bed.issue(7))
         #expect(try await bed.sync().newTasks == 0)
         try await bed.refresh()
-        #expect(await bed.gitHub.requestCount == 1)
+        #expect(await bed.gitHub.requestCount == 2)
         #expect(try await bed.taken().isEmpty)
 
         try await bed.switchIssues(true)
@@ -84,7 +84,7 @@ struct GitHubIssueTests {
         // And without a change on GitHub not even the Comments are read again.
         let requests = await bed.gitHub.requestCount
         try await bed.sync()
-        #expect(await bed.gitHub.requestCount == requests + 2)
+        #expect(await bed.gitHub.requestCount == requests + 3)
     }
 
     @Test func manyIssuesComeInSeveralParts() async throws {
@@ -247,12 +247,12 @@ struct GitHubIssueTests {
 
         await poller.poll(after: nil)
         #expect(try await bed.taken() == ["WORK-4 Bug"])
-        #expect(await bed.gitHub.requestCount == 2)
+        #expect(await bed.gitHub.requestCount == 3)
         #expect(try await bed.log().first?.actor == .automatic(rule: .gitHub))
 
         bed.clock.advance(by: 30)
         await poller.poll(after: bed.clock.now)
-        #expect(await bed.gitHub.requestCount == 2)
+        #expect(await bed.gitHub.requestCount == 3)
     }
 
     @Test func commentsThatCannotBeReadHoldNothingUpForEver() async throws {

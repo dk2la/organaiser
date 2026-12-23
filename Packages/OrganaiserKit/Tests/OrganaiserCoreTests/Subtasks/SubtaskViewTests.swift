@@ -99,4 +99,35 @@ struct SubtaskViewTests {
         #expect(all?.operators == [.isOneOf, .isNot, .hasNone, .hasAny])
         #expect(work?.options.map(\.name) == ["Hotel"])
     }
+
+    /// Subtasks can be of another Project than their parent, so theirs count too.
+    @Test func aParentLeavesTheStatusesOfItsProjectAndOfItsSubtasks() async throws {
+        let bed = try await tracker()
+        func property(_ parent: String) async throws -> Set<TaskProperty?> {
+            let filter = TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, [parent])])
+            return Set(try await view(bed, .board(filter)).groups.map(\.property))
+        }
+
+        #expect(try await property("ORG-1") == [.status])
+        #expect(try await property("ORG-4") == [.status])
+        #expect(try await property("ORG-3") == [.statusCategory])
+        let hotel = try await view(
+            bed, .board(TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, ["ORG-3"])])))
+        #expect(hotel.groups.flatMap(\.tasks).map(\.title) == ["Compare"])
+    }
+
+    @Test func aSavedViewByParentSurvivesTheParentGoingToTrash() async throws {
+        let bed = try await tracker()
+        let milk = try await bed.details("ORG-4").task.id
+        let filter = TaskFilter(conditions: [TaskCondition(.parent, .isOneOf, [" org-4 "])])
+
+        let saved = try await bed.run(
+            CreateSavedView(name: "Milk", settings: ViewSettings(query: ViewQuery(filter: filter))))
+        #expect(saved.settings.query.filter?.conditions?.first?.values == [milk.uuidString])
+
+        try await bed.create(NewTask(title: "Oat", fields: TaskFields(parent: "ORG-4")))
+        #expect(try await view(bed, saved.settings.query).count == 1)
+        try await bed.run(DeleteTask(task: "ORG-4"))
+        #expect(try await view(bed, saved.settings.query).groups.allSatisfy { $0.tasks.isEmpty })
+    }
 }

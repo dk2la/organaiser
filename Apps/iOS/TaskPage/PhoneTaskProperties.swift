@@ -25,7 +25,7 @@ struct PhoneTaskProperties: View {
     var body: some View {
         WrappingLayout(spacing: Spacing.medium, lineSpacing: 0) {
             ForEach(model.setProperties) { property in
-                if let content = content(of: property) {
+                if let content = model.content(of: property) {
                     chip { model.openMenu = .property(property) } label: { TaskPropertyLabel(content) }
                         .accessibilityHint(property.action.title)
                 }
@@ -60,12 +60,6 @@ struct PhoneTaskProperties: View {
         Button(action: action) { label() }.buttonStyle(TrackerChipButtonStyle())
     }
 
-    private func content(of property: EditableProperty) -> TaskPropertyContent? {
-        model.details.flatMap {
-            TaskPropertyContent(property, of: $0, in: model.statuses, project: model.project, on: .current())
-        }
-    }
-
     @ViewBuilder private var links: some View {
         ForEach(model.linkedEvents, id: \.link) { event($0) }
         if let note = model.details?.note {
@@ -85,7 +79,7 @@ struct PhoneTaskProperties: View {
     @ViewBuilder
     private func event(_ linked: LinkedEvent) -> some View {
         if let event = linked.event {
-            let start = when(event.start, isAllDay: event.isAllDay)
+            let start = eventTime(event.start, isAllDay: event.isAllDay)
             chip { editingEvent = EventForm(editing: event) } label: {
                 TrackerActionLabel(start, icon: .symbol("clock"))
             }
@@ -99,17 +93,12 @@ struct PhoneTaskProperties: View {
                 }
             } label: {
                 TrackerActionLabel(
-                    when(linked.link.start, isAllDay: false), icon: .symbol("clock"), color: .trackerTextSecondary)
+                    eventTime(linked.link.start, isAllDay: false), icon: .symbol("clock"), color: .trackerTextSecondary)
                     .strikethrough()
             }
             .buttonStyle(TrackerChipButtonStyle())
             .accessibilityLabel("Deleted Event \(linked.link.title)")
         }
-    }
-
-    private func when(_ start: Date, isAllDay: Bool) -> String {
-        let day = RelativeDays.current().short(Day(containing: start, in: .current))
-        return isAllDay ? day : "\(day), \(start.formatted(date: .omitted, time: .shortened))"
     }
 }
 
