@@ -131,15 +131,15 @@ struct GitHubReadingTests {
 
         await poller.poll(after: nil)
         #expect(try await bed.links("WORK-1").count == 130)
-        #expect(await bed.gitHub.requestCount == 1)
+        #expect(await bed.gitHub.requestCount == 2)
         let last = bed.clock.now
 
         bed.clock.advance(by: 30)
         await poller.poll(after: last)
-        #expect(await bed.gitHub.requestCount == 1)
+        #expect(await bed.gitHub.requestCount == 2)
         bed.clock.advance(by: 30)
         await poller.poll(after: last)
-        #expect(await bed.gitHub.requestCount == 2)
+        #expect(await bed.gitHub.requestCount == 4)
         #expect(await syncs.number == 1)
         // The Mac slept.
         bed.clock.advance(by: 3600)
@@ -212,6 +212,9 @@ private actor SlowGitHub: GitHubClient {
     func waitUntilAsked() async { for await _ in asked.stream { return } }
     func answer() { answered.continuation.yield() }
 
+    func repositoryID(
+        of repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<Int> { .changed(1, validator: nil) }
     func pullRequests(
         in repository: GitHubRepository, updatedSince date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubPullRequest]> {

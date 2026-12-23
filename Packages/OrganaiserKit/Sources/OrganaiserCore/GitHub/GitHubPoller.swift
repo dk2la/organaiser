@@ -40,14 +40,13 @@ public struct GitHubPoller: Sendable {
               !repositories.isEmpty else { return }
         let isAfterPause = last.map { clock.now.timeIntervalSince($0) > Self.longPause } ?? true
         if isAfterPause { await sync() }
-        while !_Concurrency.Task.isCancelled {
-            let refresh = try? await commands.execute(RefreshGitHub.scheduled, as: .automatic(rule: .gitHub))
-            guard let refresh else { return }
-            if refresh.hasMore { continue }
-            // Right after the first fetch another one would bring nothing new.
-            try? await commands.applyStatusRules { if !isAfterPause { await sync() } }
-            break
+        do {
+            try await commands.refreshGitHub(.scheduled, as: .automatic(rule: .gitHub))
+        } catch {
+            return
         }
+        // Right after the first fetch another one would bring nothing new.
+        try? await commands.applyStatusRules { if !isAfterPause { await sync() } }
         await commands.followGitHubIssues(as: .automatic(rule: .gitHub))
     }
 }

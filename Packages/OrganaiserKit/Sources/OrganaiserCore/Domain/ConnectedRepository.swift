@@ -10,6 +10,9 @@ public struct ConnectedRepository: Identifiable, Hashable, Codable, Sendable {
     public let projectID: Project.ID
     /// The repository as `owner/name`, in the spelling the user gave.
     public let repository: String
+    /// GitHub's id of the repository, from the first time it was read; nil until then. The name can go to somebody
+    /// else's repository one day, which must not take the place of this one.
+    public var gitHubID: Int?
     /// When it was connected. What happened on GitHub before is linked, but is no news.
     public var connectedAt: Date
     /// When it was switched on that new issues become Tasks of the Project (see `GitHubIssueLink`); nil while that is

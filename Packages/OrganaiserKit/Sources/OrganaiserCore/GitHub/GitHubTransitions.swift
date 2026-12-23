@@ -26,7 +26,8 @@ struct GitHubTransition: Hashable, Sendable {
 ///   gets there.
 /// - What was old when it was linked is no news (see `GitHubLinker.add`).
 /// - News about a Task in Trash wait until it is restored.
-/// - A Task marked as a duplicate stays one, and what the user or an Agent decided later than GitHub stays too.
+/// - A Task marked as a duplicate stays one, and a Status the user or an Agent chose later than GitHub stays
+///   too. A merge gives way only to somebody who reopened the Task after it.
 struct GitHubTransitions {
     private struct Event {
         let kind: StatusRuleEvent
@@ -41,7 +42,7 @@ struct GitHubTransitions {
 
     init(_ state: TrackerState) {
         self.state = state
-        let connected = Set(state.repositoriesToRead.map(\.identity))
+        let connected = Set(state.connectedRepositories(of: nil).map { $0.repository.lowercased() })
         linksWithEffect = Dictionary(grouping: state.gitHubLinks.values.filter { link in
             // Anyone can open a pull request in a public repository. Only a collaborator's changes a Task.
             link.isByCollaborator && link.kind.known != nil && link.state.known != nil
@@ -138,14 +139,16 @@ struct GitHubTransitions {
 
     private func move(_ task: Task, after event: Event) -> GitHubTransition.Move? {
         guard let status = status(of: task, after: event), status.id != state.status(of: task)?.id,
-              !state.isInDuplicate(task), !isDecided(task, since: event.cause.newsDate) else { return nil }
+              !state.isInDuplicate(task), !isDecided(task, since: event.cause.newsDate, against: event.kind)
+        else { return nil }
         let entryID = event.cause.transitionID
         guard !state.activityLog.contains(where: { $0.id == entryID }) else { return nil }
         return GitHubTransition.Move(status: status.id, entryID: entryID)
     }
 
-    /// Whether the user or an Agent gave the Task another Status after `date`.
-    private func isDecided(_ task: Task, since date: Date) -> Bool {
+    /// Whether the user or an Agent gave the Task another Status after `date`. Against a merge only
+    /// reopening it counts.
+    private func isDecided(_ task: Task, since date: Date, against event: StatusRuleEvent) -> Bool {
         for entry in state.activityLog.reversed() {
             guard entry.time > date else { return false }
             if case .automatic = entry.actor { continue }
@@ -153,12 +156,17 @@ struct GitHubTransitions {
             guard !entry.changes.contains(where: { $0.before?.status != nil && $0.after == nil }) else { continue }
             let isMoved = entry.changes.contains { change in
                 guard let before = change.before?.task, let after = change.after?.task else { return false }
-                return after.id == task.id && before.statusID != after.statusID && before.projectID == after.projectID
+                guard after.id == task.id, before.statusID != after.statusID, before.projectID == after.projectID
+                else { return false }
+                return event != .merged || isClosed(before) && !isClosed(after)
             }
             if isMoved { return true }
         }
         return false
     }
+
+    /// Whether it was completed or canceled in the Status it had.
+    private func isClosed(_ task: Task) -> Bool { state.status(of: task)?.category.isClosed == true }
 }
 
 private extension [GitHubLink] {
