@@ -106,6 +106,7 @@ private struct NewTaskPresentation: ViewModifier {
             if let model {
                 ZStack(alignment: .top) {
                     ColorRole.overlay.color
+                        .ignoresSafeArea()  // Also behind the toolbar.
                         .contentShape(Rectangle())
                         .onTapGesture { model.leave() }
                         .accessibilityHidden(true)
