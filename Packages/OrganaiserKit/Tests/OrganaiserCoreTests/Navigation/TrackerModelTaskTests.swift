@@ -84,6 +84,24 @@ struct TrackerModelTaskTests {
         #expect(try group("Bug").tasks.map(\.title).sorted() == ["Crash", "New bug", "Old bug"])
     }
 
+    @Test func aParentGroupMakesDroppedAndNewTasksItsSubtasks() async throws {
+        let task = try #require(UUID(uuidString: try await bed.task("Pack")))
+        let trip = try await bed.commands.execute(CreateTask(title: "Trip"), as: .user)
+        _ = try await bed.commands.execute(
+            CreateTasks([NewTask(title: "Book", fields: TaskFields(parent: trip.key.description))]), as: .user)
+        tracker.open(.allTasks)
+        tracker.options.select(grouping: try #require(tracker.options.groupings.first { $0.name == "Parent" }))
+        await tracker.refresh()
+        let name = try #require(tracker.result?.groups.first { $0.tasks.contains { $0.title == "Book" } }?.name)
+
+        await tracker.drop([task], on: try group(name))
+        #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Pack"])
+        tracker.startNewTask(in: try group(name))
+        tracker.newTask?.title = "Insure"
+        await tracker.createTask()
+        #expect(try group(name).tasks.map(\.title).sorted() == ["Book", "Insure", "Pack"])
+    }
+
     @Test func aTaskMovesToAnotherStatusOrToTrash() async throws {
         let task = try #require(UUID(uuidString: try await bed.task("Buy milk")))
         _ = await outline(of: .allTasks)

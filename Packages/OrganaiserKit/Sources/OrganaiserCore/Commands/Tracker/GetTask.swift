@@ -30,7 +30,8 @@ public struct GetTask: Query {
             task: context.state.withVisibleReferences(task), status: status, labels: context.state.labels(of: task),
             parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
             subtasks: subtasks.compactMap(context.state.summary(of:)),
-            progress: context.state.progress(of: subtasks), note: note, relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
+            progress: context.state.progress(of: subtasks), note: note,
+            relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
             timeline: context.state.timeline(of: task.id, in: context.timeZone).recent())
     }
 }
