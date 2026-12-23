@@ -70,7 +70,7 @@ TestFlight, App Store and Developer ID builds of Organaiser use the **Production
 
 Production schema changes are additive only: record types and fields can be added but never deleted or renamed, so review the diff before deploying.
 
-The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView`, `TaskDraft`, `ConnectedRepository`, `GitHubLink` and `GitHubLinkRemoval` with all their fields. Easy to miss, because they need an action of their own:
+The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Epic`, `Milestone`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture`, `ConnectedAgent`, `SavedView`, `TaskDraft`, `ConnectedRepository`, `StatusRule`, `GitHubLink` and `GitHubLinkRemoval` with all their fields. Easy to miss, because they need an action of their own:
 
 | Fields | How to give them a value |
 |---|---|
@@ -89,8 +89,10 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |
 | `TaskDraft` (all fields) | Save a draft of a new Task, e.g. with `save_draft` |
-| `ConnectedRepository` (all fields) | Connect a Project to a repository in the GitHub settings of the Project |
-| `GitHubLink` (all fields; see below) | Open a pull request as a draft with a Task key in its title, then make it ready, request a review and merge it, refreshing GitHub in between |
+| `ConnectedRepository` (all fields) | Connect a Project to a repository in the GitHub settings of the Project, and switch on linking its commits |
+| `StatusRule` (all fields) | Set a Status rule for a target branch in the GitHub settings of the Project |
+| `Project.startsWithBranchName` | Create or change any Project |
+| `GitHubLink` (all fields) | Set a Status rule for “Ready for merge”. Open a pull request as a draft with a Task key in its title, then make it ready, request a review, wait until its checks pass and merge it, refreshing GitHub in between |
 | `GitHubLinkRemoval` (all fields) | Remove a link from a Task |
 | `ConnectedAgent` (all fields) | Connect an Agent to the Mac app |
 | `Task.eventLinks`, `ActivityEntry.eventChanges` | Schedule a Task as an Event |
@@ -98,8 +100,6 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Capture.proposals`, `Capture.rejectedCalls` | Make a Capture that leads to Proposals, and check in the Console that both fields are there |
 | `deletedAt` of `Task`, `Project` and `Note` | Move one of each to the Trash |
 | `deletedWithProject` of `Task` and `Note` | Move a Project with a Task and a Note to the Trash |
-
-`GitHubLink.readyForMergeAt`, `GitHubLink.appliedState` and `GitHubLink.appliedAt` get no value before Organaiser changes the Status of Tasks from pull requests. Until then, add them by hand in CloudKit Console in Development (Date/Time, String, Date/Time), so that one deployment is enough.
 
 `Status.role` is read only from data of older builds and never written, so it does not have to be there.
 

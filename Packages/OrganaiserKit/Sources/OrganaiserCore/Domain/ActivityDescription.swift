@@ -47,7 +47,7 @@ extension ActivityEntry {
 
     /// The record changes without what comes and goes with another record: the Statuses and labels of a Project,
     /// what belongs to a Task, the draft a Task was created from. Projects come first, so deleting a Project reads
-    /// "Moved Project … to Trash, …".
+    /// "Moved Project … to Trash, …", and links last, because they say why a Task moved.
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
@@ -64,12 +64,18 @@ extension ActivityEntry {
             // A draft goes when its Task is created, and comes back when that is undone.
             if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID
-                ?? record?.repository?.projectID else { return true }
+                ?? record?.repository?.projectID ?? record?.statusRule?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
         return shown.enumerated().sorted { lhs, rhs in
-            let isProject = { (change: RecordChange) in (change.after ?? change.before)?.id.kind == .project }
-            return (isProject(lhs.element) ? 0 : 1, lhs.offset) < (isProject(rhs.element) ? 0 : 1, rhs.offset)
+            let rank = { (change: RecordChange) in
+                switch (change.after ?? change.before)?.id.kind {
+                case .project: 0
+                case .gitHubLink: 2
+                default: 1
+                }
+            }
+            return (rank(lhs.element), lhs.offset) < (rank(rhs.element), rhs.offset)
         }.map(\.element)
     }
 
@@ -298,6 +304,7 @@ private extension Project {
         result.extendsEstimates = other.extendsEstimates
         result.allowsZeroEstimates = other.allowsZeroEstimates
         result.countsUnestimated = other.countsUnestimated
+        result.startsWithBranchName = other.startsWithBranchName
         return result
     }
 }
@@ -331,7 +338,7 @@ private extension TrackerRecord {
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
         case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
-             .gitHubLink, .gitHubLinkRemoval, .repository, .connectedAgent, .savedView, .taskDraft: false
+             .gitHubLink, .gitHubLinkRemoval, .repository, .statusRule, .connectedAgent, .savedView, .taskDraft: false
         }
     }
 
@@ -351,7 +358,7 @@ private extension TrackerRecord {
             project.deletedAt = nil
             return .project(project)
         case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
-             .gitHubLink, .gitHubLinkRemoval, .repository, .connectedAgent, .savedView, .taskDraft:
+             .gitHubLink, .gitHubLinkRemoval, .repository, .statusRule, .connectedAgent, .savedView, .taskDraft:
             return self
         }
     }

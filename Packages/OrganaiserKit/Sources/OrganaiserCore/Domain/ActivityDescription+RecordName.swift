@@ -14,7 +14,7 @@ extension TrackerRecord {
         case .savedView(let view): "Saved view “\(view.name)”"
         case .taskDraft(let draft): "draft “\(draft.name)”"
         // How they are told is in `ActivityDescription+GitHub`.
-        case .gitHubLink, .gitHubLinkRemoval, .repository: nil
+        case .gitHubLink, .gitHubLinkRemoval, .repository, .statusRule: nil
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }

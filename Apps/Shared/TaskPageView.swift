@@ -243,7 +243,9 @@ private struct TaskPageHeader: View {
                 NSPasteboard.general.setCopied(key)
             }
             Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
-                if let task = model.details?.task { NSPasteboard.general.setCopied(task.branchName) }
+                guard let task = model.details?.task else { return }
+                NSPasteboard.general.setCopied(task.branchName)
+                _Concurrency.Task { await model.branchNameWasCopied() }
             }
             Divider()
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {

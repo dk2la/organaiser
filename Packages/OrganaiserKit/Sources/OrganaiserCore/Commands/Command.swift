@@ -53,6 +53,10 @@ public struct CommandContext: Sendable {
     /// `deleteEvent`; the command layer records them in the Activity log entry.
     public internal(set) var eventChanges: [EventChange] = []
 
+    /// The id of the Activity log entry, for a command that must not be logged twice when two devices run it at the
+    /// same moment; nil for a new one.
+    var entryID: UUID?
+
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
 }

@@ -24,6 +24,8 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var gitHubLinkRemovals: [GitHubLink.ID: GitHubLinkRemoval] = [:]
     /// The repositories that Projects are connected to.
     public internal(set) var repositories: [ConnectedRepository.ID: ConnectedRepository] = [:]
+    /// Where Tasks go when something happens to their pull requests (see `TrackerState+StatusRules`).
+    public internal(set) var statusRules: [StatusRule.ID: StatusRule] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
@@ -78,6 +80,7 @@ public struct TrackerState: Sendable, Equatable {
         for link in gitHubLinks.values { insert(.gitHubLink(link), into: &result) }
         for removal in gitHubLinkRemovals.values { insert(.gitHubLinkRemoval(removal), into: &result) }
         for repository in repositories.values { insert(.repository(repository), into: &result) }
+        for rule in statusRules.values { insert(.statusRule(rule), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         for capture in captures.values { insert(.capture(capture), into: &result) }
         for draft in taskDrafts.values { insert(.taskDraft(draft), into: &result) }
@@ -101,7 +104,7 @@ public struct TrackerState: Sendable, Equatable {
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
-        case .capture, .savedView, .taskDraft, .gitHubLink, .gitHubLinkRemoval, .repository:
+        case .capture, .savedView, .taskDraft, .gitHubLink, .gitHubLinkRemoval, .repository, .statusRule:
             setRecordBesideTasks(record, for: id)
         case .activityEntry, .connectedAgent: break
         }
@@ -116,6 +119,7 @@ public struct TrackerState: Sendable, Equatable {
         case .gitHubLink: Self.set(&gitHubLinks, name: id.name, to: record?.gitHubLink)
         case .gitHubLinkRemoval: Self.set(&gitHubLinkRemovals, name: id.name, to: record?.gitHubLinkRemoval)
         case .repository: Self.set(&repositories, name: id.name, to: record?.repository)
+        case .statusRule: Self.set(&statusRules, name: id.name, to: record?.statusRule)
         default: break
         }
     }

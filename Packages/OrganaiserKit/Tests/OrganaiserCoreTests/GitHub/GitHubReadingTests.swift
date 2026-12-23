@@ -227,6 +227,10 @@ private actor SlowGitHub: GitHubClient {
     func commits(
         in repository: GitHubRepository, on branch: String?, since date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubCommit]> { .unchanged }
+    func branches(
+        in repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<[GitHubBranch]> { .unchanged }
+    func pullRequests(with sha: String, in repository: GitHubRepository) async throws -> [GitHubPullRequest] { [] }
     func issues(
         in repository: GitHubRepository, updatedSince date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubIssue]> { .unchanged }

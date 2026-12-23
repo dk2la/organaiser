@@ -175,6 +175,7 @@ extension TrackerRecordID {
         case .relation: "the Relation"
         case .gitHubLink, .gitHubLinkRemoval: "the GitHub link"
         case .repository: "the connected repository"
+        case .statusRule: "the Status rule"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         case .capture: "the Capture"

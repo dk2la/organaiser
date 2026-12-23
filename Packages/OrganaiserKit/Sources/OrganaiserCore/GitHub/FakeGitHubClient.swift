@@ -8,6 +8,8 @@ public actor FakeGitHubClient: GitHubClient {
         var issues: [GitHubIssue] = []
         /// By branch; nil is the default branch.
         var commits: [String?: [GitHubCommit]] = [:]
+        /// The numbers of the pull requests a commit came with, by hash.
+        var pullRequestsOfCommits: [String: [Int]] = [:]
         var subIssues: [Int: [GitHubIssue]] = [:]
         var comments: [Int: [GitHubComment]] = [:]
         /// Counts the changes: the validator of every answer.
@@ -39,6 +41,11 @@ public actor FakeGitHubClient: GitHubClient {
     /// Sets the commits of a branch, the newest first; nil is the default branch.
     public func set(_ commits: [GitHubCommit], on branch: String?, in repository: GitHubRepository) {
         change(repository) { $0.commits[branch] = commits }
+    }
+
+    /// Says which pull requests a commit came with.
+    public func set(pullRequests numbers: [Int], ofCommit sha: String, in repository: GitHubRepository) {
+        change(repository) { $0.pullRequestsOfCommits[sha] = numbers }
     }
 
     public func set(_ issues: [GitHubIssue], asSubIssuesOf number: Int, in repository: GitHubRepository) {
@@ -87,6 +94,26 @@ public actor FakeGitHubClient: GitHubClient {
         try answer(repository, validator) { contents in
             (contents.commits[branch] ?? []).filter { $0.committedAt >= date ?? .distantPast }
         }
+    }
+
+    /// The branches that commits were set on.
+    public func branches(
+        in repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<[GitHubBranch]> {
+        try answer(repository, validator) { contents in
+            contents.commits.compactMap { name, commits in
+                guard let name, let tip = commits.first else { return nil }
+                return GitHubBranch(name: name, sha: tip.sha)
+            }.sorted { $0.name < $1.name }
+        }
+    }
+
+    public func pullRequests(with sha: String, in repository: GitHubRepository) async throws -> [GitHubPullRequest] {
+        guard case .changed(let found, _) = try answer(repository, nil, { contents in
+            let numbers = contents.pullRequestsOfCommits[sha] ?? []
+            return contents.pullRequests.filter { numbers.contains($0.number) }
+        }) else { return [] }
+        return found
     }
 
     public func issues(

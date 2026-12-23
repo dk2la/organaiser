@@ -47,7 +47,7 @@ struct CloudKitRecordMapperTests {
         .project(Project(
             id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true,
             usesEstimates: true, estimateScale: .tShirt, extendsEstimates: true, allowsZeroEstimates: true,
-            countsUnestimated: false)),
+            countsUnestimated: false, startsWithBranchName: true)),
         .project(Project(
             id: UUID(), name: "Old", key: "OLD", createdAt: created, deletedAt: created.addingTimeInterval(120))),
         .note(Note(
@@ -78,8 +78,13 @@ struct CloudKitRecordMapperTests {
         .relation(Relation(.blocks, from: UUID(), to: UUID())),
         .gitHubLink(gitHubLink),
         .gitHubLinkRemoval(GitHubLinkRemoval(id: UUID(), taskID: UUID(), removedAt: created)),
-        .repository(ConnectedRepository(
-            GitHubRepository(owner: "dk2la", name: "organaiser"), to: UUID(), at: created)),
+        .repository({
+            var repository = ConnectedRepository(
+                GitHubRepository(owner: "dk2la", name: "organaiser"), to: UUID(), at: created)
+            repository.commitsSince = created
+            return repository
+        }()),
+        .statusRule(statusRule),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .savedView(SavedView(
@@ -129,6 +134,17 @@ struct CloudKitRecordMapperTests {
             noteID: UUID())),
         .capture(Capture(id: UUID(), transcript: "", createdAt: created, status: .queued))
     ]
+
+    /// Every field is set.
+    static let statusRule: StatusRule = {
+        let json = """
+            {"id":"\(UUID())","projectID":"\(UUID())","event":"merged","branch":"release/*","statusID":"\(UUID())",
+            "category":"completed"}
+            """
+        // The JSON is complete.
+        // swiftlint:disable:next force_try
+        return try! JSONDecoder().decode(StatusRule.self, from: Data(json.utf8))
+    }()
 
     /// Every field is set.
     static let gitHubLink: GitHubLink = {

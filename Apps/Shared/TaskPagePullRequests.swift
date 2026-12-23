@@ -8,9 +8,14 @@ struct TaskPagePullRequests: View {
     /// Removes the link for good.
     let remove: (GitHubLink) async -> Void
 
+    /// Commits are linked only where that is switched on.
+    private var heading: String {
+        model.pullRequests.contains { $0.kind.known == .commit } ? "Pull requests and commits" : "Pull requests"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Pull requests")
+            Text(heading)
                 .font(TrackerMetrics.current.headerFont.font)
                 .foregroundStyle(ColorRole.text.color)
                 .accessibilityAddTraits(.isHeader)
@@ -32,7 +37,7 @@ private struct PullRequestRow: View {
     @State private var isHovered = false
     private let metrics = TrackerMetrics.current
 
-    private var mark: PullRequestMark { PullRequestMark(link.state.known) }
+    private var mark: PullRequestMark { PullRequestMark(link) }
     private var isOver: Bool { link.state.known?.isOpen == false }
 
     var body: some View {
@@ -60,7 +65,7 @@ private struct PullRequestRow: View {
             .help(link.address.absoluteString)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isLink)
-            .accessibilityLabel("Pull request: \(link.title), \(details)")
+            .accessibilityLabel("\(isCommit ? "Commit" : "Pull request"): \(link.title), \(details)")
             .accessibilityAction(named: "Remove Link", remove)
             moreMenu
         }
@@ -72,12 +77,15 @@ private struct PullRequestRow: View {
 
     /// E.g. "Review requested · acme/organaiser #41 · into develop".
     private var details: String {
-        let place = [link.repository, link.number.map { "#\($0)" }].compactMap(\.self).joined(separator: " ")
+        let place = [link.repository, link.number.map { "#\($0)" } ?? shortHash].compactMap(\.self).joined(separator: " ")
         return [
             mark.name, place, link.targetBranch.map { "into \($0)" },
             link.isByCollaborator ? nil : "from outside the repository"
         ].compactMap(\.self).joined(separator: " · ")
     }
+
+    private var isCommit: Bool { link.kind.known == .commit }
+    private var shortHash: String? { isCommit ? String(link.itemID.prefix(7)) : nil }
 
     private var moreMenu: some View {
         Menu("Actions", systemImage: "ellipsis") { actions }

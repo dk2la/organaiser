@@ -13,6 +13,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case gitHubLink(GitHubLink)
     case gitHubLinkRemoval(GitHubLinkRemoval)
     case repository(ConnectedRepository)
+    case statusRule(StatusRule)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
     /// A Capture or a Task generation from a Note, with its Proposals (synced like the rest; its queued
@@ -36,6 +37,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .gitHubLink(let link): TrackerRecordID(kind: .gitHubLink, name: link.id.uuidString)
         case .gitHubLinkRemoval(let removal): TrackerRecordID(kind: .gitHubLinkRemoval, name: removal.id.uuidString)
         case .repository(let repository): TrackerRecordID(kind: .repository, name: repository.id.uuidString)
+        case .statusRule(let rule): TrackerRecordID(kind: .statusRule, name: rule.id.uuidString)
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
@@ -59,6 +61,7 @@ extension TrackerRecord {
     var gitHubLink: GitHubLink? { if case .gitHubLink(let value) = self { value } else { nil } }
     var gitHubLinkRemoval: GitHubLinkRemoval? { if case .gitHubLinkRemoval(let value) = self { value } else { nil } }
     var repository: ConnectedRepository? { if case .repository(let value) = self { value } else { nil } }
+    var statusRule: StatusRule? { if case .statusRule(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
     var savedView: SavedView? { if case .savedView(let value) = self { value } else { nil } }
     var taskDraft: TaskDraft? { if case .taskDraft(let value) = self { value } else { nil } }
@@ -91,6 +94,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case gitHubLink
         case gitHubLinkRemoval
         case repository
+        case statusRule
         case taskKeyCounter
         case activityEntry
         case capture
