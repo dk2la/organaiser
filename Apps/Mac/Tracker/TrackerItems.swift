@@ -112,6 +112,9 @@ extension View {
 /// The field to write a new Task, in a group or above the view. Return creates the Task and leaves the field open
 /// for the next; Escape closes it, and so does clicking elsewhere while it is empty.
 struct NewTaskRow: View {
+    /// Where to scroll to bring the field into sight; only one is open at a time.
+    static let scrollID = "New Task"
+
     let tracker: TrackerModel
     let group: TaskGroup.ID?
     @FocusState private var isFocused: Bool
@@ -134,7 +137,11 @@ struct NewTaskRow: View {
         .overlay {
             RoundedRectangle(cornerRadius: Radius.control).strokeBorder(.tint, lineWidth: 1)
         }
-        .onAppear { isFocused = true }
+        .task {
+            // A field in a lazy stack takes the focus only once it is laid out.
+            try? await _Concurrency.Task.sleep(for: .milliseconds(50))
+            isFocused = true
+        }
         .onChange(of: isFocused) {
             // Another `+` may have opened the field elsewhere by now.
             if !isFocused, tracker.newTaskGroup == group, tracker.newTask?.title == "" { tracker.cancelNewTask() }

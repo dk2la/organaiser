@@ -92,7 +92,9 @@ struct TrackerView: View {
                 get: { tracker.place.layout }, set: { tracker.options.setLayout($0) }
             )) {
                 Label("List", systemImage: "list.bullet").tag(ViewLayout.list)
+                    .accessibilityLabel("List")
                 Label("Board", systemImage: "rectangle.split.3x1").tag(ViewLayout.board)
+                    .accessibilityLabel("Board")
             }
             .pickerStyle(.segmented)
             .help(help(.switchLayout))

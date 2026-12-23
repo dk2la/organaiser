@@ -69,8 +69,14 @@ private struct TrackerColumn: View {
                 }
                 .padding(.bottom, Spacing.large)
             }
+            // A scroll bar per column would be louder than the cards, and with a mouse it takes their room.
+            .scrollIndicators(.never)
             .scrollPosition($position)
             .remembersScroll(of: place, column: group.id, in: tracker)
+            // The new Task's field opens at the top of its column.
+            .onChange(of: tracker.newTaskGroup) { _, newTaskGroup in
+                if newTaskGroup == group.id { position.scrollTo(edge: .top) }
+            }
         }
         .padding(.horizontal, Spacing.xSmall)
         .frame(maxHeight: .infinity, alignment: .top)
