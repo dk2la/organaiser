@@ -42,6 +42,8 @@ struct RelationViewTests {
         #expect(try await titles(bed, .includesAny, "Blocked", "duplicate") == ["Two", "Four"])
         #expect(try await titles(bed, .includesAll, "related", "duplicated") == ["Three"])
         #expect(try await titles(bed, .includesNone, "blocked", "related") == ["One", "Four", "Five"])
+        #expect(try await titles(bed, .hasAny) == ["One", "Two", "Three", "Four"])
+        #expect(try await titles(bed, .hasNone) == ["Five"])
     }
 
     /// As with the mark: what is done holds nothing up.
@@ -61,7 +63,9 @@ struct RelationViewTests {
 
         #expect(info.name == "Relation")
         #expect(info.options.map(\.name) == ["Blocked", "Blocking", "Related", "Duplicate", "Has duplicates"])
-        #expect(info.operators == [.includesAny, .includesAll, .includesNone])
+        #expect(info.operators == [.includesAny, .includesAll, .includesNone, .hasNone, .hasAny])
+        #expect(info.nameOfNone == "No Relation")
+        #expect(info.canBeUnset)
         await #expect(throws: CommandError.self) {
             _ = try await bed.commands.execute(ListTasks(ViewQuery(grouping: .relation)), as: .user)
         }

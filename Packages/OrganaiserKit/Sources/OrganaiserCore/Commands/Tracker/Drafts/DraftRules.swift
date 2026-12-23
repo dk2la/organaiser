@@ -37,7 +37,7 @@ extension CommandContext {
         var result = task
         let project = task.fields.projectKey.flatMap(state.project(withKey:))
         let parent = task.fields.parent.flatMap { try? state.task(referencedBy: $0) }
-        let home = project?.id ?? parent?.projectID ?? inherited
+        let home = task.isWithoutProject ? nil : project?.id ?? parent?.projectID ?? inherited
         if let project { result.fields.projectKey = project.id.uuidString }
         if let parent { result.fields.parent = parent.id.uuidString }
         let homeKey = home.flatMap { state.projects[$0]?.key }
@@ -60,6 +60,7 @@ extension CommandContext {
         result.fields.useSprintID(in: home.flatMap { state.projects[$0] }, sprints)
         if task.fields.description == "" { result.fields.description = nil }
         if task.fields.agent == "" { result.fields.agent = nil }
+        if task.clear?.isEmpty ?? false { result.clear = nil }
         let subtasks = task.subtasks ?? []
         result.subtasks = subtasks.isEmpty ? nil : subtasks.map { withIDs($0, inheriting: home, sprints) }
         return result
@@ -118,8 +119,8 @@ extension CommandContext {
             return true
         }
         var dropped: [String] = []
-        // The Project and the parent first: the Status and the labels depend on them.
-        let first = ["projectKey", "parent"]
+        // The Project and the parent first, and what is not taken from it: the Status and the labels depend on them.
+        let first = ["projectKey", "parent", "clear"]
         let all = stored.jsonFields
         for name in first + all.keys.filter({ !first.contains($0) && $0 != "title" }).sorted() {
             guard let value = all[name], !take(name, value) else { continue }
@@ -135,6 +136,11 @@ extension CommandContext {
         var scratch = self
         return (try? scratch.createTask(task.titled("-"), below: parent)) != nil
     }
+}
+
+extension NewTask {
+    /// Whether it is to have no Project, although its parent has one.
+    var isWithoutProject: Bool { clear?.contains(.projectKey) ?? false }
 }
 
 private extension NewTask {

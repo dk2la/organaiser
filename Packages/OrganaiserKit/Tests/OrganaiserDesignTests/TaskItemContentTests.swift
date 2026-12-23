@@ -42,6 +42,25 @@ struct TaskItemContentTests {
         #expect(content.values.map(\.kind) == [.estimate, .planned, .deadline])
     }
 
+    @Test func aFoundTaskShowsItsEarlierKeys() {
+        var task = Fixtures.task(deadline: Fixtures.today)
+        task.aliases = [TaskKey(prefix: "T", number: 3)]
+        let found = TaskSearchResult(task: task, status: Fixtures.toDo, project: nil)
+
+        let content = TaskItemContent(found, on: Fixtures.calendarDay)
+
+        #expect(content.key == "ORG-12")
+        #expect(content.status == StatusMark(Fixtures.toDo, in: [Fixtures.toDo]))
+        #expect(content.values.map(\.kind) == [.earlierKeys, .deadline])
+        #expect(content.values.first?.text == "was T-3")
+    }
+
+    @Test func aFoundTaskWithoutEarlierKeysShowsNone() {
+        let found = TaskSearchResult(task: Fixtures.task(), status: Fixtures.toDo, project: nil)
+
+        #expect(TaskItemContent(found, on: Fixtures.calendarDay).values.isEmpty)
+    }
+
     @Test func voiceOverReadsTheTaskAsOneSentence() {
         let task = Fixtures.task(priority: .high, deadline: Fixtures.day(-1), plannedDate: Fixtures.today)
 

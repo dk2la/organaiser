@@ -27,7 +27,8 @@ public struct CreateTask: Command, Hashable {
         "parent": """
             The Task key or id of the Task to make this one a subtask of; it takes the Project, the priority and, in \
             the same Project, the epic of its parent unless they are given. Omit when it is no subtask.
-            """
+            """,
+        "clear": "The fields the Task is to be without, e.g. priority: a subtask then does not take it from its parent."
     ]
 
     public var title: String
@@ -46,11 +47,13 @@ public struct CreateTask: Command, Hashable {
     public var statusID: Status.ID?
     /// The Task key or id of the Task it is a subtask of; nil for none.
     public var parent: String?
+    /// The fields the Task is to be without, although it would take them from its parent; nil for none.
+    public var clear: [ClearableTaskField]?
 
     public init(
         title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
         priority: Priority? = nil, labels: [String]? = nil, note: Note.ID? = nil, statusID: Status.ID? = nil,
-        parent: String? = nil
+        parent: String? = nil, clear: [ClearableTaskField]? = nil
     ) {
         self.title = title
         self.projectKey = projectKey
@@ -61,6 +64,7 @@ public struct CreateTask: Command, Hashable {
         self.note = note
         self.statusID = statusID
         self.parent = parent
+        self.clear = clear
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
@@ -68,7 +72,8 @@ public struct CreateTask: Command, Hashable {
             title: title, status: statusID.map(StatusChoice.id), note: note,
             properties: TaskFields(
                 projectKey: projectKey, priority: priority, deadline: deadline, plannedDate: plannedDate,
-                labels: labels, parent: parent))
+                labels: labels, parent: parent),
+            clearing: Set(clear ?? []))
     }
 }
 

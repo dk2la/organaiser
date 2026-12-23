@@ -77,4 +77,20 @@ struct PrepareNewTaskTests {
         #expect(form.task.fields.priority == .high)
         #expect(form.parent?.id == trip.id)
     }
+
+    @Test func whatIsClearedIsNotTakenFromTheParent() async throws {
+        _ = try await project("Work", "WORK")
+        _ = try await commands.epic("Launch", in: "WORK")
+        _ = try await commands.execute(CreateTasks([NewTask(title: "Trip", fields: TaskFields(
+            projectKey: "WORK", priority: .high, epic: "Launch"))]), as: .user)
+        let task = NewTask(title: "", fields: TaskFields(parent: "WORK-1"), clear: [.priority, .epic])
+
+        let form = try await commands.execute(PrepareNewTask(task), as: .user)
+
+        #expect(form.task.fields.priority == nil)
+        #expect(form.task.fields.epic == nil)
+        #expect(form.task.clear == [.priority, .epic])
+        #expect(form.dropped.isEmpty)
+        #expect(form.project?.key == "WORK")
+    }
 }
