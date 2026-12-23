@@ -266,7 +266,8 @@ struct ImportMeetsICloudTests {
     @Test func anImportedRecordIsNotSentOverACopyThisVersionCannotRead() async throws {
         defer { folder.remove() }
         let toDo = Status.defaults[1]
-        let review = try await folder.appWithoutSync().execute(CreateStatus(name: "Review", category: .started), as: .user)
+        let review = try await folder.appWithoutSync().execute(
+            CreateStatus(name: "Review", category: .started), as: .user)
         var file = try folder.syncFileOnDisk.load().file
         for status in [toDo, review] {
             let unreadable = try CloudKitRecordMapper.makeCKRecord(for: .status(status))
