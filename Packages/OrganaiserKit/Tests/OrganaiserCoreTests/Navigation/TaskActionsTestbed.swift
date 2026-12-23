@@ -5,11 +5,12 @@ import Testing
 /// The Tracker's list or board with its actions, driven the way the Mac window drives it.
 @MainActor
 struct TaskActionsTestbed {
-    let bed = ViewTestbed()
+    let bed: ViewTestbed
     let tracker: TrackerModel
     let actions: TaskActionsModel
 
-    init() {
+    init(records: [TrackerRecord] = []) {
+        bed = ViewTestbed(records: records)
         tracker = TrackerModel(commands: bed.commands)
         actions = TaskActionsModel(tracker: tracker)
     }
