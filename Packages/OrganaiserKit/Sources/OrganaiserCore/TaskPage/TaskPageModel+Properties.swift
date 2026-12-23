@@ -70,7 +70,7 @@ extension TaskPageModel {
         case .property(.labels): .labels(labels, current: details?.labels ?? [])
         case .property(.agent): .agent(agents, current: task?.agent)
         case .property(.project): .project(projects, current: project)
-        case .property(.epic): 
+        case .property(.epic):
             .epic(epics, milestones: milestones, current: values?.epic, milestone: values?.milestone)
         case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
         case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
@@ -97,7 +97,9 @@ extension TaskPageModel {
     }
 
     /// Gives a property a value, or removes it. Does nothing when the Task has that value.
-    public func set(_ property: EditableProperty, to choice: PropertyChoice) async {
+    public func set( // swiftlint:disable:this cyclomatic_complexity
+        _ property: EditableProperty, to choice: PropertyChoice
+    ) async {
         guard let task = details?.task else { return }
         switch (property, choice) {
         case (.status, .status(let status)) where status.id != task.statusID:

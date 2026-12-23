@@ -89,7 +89,17 @@ extension TaskActionsModel {
             case .pending, .accepted: break
             }
         }
+        return drop(of: drag, on: area, inLowerHalf: isLower, setting: isHere ? nil : values)
+    }
 
+    /// What an accepted drop does.
+    /// - Parameter new: what the group gives the Tasks; nil when they are of this group already.
+    private func drop(
+        of drag: TaskDrag, on area: DropArea, inLowerHalf isLower: Bool, setting new: GroupValues?
+    ) -> Drop {
+        let part = area.part
+        let isHere = new == nil
+        let values = new ?? GroupValues()
         let change = UpdateTasks(drag.tasks.map {
             TaskUpdate(task: $0.id.uuidString, fields: values.fields, clear: values.clear)
         })
@@ -111,7 +121,7 @@ extension TaskActionsModel {
         return Drop(mark: mark, command: ReorderTasks(
             (isHere ? moved : drag.tasks).map(\.id.uuidString), after: place.after?.uuidString,
             before: place.after == nil ? place.before?.uuidString : nil,
-            set: isHere ? nil : values.fields, clear: isHere || values.clear.isEmpty ? nil : values.clear))
+            set: new?.fields, clear: values.clear.isEmpty ? nil : values.clear))
     }
 
     /// Where the pointer is between the open Tasks of a part, which are in the Manual order; closed ones follow them.

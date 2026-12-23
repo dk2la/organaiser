@@ -234,7 +234,7 @@ extension TaskActionsModel {
 
 extension PropertyChoice {
     /// What sets the property to the choice; nil for one that is not a value.
-    func change(of property: EditableProperty) -> GroupValues? {
+    func change(of property: EditableProperty) -> GroupValues? { // swiftlint:disable:this cyclomatic_complexity
         switch self {
         case .status(let status): GroupValues(fields: TaskFields(status: status.id.uuidString))
         case .category(let category): GroupValues(fields: TaskFields(category: category))

@@ -230,7 +230,8 @@ struct TaskDraggingTests {
 
     @Test func aParentThatWouldFormALoopIsRefusedByTheCommandsThemselves() async throws {
         let trip = try await run(CreateTask(title: "Trip"))
-        let pack = try await run(CreateTasks([NewTask(title: "Pack", fields: TaskFields(parent: trip.key.description))]))
+        let pack = try await run(CreateTasks([
+            NewTask(title: "Pack", fields: TaskFields(parent: trip.key.description))]))
         let key = try #require(pack.first).key.description
         _ = try await run(CreateTasks([NewTask(title: "Socks", fields: TaskFields(parent: key))]))
         await group(by: "Parent")
@@ -265,14 +266,16 @@ struct TaskDraggingTests {
     @Test func whatADropSetsHasAKeyToo() {
         let withKey = Set(EditableProperty.allCases.filter { !$0.action.shortcuts.isEmpty }.map(\.taskProperty))
         let groupable = TaskProperty.allCases.filter { $0.definition.isGroupable && $0 != .today }
-        // The Status menu sets a category too.
         // The Status menu sets a category too, and the epic menu a milestone. Sprint and parent come with #93 and #104.
         let known: Set<TaskProperty> = [.statusCategory, .milestone, .sprint, .parent]
         #expect(groupable.filter { !withKey.contains($0) && !known.contains($0) } == [])
     }
 
-    // MARK: Help
+}
 
+// MARK: Help
+
+extension TaskDraggingTests {
     private func tasks(_ titles: String...) async throws {
         for title in titles { try await screen.bed.task(title) }
     }
