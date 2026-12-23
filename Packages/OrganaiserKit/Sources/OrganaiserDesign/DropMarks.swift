@@ -3,7 +3,9 @@ import SwiftUI
 /// The line where dragged Tasks will land: over the edge of a row or a card, or at the start of an empty group.
 public struct DropLine: View {
     public static let thickness: CGFloat = 2
-    private let knob: CGFloat = 8
+    private static let knobSize: CGFloat = 8
+    /// How far the knob stands out over each side of the line.
+    public static let overhang = (knobSize - thickness) / 2
 
     public init() {}
 
@@ -11,9 +13,10 @@ public struct DropLine: View {
         Capsule()
             .fill(.tint)
             .frame(height: Self.thickness)
-            .padding(.leading, knob - Self.thickness)
+            .padding(.leading, Self.knobSize - Self.thickness)
             .overlay(alignment: .leading) {
-                Circle().strokeBorder(.tint, lineWidth: Self.thickness).frame(width: knob, height: knob)
+                Circle().strokeBorder(.tint, lineWidth: Self.thickness)
+                    .frame(width: Self.knobSize, height: Self.knobSize)
             }
             // The knob stands out over both sides, so that the line takes the same room everywhere.
             .frame(height: Self.thickness)

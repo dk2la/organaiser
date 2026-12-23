@@ -39,11 +39,18 @@ extension View {
         at task: OrganaiserCore.Task.ID, in part: GroupPart, of actions: TaskActionsModel, gap: CGFloat = 0
     ) -> some View {
         let outside = gap == 0 ? 0 : (gap + DropLine.thickness) / 2
+        // Without a gap the header above the first row, or below the last, would cover a part of the line.
+        let inside = gap == 0 ? DropLine.overhang : 0
+        let isFirst = part.tasks.first?.id == task
         return overlay(alignment: .top) {
-            if actions.dropMark?.isLine(.above(task), in: part) == true { DropLine().offset(y: -outside) }
+            if actions.dropMark?.isLine(.above(task), in: part) == true {
+                DropLine().offset(y: isFirst ? inside - outside : -outside)
+            }
         }
         .overlay(alignment: .bottom) {
-            if actions.dropMark?.isLine(.below(task), in: part) == true { DropLine().offset(y: outside) }
+            if actions.dropMark?.isLine(.below(task), in: part) == true {
+                DropLine().offset(y: outside - inside)
+            }
         }
     }
 
