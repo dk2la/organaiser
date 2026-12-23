@@ -141,7 +141,7 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         _ changes: CKSyncEngine.Event.FetchedRecordZoneChanges, engine: CKSyncEngine
     ) {
         guard var updated = try? loadedData() else { return }
-        let queued = Set(engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName })
+        let queued = updated.waiting(in: engine.state.pendingRecordZoneChanges)
         var reported: [TrackerChange] = []
         for modification in changes.modifications {
             let ckRecord = modification.record
@@ -174,7 +174,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
             LargeValues.removeFile(of: recordID)
         }
 
+        // A record deleted meanwhile, here or on another device, has nothing left to send.
         let failures = sent.failedRecordSaves.map { ($0.record.recordID, $0.error) }
+            .filter { updated.record(for: $0.0) != nil }
             + failedDeletes.map { ($0.key, $0.value) }
         for (recordID, error) in failures { logError("Could not upload \(recordID.recordName)", error) }
         let batchSize = sent.savedRecords.count + sent.failedRecordSaves.count

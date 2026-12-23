@@ -107,7 +107,8 @@ struct SyncFile: Codable {
 
     // MARK: Changes from the server
 
-    /// Takes in a record the server has. `queued` are the names of the records with a change that waits to be sent.
+    /// Takes in a record the server has. `queued` are the names of the records with a change that waits to be sent
+    /// (see `waiting(in:)`).
     /// Returns the copy that was kept, or nil when the record was deleted here: the deletion wins and follows, and
     /// the other devices remove the record too.
     mutating func receive(_ ckRecord: CKRecord, queued: Set<String>) throws -> TrackerRecord? {
@@ -148,6 +149,8 @@ struct SyncFile: Codable {
         if needsRefetch { delivered.insert(recordID.recordName) }
         edits[id] = nil
         records[id] = nil
+        // Otherwise it would count as deleted here, should another device bring it back.
+        refused.remove(recordID.recordName)
         systemFields[recordID.recordName] = nil
         unreadable.remove(id)
         provisional.serverHas(id)

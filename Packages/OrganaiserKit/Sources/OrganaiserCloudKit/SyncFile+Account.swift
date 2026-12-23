@@ -9,6 +9,16 @@ import OrganaiserCore
 /// The file of the builds that did not sync belongs to no account. When its import had not finished uploading, it is
 /// imported again at once. Its records keep their ids, so those that were set aside too do not come back twice.
 extension SyncFile {
+    /// The names of the records that a queued change is about. The save of a record that is not here any more, because
+    /// another device deleted it, is not one: nothing is left to send.
+    func waiting(in queue: some Sequence<CKSyncEngine.PendingRecordZoneChange>) -> Set<String> {
+        Set(queue.compactMap { change in
+            let id = UploadBatch.recordID(of: change)
+            if case .saveRecord = change, record(for: id) == nil { return nil }
+            return id.recordName
+        })
+    }
+
     /// The records the server never got from this device.
     var neverSent: [TrackerRecord] {
         records.values.filter { !unreadable.contains($0.id) && !isOnServer($0.id) }

@@ -33,7 +33,7 @@ actor EnginelessStore: TrackerStore {
     private let disk: SyncFileOnDisk
     private var data: SyncFile?
     /// The engine's queue. A restart loses it, as when the app is closed before the engine saved its state.
-    private var pending: Set<CKRecord.ID> = []
+    private var pending: [CKRecord.ID: CKSyncEngine.PendingRecordZoneChange] = [:]
     private(set) var importProblem: SyncProblem?
     /// How many of iCloud's changes this device has.
     private var seen = 0
@@ -41,7 +41,7 @@ actor EnginelessStore: TrackerStore {
 
     init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = []) {
         self.disk = disk
-        pending = Set(queue.map(CloudKitRecordMapper.recordID(for:)))
+        for id in queue.map(CloudKitRecordMapper.recordID(for:)) { pending[id] = .deleteRecord(id) }
     }
 
     func load() throws -> [TrackerRecord] { Array(try file().records.values) }
@@ -55,19 +55,19 @@ actor EnginelessStore: TrackerStore {
     /// What the next upload would send.
     func recordsToUpload() throws -> [TrackerRecord] {
         let current = try file()
-        return current.holdsUploads ? [] : pending.compactMap(current.record(for:))
+        return current.holdsUploads ? [] : pending.keys.compactMap(current.record(for:))
     }
 
     /// The deletions the next upload would send.
     func deletionsToUpload() throws -> [TrackerRecordID] {
         let current = try file()
         guard !current.holdsUploads else { return [] }
-        return pending.filter { current.record(for: $0) == nil }
+        return pending.filter { $0.value == .deleteRecord($0.key) && current.record(for: $0.key) == nil }.keys
             .compactMap(CloudKitRecordMapper.trackerRecordID(for:))
     }
 
     private func queue(_ changes: [CKSyncEngine.PendingRecordZoneChange]) {
-        pending.formUnion(changes.map(UploadBatch.recordID(of:)))
+        for change in changes { pending[UploadBatch.recordID(of: change)] = change }
     }
 
     func remoteChanges() -> AsyncStream<RemoteChanges> {
@@ -81,7 +81,7 @@ actor EnginelessStore: TrackerStore {
         var updated = try file()
         var changes: [TrackerChange] = try records.map {
             let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: $0)
-            return .save(try updated.receive(ckRecord, hasPendingSave: pending.contains(ckRecord.recordID)))
+            return .save(try updated.receive(ckRecord, hasPendingSave: pending[ckRecord.recordID] != nil))
         }
         if isComplete {
             let settled = updated.finishFetch()
@@ -98,7 +98,7 @@ actor EnginelessStore: TrackerStore {
         let new = await iCloud.changes(after: seen)
         seen = new.seen
         var updated = try file()
-        let queued = Set(pending.map(\.recordName))
+        let queued = updated.waiting(in: pending.values)
         var changes: [TrackerChange] = try new.saved.compactMap { record in
             try updated.receive(record, queued: queued).map { .save($0) }
         }
@@ -114,15 +114,16 @@ actor EnginelessStore: TrackerStore {
     func send(to iCloud: ICloud, limit: Int = .max) async throws {
         var updated = try file()
         guard !updated.holdsUploads else { return }
-        let sent = pending
-        pending = Set(sent.sorted { $0.recordName < $1.recordName }.dropFirst(limit))
-        for id in sent.sorted(by: { $0.recordName < $1.recordName }).prefix(limit) {
+        let sent = pending.keys.sorted { $0.recordName < $1.recordName }
+        let deletions = pending.filter { $0.value == .deleteRecord($0.key) }
+        for id in sent.prefix(limit) { pending[id] = nil }
+        for id in sent.prefix(limit) {
             if let record = updated.record(for: id) {
                 let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: record)
                 updated.systemFields[id.recordName] = SyncFile.systemFields(of: ckRecord)
                 await iCloud.save(ckRecord)
                 updated.uploaded(id)
-            } else {
+            } else if deletions[id] != nil {
                 await iCloud.delete(id)
                 updated.deletionUploaded(id)
             }
@@ -142,17 +143,25 @@ actor EnginelessStore: TrackerStore {
     func refetch(_ records: [TrackerRecord]) throws {
         var updated = try file()
         let outcome = updated.finishRefetch(
-            try records.map(CloudKitRecordMapper.makeCKRecord(for:)), queued: Set(pending.map(\.recordName)))
+            try records.map(CloudKitRecordMapper.makeCKRecord(for:)), queued: updated.waiting(in: pending.values))
         queue(outcome.pending)
         try save(updated)
         subscriber?.yield(RemoteChanges(outcome.changes, isComplete: updated.hasEverything))
+    }
+
+    /// iCloud refuses everything that is queued, as when its storage is full.
+    func refuseUploads() throws {
+        var updated = try file()
+        _ = updated.uploadFailed(pending.keys.map { ($0, CKError(.quotaExceeded)) }, batchSize: pending.count)
+        pending = [:]
+        try save(updated)
     }
 
     /// The user signed out of iCloud: this device forgets the account's data.
     func signOut(of account: String = "A") throws {
         let left = disk.leave(CKRecord.ID(recordName: account), try file())
         #expect(left.problem == nil)
-        pending = []
+        pending = [:]
         seen = 0
         try save(left.file)
         subscriber?.yield(RemoteChanges(left.file.records.values.map { .save($0) }, isComplete: true))

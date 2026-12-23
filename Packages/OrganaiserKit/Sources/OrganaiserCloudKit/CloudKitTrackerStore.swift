@@ -190,8 +190,8 @@ public actor CloudKitTrackerStore: TrackerStore {
         }
         // Signing out meanwhile removed the data the records belong to.
         guard var updated = try? loadedData(), updated.needsRefetch else { return false }
-        let queued = engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName }
-        let outcome = updated.finishRefetch(fetched, queued: Set(queued))
+        let outcome = updated.finishRefetch(
+            fetched, queued: updated.waiting(in: engine.state.pendingRecordZoneChanges))
         saveLogging(updated)
         for (recordID, error) in outcome.skipped { logError("Skipped \(recordID.recordName)", error) }
         if !outcome.skipped.isEmpty { setProblem(.unreadableRecord, for: .unreadableRecord) }
