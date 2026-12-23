@@ -230,8 +230,21 @@ public final class TaskActionsModel {
     /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
     /// from the group whose `+` was used.
     public func startNewTask(in group: TaskGroup? = nil) {
-        let isInTracker = navigator.selectedArea == .tracker
-        openNewTask(.new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()))
+        let showsView = navigator.selectedArea == .tracker && !tracker.showsViewList
+        openNewTask(.new(showsView ? tracker.newTaskFields(in: group) : TaskFields()))
+    }
+
+    /// Opens the dialog when `launcher` has a request from outside the app, and takes the request. Nothing is filled
+    /// in: the user does not see which view is open. A dialog that is open already stays, ready to write.
+    public func startNewTask(ifRequestedBy launcher: NewTaskLauncher) {
+        guard launcher.takePendingStart() else { return }
+        if let newTask, !newTask.isClosed {
+            newTask.openMenu = nil
+            newTask.keepWriting()
+        } else {
+            newTask = nil
+            openNewTask(.new())
+        }
     }
 
     /// Opens a draft in the dialog, to finish it.
