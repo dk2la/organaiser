@@ -47,8 +47,9 @@ extension TaskActionsModel {
         case .switchLayout: isShowingView && !search.isSearching
         case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
         // For Tasks: `taskActions(on:)` has them.
-        case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-             .moveToProject, .setEpic, .moveToTrash, .moveUp, .moveDown, .moveToTop, .moveToBottom: false
+        case .openTask, .peek, .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline,
+             .setPlannedDate, .moveToProject, .setEpic, .moveToTrash, .moveUp, .moveDown, .moveToTop,
+             .moveToBottom: false
         // They make sense only as keys.
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false

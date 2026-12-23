@@ -74,4 +74,15 @@ struct EpicViewTests {
         #expect(dialog.values?.epic?.id == epic.id)
         #expect(dialog.values?.project?.key == "WORK")
     }
+
+    @Test func thePaletteOpensThePageOfAnEpicThatIsNotOver() async throws {
+        let epic = try await setUp()
+        try await screen.bed.commands.epic("Launch pad", in: "WORK", state: .canceled)
+        await screen.open(.allTasks)
+        await screen.openPalette()
+        await screen.type("laun")
+        #expect(screen.entries == ["Launch"])
+        await screen.actions.palette.chooseHighlighted()
+        #expect(screen.navigator.path.last == .epic(epic.id))
+    }
 }
