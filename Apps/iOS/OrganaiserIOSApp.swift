@@ -16,6 +16,7 @@ struct OrganaiserIOSApp: App {
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
         AppDependencies.startCaptureQueue(commands: commands)
+        AppDependencies.startSprintRollover(commands: commands)
     }
 
     var body: some Scene {
@@ -26,7 +27,10 @@ struct OrganaiserIOSApp: App {
                 .onOpenURL { url in CaptureLauncher.shared.open(url) }
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
-                        _Concurrency.Task { await AppDependencies.syncNow() }
+                        _Concurrency.Task {
+                            await AppDependencies.syncNow()
+                            try? await commands.rollOverSprints()
+                        }
                         _Concurrency.Task { await AppDependencies.processCaptureQueue(commands: commands) }
                     }
                 }

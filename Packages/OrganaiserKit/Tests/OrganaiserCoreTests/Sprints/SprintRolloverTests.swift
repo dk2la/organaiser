@@ -16,7 +16,7 @@ struct SprintRolloverTests {
         let next = try await bed.commands.rollOverSprints()
 
         #expect(next == day(14))
-        #expect(try await [1, 2, 3, 4, 5].asyncMap { try await bed.sprint(of: "ORG-\($0)") } == [2, 2, nil, 1, 1])
+        #expect(try await bed.sprints(ofTasks: 1, 2, 3, 4, 5) == [2, 2, nil, 1, 1])
         let entry = try #require(try await bed.rollovers().first)
         #expect(entry.actor == .automatic(rule: .sprintRollover))
         #expect(entry.summary == "Ended Sprint 1 of Project ORG: 1 Task completed, 1 canceled, 2 moved to Sprint 2, "
@@ -106,7 +106,7 @@ struct SprintRolloverTests {
         try await bed.move("ORG-3", to: .started)
         try await bed.commands.rollOverSprints()
 
-        #expect(try await [1, 2, 3].asyncMap { try await bed.sprint(of: "ORG-\($0)") } == [1, 1, 2])
+        #expect(try await bed.sprints(ofTasks: 1, 2, 3) == [1, 1, 2])
         #expect(try await bed.numbers(1) == SprintNumbers(scope: 2, started: 0, completed: 2))
         // Still one entry, which tells what is known now.
         #expect(try await bed.rollovers().map(\.summary) == ["Ended Sprint 1 of Project ORG: 2 Tasks completed"])
@@ -135,7 +135,7 @@ struct SprintRolloverTests {
         bed.clock.now = day(20)
         try await bed.run(SetUpSprints(projectKey: "ORG", isOn: true))
         #expect(try await bed.outline()[1] == "2 upcoming 2027-01-04 – 2027-01-10")
-        #expect(try await [1, 2, 3].asyncMap { try await bed.sprint(of: "ORG-\($0)") } == [2, 2, 2])
+        #expect(try await bed.sprints(ofTasks: 1, 2, 3) == [2, 2, 2])
         #expect(try await bed.numbers(1) == SprintNumbers(scope: 2, started: 0, completed: 1))
     }
 

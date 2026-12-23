@@ -15,12 +15,14 @@ struct SprintTimeline {
 
     /// Whether the Project uses sprints now. Those it had are here in any case.
     let isOn: Bool
+    let settings: SprintSettings?
     /// By number: every sprint that has started, and as many upcoming ones as can be planned at most.
     private(set) var entries: [Entry] = []
     private let upcomingCount: Int
 
     init(_ plan: SprintPlan, now: Date) {
         isOn = plan.isOn
+        settings = plan.settings
         upcomingCount = plan.upcomingSprints
         for rhythm in plan.rhythms {
             var number = rhythm.firstNumber
@@ -149,8 +151,10 @@ struct SprintIndex {
         return nil
     }
 
-    /// Whether the Task can be in a sprint.
-    func isUsed(by task: Task) -> Bool { task.projectID.flatMap { timelines[$0]?.isOn } ?? false }
+    /// How the Task can be planned in sprints; nil when it cannot.
+    func settings(for task: Task) -> SprintSettings? {
+        task.projectID.flatMap { timelines[$0] }.flatMap { $0.isOn ? $0.settings : nil }
+    }
 
     /// The sprints that Tasks are in now.
     func used(by tasks: some Sequence<Task>) -> Set<Sprint.ID> {

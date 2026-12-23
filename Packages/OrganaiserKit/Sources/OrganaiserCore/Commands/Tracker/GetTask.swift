@@ -31,7 +31,7 @@ public struct GetTask: Query {
         return TaskDetails(
             task: context.state.withVisibleReferences(task, sprints: sprints), status: status, labels: context.state.labels(of: task),
             epic: context.state.epic(of: task), milestone: context.state.milestone(of: task),
-            sprint: sprints.sprint(of: task), usesSprints: sprints.isUsed(by: task),
+            sprint: sprints.sprint(of: task), sprintSettings: sprints.settings(for: task),
             estimate: context.state.estimate(of: task), estimateSettings: context.state.estimateSettings(for: task),
             parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
             subtasks: subtasks.compactMap(context.state.summary(of:)),
@@ -54,8 +54,8 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var milestone: Milestone?
     /// The sprint the Task is in now; nil when it is in none, or its Project does not use sprints.
     public var sprint: Sprint?
-    /// Whether the Task can be in a sprint. Where it cannot, nothing about sprints is shown.
-    public var usesSprints: Bool
+    /// How the Project of the Task plans in sprints; nil when it does not, and then nothing about sprints is shown.
+    public var sprintSettings: SprintSettings?
     /// The Task's estimate as its Project names it; nil when it has none, or its Project does not use estimates.
     public var estimate: EstimateValue?
     /// How the Task can be estimated; nil when it cannot, and then nothing about estimates is shown.
@@ -77,7 +77,8 @@ public struct TaskDetails: Hashable, Codable, Sendable {
 
     public init(
         task: Task, status: Status, labels: [TaskLabel] = [], epic: Epic? = nil, milestone: Milestone? = nil,
-        sprint: Sprint? = nil, usesSprints: Bool = false, estimate: EstimateValue? = nil, estimateSettings: EstimateSettings? = nil,
+        sprint: Sprint? = nil, sprintSettings: SprintSettings? = nil,
+        estimate: EstimateValue? = nil, estimateSettings: EstimateSettings? = nil,
         parent: TaskSummary? = nil, subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
         relations: [TaskRelation] = [], isBlocked: Bool = false, timeline: TaskTimeline = TaskTimeline()
     ) {
@@ -87,7 +88,7 @@ public struct TaskDetails: Hashable, Codable, Sendable {
         self.epic = epic
         self.milestone = milestone
         self.sprint = sprint
-        self.usesSprints = usesSprints
+        self.sprintSettings = sprintSettings
         self.estimate = estimate
         self.estimateSettings = estimateSettings
         self.parent = parent

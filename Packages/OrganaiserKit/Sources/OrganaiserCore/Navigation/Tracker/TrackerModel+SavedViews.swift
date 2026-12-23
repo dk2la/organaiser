@@ -156,6 +156,7 @@ extension TaskFilter {
             case .agent: fields.agent = value
             case .epic: fields.epic = value
             case .milestone: fields.milestone = value
+            case .sprint: fields.sprint = value
             default: break
             }
         }

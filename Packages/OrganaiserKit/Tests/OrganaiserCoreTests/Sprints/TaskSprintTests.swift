@@ -81,7 +81,7 @@ struct TaskSprintTests {
         try await bed.move("ORG-3", to: .canceled)
         try await bed.update("ORG-4", TaskFields(category: .completed), clear: [.sprint])
         try await bed.update("ORG-5", TaskFields(category: .completed, sprint: "next"))
-        #expect(try await [2, 3, 4, 5].asyncMap { try await bed.sprint(of: "ORG-\($0)") } == [1, nil, nil, 2])
+        #expect(try await bed.sprints(ofTasks: 2, 3, 4, 5) == [1, nil, nil, 2])
 
         // It belongs to the change of the Status, also for ⌘Z.
         try await bed.task("Last")
@@ -115,8 +115,8 @@ struct TaskSprintTests {
             TaskFields(projectKey: "OTH", category: .unstarted, parent: "ORG-1")
         ]
         try await bed.run(CreateTasks(fields.map { NewTask(title: "Subtask", fields: $0) }))
-        #expect(try await ["ORG-2", "ORG-3", "ORG-4", "ORG-5", "OTH-1"].asyncMap { try await bed.sprint(of: $0) }
-            == [2, 2, nil, 1, nil])
+        #expect(try await bed.sprints(ofTasks: 2, 3, 4, 5) == [2, 2, nil, 1])
+        #expect(try await bed.sprint(of: "OTH-1") == nil)
 
         // A parent that was finished in a sprint that is over passes nothing on.
         try await bed.update("ORG-1", TaskFields(category: .completed, sprint: "current"))

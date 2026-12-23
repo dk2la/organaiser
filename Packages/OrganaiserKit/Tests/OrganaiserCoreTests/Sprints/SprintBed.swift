@@ -66,6 +66,13 @@ final class SprintBed {
         try await commands.execute(GetTask(task: task), as: .user).sprint?.number
     }
 
+    /// The same for the Tasks ORG-1 and so on.
+    func sprints(ofTasks numbers: Int...) async throws -> [Int?] {
+        var result: [Int?] = []
+        for number in numbers { result.append(try await sprint(of: "ORG-\(number)")) }
+        return result
+    }
+
     func numbers(_ sprint: Int) async throws -> SprintNumbers? {
         try await sprints().first { $0.sprint.number == sprint }?.numbers
     }

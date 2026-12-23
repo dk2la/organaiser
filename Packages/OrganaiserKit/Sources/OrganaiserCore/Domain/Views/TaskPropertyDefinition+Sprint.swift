@@ -38,9 +38,10 @@ extension ViewContext {
         }
     }
 
-    /// The sprints to look up for `tasks`: past ones only when one of the Tasks is in them.
-    func sprints(for tasks: [Task]) -> [Sprint] {
+    /// The sprints to look up for `tasks`: past ones only when one of the Tasks is in them; nil without sprints.
+    func sprints(for tasks: [Task]) -> [Sprint]? {
         let used = Set(tasks.compactMap(\.sprintID))
-        return sprints(ofAll: false).filter { $0.phase != .past || used.contains($0.id) }
+        let all = sprints(ofAll: false)
+        return all.isEmpty ? nil : all.filter { $0.phase != .past || used.contains($0.id) }
     }
 }

@@ -38,6 +38,7 @@ struct OrganaiserMacApp: App {
         _captureWindow = State(initialValue: CaptureWindowController(
             model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands))))
         AppDependencies.startCaptureQueue(commands: commands)
+        AppDependencies.startSprintRollover(commands: commands)
     }
 
     var body: some Scene {
@@ -50,7 +51,10 @@ struct OrganaiserMacApp: App {
                 .environment(navigator)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
-                        _Concurrency.Task { await AppDependencies.syncNow() }
+                        _Concurrency.Task {
+                            await AppDependencies.syncNow()
+                            try? await commands.rollOverSprints()
+                        }
                         _Concurrency.Task { await AppDependencies.processCaptureQueue(commands: commands) }
                     }
                 }
