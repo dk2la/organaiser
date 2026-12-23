@@ -120,9 +120,9 @@ public final class PropertyMenuModel: Identifiable {
     }
 
     private var madeEntries: [Entry] {
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = text.trimmed
         guard let making, !name.isEmpty,
-              !fixedEntries.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { return [] }
+              !fixedEntries.contains(where: { $0.name.isSameName(as: name) }) else { return [] }
         switch making {
         case .agent: return [Entry(choice: .agent(name), name: name, detail: "New Agent")]
         case .label(let project):

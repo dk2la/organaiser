@@ -25,7 +25,7 @@ extension Status {
     public var isDuplicate: Bool { id == Self.duplicateID(of: projectID) }
 
     static func isDuplicateName(_ name: String) -> Bool {
-        name.caseInsensitiveCompare(duplicateName) == .orderedSame
+        name.isSameName(as: duplicateName)
     }
 
     // 1 to 6 are the ids of default Statuses.

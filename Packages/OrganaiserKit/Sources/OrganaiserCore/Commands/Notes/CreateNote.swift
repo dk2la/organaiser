@@ -38,7 +38,7 @@ public struct CreateNote: Command, Hashable {
 extension Note {
     /// `title` trimmed, or a validation error when it is empty.
     static func validTitle(_ title: String) throws(CommandError) -> String {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = title.trimmed
         guard !title.isEmpty else { throw .validation(field: "title", message: "A Note needs a title.") }
         return title
     }

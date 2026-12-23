@@ -38,7 +38,7 @@ extension CommandContext {
             do throws(CommandError) {
                 task = try createTask(new, below: parent)
             } catch {
-                let title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                let title = new.title.trimmed
                 throw .item(path: path, name: title, error: error)
             }
             created.append(task)

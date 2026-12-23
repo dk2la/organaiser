@@ -42,7 +42,7 @@ public struct Comment: Identifiable, Hashable, Codable, Sendable {
     }
 
     static func validText(_ text: String) throws(CommandError) -> String {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = text.trimmed
         guard !text.isEmpty else { throw .validation(field: "text", message: "A Comment needs a text.") }
         return text
     }

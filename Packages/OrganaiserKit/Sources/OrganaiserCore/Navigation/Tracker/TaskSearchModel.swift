@@ -17,7 +17,7 @@ public final class TaskSearchModel {
 
     /// Whether there is anything to search for (the results then take the place of the view).
     public var isSearching: Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !text.trimmed.isEmpty
     }
 
     public func search() async {

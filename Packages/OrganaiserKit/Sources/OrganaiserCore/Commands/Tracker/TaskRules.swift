@@ -133,13 +133,13 @@ extension CommandContext {
     }
 
     private static func validTitle(_ title: String) throws(CommandError) -> String {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = title.trimmed
         guard !title.isEmpty else { throw .validation(field: "title", message: "A Task needs a title.") }
         return title
     }
 }
 
-private extension TrackerState {
+extension TrackerState {
     /// The Status `choice` means for a Task of the Project (nil: without a Project) that is in `current`.
     func status(
         _ choice: StatusChoice, forTaskIn projectID: Project.ID?, current: Status.ID? = nil
@@ -169,9 +169,9 @@ private extension TrackerState {
     }
 
     private func status(named text: String, forTaskIn projectID: Project.ID?) throws(CommandError) -> Status {
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = text.trimmed
         let set = statuses(of: projectID)
-        if let named = set.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return named }
+        if let named = set.first(where: { $0.name.isSameName(as: name) }) { return named }
         if Status.isDuplicateName(name) { return .duplicate(of: projectID) }
         if let id = UUID(uuidString: name) { return try status(withID: id, forTaskIn: projectID, field: "status") }
         let owner = if let key = projectID.flatMap({ projects[$0]?.key }) {
@@ -179,7 +179,7 @@ private extension TrackerState {
         } else {
             "Tasks without a Project have"
         }
-        let names = set.map { "“\($0.name)”" }.joined(separator: ", ")
-        throw .validation(field: "status", message: "\(owner) no Status “\(name)”. The Statuses are \(names).")
+        throw .validation(
+            field: "status", message: "\(owner) no Status “\(name)”.\(set.map(\.name).listed(as: "Statuses"))")
     }
 }

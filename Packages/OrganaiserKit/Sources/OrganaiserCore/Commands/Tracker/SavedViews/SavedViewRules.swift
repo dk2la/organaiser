@@ -14,21 +14,20 @@ enum SavedViewArguments {
 extension TrackerState {
     /// The Saved view a command means, by name or id, or an error on `field`.
     func savedView(_ reference: String, field: String = "view") throws(CommandError) -> SavedView {
-        let reference = reference.trimmingCharacters(in: .whitespacesAndNewlines)
-        let named = orderedSavedViews.first { $0.name.lowercased() == reference.lowercased() }
+        let reference = reference.trimmed
+        let named = orderedSavedViews.first { $0.name.isSameName(as: reference) }
         if let view = named ?? UUID(uuidString: reference).flatMap({ savedViews[$0] }) { return view }
-        let names = orderedSavedViews.map { "“\($0.name)”" }.joined(separator: ", ")
-        throw .validation(
-            field: field,
-            message: "There is no Saved view “\(reference)”." + (names.isEmpty ? "" : " The Saved views are \(names)."))
+        throw .validation(field: field, message: """
+            There is no Saved view “\(reference)”.\(orderedSavedViews.map(\.name).listed(as: "Saved views"))
+            """)
     }
 
     /// `name` trimmed, or a validation error when it is empty or another Saved view has it.
     /// `excluding` is the one being renamed.
     func validSavedViewName(_ name: String, excluding: SavedView.ID? = nil) throws(CommandError) -> String {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         guard !name.isEmpty else { throw .validation(field: "name", message: "A Saved view needs a name.") }
-        let taken = savedViews.values.first { $0.id != excluding && $0.name.lowercased() == name.lowercased() }
+        let taken = savedViews.values.first { $0.id != excluding && $0.name.isSameName(as: name) }
         if let taken {
             throw .validation(field: "name", message: "There is already a Saved view named “\(taken.name)”.")
         }

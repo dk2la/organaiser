@@ -17,7 +17,7 @@ public struct QuickSearch: Query {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> QuickSearchResult {
         let state = context.state
-        let texts = TypedText.readings(of: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let texts = TypedText.readings(of: text.trimmed)
         guard texts.contains(where: { !$0.isEmpty }) else { return QuickSearchResult() }
         // The same lookup as for commands: the Task that holds the key now, then one that had it earlier.
         let withKey = texts.lazy.filter { $0.contains("-") }.compactMap { try? state.task(referencedBy: $0) }.first

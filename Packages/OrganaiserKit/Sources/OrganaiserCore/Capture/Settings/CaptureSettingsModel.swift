@@ -47,7 +47,7 @@ public final class CaptureSettingsModel {
 
     /// Stores a key; surrounding whitespace from pasting is dropped.
     public func saveKey(_ value: String, for key: CaptureSecret) throws {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = value.trimmed
         guard !trimmed.isEmpty else { throw CaptureSettingsError.emptyKey }
         try secrets.setSecret(trimmed, for: key)
         masks[key] = trimmed.maskedSecret

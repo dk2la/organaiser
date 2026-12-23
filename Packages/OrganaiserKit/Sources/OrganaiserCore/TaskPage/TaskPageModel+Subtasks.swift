@@ -26,7 +26,7 @@ extension TaskPageModel {
     }
 
     var newSubtasksCommand: CreateTasks? {
-        let text = newSubtask.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = newSubtask.trimmed
         guard !text.isEmpty else { return nil }
         // What marks a line of a list is part of a title that was typed.
         let titles = text.contains(where: \.isNewline) ? PastedList.titles(in: text) : [text]

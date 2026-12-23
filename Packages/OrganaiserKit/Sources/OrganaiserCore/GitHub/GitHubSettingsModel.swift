@@ -98,7 +98,7 @@ public final class GitHubSettingsModel {
 
     /// Keeps the token in the Keychain; whitespace from pasting is dropped. What was refused before is read again.
     public func saveToken(_ text: String) async {
-        let secret = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = text.trimmed
         guard !secret.isEmpty else { return }
         await changeToken { tokens in
             try tokens.setToken(GitHubToken(secret))

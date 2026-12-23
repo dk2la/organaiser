@@ -16,7 +16,7 @@ public struct ChecklistItem: Identifiable, Hashable, Codable, Sendable {
 
     /// The trimmed title, or a validation error when it is empty.
     static func validTitle(_ title: String) throws(CommandError) -> String {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = title.trimmed
         guard !title.isEmpty else {
             throw .validation(field: "title", message: "A Checklist item needs a title.")
         }

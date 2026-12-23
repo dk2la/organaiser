@@ -23,7 +23,7 @@ public final class SavedViewEditorModel: Identifiable {
 
     public var canSave: Bool { !trimmedName.isEmpty }
 
-    private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var trimmedName: String { name.trimmed }
 
     /// Saves what the user changed; the rest stays as it is, also when it changed on another device meanwhile.
     /// - Returns: whether the dialog can close.

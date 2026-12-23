@@ -21,7 +21,7 @@ public struct LiveTranscript: Equatable, Sendable {
     /// words not settled when recording ends are not lost.
     public var text: String {
         (committed + [partial])
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .map(\.trimmed)
             .filter { !$0.isEmpty }
             .joined(separator: " ")
     }
