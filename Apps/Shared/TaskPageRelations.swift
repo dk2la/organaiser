@@ -86,6 +86,7 @@ struct TaskPageBlockedMark: View {
             .labelStyle(.titleAndIcon)  // A title bar would drop the word.
             .font(TrackerMetrics.current.keyFont.font)
             .foregroundStyle(ColorRole.trackerBlocked.color)
+            .fixedSize()  // And would cut the word short.
             .help("Another open Task blocks this one")
     }
 }
