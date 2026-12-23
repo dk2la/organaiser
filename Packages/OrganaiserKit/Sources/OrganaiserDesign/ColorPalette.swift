@@ -1,5 +1,6 @@
 /// The light and dark value of every `ColorRole`, per platform: plain data, testable without rendering.
-/// Values come from the prototype's "Design tokens" (iteration 3 light, iteration 4 dark).
+/// Values come from the prototype's "Design tokens" (iteration 3 light, iteration 4 dark), except the
+/// Tracker's (`trackerColors`).
 public struct ColorPalette: Sendable {
     public let colors: [ColorRole: AppearanceColors]
 
@@ -105,13 +106,14 @@ public struct ColorPalette: Sendable {
         .tabInactive: AppearanceColors(light: .rgb(0x8e8e93), dark: .rgb(0x8e8e93)),
         .groupedBackground: AppearanceColors(light: .rgb(0xf2f2f7), dark: .rgb(0x000000)),
         .groupedCell: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1c1c1e))
-    ])
+    ]).overriding(trackerColors)
 
     /// The iPhone palette: iOS surfaces differ from macOS. systemBackground is black in dark mode and
     /// cards and sheets sit on grouped cells.
     public static let iPhone = mac.overriding([
         .background: mac.colors[.phoneBackground],
         .card: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1c1c1e)),
+        .trackerGroupHeader: AppearanceColors(light: .rgb(0xf4f4f6), dark: .rgb(0x161618)),
         .surface: AppearanceColors(light: .rgb(0xf5f5f7), dark: .rgb(0x000000)),
         .sheet: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1c1c1e)),
         .spotlight: AppearanceColors(light: .rgba(250, 250, 252, 0.98), dark: .rgba(28, 28, 30, 0.98))

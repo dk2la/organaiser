@@ -1,0 +1,93 @@
+import OrganaiserCore
+import SwiftUI
+
+/// What a row of the Tracker's sidebar shows: a view or a Project. Plain data.
+public struct TrackerSidebarContent: Hashable, Sendable {
+    public var title: String
+    public var systemImage: String
+    /// nil shows no count.
+    public var count: Int?
+
+    public init(title: String, systemImage: String, count: Int? = nil) {
+        self.title = title
+        self.systemImage = systemImage
+        self.count = count
+    }
+
+    public static func today(count: Int? = nil) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: "Today", systemImage: "sun.max", count: count)
+    }
+
+    public static func allTasks(count: Int? = nil) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: "All Tasks", systemImage: "square.stack", count: count)
+    }
+
+    /// Tasks without a Project.
+    public static func withoutProject(count: Int? = nil) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: "No Project", systemImage: "tray", count: count)
+    }
+
+    public static func project(_ project: Project, count: Int? = nil) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: project.name, systemImage: "folder", count: count)
+    }
+
+    /// What VoiceOver reads: "Today, 5 Tasks".
+    public var sentence: String { count.map { "\(title), \(TaskCount.text($0))" } ?? title }
+}
+
+/// A row of the Tracker's sidebar: icon, title and, when known, the number of Tasks. `selected` is the view
+/// that is open, `highlighted` the one under a dragged Task.
+public struct TrackerSidebarRow: View {
+    private let content: TrackerSidebarContent
+    private let state: TrackerItemState
+    private let metrics = TrackerMetrics.current
+
+    @ScaledMetric(relativeTo: .body) private var iconWidth = TrackerMetrics.current.iconSize + 4
+
+    public init(_ content: TrackerSidebarContent, state: TrackerItemState = []) {
+        self.content = content
+        self.state = state
+    }
+
+    private var isSelected: Bool { state.contains(.selected) }
+
+    private var fill: ColorRole? {
+        isSelected ? .sidebarSelected : TrackerItemStyle(state).fill
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control)
+        HStack(spacing: Spacing.medium) {
+            Image(systemName: content.systemImage)
+                .foregroundStyle((isSelected ? ColorRole.text : .trackerTextSecondary).color)
+                .frame(width: iconWidth)
+            Text(content.title)
+                .fontWeight(isSelected ? .medium : .regular)
+                .foregroundStyle(ColorRole.text.color)
+                .lineLimit(1)
+            Spacer(minLength: Spacing.xSmall)
+            if let count = content.count {
+                Text(count, format: .number)
+                    .font(metrics.keyFont.font)
+                    .monospacedDigit()
+                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                    .fixedSize()
+            }
+        }
+        .font(metrics.titleFont.font)
+        .padding(.horizontal, Spacing.medium)
+        .frame(minHeight: max(metrics.minimumTarget, 28))
+        .background {
+            if let fill { shape.fill(fill.color) }
+        }
+        .overlay {
+            if state.contains(.highlighted) {
+                shape.strokeBorder(.tint, lineWidth: TrackerItemStyle.ringWidth)
+            }
+        }
+        .contentShape(shape)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(content.sentence)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

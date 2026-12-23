@@ -13,7 +13,7 @@ extension ActivityEntry {
         if text.isEmpty, changes.contains(where: \.isStatusChange) { text = "Reordered Statuses" }
         if text.isEmpty, let decision = captureDecisionSummary { text = decision }
         if text.isEmpty { text = commandName.replacingOccurrences(of: "_", with: " ").capitalizedFirstLetter }
-        guard commandName == UndoChange.name else { return text }
+        guard [UndoChange.name, UndoLastChange.name].contains(commandName) else { return text }
         return "Undo: " + text.lowercasedFirstLetter
     }
 }
