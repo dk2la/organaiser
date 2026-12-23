@@ -195,6 +195,8 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case trackerDateDue = "tracker-date-due"
     /// A Deadline within a week.
     case trackerDateSoon = "tracker-date-soon"
+    /// The mark of a Task that another one blocks.
+    case trackerBlocked = "tracker-blocked"
     /// The dot of a label, by its `LabelColor`.
     case trackerLabelGray = "tracker-label-gray"
     case trackerLabelRed = "tracker-label-red"

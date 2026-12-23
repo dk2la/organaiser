@@ -55,7 +55,7 @@ struct TrackerNavigationContentTests {
     @Test func aGroupShowsTheIconOfItsValue() async throws {
         #expect(try await headers(ViewQuery(grouping: .status)) == ["Backlog dashedCircle"])
         #expect(try await headers(ViewQuery(grouping: .priority)) == ["High high", "No priority noPriority"])
-        #expect(try await headers(ViewQuery(grouping: .deadline)) == ["Tomorrow -", "No Deadline -"])
+        #expect(try await headers(ViewQuery(grouping: .deadline)) == ["Tomorrow calendar", "No Deadline calendar"])
         #expect(try await headers(.today()) == ["Planned for today -"])
         #expect(try await headers(ViewQuery(grouping: .project)) == ["Work folder", "No Project tray"])
     }
@@ -82,6 +82,7 @@ struct TrackerNavigationContentTests {
             let icon = switch header.icon {
             case .status(let mark): "\(mark.shape)"
             case .priority(let glyph): "\(glyph)"
+            case .label(let color): "\(color)"
             case .symbol(let name): name
             case nil: "-"
             }
@@ -96,5 +97,7 @@ struct TrackerNavigationContentTests {
             == "1 Task was closed a while ago and is not shown.")
         #expect(TrackerEmptyContent(view: .allTasks, hiddenClosedCount: 12).message
             == "12 Tasks were closed a while ago and are not shown.")
+        #expect(TrackerEmptyContent(view: .allTasks, hasFilter: true, hiddenClosedCount: 12).message
+            == "12 Tasks pass the filter. They are closed and not shown.")
     }
 }

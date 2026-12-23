@@ -10,12 +10,13 @@ struct TrackerColorTests {
         .trackerTextSecondary, .trackerBorder, .trackerHover, .trackerHighlight, .trackerGroupHeader,
         .trackerStatusIdle, .trackerStatusStarted, .trackerStatusCompleted,
         .trackerPriority, .trackerPriorityUnfilled, .trackerPriorityUrgent,
-        .trackerDateDue, .trackerDateSoon
+        .trackerDateDue, .trackerDateSoon, .trackerBlocked
     ]).union(LabelColor.allCases.map(\.role))
 
     private static let texts: [ColorRole] = [.text, .trackerTextSecondary, .trackerDateDue, .trackerDateSoon]
     private static let icons: [ColorRole] = [
-        .trackerStatusIdle, .trackerStatusStarted, .trackerStatusCompleted, .trackerPriority, .trackerPriorityUrgent
+        .trackerStatusIdle, .trackerStatusStarted, .trackerStatusCompleted, .trackerPriority, .trackerPriorityUrgent,
+        .trackerBlocked
     ] + LabelColor.allCases.map(\.role)
 
     @Test(arguments: [DesignPlatform.mac, .iPhone], [Appearance.light, .dark])

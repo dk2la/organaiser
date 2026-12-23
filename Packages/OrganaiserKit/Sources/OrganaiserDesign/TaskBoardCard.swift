@@ -15,12 +15,18 @@ public struct TaskBoardCard: View {
         self.state = state
     }
 
+    private var showsStatus: Bool { content.showsStatusOnCard && content.status != nil }
     private var style: TrackerItemStyle { TrackerItemStyle(state) }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.card) }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            TrackerKeyLabel(content.key)
+            if content.showsKey || showsStatus {
+                HStack(spacing: metrics.iconSpacing) {
+                    if showsStatus, let status = content.status { StatusIcon(status) }
+                    if content.showsKey { TrackerKeyLabel(content.key) }
+                }
+            }
             Text(content.title)
                 .font(metrics.titleFont.font)
                 .foregroundStyle(ColorRole.text.color)

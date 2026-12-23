@@ -6,6 +6,7 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
     public enum Icon: Hashable, Sendable {
         case status(StatusMark)
         case priority(PriorityGlyph)
+        case label(LabelColor)
         case symbol(String)
     }
 
@@ -35,7 +36,11 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
         case .statusCategory: result.category(of: group).map { .status(StatusMark($0)) }
         case .priority: .priority(PriorityGlyph(group.value.flatMap(Priority.init(rawValue:))))
         case .project: .symbol(group.value == nil ? "tray" : "folder")
-        default: nil
+        case .label:
+            result.labels.first { $0.id.uuidString == group.value }.map { .label($0.color) } ?? .symbol("tag")
+        case .today, nil: nil
+        case let property?:
+            if case .symbol(let name) = TaskPropertyIcon(.property(property)) { .symbol(name) } else { nil }
         }
         let day = group.value.flatMap { Day($0) }
         self.init(name: day.map(days.relative) ?? group.name, icon: icon, count: group.count)
@@ -64,6 +69,8 @@ public struct TrackerGroupHeader: View {
         case list
         /// Over a column of the board, without a background.
         case column
+        /// Over a part of a list's group: lighter than the header of the group.
+        case part
     }
 
     private let content: TrackerGroupHeaderContent
@@ -90,7 +97,7 @@ public struct TrackerGroupHeader: View {
             HStack(spacing: metrics.iconSpacing) {
                 icon
                 Text(content.name)
-                    .font(metrics.headerFont.font)
+                    .font((placement == .part ? metrics.titleFont : metrics.headerFont).font)
                     .foregroundStyle(ColorRole.text.color)
                     .lineLimit(1)
                 Text(content.count, format: .number)
@@ -110,7 +117,7 @@ public struct TrackerGroupHeader: View {
             }
         }
         // The icon stands over the priorities or Status icons of the rows, or the text of the cards.
-        .padding(.leading, placement == .list ? metrics.horizontalPadding : TaskBoardCard.horizontalPadding)
+        .padding(.leading, placement == .column ? TaskBoardCard.horizontalPadding : metrics.horizontalPadding)
         .padding(.trailing, onAdd == nil ? metrics.horizontalPadding : Spacing.xSmall)
         .frame(minHeight: max(metrics.minimumTarget, 32))
         .background {
@@ -129,6 +136,7 @@ public struct TrackerGroupHeader: View {
         switch content.icon {
         case .status(let mark): StatusIcon(mark)
         case .priority(let glyph): PriorityIcon(glyph)
+        case .label(let color): TaskPropertyIconView(.labels([color]))
         case .symbol(let name):
             Image(systemName: name)
                 .font(metrics.keyFont.font)
@@ -139,11 +147,13 @@ public struct TrackerGroupHeader: View {
 }
 
 /// The `+` of a group: an icon that lights up under the pointer and gives way a little when pressed.
-private struct TrackerAddButtonStyle: ButtonStyle {
+public struct TrackerAddButtonStyle: ButtonStyle {
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    func makeBody(configuration: Configuration) -> some View {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
         let side = TrackerMetrics.current.minimumTarget
         configuration.label
             .labelStyle(.iconOnly)

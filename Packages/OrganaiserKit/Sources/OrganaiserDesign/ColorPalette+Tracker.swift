@@ -14,7 +14,8 @@ extension ColorPalette {
         .trackerPriorityUnfilled: AppearanceColors(light: .rgba(0, 0, 0, 0.18), dark: .rgba(255, 255, 255, 0.22)),
         .trackerPriorityUrgent: AppearanceColors(light: .rgb(0xd9480f), dark: .rgb(0xff8a4c)),
         .trackerDateDue: AppearanceColors(light: .rgb(0xc70013), dark: .rgb(0xff8a84)),
-        .trackerDateSoon: AppearanceColors(light: .rgb(0xa34800), dark: .rgb(0xffb340))
+        .trackerDateSoon: AppearanceColors(light: .rgb(0xa34800), dark: .rgb(0xffb340)),
+        .trackerBlocked: AppearanceColors(light: .rgb(0xc2410c), dark: .rgb(0xff8a5c))
     ].merging(labelColors) { $1 }
 
     /// Dots beside the label's name: strong enough to be seen on every row, at about the same weight.
