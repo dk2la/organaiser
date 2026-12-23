@@ -18,12 +18,16 @@ public struct RefreshGitHub: PreparedCommand {
 
     /// How many links one run changes at most, so that one Activity log entry stays small enough to sync.
     static let mostChanges = 100
+    /// How many runs follow each other at once, whatever `hasMore` says; the next round goes on.
+    static let mostRuns = 50
 
     /// Whether the schedule decides what is read; otherwise somebody asked for it.
     var isScheduled = false
     var pullRequests: [GitHubPullRequestReading]?
     var work = GitHubWork()
     var status: [GitHubRepositoryStatus] = []
+    /// See `GitHubReader.ids`.
+    var ids: [String: Int] = [:]
 
     private enum CodingKeys: CodingKey {}
 
@@ -39,29 +43,36 @@ public struct RefreshGitHub: PreparedCommand {
     public func prepared(in context: PreparationContext) async throws(CommandError) -> Self {
         guard let gitHub = context.gitHub else { throw .gitHub(.onlyOnMac) }
         guard context.canRunAutomaticRules else { throw .gitHub(.waitingForICloud) }
-        let names = context.state.repositoriesToRead
         var result = self
         result.pullRequests = await gitHub.read(
-            names, issues: context.state.issueSources, isAsked: !isScheduled)
+            context.state.gitHubTargets, issues: context.state.issueSources, isAsked: !isScheduled)
         result.work = await gitHub.readWork(for: context.state, isAsked: !isScheduled)
-        result.status = await gitHub.status(of: names)
+        result.ids = await gitHub.ids
+        var seen: Set<GitHubRepositoryStatus> = []
+        result.status = await gitHub.status(of: context.state.connectedRepositories(of: nil))
+            .filter { seen.insert($0).inserted }
         return result
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> GitHubRefresh {
         guard let pullRequests else { throw .gitHub(.onlyOnMac) }
-        var linker = GitHubLinker(context.state)
+        context.state.noteRepositoryIDs(ids)
+        var linker = GitHubLinker(context.state, ids: ids)
         // A repository may have been disconnected while GitHub was asked.
-        let connected = Set(context.state.repositoriesToRead.map(\.identity))
+        let connected = Set(context.state.gitHubTargets.map(\.name.identity))
         var refresh = GitHubRefresh(repositories: status)
-        for pullRequest in pullRequests where connected.contains(pullRequest.repository.identity) {
+        // Each once: read twice, its links would go back and forth between the two versions for ever.
+        var linked: Set<String> = []
+        for pullRequest in pullRequests where connected.contains(pullRequest.repository.identity)
+            && linked.insert(pullRequest.itemID).inserted {
             guard linker.changed < Self.mostChanges else {
                 refresh.hasMore = true
                 break
             }
             linker.link(pullRequest)
         }
-        if !refresh.hasMore { refresh.hasMore = !linker.link(work) }
+        linker.note(work)
+        if !refresh.hasMore { refresh.hasMore = !linker.link(work.commits) }
         if !refresh.hasMore { linker.settleNewsWithoutEffect() }
         // Left alone when nothing changed: then the command layer has nothing to compare.
         if linker.changed > 0 || linker.hasSettled { context.state = linker.state }
@@ -94,12 +105,15 @@ public enum GitHubUnavailable: Hashable, Sendable {
     }
 }
 
-extension TrackerState {
-    /// The connected repositories, each once, whatever its spelling and however many Projects have it.
-    var repositoriesToRead: [GitHubRepository] {
-        var seen: Set<String> = []
-        return connectedRepositories(of: nil).compactMap(\.gitHubRepository)
-            .filter { seen.insert($0.identity).inserted }
+extension CommandLayer {
+    /// Reads GitHub and links everything there is to link.
+    func refreshGitHub(_ refresh: RefreshGitHub, as actor: Actor) async throws(CommandError) {
+        var refresh = refresh
+        for _ in 0..<RefreshGitHub.mostRuns where !_Concurrency.Task.isCancelled {
+            guard try await execute(refresh, as: actor).hasMore else { return }
+            // What was read just now is not asked for again.
+            refresh = .scheduled
+        }
     }
 }
 
@@ -117,10 +131,14 @@ struct GitHubLinker {
     private let prefixes: Set<String>
     private var tasksByKey: [String: Task.ID?] = [:]
 
-    init(_ state: TrackerState) {
+    /// `ids` are those of the repositories that were read, by `GitHubRepository.identity`.
+    init(_ state: TrackerState, ids: [String: Int]) {
         self.state = state
         connectedAt = Dictionary(
-            state.connectedRepositories(of: nil).map { ($0.repository.lowercased(), $0.connectedAt) },
+            state.gitHubTargets.flatMap { target in
+                let identity = target.name.identity
+                return target.connections(to: ids[identity]).map { (identity, $0.connectedAt) }
+            },
             uniquingKeysWith: min)
         linksByItem = Dictionary(grouping: state.gitHubLinks.values, by: \.itemID).mapValues { $0.map(\.id) }
         prefixes = Set(state.tasks.values.lazy.flatMap { [$0.key] + ($0.aliases ?? []) }.map { $0.prefix.uppercased() })

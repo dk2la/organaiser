@@ -40,7 +40,8 @@ public struct UndoChange: Command {
         let restorable = try Self.restorable(entry)
         // Compared with what the migration makes of the logged values: what it did since is not a later change.
         let expected = context.state.replacing(restorable, with: \.after).undoableRecords
-        let current = context.state.undoableRecords
+            .mapValues(\.withoutRepositoryID)
+        let current = context.state.undoableRecords.mapValues(\.withoutRepositoryID)
         for change in restorable {
             // A change always has a before or an after value.
             guard let id = (change.after ?? change.before)?.id else { continue }
@@ -69,6 +70,7 @@ public struct UndoChange: Command {
             ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
+        context.state.keepRepositoryIDs(of: earlier)
         context.state.keepUndoneLinksRemoved(since: earlier, at: context.now)
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
     }
@@ -79,11 +81,11 @@ public struct UndoChange: Command {
             // A link follows the pull request: only that it is there can be undone, not what GitHub says about it.
             if change.before?.gitHubLink != nil, change.after?.gitHubLink != nil { return false }
             // What was read of an issue stays read: it does not become a Task again, and a change does not come back.
-            if change.after?.gitHubIssue != nil { return false }
+            if change.after?.gitHubIssue != nil || change.onlyNotesRepositoryID { return false }
             return (change.after ?? change.before)?.id.kind != .taskKeyCounter
         }
         if restorable.isEmpty, entry.changes.contains(where: {
-            $0.after?.gitHubLink != nil || $0.after?.gitHubIssue != nil
+            $0.after?.gitHubLink != nil || $0.after?.gitHubIssue != nil || $0.onlyNotesRepositoryID
         }) {
             throw .cannotUndo("This only shows what happened on GitHub, so there is nothing to undo.")
         }

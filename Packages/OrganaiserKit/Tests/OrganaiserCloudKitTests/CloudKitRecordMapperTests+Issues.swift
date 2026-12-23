@@ -12,6 +12,7 @@ extension CloudKitRecordMapperTests {
         repository.commitsSince = created
         repository.issuesSince = created
         repository.includesOlderIssues = true
+        repository.gitHubID = 1_296_269
         return repository
     }()
 

@@ -26,6 +26,10 @@ public struct SyncGitHubIssues: PreparedCommand {
     var isScheduled = false
     var readings: [GitHubIssueReading]?
     var status: [GitHubRepositoryStatus] = []
+    /// The repositories whose Comments cannot be read now, by `GitHubRepository.identity`.
+    var unreadable: Set<String> = []
+    /// Whether the Comments that are missing can be read at once; otherwise they wait for the next round.
+    var canReadMore = false
 
     private enum CodingKeys: CodingKey {}
 
@@ -45,12 +49,16 @@ public struct SyncGitHubIssues: PreparedCommand {
         var result = self
         result.readings = []
         guard !sources.isEmpty else { return result }
-        _ = await gitHub.read(state.repositoriesToRead, issues: sources, isAsked: !isScheduled)
+        _ = await gitHub.read(state.gitHubTargets, issues: sources, isAsked: !isScheduled)
         let follower = GitHubIssueFollower(state)
         let waiting = await gitHub.issues.readings().filter { follower.needsComments($0) }
-        await gitHub.readComments(on: Array(waiting.prefix(Self.mostCommentRequests)))
+        result.canReadMore = await gitHub.readComments(on: Array(waiting.prefix(Self.mostCommentRequests)))
         result.readings = await gitHub.issues.readings()
-        result.status = await gitHub.status(of: sources.map(\.repository).sorted { $0.identity < $1.identity })
+        for name in Set(sources.map(\.repository)) where await !gitHub.canReadComments(of: name) {
+            result.unreadable.insert(name.identity)
+        }
+        result.status = await gitHub.status(
+            of: state.connectedRepositories(of: nil).filter { $0.issuesSince != nil })
         return result
     }
 
@@ -58,11 +66,10 @@ public struct SyncGitHubIssues: PreparedCommand {
         guard let readings else { throw .gitHub(.onlyOnMac) }
         var follower = GitHubIssueFollower(context.state)
         var sync = GitHubIssueSync(repositories: status)
-        let failed = Set(status.filter { $0.problem != nil }.map { $0.repository.lowercased() })
         for reading in readings {
             if follower.needsComments(reading) {
                 // Those of a repository with a problem wait until it can be read again.
-                sync.hasMore = sync.hasMore || !failed.contains(reading.repository.identity)
+                sync.hasMore = sync.hasMore || canReadMore && !unreadable.contains(reading.repository.identity)
                 continue
             }
             guard follower.hasRoom else {
@@ -92,7 +99,7 @@ public struct GitHubIssueSync: Hashable, Codable, Sendable {
 extension CommandLayer {
     /// Brings the Tasks up to date with what is due to be read. Problems are kept by the `GitHubReader`.
     func followGitHubIssues(as actor: Actor) async {
-        while !_Concurrency.Task.isCancelled {
+        for _ in 0..<RefreshGitHub.mostRuns where !_Concurrency.Task.isCancelled {
             let sync = try? await execute(SyncGitHubIssues.scheduled, as: actor)
             guard sync?.hasMore == true else { return }
         }

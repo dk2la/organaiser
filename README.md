@@ -40,6 +40,18 @@ Good to know:
 - The server listens on `127.0.0.1` only: other devices on your network cannot reach it, and requests from web pages are refused. It has no password, so any app running on your Mac can use it while it is on.
 - If port 47821 is taken by another app, Settings shows an error instead of turning on.
 
+## Connect GitHub
+
+In the settings of a Project on the Mac, connect repositories and add a fine-grained personal access token with read access to Pull requests, Issues and Contents. Pull requests that name a Task key then show on the Task and move it by the Status rules of the Project; commits and new issues can be switched on for each repository. Organaiser only reads GitHub and never writes to it.
+
+Good to know:
+
+- **Only the Mac app reads GitHub**, about once a minute while it runs. The iPhone gets what it finds through iCloud. With many busy repositories each one is read less often, to stay well below GitHub's limit of 5,000 requests an hour.
+- **A pull request from outside never moves a Task.** It is shown on the Task, but only one by an owner, member or collaborator, or by a person from a branch of the repository itself, changes its Status. Pull requests by apps, such as Dependabot, do not either.
+- **A connection is to one repository, not to its name.** After a rename it goes on. If another repository gets the name, reading stops and the settings of the Project say so.
+- **A merge completes the Task**, unless somebody reopened it after the merge.
+- Known limit: there is **one token for all Projects**. A fine-grained token covers the repositories of one owner, so private repositories of two owners, such as yours and those of an organization, cannot both be read.
+
 ## Docs
 
 - [Glossary](GLOSSARY.md) — the words we use and what they mean

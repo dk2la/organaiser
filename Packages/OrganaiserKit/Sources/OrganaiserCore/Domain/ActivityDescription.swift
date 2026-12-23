@@ -62,6 +62,8 @@ extension ActivityEntry {
             if let id = record?.id, toldByOwner.contains(id) { return false }
             if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
             if isToldByDuplicate(change) { return false }
+            // Worth telling only when nothing came of the first read.
+            if change.onlyNotesRepositoryID { return changes.count == 1 }
             // A draft goes when its Task is created, and comes back when that is undone.
             if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID

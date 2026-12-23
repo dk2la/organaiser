@@ -22,6 +22,12 @@ struct GitHubRESTClientErrorTests {
         }
     }
 
+    @Test func aRepositoryWithoutACommitHasNone() async throws {
+        await http.reply(status: 409, json: #"{"message": "Git Repository is empty."}"#)
+        let answer = try await client.commits(in: repository, on: nil, since: nil, validator: nil)
+        #expect(answer == .changed([], validator: nil))
+    }
+
     @Test func aSecondaryLimitSaysHowLongToWait() async {
         let message = #"{"message": "You have exceeded a secondary rate limit. Please wait a few minutes."}"#
         await http.reply(status: 403, headers: ["Retry-After": "90", "X-RateLimit-Remaining": "4000"], json: message)

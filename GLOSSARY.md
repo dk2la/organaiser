@@ -117,7 +117,7 @@ A link between two Tasks that both of them show: one blocks the other (which is 
 _Avoid_: link (that is an Event or a pull request), dependency, reference
 
 **Connected repository**:
-A repository on GitHub that a Project is connected to. The Mac app reads its pull requests and links them to the Tasks they name. Where the user switches it on, its new issues become Tasks of the Project.
+A repository on GitHub that a Project is connected to, whatever its name becomes. The Mac app reads its pull requests and links them to the Tasks they name. Where the user switches it on, its new issues become Tasks of the Project.
 _Avoid_: integration, repo, remote
 
 **Pull request link**:

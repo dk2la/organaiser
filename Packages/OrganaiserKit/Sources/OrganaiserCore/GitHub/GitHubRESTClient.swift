@@ -22,6 +22,14 @@ public struct GitHubRESTClient: GitHubClient {
         http = GitHubHTTP(transport: transport, clock: clock, token: token)
     }
 
+    public func repositoryID(
+        of repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<Int> {
+        guard let page = try await http.get(GitHubResource(repository, ""), validator: validator)
+        else { return .unchanged }
+        return .changed(try page.decode(RepositoryAnswer.self).id, validator: page.validator)
+    }
+
     public func pullRequests(
         in repository: GitHubRepository, updatedSince date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubPullRequest]> {
@@ -43,10 +51,15 @@ public struct GitHubRESTClient: GitHubClient {
         in repository: GitHubRepository, on branch: String?, since date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubCommit]> {
         let onBranch = branch.map { "sha=\(GitHubResource.encoded($0))&" } ?? ""
-        return try await list(
-            CommitAnswer.self, GitHubResource(repository, "commits?" + onBranch + Self.pageSize),
-            validator: validator, order: .byHistory(since: date)
-        ).map { $0.map(\.gitHubCommit) }
+        do {
+            return try await list(
+                CommitAnswer.self, GitHubResource(repository, "commits?" + onBranch + Self.pageSize),
+                validator: validator, order: .byHistory(since: date)
+            ).map { $0.map(\.gitHubCommit) }
+        } catch GitHubError.http(status: 409, _) {
+            // The repository is empty.
+            return .changed([], validator: nil)
+        }
     }
 
     public func branches(
