@@ -24,7 +24,7 @@ public enum PropertyChoice: Hashable, Sendable {
 /// applies the choice, to one Task, to several or to a Task that is still being written.
 @MainActor
 @Observable
-public final class PropertyMenuModel {
+public final class PropertyMenuModel: Identifiable {
     public struct Entry: Hashable, Sendable, Identifiable {
         public fileprivate(set) var choice: PropertyChoice
         public var name: String
@@ -49,6 +49,8 @@ public final class PropertyMenuModel {
         }
     }
 
+    /// What the menu sets, e.g. "Deadline": the heading of a sheet.
+    public let title: String
     /// The grey text of the empty field, e.g. "Set Deadline…".
     public internal(set) var prompt: String
     /// Whether the entries are days, so that the menu can also offer a calendar.
@@ -71,14 +73,25 @@ public final class PropertyMenuModel {
     private static let mostDays = 5
 
     private init(
-        prompt: String, entries: [Entry], days commands: CommandLayer? = nil, currentDay: Day? = nil
+        title: String, prompt: String, entries: [Entry], days commands: CommandLayer? = nil, currentDay: Day? = nil
     ) {
+        self.title = title
         self.prompt = prompt
         self.commands = commands
         self.currentDay = currentDay
         isDate = commands != nil
         fixedEntries = entries
         textChanged()
+    }
+
+    /// Whether a field to type in is worth its room where there is no keyboard: a few values are found by looking.
+    public var offersSearch: Bool { isDate || fixedEntries.count > Self.mostEntriesWithoutSearch }
+
+    private static let mostEntriesWithoutSearch = 8
+
+    /// Whether the Task can have several of the values, so that the menu stays open and needs a way to finish.
+    public var takesSeveral: Bool {
+        fixedEntries.contains { if case .label = $0.choice { true } else { false } }
     }
 
     /// Every Status of the menu, whatever is typed: the icon of a Started one depends on the others.
@@ -190,17 +203,26 @@ extension PropertyMenuModel {
 // MARK: - The menus
 
 extension PropertyMenuModel {
+    /// - Parameters:
+    ///   - statuses: the Statuses of the Task's own set, in order.
+    ///   - current: shown too when it is not among them. Duplicate is a Status nobody chooses, but the menu of a
+    ///     duplicate shows that the Task is in it.
+    public static func status(_ statuses: [Status], withCurrent current: Status?) -> PropertyMenuModel {
+        let isListed = statuses.contains { $0.id == current?.id }
+        return .status(isListed ? statuses : statuses + [current].compactMap(\.self), current: current)
+    }
+
     /// - Parameter statuses: the Statuses of the Task's own set, in order.
     public static func status(_ statuses: [Status], current: Status?) -> PropertyMenuModel {
         PropertyMenuModel(
-            prompt: AppAction.changeStatus.title,
+            title: EditableProperty.status.name, prompt: AppAction.changeStatus.title,
             entries: statuses.map { Entry(choice: .status($0), name: $0.name, isCurrent: $0.id == current?.id) })
     }
 
     /// - Parameter current: the category all the Tasks are in, if there is one.
     static func category(current: StatusCategory?) -> PropertyMenuModel {
         PropertyMenuModel(
-            prompt: AppAction.changeStatus.title,
+            title: EditableProperty.status.name, prompt: AppAction.changeStatus.title,
             entries: StatusCategory.allCases.map {
                 Entry(choice: .category($0), name: $0.name, isCurrent: $0 == current)
             })
@@ -214,7 +236,7 @@ extension PropertyMenuModel {
     static func priority(values: Set<Priority?>) -> PropertyMenuModel {
         let choices: [Priority?] = [nil] + Priority.allCases.reversed()
         return PropertyMenuModel(
-            prompt: AppAction.setPriority.title,
+            title: EditableProperty.priority.name, prompt: AppAction.setPriority.title,
             entries: choices.map {
                 Entry(choice: .priority($0), name: $0?.name ?? "No priority", isCurrent: values == [$0])
             })
@@ -224,7 +246,7 @@ extension PropertyMenuModel {
     public static func labels(_ labels: [TaskLabel], current: [TaskLabel]) -> PropertyMenuModel {
         let current = Set(current.map(\.id))
         return PropertyMenuModel(
-            prompt: AppAction.setLabels.title,
+            title: EditableProperty.labels.name, prompt: AppAction.setLabels.title,
             entries: labels.map {
                 let isOn = current.contains($0.id)
                 return Entry(choice: .label($0, isOn: !isOn), name: $0.name, isCurrent: isOn)
@@ -239,7 +261,7 @@ extension PropertyMenuModel {
     static func agent(_ names: [String], values: Set<String?>) -> PropertyMenuModel {
         let choices: [String?] = [nil] + names
         return PropertyMenuModel(
-            prompt: AppAction.setAgent.title,
+            title: EditableProperty.agent.name, prompt: AppAction.setAgent.title,
             entries: choices.map { Entry(choice: .agent($0), name: $0 ?? "No Agent", isCurrent: values == [$0]) })
     }
 
@@ -251,7 +273,7 @@ extension PropertyMenuModel {
     static func epic(_ epics: [EpicSummary], values: Set<Epic.ID?>) -> PropertyMenuModel {
         let choices: [EpicSummary?] = [nil] + epics.filter { !$0.state.isClosed || values.contains($0.id) }
         return PropertyMenuModel(
-            prompt: AppAction.setEpic.title,
+            title: EditableProperty.epic.name, prompt: AppAction.setEpic.title,
             entries: choices.map {
                 Entry(choice: .epic($0), name: $0?.name ?? "No epic", isCurrent: values == [$0?.id])
             })
@@ -264,7 +286,7 @@ extension PropertyMenuModel {
     static func project(_ projects: [Project], values: Set<Project.ID?>) -> PropertyMenuModel {
         let choices: [Project?] = [nil] + projects
         return PropertyMenuModel(
-            prompt: AppAction.moveToProject.title,
+            title: EditableProperty.project.name, prompt: AppAction.moveToProject.title,
             entries: choices.map {
                 Entry(
                     choice: .project($0), name: $0?.name ?? "No Project", detail: $0?.key,
@@ -283,7 +305,7 @@ extension PropertyMenuModel {
         _ property: EditableProperty, commands: CommandLayer, values: Set<Day?>
     ) -> PropertyMenuModel {
         PropertyMenuModel(
-            prompt: property.action.title,
+            title: property.name, prompt: property.action.title,
             entries: values == [nil] ? [] : [Entry(choice: .day(nil), name: "Remove \(property.name)")],
             days: commands, currentDay: values.count == 1 ? values.first ?? nil : nil)
     }
@@ -291,7 +313,7 @@ extension PropertyMenuModel {
     /// "Add": the properties that are not set yet, then scheduling.
     public static func add(_ properties: [EditableProperty]) -> PropertyMenuModel {
         PropertyMenuModel(
-            prompt: "Add…",
+            title: "Add", prompt: "Add…",
             entries: properties.map {
                 Entry(choice: .property($0), name: $0.name, detail: $0.action.readableKeys.first)
             } + [Entry(choice: .schedule, name: "Schedule…")])

@@ -244,10 +244,10 @@ private struct TaskPageHeader: View {
         Menu("More", systemImage: "ellipsis") {
             Button("Copy Task Key", systemImage: "doc.on.doc") {
                 guard let key = model.details?.task.key.description else { return }
-                NSPasteboard.general.setCopied(key)
+                Clipboard.copy(key)
             }
             Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
-                if let task = model.details?.task { NSPasteboard.general.setCopied(task.branchName) }
+                if let task = model.details?.task { Clipboard.copy(task.branchName) }
             }
             Divider()
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {

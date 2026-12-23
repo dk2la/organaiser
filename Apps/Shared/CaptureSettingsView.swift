@@ -3,16 +3,12 @@ import OrganaiserDesign
 import SwiftUI
 
 /// Capture settings: API keys, the LLM model and the STT provider. Used by the Mac Settings
-/// window and the iPhone Settings tab. `platformSection` adds what only one platform has
-/// (the Mac's global Capture hotkey).
-struct CaptureSettingsView<PlatformSection: View>: View {
+/// window and the iPhone Settings tab.
+struct CaptureSettingsView: View {
     @Bindable var settings: CaptureSettingsModel
-    @ViewBuilder var platformSection: PlatformSection
 
     var body: some View {
         Form {
-            platformSection
-
             Section {
                 ForEach(CaptureSecret.allCases) { secret in
                     APIKeyRow(settings: settings, secret: secret)
@@ -56,12 +52,6 @@ struct CaptureSettingsView<PlatformSection: View>: View {
         .formStyle(.grouped)
         .navigationTitle("Settings")
         .task { await settings.loadModels(from: OpenRouterModelCatalog()) }
-    }
-}
-
-extension CaptureSettingsView where PlatformSection == EmptyView {
-    init(settings: CaptureSettingsModel) {
-        self.init(settings: settings) { EmptyView() }
     }
 }
 
