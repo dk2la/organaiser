@@ -71,17 +71,24 @@ extension CommandContext {
         return task
     }
 
-    /// Moves `task` to another Status of its set. It is not stored yet.
-    func move(_ task: inout Task, to choice: StatusChoice) throws(CommandError) {
+    /// Moves `task` to another Status of its set. It is not stored yet. One that was marked as a duplicate is none
+    /// any more.
+    mutating func move(_ task: inout Task, to choice: StatusChoice) throws(CommandError) {
         let status = try state.status(choice, forTaskIn: task.projectID, current: task.statusID)
-        if task.statusID != status.id { task.enter(status, at: now) }
+        guard task.statusID != status.id else { return }
+        if state.isInDuplicate(task) {
+            for relation in state.originals(of: task.id) { state.relations[relation.id] = nil }
+        }
+        task.enter(status, at: now)
     }
 
     /// Moves `task` into `project` (nil: out of its Project): it gets the next Task key there and the counterpart
     /// of its Status. It is not stored yet.
     private mutating func move(_ task: inout Task, to project: Project?) {
         guard task.projectID != project?.id else { return }
-        if let status = state.status(of: task),
+        if state.isInDuplicate(task) {
+            task.enter(state.requireDuplicate(of: project?.id), at: now)
+        } else if let status = state.status(of: task),
            let counterpart = state.statuses(of: project?.id).counterpart(of: status) {
             task.enter(counterpart, at: now)
         }
@@ -103,9 +110,9 @@ private extension TrackerState {
     ) throws(CommandError) -> Status {
         switch choice {
         case .id(let id):
-            return try status(withID: id, forTaskIn: projectID)
+            return try target(try status(withID: id, forTaskIn: projectID), from: current, field: "statusID")
         case .nameOrID(let text):
-            return try status(named: text, forTaskIn: projectID)
+            return try target(try status(named: text, forTaskIn: projectID), from: current, field: "status")
         case .category(let category):
             if let status = current.flatMap({ statuses[$0] }), status.category == category { return status }
             guard let first = statuses(in: category, of: projectID).first else {
@@ -115,10 +122,21 @@ private extension TrackerState {
         }
     }
 
+    /// `status`, unless it is Duplicate and the Task is not in it: a Task gets there by a Relation only.
+    private func target(
+        _ status: Status, from current: Status.ID?, field: String
+    ) throws(CommandError) -> Status {
+        guard status.isDuplicate, status.id != current else { return status }
+        throw .validation(field: field, message: """
+            Only a duplicate is in the Status “\(status.name)”: use add_relation with duplicateOf and the other Task.
+            """)
+    }
+
     private func status(named text: String, forTaskIn projectID: Project.ID?) throws(CommandError) -> Status {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let set = statuses(of: projectID)
         if let named = set.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return named }
+        if Status.isDuplicateName(name) { return .duplicate(of: projectID) }
         if let id = UUID(uuidString: name) { return try status(withID: id, forTaskIn: projectID, field: "status") }
         let owner = if let key = projectID.flatMap({ projects[$0]?.key }) {
             "Project \(key) has"

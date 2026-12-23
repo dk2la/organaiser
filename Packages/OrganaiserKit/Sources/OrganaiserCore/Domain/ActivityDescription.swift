@@ -45,6 +45,7 @@ extension ActivityEntry {
             if let taskIDs = (change.after ?? change.before)?.taskIDs, !taskIDs.isEmpty {
                 return tasksAddedOrRemoved.isDisjoint(with: taskIDs)
             }
+            if isToldByDuplicate(change) { return false }
             guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
@@ -209,6 +210,16 @@ private extension Task {
         return eventLinks != other.eventLinks && relinked == other
     }
 
+    /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
+    func closedOrReopenedOnly(to other: Task) -> Bool {
+        var changed = self
+        changed.doneAt = other.doneAt
+        changed.canceledAt = other.canceledAt
+        return self != other && changed == other
+    }
+}
+
+extension Task {
     /// Whether `other` is this Task in another Status, and so maybe at another place in the Manual order, and
     /// nothing else changed.
     func movedOnly(to other: Task) -> Bool {
@@ -220,16 +231,6 @@ private extension Task {
         return statusID != other.statusID && moved == other
     }
 
-    /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
-    func closedOrReopenedOnly(to other: Task) -> Bool {
-        var changed = self
-        changed.doneAt = other.doneAt
-        changed.canceledAt = other.canceledAt
-        return self != other && changed == other
-    }
-}
-
-extension Task {
     /// How the checklist changed when `other` is this Task with only one checklist change, e.g.
     /// `Ticked Checklist item “A” of Task T-1`; nil when anything else changed.
     fileprivate func checklistChangeSummary(to other: Task) -> String? {

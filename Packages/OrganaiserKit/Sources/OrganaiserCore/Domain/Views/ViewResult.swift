@@ -8,16 +8,18 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var count: Int
     /// How many Tasks pass the filter but were closed too long ago to show.
     public var hiddenClosedCount: Int
-    /// The Statuses of every set the view can show Tasks of, each set in board order.
+    /// The Statuses of every set the view can show Tasks of, each set in board order, with Duplicate while a
+    /// Task is in it.
     public var statuses: [Status]
 
     public func status(of task: Task) -> Status? {
         statuses.first { $0.id == task.statusID }
     }
 
-    /// The Statuses `task` can move to: those of its own set.
+    /// The Statuses `task` can move to: those of its own set without the reserved Duplicate.
     public func statuses(for task: Task) -> [Status] {
-        statuses.filter { $0.projectID == task.projectID }
+        let duplicate = Status.duplicateID(of: task.projectID)
+        return statuses.filter { $0.projectID == task.projectID && $0.id != duplicate }
     }
 
     /// The Status `group` stands for; nil when the Tasks are not grouped by Status.

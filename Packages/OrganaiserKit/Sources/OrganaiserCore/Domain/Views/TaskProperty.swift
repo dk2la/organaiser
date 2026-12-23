@@ -40,7 +40,7 @@ extension TaskProperty {
                 own: { task, context in context.state.status(of: task).map { [$0.id.uuidString] } ?? [] },
                 all: { context in
                     context.statuses.map { status in
-                        PropertyOption(
+                        var option = PropertyOption(
                             id: status.id.uuidString, name: status.name,
                             detail: context.sets.count > 1 ? context.nameOfSet(status.projectID) : nil,
                             icon: .status(status.category),
@@ -48,6 +48,8 @@ extension TaskProperty {
                                 .statusCategory: [status.category.rawValue],
                                 .project: status.projectID.map { [$0.uuidString] } ?? []
                             ])
+                        option.isShownEmpty = !status.isDuplicate
+                        return option
                     }
                 }))
         case .statusCategory:

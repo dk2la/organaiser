@@ -12,6 +12,8 @@ public struct PropertyOption: Hashable, Sendable, Identifiable {
     public var detail: String?
     /// nil when the option has no icon of its own.
     public var icon: PropertyIcon?
+    /// Whether a board that shows empty groups shows this one without Tasks.
+    var isShownEmpty = true
     /// The values a Task with this one has for other properties.
     var implied: [TaskProperty: [String]]
 

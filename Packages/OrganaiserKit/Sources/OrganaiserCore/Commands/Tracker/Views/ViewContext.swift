@@ -24,7 +24,7 @@ struct ViewContext {
         let trashed = includingTrash ? context.state.projects.values.filter(\.isInTrash) : []
         projects = context.state.orderedProjects + trashed.sorted { $0.name < $1.name }
         sets = [nil] + projects.map(\.id)
-        statuses = sets.flatMap(context.state.statuses(of:))
+        statuses = sets.flatMap(context.state.shownStatuses(of:))
     }
 
     /// Leaves only the sets that Tasks passing `filter` can be from.

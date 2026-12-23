@@ -36,14 +36,14 @@ struct TaskGrouper {
 
         var values = options.map { option in
             GroupValue(
-                id: option.id, name: option.name,
+                id: option.id, name: option.name, isShownEmpty: option.isShownEmpty,
                 known: option.implied.merging([property: [option.id]]) { _, own in own })
         }
         if let name = definition.nameOfNone { values.append(GroupValue(id: nil, name: name, known: [property: []])) }
         return values.compactMap { value in
             let tasks = shownByValue[value.id] ?? []
             // An empty group that the filter rules out is never shown.
-            guard !tasks.isEmpty || showsEmptyGroups && filter.canMatch(value.known) else { return nil }
+            guard !tasks.isEmpty || showsEmptyGroups && value.isShownEmpty && filter.canMatch(value.known) else { return nil }
             let hidden = hiddenByValue[value.id] ?? []
             let rest = properties.dropFirst()
             return TaskGroup(
@@ -56,6 +56,7 @@ struct TaskGrouper {
     private struct GroupValue {
         var id: String?
         var name: String
+        var isShownEmpty = true
         /// What a Task in the group has for this property, and for others that follow from it.
         var known: [TaskProperty: [String]]
     }

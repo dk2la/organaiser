@@ -25,12 +25,40 @@ extension CommandContext {
                 and two Tasks cannot block each other. Remove that Relation first.
                 """)
         }
+        if relation.kind == .duplicate { return try markDuplicate(relation) }
         if state.relations[relation.id] == nil { state.relations[relation.id] = relation }
     }
 
     mutating func remove(_ relation: Relation) throws(CommandError) {
-        guard state.relations.removeValue(forKey: relation.id) != nil else {
+        guard let removed = state.relations.removeValue(forKey: relation.id) else {
             throw .notFound("The Relation “\(state.text(of: relation))”")
         }
+        guard relation.kind == .duplicate, state.originals(of: relation.taskID).isEmpty,
+              var task = state.tasks[relation.taskID], state.isInDuplicate(task) else { return }
+        task.enter(try state.status(of: task, before: removed), at: now)
+        state.tasks[task.id] = task
+        state.placeAtTopOfGroup([task.id], now: now)
+    }
+
+    /// Moves the Task to Duplicate. It has one original, so a Relation to another one goes.
+    private mutating func markDuplicate(_ relation: Relation) throws(CommandError) {
+        guard var task = state.tasks[relation.taskID], let original = state.tasks[relation.otherTaskID] else {
+            throw .notFound("The Task")
+        }
+        guard !state.isDuplicate(original.id, of: task.id) else {
+            throw .validation(field: "others", message: """
+                \(original.key) is itself a duplicate of \(task.key), directly or through others. Remove that Relation \
+                first.
+                """)
+        }
+        let earlier = state.originals(of: task.id)
+        let isInDuplicate = state.isInDuplicate(task)
+        let previous = isInDuplicate ? earlier.compactMap(\.previousStatusID).first : task.statusID
+        for other in earlier { state.relations[other.id] = nil }
+        state.relations[relation.id] = Relation(
+            .duplicate, from: relation.taskID, to: relation.otherTaskID, previousStatusID: previous)
+        guard !isInDuplicate else { return }
+        task.enter(state.requireDuplicate(of: task.projectID), at: now)
+        state.tasks[task.id] = task
     }
 }

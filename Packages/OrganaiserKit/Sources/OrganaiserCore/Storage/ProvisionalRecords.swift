@@ -48,13 +48,15 @@ public struct ProvisionalRecords: Hashable, Codable, Sendable {
         defer { changed = nil }
 
         // Every category keeps at least one Status, so a server without any is only missing it: keep ours.
-        let statuses = records.values.compactMap(\.status)
+        // The reserved Duplicate is no part of that: it stands in for no other Status, and always stays.
+        let statuses = records.values.compactMap(\.status).filter { !$0.isDuplicate }
         let onServerSets = Set(statuses.filter { onServer.contains(TrackerRecord.status($0).id) }.map(\.projectID))
         let others = statuses.filter { !ids.contains(TrackerRecord.status($0).id) }
         let categories = Set(others.map { StatusSetCategory(projectID: $0.projectID, category: $0.category) })
         let dropped = ids.filter { id in
             // Only Statuses the app added: one the user made and this device imported is new to the server.
-            guard let status = records[id]?.status, status.isDefault, onServerSets.contains(status.projectID)
+            guard let status = records[id]?.status, status.isDefault, !status.isDuplicate,
+                  onServerSets.contains(status.projectID)
             else { return false }
             return categories.contains(StatusSetCategory(projectID: status.projectID, category: status.category))
                 && !isInUse(status, records: records)
