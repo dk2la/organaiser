@@ -3,8 +3,8 @@ public struct ListSprints: Query {
     public static let name = "list_sprints"
     public static let summary = """
         List the sprints of a Project by number: past, current and upcoming ones, with their first and last day and \
-        what they add up to: scope is all Tasks but the canceled, started those in work, completed those done; no numbers \
-        means no Tasks. With isInPoints they are estimate points. A past sprint has the numbers of its end, before its \
+        what they add up to: scope is all Tasks but the canceled, started those in work, completed those done; no \
+        numbers means no Tasks. With isInPoints they are estimate points. A past sprint has the numbers of its end, before its \
         open Tasks went on to the next. Without settings the Project never used sprints; while isOn is false it has \
         past ones only. To see the Tasks, use list_tasks with a filter on sprint, e.g. current or next; to plan, set \
         sprint with update_tasks.

@@ -59,10 +59,10 @@ extension CommandContext {
     /// What a new Status means for the sprints of the Tasks that this command changed since `earlier`, unless it was
     /// asked for a sprint:
     ///
-    /// - A Task that was finished in a sprint that is over and is opened again goes to the sprint of now, or to none when
-    ///   it is in Backlog. So that sprint keeps what was finished in it.
-    /// - A Task without a sprint joins the current one when it is started or completed, where the Project wants that. In
-    ///   a cooldown one that is started joins the next, and one that is completed the one before.
+    /// - A Task that was finished in a sprint that is over and is opened again goes to the sprint of now, or to none
+    ///   when it is in Backlog. So that sprint keeps what was finished in it.
+    /// - A Task without a sprint joins the current one when it is started or completed, where the Project wants that.
+    ///   In a cooldown one that is started joins the next, and one that is completed the one before.
     mutating func joinSprints(since earlier: TrackerState) {
         guard !state.sprintPlans.isEmpty else { return }
         let index = sprints()

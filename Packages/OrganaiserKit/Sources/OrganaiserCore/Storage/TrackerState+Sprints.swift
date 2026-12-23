@@ -58,8 +58,8 @@ extension TrackerState {
             tasks: tasks.values.sorted { $0.id.uuidString < $1.id.uuidString })
     }
 
-    /// What became of a Task that is now in `category`. A Task that is reopened after its sprint gets another one, so an
-    /// open one here was never finished in it.
+    /// What became of a Task that is now in `category`. A Task that is reopened after its sprint gets another one, so
+    /// an open one here was never finished in it.
     private static func outcome(
         of task: Task, in category: StatusCategory, at entry: SprintTimeline.Entry, recorded: SprintOutcome?
     ) -> SprintOutcome {
@@ -85,7 +85,7 @@ extension TrackerState {
 
     // MARK: Sums
 
-    /// What the sprint adds up to; nil when it has no Tasks that count. One that is over adds up what it had at its end.
+    /// What the sprint adds up to; nil when no Task in it counts. One that is over adds up what it had at its end.
     func numbers(of sprint: Sprint, with members: [Task]) -> SprintNumbers? {
         if sprint.phase == .past {
             guard let result = sprintResults[sprint.id] else { return nil }

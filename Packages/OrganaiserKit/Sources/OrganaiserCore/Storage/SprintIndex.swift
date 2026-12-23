@@ -75,8 +75,8 @@ struct SprintTimeline {
     /// The sprint that work goes into now: the current one, or in a cooldown the next.
     var open: Entry? { current ?? (previous == nil ? nil : next) }
 
-    /// The same as an id, also while there is no such sprint: the open Tasks of the last sprint are in the next one once
-    /// the Project uses sprints again.
+    /// The same as an id, also while there is no such sprint: the open Tasks of the last one are in the next one once the
+    /// Project uses sprints again.
     var openID: Sprint.ID? {
         open?.sprint.id ?? entries.last.map { Sprint.id($0.sprint.number + 1, of: $0.sprint.projectID) }
     }

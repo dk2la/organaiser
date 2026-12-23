@@ -46,9 +46,11 @@ struct SprintResultSyncTests {
         #expect(file.store([.save(result(.completed))]) == [upload])
     }
 
-    @Test func rulesWaitForTheFirstFetchButNotForThatOfAResult() {
+    @Test func rulesWaitForTheFirstFetchButNotForThatOfAResult() throws {
         var file = SyncFile()
         _ = file.store([.saveProvisional(.status(Status.defaults[0]))])
+        #expect(!file.canRunAutomaticRules)
+        _ = try file.receive(try server(.status(Status.defaults[0])), hasPendingSave: false)
         #expect(!file.canRunAutomaticRules)
         _ = file.finishFetch()
         #expect(file.canRunAutomaticRules)
