@@ -10,7 +10,9 @@ public struct ListTasks: Query {
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
         Statuses of all of them, to look up the statusID of a Task, and labels the labels to look up \
-        its labelIDs. blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. To find a Task by its \
+        its labelIDs. blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. A Task with a \
+        parentID is a subtask: parents has the parents, also those the filter hides, and progress the completed and \
+        the total number of subtasks (without canceled ones) by Task id. To find a Task by its \
         text only, use search_tasks.
         """
     public static let argumentDescriptions = [
@@ -64,7 +66,13 @@ public struct ListTasks: Query {
             // A Task without a closing time (data from before it was recorded) counts as just closed.
             let shows = !status.category.isClosed
                 || closedSince.map { (task.closedAt ?? .distantFuture) >= $0 } ?? false
-            if shows { shown.append(view.state.withVisibleLabels(task)) } else { hidden.append(task) }
+            guard shows else {
+                hidden.append(task)
+                continue
+            }
+            var visible = view.state.withVisibleLabels(task)
+            visible.parentID = view.tree.parent(of: task.id)
+            shown.append(visible)
         }
         shown = TaskSorter(ordering ?? .manual, in: view).sorted(shown)
         let grouper = TaskGrouper(context: view, filter: filter, showsEmptyGroups: query.showsEmptyGroups ?? false)
@@ -72,7 +80,21 @@ public struct ListTasks: Query {
             today: view.today, groups: grouper.groups(of: shown, hidden: hidden, by: properties[...]),
             count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses,
             labels: view.labels,
-            blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }))
+            blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }),
+            parents: Set(shown.compactMap(\.parentID)).compactMap { view.state.tasks[$0] }
+                .compactMap(view.state.summary(of:)),
+            progress: Self.progress(of: shown, in: view))
+    }
+
+    /// The progress of the Tasks that have subtasks, by Task id.
+    private static func progress(of tasks: [Task], in view: ViewContext) -> [String: TaskProgress] {
+        var result: [String: TaskProgress] = [:]
+        for task in tasks {
+            let subtasks = view.tree.subtasks(of: task.id)
+            guard !subtasks.isEmpty else { continue }
+            result[task.id.uuidString] = view.state.progress(of: subtasks.compactMap { view.state.tasks[$0] })
+        }
+        return result
     }
 
     /// The properties to group by, first level first. Each Project has its own Statuses, so Tasks from more than

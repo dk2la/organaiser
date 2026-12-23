@@ -21,6 +21,7 @@ public struct DeleteProject: Command {
         for var task in context.state.tasks.values where task.projectID == project.id && !task.isInTrash {
             task.deletedAt = context.now
             task.deletedWithProject = true
+            task.deletedWithTask = nil
             context.state.tasks[task.id] = task
         }
         for var note in context.state.notes.values where note.projectID == project.id && !note.isInTrash {

@@ -64,8 +64,8 @@ extension TaskCondition: ArgumentsDescribing {
     public static let argumentDescriptions = [
         "property": "The property of the Task to look at. text is its title, description and Task keys.",
         "operator": """
-            project, status, statusCategory, priority, agent and today take is (one of the values), isNot (none of \
-            them) and, except the two Statuses, hasNone (not set) and hasAny (set). \
+            project, status, statusCategory, priority, parent, agent and today take is (one of the values), isNot \
+            (none of them) and, except the two Statuses, hasNone (not set) and hasAny (set). \
             deadline, plannedDate, created and completed take is, isNot, before and after (with one value) and, \
             except created, hasNone and hasAny. text and relation take includesAny, includesAll and includesNone; \
             label (a Task can have several) takes these, hasNone and hasAny.
@@ -75,6 +75,7 @@ extension TaskCondition: ArgumentsDescribing {
             or ids (a name means that Status in every Project). \
             statusCategory and priority: their names, e.g. started or urgent. \
             label: label names or ids (a name means that label in every Project). \
+            parent (the Task it is a subtask of): Task keys or ids. \
             agent: the names of Agents, in any case. \
             relation: blocked (by an open Task), blocking (an open Task), related, duplicate or duplicated (others are \
             duplicates of it). \

@@ -47,6 +47,11 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
     public var manualOrder: String?
     /// The name of the Agent the Task is for; nil when it is for none.
     public var agent: String?
+    /// The Task this one is a subtask of; nil when it is of none. The parent can be in Trash or not here (deleted, or
+    /// not synced yet): read it with `TrackerState.parent(of:)`.
+    public var parentID: Task.ID?
+    /// The Task whose deletion took this one to Trash with it, so restoring that one brings this one back.
+    public var deletedWithTask: Task.ID?
 
     public init(
         id: UUID,
@@ -69,7 +74,9 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         deletedWithProject: Bool? = nil,
         noteID: Note.ID? = nil,
         manualOrder: String? = nil,
-        agent: String? = nil
+        agent: String? = nil,
+        parentID: Task.ID? = nil,
+        deletedWithTask: Task.ID? = nil
     ) {
         self.id = id
         self.key = key
@@ -92,6 +99,8 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         self.noteID = noteID
         self.manualOrder = manualOrder
         self.agent = agent
+        self.parentID = parentID
+        self.deletedWithTask = deletedWithTask
     }
 
     /// Whether the Task is in Trash.
