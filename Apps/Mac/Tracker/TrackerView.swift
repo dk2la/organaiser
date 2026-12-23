@@ -39,7 +39,7 @@ struct TrackerView: View {
             .task { await search.followUpdates() }
             .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
-                StatusEditorView(commands: tracker.commands, projectID: project?.id)
+                StatusEditorView(commands: tracker.commands, projectID: nil)
             }
             .sheet(isPresented: $isShowingLabels) {
                 LabelEditorView(commands: tracker.commands, projectID: project?.id)
@@ -112,14 +112,13 @@ struct TrackerView: View {
         }
         ToolbarItem {
             Menu("More", systemImage: "ellipsis") {
-                // Today and All Tasks have no Statuses of their own.
-                if project != nil || tracker.view == .withoutProject {
+                if let project {
+                    Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                } else if tracker.view == .withoutProject {
+                    // Today and All Tasks have no Statuses of their own.
                     Button("Edit Statuses…") { isShowingStatuses = true }
                 }
                 Button("Edit Labels…") { isShowingLabels = true }
-                if let project {
-                    NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
-                }
             }
             .menuIndicator(.hidden)
         }

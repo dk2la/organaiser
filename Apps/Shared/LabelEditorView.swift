@@ -6,7 +6,6 @@ import SwiftUI
 struct LabelEditorView: View {
     @State private var model: LabelListModel
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var isNaming: Bool
 
     /// - Parameter projectID: the Project the user comes from, for which a new label is made.
     init(commands: CommandLayer, projectID: Project.ID?) {
@@ -46,13 +45,7 @@ struct LabelEditorView: View {
 
     private var newLabel: some View {
         Section {
-            HStack {
-                TextField("New label", text: $model.newName, prompt: Text("New label"))
-                    .labelsHidden()
-                    .focused($isNaming)
-                    .onSubmit(add)
-                Button("Add", action: add).disabled(!model.canAdd)
-            }
+            NewLabelRow(model: model)
             if !model.projects.isEmpty {
                 Picker("For", selection: $model.newProjectID) {
                     Text("All Projects").tag(Project.ID?.none)
@@ -69,16 +62,28 @@ struct LabelEditorView: View {
 
     @ViewBuilder private var deleted: some View {
         if let label = model.deleted {
-            HStack(spacing: Spacing.medium) {
-                Text("Deleted “\(label.name)” and took it off its Tasks.")
-                Spacer()
-                Button("Undo") { _Concurrency.Task { await model.undoDelete() } }
-            }
-            .font(TextRole.callout.font)
+            DeletedLabelRow(label: label, model: model)
             .padding(.horizontal, Spacing.xLarge)
             .padding(.vertical, Spacing.medium)
             .background(ColorRole.card.color)
             .overlay(alignment: .top) { Divider() }
+        }
+    }
+}
+
+/// The field for a new label.
+struct NewLabelRow: View {
+    @Bindable var model: LabelListModel
+    @FocusState private var isNaming: Bool
+
+    var body: some View {
+        HStack {
+            TextField("New label", text: $model.newName, prompt: Text("New label"))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .focused($isNaming)
+                .onSubmit(add)
+            Button("Add", action: add).disabled(!model.canAdd)
         }
     }
 
@@ -88,8 +93,23 @@ struct LabelEditorView: View {
     }
 }
 
+/// Says that a label is gone and brings it back.
+struct DeletedLabelRow: View {
+    let label: TaskLabel
+    let model: LabelListModel
+
+    var body: some View {
+        HStack(spacing: Spacing.medium) {
+            Text("Deleted “\(label.name)” and took it off its Tasks.")
+            Spacer()
+            Button("Undo") { _Concurrency.Task { await model.undoDelete() } }
+        }
+        .font(TextRole.callout.font)
+    }
+}
+
 /// One label: its color, its name, edited in place, and where it belongs.
-private struct LabelRow: View {
+struct LabelRow: View {
     let label: TaskLabel
     let model: LabelListModel
     @State private var name = ""
@@ -114,6 +134,7 @@ private struct LabelRow: View {
             TextField("Name", text: $name)
                 .labelsHidden()
                 .textFieldStyle(.plain)
+                .multilineTextAlignment(.leading)
                 .focused($isFocused)
                 .onSubmit(rename)
                 .onAppear { name = label.name }
