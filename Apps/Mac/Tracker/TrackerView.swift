@@ -81,7 +81,9 @@ struct TrackerView: View {
         tracker.place.layout == .board && !search.isSearching ? .surface : .background
     }
 
-    private var title: String { TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title }
+    private var title: String { 
+        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, epics: tracker.epics).title
+    }
 
     /// The Project whose view is open.
     private var project: Project? {
@@ -108,9 +110,13 @@ struct TrackerView: View {
         }
         ToolbarItem {
             // Today and All Tasks have no Statuses of their own.
-            if project != nil || tracker.view == .withoutProject {
+            if case .epic(let id) = tracker.view {
+                Button("Epic Page", systemImage: "square.stack.3d.up") { navigator.open(.epic(id)) }
+                    .help("Open the page of the epic")
+            } else if project != nil || tracker.view == .withoutProject {
                 Menu("More", systemImage: "ellipsis") {
                     if let project {
+                        Button("Epics") { navigator.open(.epics(project.id)) }
                         Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
                     } else {
                         Button("Edit Statuses…") { isShowingStatuses = true }

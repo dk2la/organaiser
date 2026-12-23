@@ -13,11 +13,14 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
     /// nil for a group that has no icon, such as "Overdue" in Today.
     public var icon: Icon?
     public var count: Int
+    /// The sum of the estimates; nil where no Project uses them.
+    public var points: Int?
 
-    public init(name: String, icon: Icon? = nil, count: Int) {
+    public init(name: String, icon: Icon? = nil, count: Int, points: Int? = nil) {
         self.name = name
         self.icon = icon
         self.count = count
+        self.points = points
     }
 
     /// The group of a Status or, across Projects, of a category.
@@ -29,6 +32,7 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
     public init(_ group: TaskGroup, in result: ViewResult, on days: RelativeDays) {
         if let status = result.status(of: group) {
             self.init(status: StatusMark(status, in: result.statuses), count: group.count)
+            points = group.points
             return
         }
         let icon: Icon? = switch group.property {
@@ -38,11 +42,14 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
         default: nil
         }
         let day = group.value.flatMap { Day($0) }
-        self.init(name: day.map(days.relative) ?? group.name, icon: icon, count: group.count)
+        self.init(name: day.map(days.relative) ?? group.name, icon: icon, count: group.count, points: group.points)
     }
 
-    /// What VoiceOver reads: "To Do, 4 Tasks".
-    public var sentence: String { "\(name), \(TaskCount.text(count))" }
+    /// What VoiceOver reads: "To Do, 4 Tasks, 12 points".
+    public var sentence: String {
+        let sum = points.map { ", " + EstimateValue.text($0) } ?? ""
+        return "\(name), \(TaskCount.text(count))\(sum)"
+    }
 }
 
 /// A number of Tasks in words, for VoiceOver.
@@ -98,6 +105,7 @@ public struct TrackerGroupHeader: View {
                     .monospacedDigit()
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
                     .fixedSize()
+                if let points = content.points { EstimateSum(points) }
             }
             .padding(.vertical, Spacing.xSmall)
             .accessibilityElement(children: .ignore)
@@ -135,6 +143,26 @@ public struct TrackerGroupHeader: View {
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
         case nil: EmptyView()
         }
+    }
+}
+
+/// The sum of the estimates of a group, next to its count.
+struct EstimateSum: View {
+    private let points: Int
+
+    init(_ points: Int) {
+        self.points = points
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.xSmall) {
+            Image(systemName: "triangle").imageScale(.small)
+            Text(points, format: .number).monospacedDigit()
+        }
+        .font(TrackerMetrics.current.keyFont.font)
+        .foregroundStyle(ColorRole.trackerTextSecondary.color)
+        .fixedSize()
+        .help("Points of the estimates")
     }
 }
 

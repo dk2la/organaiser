@@ -51,6 +51,27 @@ public struct EstimateValue: Hashable, Codable, Sendable, Identifiable {
     public var name: String
 
     public var id: Int { points }
+
+    /// The value on its own: "3 points", or "M" for T-shirt sizes.
+    public var inWords: String {
+        name == String(points) ? Self.text(points) : name
+    }
+
+    /// A number of points in words, also for a sum.
+    public static func text(_ points: Int) -> String { points == 1 ? "1 point" : "\(points) points" }
+}
+
+extension Sequence<EstimateSettings> {
+    /// The values Tasks of all these Projects can have, for setting them together. Where the Projects name one
+    /// differently it is a number.
+    var sharedValues: [EstimateValue] {
+        guard let first = first(where: { _ in true }) else { return [] }
+        return first.values.compactMap { value in
+            let names = Set(map { $0.values.first { $0.points == value.points }?.name })
+            guard !names.contains(nil) else { return nil }
+            return names.count == 1 ? value : EstimateValue(points: value.points, name: String(value.points))
+        }
+    }
 }
 
 /// How a Project that uses estimates counts them. There are none for a Project without estimates, nor for Tasks without

@@ -34,7 +34,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     /// A view of the Tracker as the sidebar and the title of its screen name it.
     /// - Parameter todayCount: the only count shown; a day without Tasks shows none.
     public static func view(
-        _ view: TrackerViewID, projects: [Project], todayCount: Int? = nil
+        _ view: TrackerViewID, projects: [Project], epics: [EpicSummary] = [], todayCount: Int? = nil
     ) -> TrackerSidebarContent {
         switch view {
         case .today: .today(count: todayCount == 0 ? nil : todayCount)
@@ -43,10 +43,17 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         case .project(let id):
             projects.first { $0.id == id }.map { .project($0) }
                 ?? TrackerSidebarContent(title: "Project", systemImage: "folder")
+        case .epic(let id):
+            TrackerSidebarContent(title: epics.first { $0.id == id }?.name ?? "Epic", systemImage: Self.epicImage)
         // Its own name and icon come with the screens of Saved views.
         case .saved: TrackerSidebarContent(title: "Saved view", systemImage: "line.3.horizontal.decrease")
         }
     }
+
+    static let epicImage = "square.stack.3d.up"
+
+    /// The epics of a Project, below it.
+    public static let epics = TrackerSidebarContent(title: "Epics", systemImage: epicImage)
 
     /// Another part of the app, in the same sidebar.
     public static func area(_ area: Area) -> TrackerSidebarContent {

@@ -23,6 +23,9 @@ public enum AppRoute: Hashable, Sendable {
     /// Every Project, to create and edit them.
     case projects
     case projectSettings(Project.ID)
+    /// The epics of a Project.
+    case epics(Project.ID)
+    case epic(Epic.ID)
     case task(Task.ID)
     case note(Note.ID)
 }

@@ -19,6 +19,11 @@ extension TrackerModel {
         switch view {
         case .project(let id):
             fields.projectKey = projects.first { $0.id == id }?.key
+        case .epic(let id):
+            let ofEpic = newTaskFields(inEpic: id)
+            fields.projectKey = ofEpic.projectKey
+            // A milestone brings its epic.
+            if fields.milestone == nil { fields.epic = ofEpic.epic }
         case .today where group == nil:
             fields.plannedDate = today
         case .saved:

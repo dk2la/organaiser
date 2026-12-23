@@ -211,13 +211,21 @@ public final class TaskActionsModel {
     /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
     /// from the group whose `+` was used.
     public func startNewTask(in group: TaskGroup? = nil) {
+        startNewTask(with: newTaskFields(in: group))
+    }
+
+    private func newTaskFields(in group: TaskGroup?) -> TaskFields {
+        guard navigator.selectedArea == .tracker else { return TaskFields() }
+        if group == nil, case .epic(let id)? = navigator.path.last { return tracker.newTaskFields(inEpic: id) }
+        return tracker.newTaskFields(in: group)
+    }
+
+    /// Opens the dialog with these values, as from a milestone on the page of an epic.
+    public func startNewTask(with fields: TaskFields) {
         guard newTask == nil else { return }
         closeMenu()
         page?.openMenu = nil
-        let isInTracker = navigator.selectedArea == .tracker
-        newTask = NewTaskModel(
-            .new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()), commands: tracker.commands,
-            unfinished: unfinishedTask)
+        newTask = NewTaskModel(.new(fields), commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     private func moveHighlight(_ direction: TaskSelectionModel.Direction) {

@@ -6,6 +6,8 @@ public enum TrackerViewID: Hashable, Sendable {
     case withoutProject
     /// Kept by id, so the view stays open when the Project key changes.
     case project(Project.ID)
+    /// The Tasks of an epic.
+    case epic(Epic.ID)
     case saved(SavedView.ID)
 
     /// What the view always filters by; the user cannot remove it. The filter of a Saved view is the user's own.
@@ -15,6 +17,7 @@ public enum TrackerViewID: Hashable, Sendable {
         case .allTasks, .saved: nil
         case .withoutProject: .project(nil)
         case .project(let id): .project(id.uuidString)
+        case .epic(let id): .epic(id.uuidString)
         }
     }
 

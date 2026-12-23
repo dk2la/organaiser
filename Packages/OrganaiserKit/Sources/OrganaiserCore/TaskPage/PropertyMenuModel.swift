@@ -7,6 +7,7 @@ public enum PropertyChoice: Hashable, Sendable {
     /// For Tasks of several Projects, whose Statuses differ: each gets the first of its own in the category.
     case category(StatusCategory)
     case priority(Priority?)
+    case estimate(EstimateValue?)
     /// Puts the label on the Task or takes it off. The menu stays open for more.
     case label(TaskLabel, isOn: Bool)
     case agent(String?)
@@ -38,6 +39,7 @@ public final class PropertyMenuModel {
             case .status(let status): "status:\(status.id)"
             case .category(let category): "category:\(category.rawValue)"
             case .priority(let priority): "priority:\(priority?.rawValue ?? "")"
+            case .estimate(let value): "estimate:\(value.map { String($0.points) } ?? "")"
             case .label(let label, _): "label:\(label.id)"
             case .agent(let name): "agent:\(name ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
@@ -208,6 +210,25 @@ extension PropertyMenuModel {
             })
     }
 
+    /// - Parameter values: those the Project offers. One it no longer offers shows while the Task has it.
+    public static func estimate(_ values: [EstimateValue], current: EstimateValue?) -> PropertyMenuModel {
+        estimate(values, current: [current])
+    }
+
+    /// - Parameter current: those the Tasks have; one is marked only when all have it.
+    static func estimate(_ values: [EstimateValue], current: Set<EstimateValue?>) -> PropertyMenuModel {
+        let shared = current.count == 1 ? current.first ?? nil : nil
+        let isOffered = values.contains { $0.points == shared?.points }
+        let all = (values + (isOffered ? [] : [shared].compactMap(\.self))).sorted { $0.points < $1.points }
+        return PropertyMenuModel(
+            prompt: AppAction.setEstimate.title,
+            entries: ([nil] + all.map(Optional.some)).map { value in
+                Entry(
+                    choice: .estimate(value), name: value?.inWords ?? "No estimate",
+                    isCurrent: current.count == 1 && value?.points == shared?.points)
+            })
+    }
+
     /// - Parameter labels: those the Task can have. All it has can be chosen together.
     public static func labels(_ labels: [TaskLabel], current: [TaskLabel]) -> PropertyMenuModel {
         let current = Set(current.map(\.id))
@@ -265,6 +286,15 @@ extension PropertyMenuModel {
         _ property: EditableProperty, commands: CommandLayer, current: Day?
     ) -> PropertyMenuModel {
         day(property, commands: commands, values: [current])
+    }
+
+    /// A day that is no property of a Task, such as the target day of an epic.
+    /// - Parameter name: how the menu calls it, e.g. "target day".
+    public static func day(named name: String, commands: CommandLayer, current: Day?) -> PropertyMenuModel {
+        PropertyMenuModel(
+            prompt: "Set \(name)…",
+            entries: current == nil ? [] : [Entry(choice: .day(nil), name: "Remove \(name)")],
+            days: commands, currentDay: current)
     }
 
     static func day(

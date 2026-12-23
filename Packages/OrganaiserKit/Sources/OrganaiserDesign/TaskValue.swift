@@ -47,7 +47,7 @@ public enum DeadlineUrgency: Hashable, Sendable {
 /// that are set have one. Plain data; `TaskValueLabel` shows it.
 public struct TaskValue: Hashable, Sendable {
     /// The properties in the order rows and cards show them. A property gets its value with a factory
-    /// next to `deadline`; labels, epics, subtasks and estimates have none yet.
+    /// next to `deadline`; labels, epics and subtasks have none yet.
     public enum Kind: Int, Hashable, Sendable, Comparable {
         case earlierKeys, label, epic, subtasks, estimate, planned, deadline
 
@@ -77,6 +77,13 @@ public struct TaskValue: Hashable, Sendable {
         guard !keys.isEmpty else { return nil }
         let text = "was " + keys.map(\.description).joined(separator: ", ")
         return TaskValue(kind: .earlierKeys, text: text, systemImage: "number", spoken: text)
+    }
+
+    /// The estimate, as the Project of the Task names it; nil when there is none to show.
+    public static func estimate(_ value: EstimateValue?) -> TaskValue? {
+        value.map {
+            TaskValue(kind: .estimate, text: $0.name, systemImage: "triangle", spoken: "estimate \($0.inWords)")
+        }
     }
 
     /// The Deadline, colored by its urgency; nil when it is not set.

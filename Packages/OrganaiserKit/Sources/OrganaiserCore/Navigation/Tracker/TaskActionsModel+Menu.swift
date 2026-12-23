@@ -33,7 +33,8 @@ extension TaskActionsModel {
         switch property {
         case .status: "Change Status of \(count) Tasks…"
         case .project: "Move \(count) Tasks to Project…"
-        case .priority, .labels, .agent, .epic, .plannedDate, .deadline: "Set \(property.name) of \(count) Tasks…"
+        case .priority, .estimate, .labels, .agent, .epic, .plannedDate, .deadline:
+            "Set \(property.name) of \(count) Tasks…"
         }
     }
 
@@ -73,6 +74,7 @@ extension TaskActionsModel {
         case .status(let status): task.statusID == status.id
         case .category: false  // The command leaves the ones in the category alone.
         case .priority(let priority): task.priority == priority
+        case .estimate(let value): task.estimate == value?.points
         case .project(let project): task.projectID == project?.id
         // The menu stayed open, so the Tasks may have changed since.
         case .label: false
@@ -88,6 +90,7 @@ extension TaskActionsModel {
         case .status: await statusMenu(of: tasks)
         case .priority: .priority(values: Set(tasks.map(\.priority)))
         case .project: .project(tracker.projects, values: Set(tasks.map(\.projectID)))
+        case .estimate: await estimateMenu(of: tasks)
         case .labels: await labelMenu(of: tasks)
         case .agent: await agentMenu(of: tasks)
         case .epic: await epicMenu(of: tasks)
@@ -132,6 +135,26 @@ extension TaskActionsModel {
         }
     }
 
+    /// The values that all the Tasks can have.
+    private func estimateMenu(of tasks: [Task]) async -> PropertyMenuModel? {
+        let settings = tasks.map { task in tracker.projects.first { $0.id == task.projectID }?.estimateSettings }
+        guard !settings.contains(nil) else {
+            notice = tasks.count > 1
+                ? "Not every one of these Tasks is in a Project with estimates." : Self.nothingToChoose(for: .estimate)
+            return nil
+        }
+        let used = settings.compactMap(\.self)
+        let values = used.sharedValues
+        guard !values.isEmpty else {
+            notice = "The Projects of these Tasks have no estimate in common."
+            return nil
+        }
+        let current = zip(tasks, used).map { task, settings in
+            task.estimate.map { points in values.first { $0.points == points } ?? settings.value(of: points) }
+        }
+        return .estimate(values, current: Set(current))
+    }
+
     private func agentMenu(of tasks: [Task]) async -> PropertyMenuModel? {
         await menu(for: .agent) { () async throws(CommandError) in
             let agents = try await tracker.commands.agents()
@@ -169,6 +192,7 @@ extension TaskActionsModel {
 
     private static func nothingToChoose(for property: EditableProperty) -> String {
         switch property {
+        case .estimate: "The Task is not in a Project with estimates."
         case .labels: "There are no labels yet."
         case .agent: "No Agent has worked in Organaiser yet."
         case .epic: "The Project has no open epics."
@@ -181,6 +205,7 @@ extension TaskActionsModel {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in
             switch property {
+            case .estimate: self.task(task).flatMap { tracker.result?.estimateSettings(for: $0) } != nil
             case .labels: tracker.result?.labels.isEmpty == false
             case .epic: tracker.result?.epics.contains { $0.projectID == projectID && !$0.state.isClosed } == true
             case .status, .priority, .agent, .project, .plannedDate, .deadline: true
@@ -196,6 +221,7 @@ extension PropertyChoice {
         case .status(let status): GroupValues(fields: TaskFields(status: status.id.uuidString))
         case .category(let category): GroupValues(fields: TaskFields(category: category))
         case .priority(let priority): Self.values(priority.map { TaskFields(priority: $0) }, or: .priority)
+        case .estimate(let value): Self.values(value.map { TaskFields(estimate: $0.points) }, or: .estimate)
         case .label(let label, let isOn):
             GroupValues(fields: isOn
                 ? TaskFields(addLabels: [label.id.uuidString]) : TaskFields(removeLabels: [label.id.uuidString]))
