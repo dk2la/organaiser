@@ -126,10 +126,3 @@ private struct APIKeyRow: View {
         }
     }
 }
-
-extension CaptureSettingsModel {
-    /// The settings backed by the Keychain and this device's preferences.
-    static func live() -> CaptureSettingsModel {
-        CaptureSettingsModel(secrets: KeychainSecretStore(), preferences: UserDefaultsCapturePreferencesStore())
-    }
-}

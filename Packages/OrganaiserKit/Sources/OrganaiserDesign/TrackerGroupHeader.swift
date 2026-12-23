@@ -1,3 +1,4 @@
+import OrganaiserCore
 import SwiftUI
 
 /// What the header of a group of Tasks shows. Plain data.
@@ -22,6 +23,22 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
     /// The group of a Status or, across Projects, of a category.
     public init(status: StatusMark, count: Int) {
         self.init(name: status.name, icon: .status(status), count: count)
+    }
+
+    /// The header of a group of `result`, whatever its Tasks are grouped by.
+    public init(_ group: TaskGroup, in result: ViewResult, on days: RelativeDays) {
+        if let status = result.status(of: group) {
+            self.init(status: StatusMark(status, in: result.statuses), count: group.count)
+            return
+        }
+        let icon: Icon? = switch group.property {
+        case .statusCategory: result.category(of: group).map { .status(StatusMark($0)) }
+        case .priority: .priority(PriorityGlyph(group.value.flatMap(Priority.init(rawValue:))))
+        case .project: .symbol(group.value == nil ? "tray" : "folder")
+        default: nil
+        }
+        let day = group.value.flatMap { Day($0) }
+        self.init(name: day.map(days.relative) ?? group.name, icon: icon, count: group.count)
     }
 
     /// What VoiceOver reads: "To Do, 4 Tasks".
@@ -51,15 +68,20 @@ public struct TrackerGroupHeader: View {
 
     private let content: TrackerGroupHeaderContent
     private let placement: Placement
+    private let isDropTarget: Bool
     private let onAdd: (() -> Void)?
     private let metrics = TrackerMetrics.current
 
-    /// - Parameter onAdd: creates a Task in this group; nil shows no `+`.
+    /// - Parameters:
+    ///   - isDropTarget: a dragged Task is over the group.
+    ///   - onAdd: creates a Task in this group; nil shows no `+`.
     public init(
-        _ content: TrackerGroupHeaderContent, placement: Placement = .list, onAdd: (() -> Void)? = nil
+        _ content: TrackerGroupHeaderContent, placement: Placement = .list, isDropTarget: Bool = false,
+        onAdd: (() -> Void)? = nil
     ) {
         self.content = content
         self.placement = placement
+        self.isDropTarget = isDropTarget
         self.onAdd = onAdd
     }
 
@@ -93,10 +115,11 @@ public struct TrackerGroupHeader: View {
         .frame(minHeight: max(metrics.minimumTarget, 32))
         .background {
             if placement == .list {
+                let strip = (isDropTarget ? ColorRole.dropTarget : .trackerGroupHeader).color
                 #if os(macOS)
-                RoundedRectangle(cornerRadius: Radius.control).fill(ColorRole.trackerGroupHeader.color)
+                RoundedRectangle(cornerRadius: Radius.control).fill(strip)
                 #else
-                ColorRole.trackerGroupHeader.color
+                strip
                 #endif
             }
         }

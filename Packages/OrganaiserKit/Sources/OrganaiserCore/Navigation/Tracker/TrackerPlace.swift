@@ -1,0 +1,49 @@
+/// A view the Tracker can open from its sidebar.
+public enum TrackerViewID: Hashable, Sendable {
+    case today
+    case allTasks
+    /// Tasks without a Project.
+    case withoutProject
+    /// Kept by id, so the view stays open when the Project key changes.
+    case project(Project.ID)
+
+    /// What the view always filters by; the user cannot remove it.
+    var base: TaskFilter? {
+        switch self {
+        case .today: ViewQuery.today().filter
+        case .allTasks: nil
+        case .withoutProject: .project(nil)
+        case .project(let id): .project(id.uuidString)
+        }
+    }
+
+    /// What the view looks like before the user changes anything: a list, grouped by Status, except for Today.
+    var settings: ViewSettings {
+        guard self == .today else { return ViewSettings(query: ViewQuery(grouping: .status)) }
+        var query = ViewQuery.today()
+        query.filter = nil
+        return ViewSettings(query: query)
+    }
+}
+
+/// What fills the Tracker's screen: a view in one of its layouts.
+public struct TrackerPlace: Hashable, Sendable {
+    public var view: TrackerViewID
+    public var layout: ViewLayout
+}
+
+extension ViewResult {
+    /// The result as `layout` shows it. A board has its columns in the order of the work. A list starts with what
+    /// is under way, so the Backlog, often the longest, does not push it down.
+    func arranged(for layout: ViewLayout) -> ViewResult {
+        guard layout == .list else { return self }
+        var result = self
+        let ranks = groups.map { category(of: $0).flatMap(Self.listOrder.firstIndex(of:)) ?? 0 }
+        result.groups = groups.enumerated()
+            .sorted { (ranks[$0.offset], $0.offset) < (ranks[$1.offset], $1.offset) }
+            .map(\.element)
+        return result
+    }
+
+    private static let listOrder: [StatusCategory] = [.started, .unstarted, .backlog, .completed, .canceled]
+}
