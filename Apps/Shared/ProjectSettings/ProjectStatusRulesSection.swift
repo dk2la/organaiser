@@ -6,13 +6,11 @@ import SwiftUI
 /// Where the Tasks of a Project go when something happens to their pull requests and commits, for every target branch
 /// and for branches of their own. Part of the GitHub settings; shown once a repository is connected.
 struct ProjectStatusRulesSection: View {
-    let project: Project
     let settings: ProjectSettingsModel
     let gitHub: GitHubSettingsModel
     @State private var model: StatusRulesModel
 
     init(project: Project, settings: ProjectSettingsModel, gitHub: GitHubSettingsModel) {
-        self.project = project
         self.settings = settings
         self.gitHub = gitHub
         _model = State(initialValue: StatusRulesModel(commands: settings.commands, project: project.id))
@@ -107,7 +105,7 @@ struct ProjectStatusRulesSection: View {
                         + "branch as merged.")
                 }
             }
-            Toggle(isOn: startsWithBranchName) {
+            Toggle(isOn: settings.setting(\.startsWithBranchName, \.startsWithBranchName)) {
                 Text("Start a Task when its branch name is copied")
                 Text("It moves to the first Status in Started, unless it is there already.")
             }
@@ -119,14 +117,6 @@ struct ProjectStatusRulesSection: View {
             row.repository.commitsSince != nil
         } set: { new in
             run { await gitHub.linkCommits(of: row, new) }
-        }
-    }
-
-    private var startsWithBranchName: Binding<Bool> {
-        Binding {
-            project.startsWithBranchName
-        } set: { new in
-            run { await settings.change { $0.startsWithBranchName = new } }
         }
     }
 
