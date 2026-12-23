@@ -32,7 +32,8 @@ extension ActivityEntry {
     }
 
     /// The record changes without what comes and goes with another record: the Statuses and labels of a Project,
-    /// what belongs to a Task. Projects come first, so deleting a Project reads "Moved Project … to Trash, …".
+    /// what belongs to a Task, the draft a Task was created from. Projects come first, so deleting a Project reads
+    /// "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
@@ -44,6 +45,8 @@ extension ActivityEntry {
             let record = change.after ?? change.before
             if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
             if isToldByDuplicate(change) { return false }
+            // A draft goes when its Task is created, and comes back when that is undone.
+            if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
@@ -329,6 +332,7 @@ extension TrackerRecord {
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
         case .savedView(let view): "Saved view “\(view.name)”"
+        case .taskDraft(let draft): "draft “\(draft.name)”"
         case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
@@ -342,7 +346,7 @@ private extension TrackerRecord {
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
         case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
-             .savedView: false
+             .savedView, .taskDraft: false
         }
     }
 
@@ -361,7 +365,7 @@ private extension TrackerRecord {
             project.deletedAt = nil
             return .project(project)
         case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent,
-             .savedView:
+             .savedView, .taskDraft:
             return self
         }
     }

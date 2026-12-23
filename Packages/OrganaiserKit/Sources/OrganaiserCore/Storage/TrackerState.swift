@@ -19,6 +19,7 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
+    public internal(set) var taskDrafts: [TaskDraft.ID: TaskDraft] = [:]
     public internal(set) var savedViews: [SavedView.ID: SavedView] = [:]
     /// The Agents that have connected. Kept out of the diff: that is no change by an Actor.
     var connectedAgents: [ConnectedAgent.ID: ConnectedAgent] = [:]
@@ -66,6 +67,7 @@ public struct TrackerState: Sendable, Equatable {
         for relation in relations.values { insert(.relation(relation), into: &result) }
         for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
         for capture in captures.values { insert(.capture(capture), into: &result) }
+        for draft in taskDrafts.values { insert(.taskDraft(draft), into: &result) }
         for view in savedViews.values { insert(.savedView(view), into: &result) }
         return result
     }
@@ -82,9 +84,18 @@ public struct TrackerState: Sendable, Equatable {
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .relation: Self.set(&relations, name: id.name, to: record?.relation)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
+        case .capture, .savedView, .taskDraft: setRecordBesideTasks(record, for: id)
+        case .activityEntry, .connectedAgent: break
+        }
+    }
+
+    /// `setRecord` for the kinds that stand beside the Tasks: no Task refers to them.
+    private mutating func setRecordBesideTasks(_ record: TrackerRecord?, for id: TrackerRecordID) {
+        switch id.kind {
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
         case .savedView: Self.set(&savedViews, name: id.name, to: record?.savedView)
-        case .activityEntry, .connectedAgent: break
+        case .taskDraft: Self.set(&taskDrafts, name: id.name, to: record?.taskDraft)
+        default: break
         }
     }
 

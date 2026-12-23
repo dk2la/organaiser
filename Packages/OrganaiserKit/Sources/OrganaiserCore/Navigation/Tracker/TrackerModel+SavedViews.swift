@@ -50,7 +50,8 @@ extension TrackerModel {
     public func saveViewChanges() async {
         guard case .saved(let id) = view, let changes = unsavedChanges[id] else { return }
         let options = options
-        guard let saved = await output(of: EditSavedView(view: id.uuidString, settings: changes.settings)) else { return }
+        let edit = EditSavedView(view: id.uuidString, settings: changes.settings)
+        guard let saved = await output(of: edit) else { return }
         if options.settings == changes.settings {
             discardChanges(to: id)
         } else {
@@ -142,7 +143,8 @@ extension TaskFilter {
     func newTaskFields(projects: [Project]) -> TaskFields {
         var fields = TaskFields()
         let conditions = conditions ?? []
-        guard match.map({ $0.known == .all }) ?? true || conditions.count + (groups ?? []).count < 2 else { return fields }
+        let needsAll = match.map { $0.known == .all } ?? true
+        guard needsAll || conditions.count + (groups ?? []).count < 2 else { return fields }
         for condition in conditions {
             guard [.isOneOf, .includesAny, .includesAll].contains(condition.operator.known),
                   let values = condition.values, let value = values.first,

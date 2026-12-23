@@ -15,6 +15,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case capture(Capture)
     case connectedAgent(ConnectedAgent)
     case savedView(SavedView)
+    case taskDraft(TaskDraft)
 
     public var id: TrackerRecordID {
         switch self {
@@ -30,6 +31,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
         case .connectedAgent(let agent): TrackerRecordID(kind: .connectedAgent, name: agent.id.uuidString)
         case .savedView(let view): TrackerRecordID(kind: .savedView, name: view.id.uuidString)
+        case .taskDraft(let draft): TrackerRecordID(kind: .taskDraft, name: draft.id.uuidString)
         }
     }
 }
@@ -44,6 +46,7 @@ extension TrackerRecord {
     var relation: Relation? { if case .relation(let value) = self { value } else { nil } }
     var taskKeyCounter: TaskKeyCounter? { if case .taskKeyCounter(let value) = self { value } else { nil } }
     var savedView: SavedView? { if case .savedView(let value) = self { value } else { nil } }
+    var taskDraft: TaskDraft? { if case .taskDraft(let value) = self { value } else { nil } }
     var capture: Capture? { if case .capture(let value) = self { value } else { nil } }
 }
 
@@ -73,6 +76,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case capture
         case connectedAgent
         case savedView
+        case taskDraft
     }
 
     public var kind: Kind

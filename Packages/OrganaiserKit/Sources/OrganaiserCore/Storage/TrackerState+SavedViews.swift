@@ -1,6 +1,5 @@
 import Foundation
 
-
 extension TrackerState {
     /// The pinned Saved views, then the others, each in the user's order.
     var orderedSavedViews: [SavedView] { savedViews.values.sorted(by: <) }

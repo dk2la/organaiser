@@ -10,6 +10,12 @@ enum StatusChoice: Hashable, Sendable {
 
 /// Creating and changing one Task: the rules all commands share.
 extension CommandContext {
+    mutating func createTask(_ task: NewTask) throws(CommandError) -> Task {
+        try createTask(
+            title: task.title, projectKey: task.fields.projectKey, status: try task.fields.statusChoice(),
+            note: task.note, properties: task.fields)
+    }
+
     /// Creates a Task in a Project (nil: without one) and a Status (nil: Backlog), with the next Task key.
     mutating func createTask(
         title: String, projectKey: String?, status: StatusChoice?, note: Note.ID?, properties: TaskFields

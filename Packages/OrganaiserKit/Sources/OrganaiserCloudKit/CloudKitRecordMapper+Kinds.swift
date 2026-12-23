@@ -65,6 +65,10 @@ extension TrackerRecordID.Kind {
                 .string("id"), .string("name"), .string("icon"), .bool("isPinned"), .string("position"),
                 .json("settings"), .date("createdAt")
             ])
+        case .taskDraft:
+            CloudKitRecordMapper.Schema(recordType: "TaskDraft", fields: [
+                .string("id"), .json("content"), .date("createdAt"), .date("updatedAt")
+            ])
         }
     }
 
@@ -88,6 +92,7 @@ extension TrackerRecordID.Kind {
         case .capture: { .capture(try value($0)) }
         case .connectedAgent: { .connectedAgent(try value($0)) }
         case .savedView: { .savedView(try value($0)) }
+        case .taskDraft: { .taskDraft(try value($0)) }
         }
     }
 }
@@ -108,6 +113,7 @@ extension TrackerRecord {
         case .capture(let value): value
         case .connectedAgent(let value): value
         case .savedView(let value): value
+        case .taskDraft(let value): value
         }
     }
 }

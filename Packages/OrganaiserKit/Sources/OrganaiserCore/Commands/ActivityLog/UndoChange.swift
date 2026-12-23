@@ -153,6 +153,7 @@ extension TrackerRecordID {
         case .capture: "the Capture"
         case .connectedAgent: "the Agent"
         case .savedView: "the Saved view"
+        case .taskDraft: "the draft"
         }
     }
 }

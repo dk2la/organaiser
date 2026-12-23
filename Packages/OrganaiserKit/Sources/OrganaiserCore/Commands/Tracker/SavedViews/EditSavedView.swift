@@ -92,7 +92,7 @@ public struct MoveSavedView: Command {
         let state = context.state
         var view = try state.savedView(view)
         guard let reference = after ?? before, after == nil || before == nil else {
-            throw .validation(field: "after", message: "Give the Saved view to put it after or the one to put it before.")
+            throw .validation(field: "after", message: "Give the Saved view to put it after or before.")
         }
         let field = after == nil ? "before" : "after"
         let neighbour = try state.savedView(reference, field: field)

@@ -23,9 +23,7 @@ public struct CreateTasks: Command, Hashable {
         var created: [Task] = []
         for (index, task) in tasks.enumerated() {
             do throws(CommandError) {
-                created.append(try context.createTask(
-                    title: task.title, projectKey: task.fields.projectKey, status: try task.fields.statusChoice(),
-                    note: task.note, properties: task.fields))
+                created.append(try context.createTask(task))
             } catch {
                 let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 throw .item(path: "tasks[\(index)]", name: title, error: error)

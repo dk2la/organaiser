@@ -1,6 +1,5 @@
 import Foundation
 
-
 /// A Project that a view asks for and whose Tasks it cannot show.
 public struct MissingProject: Hashable, Codable, Sendable, Identifiable {
     public let id: Project.ID
