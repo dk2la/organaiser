@@ -4,8 +4,9 @@ import Testing
 
 /// Opening a sprint stays fast with 5,000 Tasks and 50,000 changes of them.
 struct SprintVolumeTests {
-    /// As in `ViewVolumeTests`: room for a busy Mac, and still far below a step that goes through the log per Task.
-    private static let limit = Duration.seconds(1)
+    /// In a debug build it takes about 0.6 seconds. A step that goes through the log for each Task or each day takes
+    /// many times the limit, which leaves room for a busy Mac.
+    private static let limit = Duration.seconds(3)
 
     @Test func theGraphOfASprintIsNotFarSlowerThanExpected() async throws {
         let bed = try await SprintBed.weekly(SetUpSprints(projectKey: "ORG", isOn: true, weeks: 8, startDay: .monday))
@@ -38,7 +39,6 @@ struct SprintVolumeTests {
             #expect(report.numbers?.scope == 5_000)
             #expect(report.days.compactMap(\.numbers).count == 51)
         }
-        print("Sprint graph of 5,000 Tasks and 50,000 changes: \(fastest)")
         #expect(fastest < Self.limit)
     }
 }
