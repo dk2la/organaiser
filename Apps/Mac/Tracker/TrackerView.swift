@@ -5,15 +5,18 @@ import SwiftUI
 /// The Tracker's screen on the Mac: the open view as a list or a board, or the Tasks found by the search. Which
 /// view is open and where the user is in it lives in `TrackerModel`.
 struct TrackerView: View {
-    let tracker: TrackerModel
+    private let actions: TaskActionsModel
+    private let tracker: TrackerModel
     @Bindable private var search: TaskSearchModel
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
     @State private var isGoingToKey = false
     @State private var keyToFind = ""
+    @FocusState private var isSearchFocused: Bool
 
-    init(tracker: TrackerModel) {
-        self.tracker = tracker
+    init(actions: TaskActionsModel) {
+        self.actions = actions
+        tracker = actions.tracker
         search = tracker.search
     }
 
@@ -21,9 +24,16 @@ struct TrackerView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(background.color)
-            .overlay(alignment: .bottom) { errorBanner }
+            .followsShownTasks(actions)
+            .peeks(with: actions)
+            .showsTrackerMessages(of: actions)
             .navigationTitle(title)
             .searchable(text: $search.text, prompt: "Search Tasks or keys")
+            .searchFocused($isSearchFocused)
+            .onSubmit(of: .search) {
+                isSearchFocused = false
+                actions.enterSearchResults()
+            }
             .task(id: search.text) { await search.search() }
             .task { await search.followUpdates() }
             .toolbar { toolbar }
@@ -40,7 +50,6 @@ struct TrackerView: View {
             } message: {
                 Text("A Task's current key or any key it had before it moved.")
             }
-            .openTask(of: tracker)
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.newTask) {
                     search.text = ""
@@ -48,13 +57,15 @@ struct TrackerView: View {
                 } else if navigator.take(.goToTaskKey) {
                     keyToFind = ""
                     isGoingToKey = true
+                } else if navigator.take(.searchTasks) {
+                    isSearchFocused = true
                 }
             }
     }
 
     @ViewBuilder private var content: some View {
         if search.isSearching {
-            TrackerSearchResults(tracker: tracker)
+            TrackerSearchResults(actions: actions)
         } else if let result = tracker.result {
             VStack(spacing: 0) {
                 if tracker.newTask != nil, tracker.newTaskGroup == nil {
@@ -65,9 +76,9 @@ struct TrackerView: View {
                 if tracker.showsEmptyState {
                     TrackerEmptyView(tracker: tracker, hiddenClosedCount: result.hiddenClosedCount)
                 } else if tracker.place.layout == .board {
-                    TrackerBoard(tracker: tracker, result: result).id(tracker.place)
+                    TrackerBoard(actions: actions, result: result).id(tracker.place)
                 } else {
-                    TrackerList(tracker: tracker, result: result).id(tracker.place)
+                    TrackerList(actions: actions, result: result).id(tracker.place)
                 }
             }
         }
@@ -109,7 +120,7 @@ struct TrackerView: View {
                 Menu("More", systemImage: "ellipsis") {
                     Button("Edit Statuses…") { isShowingStatuses = true }
                     if let project {
-                        NavigationLink("Edit Project…", value: ProjectRoute.project(key: project.key))
+                        NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
                     }
                 }
                 .menuIndicator(.hidden)
@@ -119,38 +130,5 @@ struct TrackerView: View {
 
     private func help(_ action: AppAction) -> String {
         ([action.title] + (action.menuKeys.map { ["(\($0))"] } ?? [])).joined(separator: " ")
-    }
-
-    @ViewBuilder private var errorBanner: some View {
-        if let message = tracker.errorMessage {
-            HStack(spacing: Spacing.medium) {
-                Text(message).font(TextRole.callout.font).foregroundStyle(ColorRole.danger.color)
-                Button("Close", systemImage: "xmark") { tracker.errorMessage = nil }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-            }
-            .padding(.horizontal, Spacing.large)
-            .padding(.vertical, Spacing.medium)
-            .background(ColorRole.card.color, in: RoundedRectangle(cornerRadius: Radius.card))
-            .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorRole.trackerBorder.color) }
-            .padding(Spacing.large)
-        }
-    }
-}
-
-private extension View {
-    /// Shows the Task that is open in `tracker`. The only place that does: #98 puts the Task view here.
-    func openTask(of tracker: TrackerModel) -> some View {
-        inspector(isPresented: Binding(
-            get: { tracker.openTask != nil }, set: { if !$0 { tracker.closeTask() } }
-        )) {
-            if let task = tracker.openTask {
-                TaskDetailView(
-                    commands: tracker.commands, taskID: task, presentation: .inspector { tracker.closeTask() }
-                )
-                .id(task)
-                .inspectorColumnWidth(min: 300, ideal: 350, max: 480)
-            }
-        }
     }
 }

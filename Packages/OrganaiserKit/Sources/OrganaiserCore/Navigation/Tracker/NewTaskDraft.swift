@@ -33,6 +33,7 @@ extension TaskGroup {
         return fields(for: value, projects: projects).map { GroupValues(fields: $0) }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func fields(for value: String, projects: [Project]) -> TaskFields? {
         switch property {
         case .project:
@@ -45,8 +46,10 @@ extension TaskGroup {
         // Added to the others: a Task can be in several groups of labels.
         case .label: TaskFields(addLabels: [value])
         case .agent: TaskFields(agent: value)
+        case .epic: TaskFields(epic: value)
+        case .milestone: TaskFields(milestone: value)
         case .parent: TaskFields(parent: value)
-        case .relation, .created, .completed, .today, .text, nil: nil
+        case .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 
@@ -59,8 +62,10 @@ extension TaskGroup {
         case .plannedDate: .plannedDate
         case .label: .labels
         case .agent: .agent
+        case .epic: .epic
+        case .milestone: .milestone
         case .parent: .parent
-        case .status, .statusCategory, .relation, .created, .completed, .today, .text, nil: nil
+        case .status, .statusCategory, .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
     }
 

@@ -10,27 +10,32 @@ struct TrackerBoard: View {
     private let place: TrackerPlace
     @State private var position: ScrollPosition
 
-    init(tracker: TrackerModel, result: ViewResult) {
-        context = TrackerItemContext(tracker: tracker, result: result)
-        place = tracker.place
-        _position = State(initialValue: ScrollPosition(x: tracker.scrollOffset()))
+    init(actions: TaskActionsModel, result: ViewResult) {
+        context = TrackerItemContext(actions: actions, result: result)
+        place = actions.tracker.place
+        _position = State(initialValue: ScrollPosition(x: actions.tracker.scrollOffset()))
     }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: Spacing.xSmall) {
-                ForEach(context.result.groups) { group in
-                    TrackerColumn(group: group, context: context, place: place)
-                        .frame(width: Self.columnWidth)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: Spacing.xSmall) {
+                    ForEach(context.result.groups) { group in
+                        TrackerColumn(group: group, context: context, place: place)
+                            .frame(width: Self.columnWidth)
+                    }
                 }
+                .padding(.horizontal, Spacing.medium)
             }
-            .padding(.horizontal, Spacing.medium)
-        }
-        .scrollPosition($position)
-        .onScrollGeometryChange(for: Double.self) { geometry in
-            geometry.contentOffset.x + geometry.contentInsets.leading
-        } action: { _, offset in
-            context.tracker.rememberScroll(offset, of: place)
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Double.self) { geometry in
+                geometry.contentOffset.x + geometry.contentInsets.leading
+            } action: { _, offset in
+                context.tracker.rememberScroll(offset, of: place)
+            }
+            .onChange(of: context.actions.reveal) { _, reveal in
+                if let reveal { reader.scrollTo(reveal.group) }
+            }
         }
     }
 }
@@ -61,14 +66,17 @@ private struct TrackerColumn: View {
                     if tracker.newTask != nil, tracker.newTaskGroup == group.id {
                         NewTaskRow(tracker: tracker, group: group.id)
                     }
-                    ForEach(group.tasks) { task in
-                        TrackerItem(task: task, context: context, layout: .board)
+                    ForEach(context.rows(of: group)) { row in
+                        TrackerItem(
+                            row: row.id, content: context.content(of: row.task), actions: context.actions,
+                            layout: .board)
                     }
                     OlderTasksNote(group: group, result: context.result)
                         .padding(Spacing.medium)
                 }
                 .padding(.bottom, Spacing.large)
             }
+            .revealsHighlight(of: context.actions, column: group.id, position: $position)
             // A scroll bar per column would be louder than the cards, and with a mouse it takes their room.
             .scrollIndicators(.never)
             .scrollPosition($position)

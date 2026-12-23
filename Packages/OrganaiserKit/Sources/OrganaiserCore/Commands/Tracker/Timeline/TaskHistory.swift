@@ -12,15 +12,22 @@ extension TrackerState {
     }
 }
 
-/// The names of Statuses, Projects and labels at one moment.
+/// The names of Statuses, Projects, labels, epics and milestones at one moment.
 struct RecordNames {
     private(set) var statuses: [Status.ID: String]
     private(set) var projects: [Project.ID: String]
+    private(set) var epics: [Epic.ID: String]
+    private(set) var milestones: [Milestone.ID: String]
+    /// How the Projects counted estimates; those without them are not here.
+    private(set) var estimateSettings: [Project.ID: EstimateSettings]
     private var labels: [TaskLabel.ID: TaskLabel]
 
     init(_ state: TrackerState) {
         statuses = state.statuses.mapValues(\.name)
         projects = state.projects.mapValues(\.name)
+        epics = state.epics.mapValues(\.name)
+        milestones = state.milestones.mapValues(\.name)
+        estimateSettings = state.projects.compactMapValues(\.estimateSettings)
         labels = state.labels
     }
 
@@ -31,7 +38,11 @@ struct RecordNames {
     mutating func rewind(_ change: RecordChange) {
         switch change.before {
         case .status(let status): statuses[status.id] = status.name
-        case .project(let project): projects[project.id] = project.name
+        case .project(let project):
+            projects[project.id] = project.name
+            estimateSettings[project.id] = project.estimateSettings
+        case .epic(let epic): epics[epic.id] = epic.name
+        case .milestone(let milestone): milestones[milestone.id] = milestone.name
         case .label(let label): labels[label.id] = label
         default: break
         }

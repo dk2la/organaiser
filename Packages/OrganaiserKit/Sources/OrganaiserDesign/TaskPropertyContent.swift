@@ -14,6 +14,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
     public init(_ choice: PropertyChoice, statuses: [Status] = []) {
         self = switch choice {
         case .status(let status): .status(StatusMark(status, in: statuses))
+        case .category(let category): .status(StatusMark(category))
         case .priority(let priority): .priority(PriorityGlyph(priority))
         case .label(let label, _): .labels([label.color])
         case .agent(nil): .symbol("xmark")

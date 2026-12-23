@@ -91,7 +91,7 @@ extension TrackerModel {
     }
 
     public func moveToTrash(_ task: Task.ID) async {
-        if await run(DeleteTask(task: task.uuidString)), openTask == task { closeTask() }
+        if await run(DeleteTask(task: task.uuidString)) { navigator.close(task: task) }
     }
 
     /// Runs `command` as the user, keeps its error for the screen and shows the result.
@@ -122,7 +122,7 @@ extension TrackerModel {
         do {
             let details = try await commands.execute(GetTask(task: key), as: .user)
             errorMessage = nil
-            open(task: details.task.id)
+            navigator.open(task: details.task.id)
         } catch {
             errorMessage = "No Task has the key “\(key.uppercased())”."
         }

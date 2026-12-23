@@ -14,10 +14,22 @@ public struct Project: Identifiable, Hashable, Codable, Sendable {
     public var closesParents: Bool
     /// Whether an open subtask of the Project closes with its parent.
     public var closesSubtasks: Bool
+    /// Whether the Tasks of the Project can have an Estimate. While it is off nothing shows them; they are kept.
+    /// Read how estimates work with `estimateSettings`.
+    public var usesEstimates: Bool
+    /// A scale that only a later version knows is kept.
+    public var estimateScale: Choice<EstimateScale>
+    /// Whether the scale has its two larger values too.
+    public var extendsEstimates: Bool
+    /// Whether 0 can be chosen, which is not the same as no estimate.
+    public var allowsZeroEstimates: Bool
+    /// Whether a Task without an estimate counts as 1 in sums; otherwise it does not count.
+    public var countsUnestimated: Bool
 
     public init(
         id: UUID, name: String, key: String, createdAt: Date, deletedAt: Date? = nil, closesParents: Bool = false,
-        closesSubtasks: Bool = false
+        closesSubtasks: Bool = false, usesEstimates: Bool = false, estimateScale: EstimateScale = .exponential,
+        extendsEstimates: Bool = false, allowsZeroEstimates: Bool = false, countsUnestimated: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -26,9 +38,14 @@ public struct Project: Identifiable, Hashable, Codable, Sendable {
         self.deletedAt = deletedAt
         self.closesParents = closesParents
         self.closesSubtasks = closesSubtasks
+        self.usesEstimates = usesEstimates
+        self.estimateScale = Choice(estimateScale)
+        self.extendsEstimates = extendsEstimates
+        self.allowsZeroEstimates = allowsZeroEstimates
+        self.countsUnestimated = countsUnestimated
     }
 
-    /// A setting that the record does not have, because an earlier version saved it, is off.
+    /// A setting that the record does not have, because an earlier version saved it, has its default.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -38,6 +55,12 @@ public struct Project: Identifiable, Hashable, Codable, Sendable {
         deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
         closesParents = try container.decodeIfPresent(Bool.self, forKey: .closesParents) ?? false
         closesSubtasks = try container.decodeIfPresent(Bool.self, forKey: .closesSubtasks) ?? false
+        usesEstimates = try container.decodeIfPresent(Bool.self, forKey: .usesEstimates) ?? false
+        estimateScale = try container.decodeIfPresent(Choice<EstimateScale>.self, forKey: .estimateScale)
+            ?? Choice(.exponential)
+        extendsEstimates = try container.decodeIfPresent(Bool.self, forKey: .extendsEstimates) ?? false
+        allowsZeroEstimates = try container.decodeIfPresent(Bool.self, forKey: .allowsZeroEstimates) ?? false
+        countsUnestimated = try container.decodeIfPresent(Bool.self, forKey: .countsUnestimated) ?? true
     }
 
     /// Whether the Project is in Trash.

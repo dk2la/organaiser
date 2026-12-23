@@ -19,12 +19,13 @@ extension TrackerRecordID.Kind {
                 .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
                 .string("manualOrder"), .json("labelIDs"), .string("agent"), .string("parentID"),
-                .string("deletedWithTask")
+                .string("deletedWithTask"), .string("epicID"), .string("milestoneID"), .int("estimate")
             ])
         case .project:
             CloudKitRecordMapper.Schema(recordType: "Project", fields: [
                 .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt"),
-                .bool("closesParents"), .bool("closesSubtasks")
+                .bool("closesParents"), .bool("closesSubtasks"), .bool("usesEstimates"), .string("estimateScale"),
+                .bool("extendsEstimates"), .bool("allowsZeroEstimates"), .bool("countsUnestimated")
             ])
         case .note:
             CloudKitRecordMapper.Schema(recordType: "Note", fields: [
@@ -35,6 +36,17 @@ extension TrackerRecordID.Kind {
             CloudKitRecordMapper.Schema(recordType: "Label", fields: [
                 .string("id"), .string("name"), .string("color"), .string("projectID"), .date("createdAt"),
                 .string("mergedInto")
+            ])
+        case .epic:
+            CloudKitRecordMapper.Schema(recordType: "Epic", fields: [
+                .string("id"), .string("name"), .string("projectID"), .string("description"), .string("priority"),
+                .string("state"), .string("startDay"), .string("targetDay"), .string("manualOrder"),
+                .date("createdAt")
+            ])
+        case .milestone:
+            CloudKitRecordMapper.Schema(recordType: "Milestone", fields: [
+                .string("id"), .string("name"), .string("epicID"), .string("description"), .string("day"),
+                .string("manualOrder"), .date("createdAt")
             ])
         case .comment:
             CloudKitRecordMapper.Schema(recordType: "Comment", fields: [
@@ -87,6 +99,8 @@ extension TrackerRecordID.Kind {
         case .project: { .project(try value($0)) }
         case .note: { .note(try value($0)) }
         case .label: { .label(try value($0)) }
+        case .epic: { .epic(try value($0)) }
+        case .milestone: { .milestone(try value($0)) }
         case .comment: { .comment(try value($0)) }
         case .relation: { .relation(try value($0)) }
         case .taskKeyCounter: { .taskKeyCounter(try value($0)) }
@@ -108,6 +122,8 @@ extension TrackerRecord {
         case .project(let value): value
         case .note(let value): value
         case .label(let value): value
+        case .epic(let value): value
+        case .milestone(let value): value
         case .comment(let value): value
         case .relation(let value): value
         case .taskKeyCounter(let value): value

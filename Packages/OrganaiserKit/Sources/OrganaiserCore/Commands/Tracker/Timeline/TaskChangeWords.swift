@@ -24,7 +24,11 @@ struct TaskChangeWords {
             labels(before, after),
             value("Deadline", name(before.deadline), name(after.deadline)),
             value("Planned date", name(before.plannedDate), name(after.plannedDate)),
-            value("Agent", before.agent, after.agent), parent(before, after),
+            value("epic", epic(before.epicID, \.epics, namesBefore, namesAfter),
+                  epic(after.epicID, \.epics, namesAfter, namesBefore)),
+            value("milestone", epic(before.milestoneID, \.milestones, namesBefore, namesAfter),
+                  epic(after.milestoneID, \.milestones, namesAfter, namesBefore)),
+            estimate(before, after), value("Agent", before.agent, after.agent), parent(before, after),
             checklist(before, after), events(before, after)
         ].compactMap(\.self)
         return parts.isEmpty && Self.withToldFields(of: after, before) != after ? ["Changed the Task"] : parts
@@ -50,6 +54,9 @@ struct TaskChangeWords {
         result.deadline = other.deadline
         result.plannedDate = other.plannedDate
         result.agent = other.agent
+        result.epicID = other.epicID
+        result.milestoneID = other.milestoneID
+        result.estimate = other.estimate
         result.parentID = other.parentID
         result.checklist = other.checklist
         result.eventLinks = other.eventLinks
@@ -144,6 +151,23 @@ struct TaskChangeWords {
     /// The names of the labels that are known; one that has not arrived yet is told once it is here.
     private static func labels(of task: Task, _ names: RecordNames, _ others: RecordNames) -> Set<String> {
         Set((task.labelIDs ?? []).compactMap { names.label($0) ?? others.label($0) })
+    }
+
+    /// The name of the epic or milestone with this id, also when it was deleted in between.
+    private func epic(
+        _ id: UUID?, _ kind: KeyPath<RecordNames, [UUID: String]>, _ names: RecordNames, _ others: RecordNames
+    ) -> String? {
+        id.map { id in (names[keyPath: kind][id] ?? others[keyPath: kind][id]).map { "“\($0)”" } ?? "a deleted one" }
+    }
+
+    /// Points as the Project of the Task called them at the time. Without estimates there it is not told.
+    private func estimate(_ before: Task, _ after: Task) -> String? {
+        guard before.estimate != after.estimate else { return nil }
+        let name = { (task: Task, names: RecordNames) -> String? in
+            guard let points = task.estimate else { return nil }
+            return task.projectID.flatMap { names.estimateSettings[$0]?.value(of: points).name }
+        }
+        return value("estimate", name(before, namesBefore), name(after, namesAfter))
     }
 
     private func name(_ day: Day?) -> String? { day?.name(today: today) }

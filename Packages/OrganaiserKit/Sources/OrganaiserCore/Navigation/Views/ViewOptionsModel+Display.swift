@@ -86,8 +86,9 @@ extension ViewOptionsModel {
     // MARK: Properties on rows and cards
 
     /// What rows and cards can show besides the title, in order. A property that is not set on a Task never shows.
+    /// One that no Project of the view uses is left out.
     public var visibleProperties: [DisplayOption<VisibleProperty>] {
-        VisibleProperty.allCases.map {
+        VisibleProperty.allCases.filter(isUsed).map {
             DisplayOption(value: Choice($0), name: $0.name, isSelected: settings.shows($0))
         }
     }
@@ -97,6 +98,11 @@ extension ViewOptionsModel {
     }
 
     // MARK: Inside
+
+    private func isUsed(_ visible: VisibleProperty) -> Bool {
+        guard let property = visible.property else { return true }
+        return properties?[property]?.isUsed ?? (property.definition.isUsed == nil)
+    }
 
     private static func none<Value>(isSelected: Bool) -> DisplayOption<Value> {
         DisplayOption(value: nil, name: "None", isSelected: isSelected)
