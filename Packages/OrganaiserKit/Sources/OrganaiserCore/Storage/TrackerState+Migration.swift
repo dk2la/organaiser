@@ -1,3 +1,5 @@
+import Foundation
+
 extension TrackerState {
     /// Brings data that an earlier version wrote, or that is not complete, to what this version expects.
     ///
@@ -13,6 +15,9 @@ extension TrackerState {
     /// The steps for the Statuses of Projects change only this data and save nothing (see
     /// `TrackerState+StatusSets`).
     ///
+    /// The completion and cancellation times of Tasks are corrected last, after the repairs of a merge
+    /// (`correctClosingTimes`).
+    ///
     /// Steps run in order; add a new one here. A value that follows from one record alone is better derived
     /// while decoding it, as `Status.category` is: then nothing has to be saved or synced.
     mutating func migrate() -> [TrackerChange] {
@@ -24,7 +29,10 @@ extension TrackerState {
 
     /// This data with the records of `changes` as they were before or after them, migrated like loaded data:
     /// an Activity log entry may hold values an earlier version wrote.
-    func replacing(_ changes: [RecordChange], with side: KeyPath<RecordChange, TrackerRecord?>) -> TrackerState {
+    /// `time` is when Tasks are closed that this puts into a closed category (see `correctClosingTimes`).
+    func replacing(
+        _ changes: [RecordChange], with side: KeyPath<RecordChange, TrackerRecord?>, closingAt time: Date? = nil
+    ) -> TrackerState {
         var result = self
         for change in changes {
             // A change always has a before or an after value.
@@ -36,6 +44,7 @@ extension TrackerState {
             }
         }
         _ = result.migrate()
+        result.correctClosingTimes(closingAt: time)
         return result
     }
 

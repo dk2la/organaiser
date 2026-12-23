@@ -55,7 +55,7 @@ public struct UndoChange: Command {
         // Only a problem the undo itself introduces counts; one that sync brought in already does not.
         let earlier = context.state
         let earlierViolation = earlier.ruleViolation
-        context.state = context.state.replacing(restorable, with: \.before)
+        context.state = context.state.replacing(restorable, with: \.before, closingAt: context.now)
         context.state.giveFreeNamesToReturnedStatuses(since: earlier)
         // Checked before touching the calendar, which has no rollback.
         if let problem = context.state.ruleViolation, problem != earlierViolation {
