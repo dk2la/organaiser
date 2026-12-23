@@ -131,38 +131,9 @@ extension TaskPageModel {
     }
 
     /// Gives a property a value, or removes it. Does nothing when the Task has that value.
-    public func set( // swiftlint:disable:this cyclomatic_complexity
-        _ property: EditableProperty, to choice: PropertyChoice
-    ) async {
-        guard let task = details?.task else { return }
-        switch (property, choice) {
-        case (.status, .status(let status)) where status.id != task.statusID:
-            await run(MoveTask(task: reference, statusID: status.id))
-        case (.priority, .priority(let priority)) where priority != task.priority:
-            await run(SetTaskPriority(task: reference, priority: priority))
-        case (.estimate, .estimate(let value)) where value?.points != details?.estimate?.points:
-            await update(property, to: choice)
-        case (.labels, .label): await update(property, to: choice)
-        case (.agent, .agent(let agent)) where agent != task.agent: await update(property, to: choice)
-        case (.epic, .epic(let epic)) where epic?.id != details?.epic?.id || details?.milestone != nil:
-            await update(property, to: choice)
-        case (.epic, .milestone(let milestone)) where milestone.id != details?.milestone?.id:
-            await update(property, to: choice)
-        case (.sprint, .sprint(let sprint)) where sprint?.id != details?.sprint?.id:
-            await update(property, to: choice)
-        case (.project, .project(let project)) where project?.id != task.projectID:
-            await run(MoveTaskToProject(task: reference, projectKey: project?.key))
-        case (.plannedDate, .day(let day)) where day != task.plannedDate:
-            await run(SetTaskPlannedDate(task: reference, plannedDate: day))
-        case (.deadline, .day(let day)) where day != task.deadline:
-            await run(SetTaskDeadline(task: reference, deadline: day))
-        default:
-            break
-        }
-    }
-
-    private func update(_ property: EditableProperty, to choice: PropertyChoice) async {
-        guard let change = choice.change(of: property) else { return }
+    public func set(_ property: EditableProperty, to choice: PropertyChoice) async {
+        guard let task = details?.task, !choice.isValue(of: property, in: task),
+              let change = choice.change(of: property) else { return }
         await run(UpdateTasks([TaskUpdate(task: reference, fields: change.fields, clear: change.clear)]))
     }
 }

@@ -41,6 +41,11 @@ struct TaskPageTestbed {
         return log.dropLast(entriesBefore).filter { $0.actor == .user }.map(\.commandName).reversed()
     }
 
+    /// What the timeline of the Task tells. In no order: the clock stands still.
+    func timeline() async throws -> [String] {
+        try await commands.execute(GetTask(task: id.uuidString), as: .user).timeline.items.map(\.text).sorted()
+    }
+
     /// An Agent changes the Task and the page notices.
     func agentEdits(title: String? = nil, description: String? = nil) async throws {
         _ = try await commands.execute(
