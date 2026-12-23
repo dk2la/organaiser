@@ -13,7 +13,8 @@ struct OrganaiserIOSApp: App {
     init() {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
-        _actions = State(initialValue: TaskActionsModel(tracker: TrackerModel(commands: commands)))
+        _actions = State(initialValue: TaskActionsModel(
+            tracker: TrackerModel(commands: commands), unfinishedTask: AppAdapters.current.unfinishedTask))
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }

@@ -32,7 +32,7 @@ struct PhoneTracker: View {
             }
         }
         .showsSyncProblem()
-        .sheet(isPresented: isWritingTask) { PhoneNewTask(tracker: tracker) }
+        .newTaskDialog(Bindable(actions).newTask)
         // Which property of which Task it sets, the model remembers.
         .sheet(item: propertyMenu) { menu in PropertySheet(menu) { actions.choose($0) } }
         .onChange(of: actions.shownGroups) { actions.update() }
@@ -52,10 +52,6 @@ struct PhoneTracker: View {
 
     private var propertyMenu: Binding<PropertyMenuModel?> {
         Binding { actions.menu?.content } set: { if $0 == nil { actions.closeMenu() } }
-    }
-
-    private var isWritingTask: Binding<Bool> {
-        Binding { tracker.newTask != nil } set: { if !$0 { tracker.cancelNewTask() } }
     }
 }
 

@@ -53,7 +53,7 @@ struct IOSShell: View {
             // 16 pt from the edge and above the tab bar, as in the prototype's `.pcap`.
             HStack(spacing: Spacing.large) {
                 if selectedTab == .area(.tracker) {
-                    NewTaskButton { tracker.startNewTaskOnPhone() }
+                    NewTaskButton { actions.startNewTask(in: tracker.shownColumnForNewTask) }
                 }
                 CaptureButton(placement: .floating) { captureLauncher.requestStart() }
             }

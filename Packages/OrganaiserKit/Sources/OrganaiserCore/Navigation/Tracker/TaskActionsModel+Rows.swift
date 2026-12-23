@@ -7,7 +7,7 @@ extension TaskActionsModel {
     /// The actions for the Task of `row`, in sections: the right-click menu of the Mac and the long press of the
     /// iPhone. It leaves out what would do nothing there. Run them with `perform(_:on:)`.
     public func menuActions(for row: Row) -> [[AppAction]] {
-        [[.openTask], EditableProperty.allCases.map(\.action), steps(for: row), [.moveToTrash]].filter { !$0.isEmpty }
+        [[.openTask], properties(for: row.task).map(\.action), steps(for: row), [.moveToTrash]].filter { !$0.isEmpty }
     }
 
     /// The ways to another place in the Manual order that lead somewhere.

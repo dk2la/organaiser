@@ -29,7 +29,7 @@ struct PhoneTrackerList: View {
                 } header: {
                     TrackerGroupHeader(
                         items.header(of: group),
-                        onAdd: tracker.canCreateTask(in: group) ? { tracker.startNewTask(in: group) } : nil
+                        onAdd: tracker.canCreateTask(in: group) ? { items.actions.startNewTask(in: group) } : nil
                     )
                     .listRowInsets(EdgeInsets())
                 }

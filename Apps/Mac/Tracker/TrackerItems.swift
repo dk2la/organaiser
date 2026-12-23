@@ -31,7 +31,7 @@ struct TrackerItemContext {
 
     /// What the `+` of a group does; nil when the group takes no new Task.
     func addAction(for group: TaskGroup) -> (() -> Void)? {
-        tracker.canCreateTask(in: group) ? { tracker.startNewTask(in: group) } : nil
+        tracker.canCreateTask(in: group) ? { actions.startNewTask(in: group) } : nil
     }
 }
 
@@ -108,7 +108,7 @@ struct TrackerItem: View {
     @ViewBuilder private var contextMenu: some View {
         action(.openTask)
         Divider()
-        ForEach(EditableProperty.allCases) { action($0.action) }
+        ForEach(actions.properties(for: row.task)) { action($0.action) }
         if row.group != TaskActionsModel.searchGroup {
             Divider()
             ForEach([AppAction.moveUp, .moveDown, .moveToTop, .moveToBottom], id: \.self) { action($0) }
@@ -166,56 +166,13 @@ extension View {
     }
 }
 
-/// The field to write a new Task, in a group or above the view. Return creates the Task and leaves the field open
-/// for the next; Escape closes it, and so does clicking elsewhere while it is empty.
-struct NewTaskRow: View {
-    /// Where to scroll to bring the field into sight; only one is open at a time.
-    static let scrollID = "New Task"
-
-    let tracker: TrackerModel
-    let group: TaskGroup.ID?
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xSmall) {
-            TextField(tracker.newTask?.prompt ?? "", text: title)
-                .textFieldStyle(.plain)
-                .font(TrackerMetrics.current.titleFont.font)
-                .focused($isFocused)
-                .onSubmit { _Concurrency.Task { await tracker.createTask() } }
-                .onExitCommand { tracker.cancelNewTask() }
-            if let message = tracker.newTask?.errorMessage {
-                Text(message).font(TextRole.callout.font).foregroundStyle(ColorRole.danger.color)
-            }
-        }
-        .padding(.horizontal, Spacing.large)
-        .padding(.vertical, Spacing.medium)
-        .background(ColorRole.card.color, in: RoundedRectangle(cornerRadius: Radius.control))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.control).strokeBorder(.tint, lineWidth: 1)
-        }
-        .task {
-            // A field in a lazy stack takes the focus only once it is laid out.
-            try? await _Concurrency.Task.sleep(for: .milliseconds(50))
-            isFocused = true
-        }
-        .onChange(of: isFocused) {
-            // Another `+` may have opened the field elsewhere by now.
-            if !isFocused, tracker.newTaskGroup == group, tracker.newTask?.title == "" { tracker.cancelNewTask() }
-        }
-    }
-
-    private var title: Binding<String> {
-        Binding(get: { tracker.newTask?.title ?? "" }, set: { tracker.newTask?.title = $0 })
-    }
-}
-
 /// What a view without Tasks shows.
 struct TrackerEmptyView: View {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     let hiddenClosedCount: Int
 
     var body: some View {
+        let tracker = actions.tracker
         let content = TrackerEmptyContent(
             view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: hiddenClosedCount)
         ContentUnavailableView {
@@ -223,7 +180,7 @@ struct TrackerEmptyView: View {
         } description: {
             Text(content.message)
         } actions: {
-            Button(AppAction.newTask.title) { tracker.startNewTask() }
+            Button(AppAction.newTask.title) { actions.startNewTask() }
         }
         .frame(maxHeight: .infinity)
     }

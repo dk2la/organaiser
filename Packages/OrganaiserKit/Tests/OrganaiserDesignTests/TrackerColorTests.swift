@@ -1,3 +1,4 @@
+import OrganaiserCore
 import OrganaiserDesign
 import Testing
 
@@ -5,18 +6,18 @@ import Testing
 /// every surface and state a row or card can have.
 struct TrackerColorTests {
     /// Every role that is not a prototype token. A new one has to be added here and to a contrast test.
-    static let roles: Set<ColorRole> = [
+    static let roles: Set<ColorRole> = Set<ColorRole>([
         .trackerTextSecondary, .trackerBorder, .trackerHover, .trackerHighlight, .trackerGroupHeader,
         .trackerStatusIdle, .trackerStatusStarted, .trackerStatusCompleted,
         .trackerPriority, .trackerPriorityUnfilled, .trackerPriorityUrgent,
         .trackerDateDue, .trackerDateSoon,
         .trackerSwipeComplete, .trackerSwipePlan, .trackerSwipeTrash
-    ]
+    ]).union(LabelColor.allCases.map(\.role))
 
     private static let texts: [ColorRole] = [.text, .trackerTextSecondary, .trackerDateDue, .trackerDateSoon]
     private static let icons: [ColorRole] = [
         .trackerStatusIdle, .trackerStatusStarted, .trackerStatusCompleted, .trackerPriority, .trackerPriorityUrgent
-    ]
+    ] + LabelColor.allCases.map(\.role)
 
     @Test(arguments: [DesignPlatform.mac, .iPhone], [Appearance.light, .dark])
     func textAndIconsAreReadableInEveryState(platform: DesignPlatform, appearance: Appearance) throws {

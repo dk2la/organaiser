@@ -14,7 +14,7 @@ struct TaskActionsRowTests {
         await screen.open(.allTasks)
         #expect(try menu("Second") == [
             [.openTask],
-            [.changeStatus, .setPriority, .moveToProject, .setPlannedDate, .setDeadline],
+            [.changeStatus, .setPriority, .setAgent, .moveToProject, .setPlannedDate, .setDeadline],
             [.moveUp, .moveToTop, .moveDown, .moveToBottom],
             [.moveToTrash]
         ])
@@ -138,6 +138,16 @@ struct TaskActionsRowTests {
         options.select(grouping: try #require(options.groupings.first { $0.name == "Priority" }))
         await screen.tracker.refresh()
         #expect(shownColumn == screen.tracker.groups.first { !$0.tasks.isEmpty }?.name)
+    }
+
+    @Test func aNewTaskGoesIntoTheShownColumnWhereItCan() async throws {
+        try await screen.bed.task("Now", category: .started)
+        await screen.open(.withoutProject, as: .board)
+        #expect(screen.tracker.shownColumnForNewTask?.name == "In Progress")
+        screen.tracker.showColumn(try group("Done").id)
+        #expect(screen.tracker.shownColumnForNewTask == nil)
+        await screen.open(.allTasks)
+        #expect(screen.tracker.shownColumnForNewTask == nil)
     }
 
     @Test func aBoardWithoutTasksStartsAtItsFirstColumn() async {

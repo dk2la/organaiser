@@ -15,7 +15,7 @@ struct PhoneTrackerView: View {
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
-        .safeAreaInset(edge: .top, spacing: 0) { errorBanner }
+        .safeAreaInset(edge: .top, spacing: 0) { messages }
         .navigationTitle(TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
@@ -51,7 +51,7 @@ struct PhoneTrackerView: View {
         } description: {
             Text(content.message)
         } actions: {
-            Button(AppAction.newTask.title) { tracker.startNewTaskOnPhone() }
+            Button(AppAction.newTask.title) { actions.startNewTask() }
         }
     }
 
@@ -78,29 +78,32 @@ struct PhoneTrackerView: View {
         }
     }
 
-    @ViewBuilder private var errorBanner: some View {
+    /// Errors, and why an action did nothing; the latter goes away by itself.
+    @ViewBuilder private var messages: some View {
         if let message = tracker.errorMessage {
-            HStack(spacing: Spacing.medium) {
-                Text(message)
-                    .font(TextRole.callout.font)
-                    .foregroundStyle(ColorRole.danger.color)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Close", systemImage: "xmark") { tracker.errorMessage = nil }
-                    .labelStyle(.iconOnly)
-                    .frame(
-                        minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
-            }
-            .padding(.leading, Spacing.xLarge)
-            .padding(.trailing, Spacing.xSmall)
-            .background(ColorRole.trackerGroupHeader.color)
+            banner(message, color: .danger) { tracker.errorMessage = nil }
+        } else if let notice = actions.notice {
+            banner(notice, color: .text) { actions.notice = nil }
+                .task(id: notice) {
+                    try? await _Concurrency.Task.sleep(for: .seconds(5))
+                    if !_Concurrency.Task.isCancelled { actions.notice = nil }
+                }
         }
     }
-}
 
-extension TrackerModel {
-    /// The iPhone's button for a new Task. On a board the Task goes into the column on the screen, if it can.
-    func startNewTaskOnPhone() {
-        let column = groups.first { $0.id == shownColumn }
-        startNewTask(in: place.layout == .board ? column.flatMap { canCreateTask(in: $0) ? $0 : nil } : nil)
+    private func banner(_ text: String, color: ColorRole, close: @escaping () -> Void) -> some View {
+        HStack(spacing: Spacing.medium) {
+            Text(text)
+                .font(TextRole.callout.font)
+                .foregroundStyle(color.color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Close", systemImage: "xmark", action: close)
+                .labelStyle(.iconOnly)
+                .frame(
+                    minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
+        }
+        .padding(.leading, Spacing.xLarge)
+        .padding(.trailing, Spacing.xSmall)
+        .background(ColorRole.trackerGroupHeader.color)
     }
 }

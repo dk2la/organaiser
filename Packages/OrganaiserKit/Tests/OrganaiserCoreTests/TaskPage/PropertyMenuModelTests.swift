@@ -112,4 +112,32 @@ struct PropertyMenuModelTests {
         #expect(PropertyMenuModel.project(projects, current: nil).offersSearch)
         #expect(PropertyMenuModel.priority(current: nil).title == "Priority")
     }
+
+    @Test func severalLabelsAreChosenWithoutLeavingTheMenu() async throws {
+        let bug = try await commands.label("Bug", .red)
+        let idea = try await commands.label("Idea")
+        let menu = PropertyMenuModel.labels([bug, idea], current: [bug])
+        #expect(menu.entries.filter(\.isCurrent).map(\.name) == ["Bug"])
+        #expect(menu.takesSeveral)
+        #expect(menu.title == "Labels")
+
+        menu.text = "id"
+        let choice = try #require(await menu.chooseHighlighted())
+        #expect(choice == .label(idea, isOn: true))
+        #expect(menu.keepsOpen(after: choice))
+        #expect(menu.text.isEmpty)
+        #expect(menu.entries.filter(\.isCurrent).map(\.name) == ["Bug", "Idea"])
+        #expect(highlighted(menu) == "Idea")
+        #expect(await menu.chooseHighlighted() == .label(idea, isOn: false))
+    }
+
+    @Test func anAgentIsChosenOrRemoved() async throws {
+        let menu = PropertyMenuModel.agent(["Claude", "Codex"], current: "Codex")
+        #expect(names(menu) == ["No Agent", "Claude", "Codex"])
+        #expect(highlighted(menu) == "Codex")
+        menu.text = "cl"
+        let choice = try #require(await menu.chooseHighlighted())
+        #expect(choice == .agent("Claude"))
+        #expect(!menu.keepsOpen(after: choice))
+    }
 }

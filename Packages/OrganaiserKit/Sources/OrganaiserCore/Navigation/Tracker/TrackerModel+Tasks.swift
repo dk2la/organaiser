@@ -10,55 +10,51 @@ extension TrackerModel {
             && result?.category(of: group)?.isClosed != true
     }
 
-    /// Opens the field for a new Task: in `group`, which gives the Task its value, or for the whole view. A board
-    /// then uses the column where the Task lands.
-    public func startNewTask(in group: TaskGroup? = nil) {
-        let group = group ?? (place.layout == .board ? groups.first { $0.id == result?.newTaskGroupID } : nil)
+    /// The column of a board that shows one at a time, if a new Task can start in it: pass it to
+    /// `TaskActionsModel.startNewTask(in:)`.
+    public var shownColumnForNewTask: TaskGroup? {
+        guard place.layout == .board, let column = groups.first(where: { $0.id == shownColumn }) else { return nil }
+        return canCreateTask(in: column) ? column : nil
+    }
+
+    /// What a new Task gets from the open view, and from the group whose `+` was used: the values the dialog for it
+    /// starts with (`NewTaskModel`).
+    public func newTaskFields(in group: TaskGroup? = nil) -> TaskFields {
         let today = result?.today
         var fields = TaskFields()
         if let group, let today { fields = group.newTaskFields(projects: projects, today: today) ?? fields }
-        var prompt = group.map { "New Task in \($0.name)" } ?? "New Task"
         switch view {
         case .project(let id):
-            let project = projects.first { $0.id == id }
-            fields.projectKey = project?.key
-            if group == nil, let project { prompt = "New Task in \(project.name)" }
+            fields.projectKey = projects.first { $0.id == id }?.key
         case .today where group == nil:
             fields.plannedDate = today
-            prompt = "New Task for today"
         case .saved:
             // What the group gives counts more than the filter.
             let wanted = options.settings.query.filter?.newTaskFields(projects: projects) ?? TaskFields()
             fields.projectKey = fields.projectKey ?? wanted.projectKey
             fields.priority = fields.priority ?? wanted.priority
             fields.agent = fields.agent ?? wanted.agent
+            if fields.epic == nil, fields.milestone == nil {
+                (fields.epic, fields.milestone) = (wanted.epic, wanted.milestone)
+            }
             fields.addLabels = fields.addLabels.map { $0 + (wanted.addLabels ?? []) } ?? wanted.addLabels
         case .today, .allTasks, .withoutProject:
             break
         }
-        newTask = NewTaskDraft(prompt: prompt, group: group?.id, fields: fields)
+        fields.projectKey = fields.projectKey ?? owner(of: fields)?.key
+        return fields
     }
 
-    /// The group that holds the open field; nil when it stands above the groups.
-    public var newTaskGroup: TaskGroup.ID? {
-        newTask?.group.flatMap { id in groups.contains { $0.id == id } ? id : nil }
-    }
-
-    /// Creates the Task that is written and empties the field for the next one.
-    public func createTask() async {
-        guard let draft = newTask else { return }
-        do {
-            _ = try await commands.execute(
-                CreateTasks([NewTask(title: draft.title, fields: draft.fields)]), as: .user)
-            if newTask == draft { newTask?.title = "" }
-        } catch {
-            newTask?.errorMessage = error.messageForOneTask
+    /// The Project whose Tasks can have the epic, the milestone and the labels of `fields`; nil when any can.
+    private func owner(of fields: TaskFields) -> Project? {
+        guard let result else { return nil }
+        let milestone = result.milestones.first { $0.id.uuidString == fields.milestone }
+        let epic = result.epics.first { $0.id.uuidString == fields.epic || $0.id == milestone?.epicID }
+        let label = result.labels.first {
+            $0.projectID != nil && fields.addLabels?.contains($0.id.uuidString) == true
         }
-        await refresh()
-    }
-
-    public func cancelNewTask() {
-        newTask = nil
+        guard let id = epic?.projectID ?? label?.projectID else { return nil }
+        return projects.first { $0.id == id }
     }
 
     // MARK: Changing Tasks

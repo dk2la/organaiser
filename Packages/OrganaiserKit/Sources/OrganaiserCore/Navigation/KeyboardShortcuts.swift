@@ -42,10 +42,16 @@ public enum AppAction: Hashable, Sendable {
     /// Change the selected Tasks, or the highlighted one.
     case changeStatus
     case setPriority
+    case setLabels
+    case setAgent
     case setDeadline
     case setPlannedDate
     case moveToProject
+    case setEpic
     case moveToTrash
+    /// The new-Task dialog: add a subtask, create the Task.
+    case addSubtask
+    case createTask
     /// Change the place in the manual order.
     case moveUp
     case moveDown
@@ -65,7 +71,8 @@ public enum AppAction: Hashable, Sendable {
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
-            .changeStatus, .setPriority, .setDeadline, .setPlannedDate, .moveToProject, .moveToTrash,
+            .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
+            .moveToProject, .setEpic, .moveToTrash, .addSubtask, .createTask,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search, .undo
         ]
     }
@@ -100,10 +107,15 @@ public enum AppAction: Hashable, Sendable {
         case .peek: "Peek"
         case .changeStatus: "Change Status…"
         case .setPriority: "Set Priority…"
+        case .setLabels: "Set Labels…"
+        case .setAgent: "Set Agent…"
         case .setDeadline: "Set Deadline…"
         case .setPlannedDate: "Set Planned Date…"
         case .moveToProject: "Move to Project…"
+        case .setEpic: "Set Epic…"
         case .moveToTrash: "Move to Trash"
+        case .addSubtask: "Add Subtask"
+        case .createTask: "Create Task"
         case .moveUp: "Move Up"
         case .moveDown: "Move Down"
         case .moveToTop: "Move to Top"
@@ -149,10 +161,15 @@ public enum AppAction: Hashable, Sendable {
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
+        case .setLabels: return [.property("l")]
+        case .setAgent: return [.property("a")]
         case .setDeadline: return [.property("d", [.shift])]
         case .setPlannedDate: return [.property("d")]
         case .moveToProject: return [.property("m", [.shift, .command])]
+        case .setEpic: return [.property("p", [.shift])]
         case .moveToTrash: return [.tracker(.delete, [.command])]
+        case .addSubtask: return [.on([.dialog], "o", [.shift, .command])]
+        case .createTask: return [.on([.dialog], .return, [.command])]
         case .moveUp: return [.overview(.upArrow, [.option])]
         case .moveDown: return [.overview(.downArrow, [.option])]
         case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
@@ -240,6 +257,9 @@ extension AppAction {
         case .openTask: "arrow.up.forward"
         case .changeStatus: "circle.dashed"
         case .setPriority: "cellularbars"
+        case .setLabels: "tag"
+        case .setAgent: "sparkles"
+        case .setEpic: "flag"
         case .moveToProject: "folder"
         case .setPlannedDate: "sun.max"
         case .setDeadline: "calendar"

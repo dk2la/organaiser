@@ -4,12 +4,13 @@ import SwiftUI
 
 /// The iPhone's `PropertyMenu`: a sheet that sets a property of a Task. It lists the values in rows, as high as it
 /// needs to be; for days it reads typed words and shows a calendar. It only reports the choice, so close it in
-/// `onChoose`.
+/// `onChoose`, unless it is a label: a Task can have several, and the sheet stays until the user is done.
 public struct PropertySheet: View {
     @State private var model: PropertyMenuModel
     @State private var height: CGFloat
     @FocusState private var isFieldFocused: Bool
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = PropertySheet.baseRowHeight
+    @Environment(\.dismiss) private var dismiss
     private let onChoose: (PropertyChoice) -> Void
 
     private static let baseRowHeight: CGFloat = 48
@@ -34,6 +35,15 @@ public struct PropertySheet: View {
                     .padding(.top, Spacing.xxLarge)
                     .padding(.bottom, Spacing.large)
                     .accessibilityAddTraits(.isHeader)
+                    .overlay(alignment: .trailing) {
+                        if model.takesSeveral {
+                            Button("Done") { dismiss() }
+                                .font(TextRole.headline.font)
+                                .frame(minHeight: TrackerMetrics.current.minimumTarget)
+                                .padding(.horizontal, Spacing.xLarge)
+                                .padding(.top, Spacing.medium)
+                        }
+                    }
                 if model.offersSearch { field }
                 ForEach(model.entries) { row($0) }
                 if model.entries.isEmpty && !model.text.isEmpty {
@@ -71,7 +81,7 @@ public struct PropertySheet: View {
     }
 
     private func row(_ entry: PropertyMenuModel.Entry) -> some View {
-        Button { onChoose(entry.choice) } label: {
+        Button { choose(entry.choice) } label: {
             HStack(spacing: Spacing.large) {
                 TaskPropertyIconView(TaskPropertyIcon(entry.choice, statuses: model.statuses))
                 Text(entry.name).foregroundStyle(ColorRole.text.color)
@@ -107,7 +117,7 @@ public struct PropertySheet: View {
             selection: Binding {
                 (model.currentDay ?? Day(containing: .now, in: .current)).start(in: .current)
             } set: { date in
-                onChoose(.day(Day(containing: date, in: .current)))
+                choose(.day(Day(containing: date, in: .current)))
             },
             displayedComponents: .date
         )
@@ -117,9 +127,14 @@ public struct PropertySheet: View {
         .padding(.bottom, Spacing.medium)
     }
 
+    private func choose(_ choice: PropertyChoice) {
+        model.keepsOpen(after: choice)
+        onChoose(choice)
+    }
+
     private func chooseHighlighted() {
         _Concurrency.Task {
-            if let choice = await model.chooseHighlighted() { onChoose(choice) }
+            if let choice = await model.chooseHighlighted() { choose(choice) }
         }
     }
 }

@@ -1,8 +1,9 @@
 import Observation
 
 /// Work on Tasks with the keyboard and the mouse, without any UI: the highlight and the selection of the open list
-/// or board, the property menu, peeking at a Task, and every action of `AppAction` that applies to Tasks. The
-/// actions act on the selected Tasks, or else on the highlighted one; on the page of a Task they act on that Task.
+/// or board, the property menu, peeking at a Task, the dialog for a new one, and every action of `AppAction` that
+/// applies to Tasks. The actions act on the selected Tasks, or else on the highlighted one; on the page of a Task
+/// they act on that Task.
 ///
 /// Changes run one after the other, each on what the one before left, so quick key presses are not lost.
 @MainActor
@@ -43,6 +44,9 @@ public final class TaskActionsModel {
     var isPeeking = false
     /// Why an action did nothing, or what it did; it goes away by itself.
     public var notice: String?
+    /// The dialog for a new Task over the whole window; nil while it is closed. While it is
+    /// open every key is for it.
+    public var newTask: NewTaskModel?
     /// Changes when the keyboard moved the highlight. The mouse never scrolls the list under itself.
     public private(set) var reveal: Reveal?
     /// The page of the open Task or of the one shown by a peek; the page sets it.
@@ -51,12 +55,16 @@ public final class TaskActionsModel {
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
     @ObservationIgnored var matcher = ShortcutMatcher()
+    @ObservationIgnored private let unfinishedTask: any UnfinishedTaskStore
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
     @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
 
-    public init(tracker: TrackerModel) {
+    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device; the default forgets it when
+    /// the app quits.
+    public init(tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore()) {
         self.tracker = tracker
+        self.unfinishedTask = unfinishedTask
     }
 
     var navigator: AppNavigator { tracker.navigator }
@@ -188,7 +196,7 @@ public final class TaskActionsModel {
     /// The actions that do not depend on a Task.
     private func performOnView(_ action: AppAction) -> Bool {
         switch action {
-        case .newTask: navigator.perform(.newTask)
+        case .newTask: startNewTask()
         case .search: navigator.perform(.searchTasks)
         case .goToToday:
             tracker.open(.today)
@@ -198,6 +206,18 @@ public final class TaskActionsModel {
         default: return false
         }
         return true
+    }
+
+    /// Opens the dialog for a new Task, wherever the user is. In the Tracker it is filled in from the open view, and
+    /// from the group whose `+` was used.
+    public func startNewTask(in group: TaskGroup? = nil) {
+        guard newTask == nil else { return }
+        closeMenu()
+        page?.openMenu = nil
+        let isInTracker = navigator.selectedArea == .tracker
+        newTask = NewTaskModel(
+            .new(isInTracker ? tracker.newTaskFields(in: group) : TaskFields()), commands: tracker.commands,
+            unfinished: unfinishedTask)
     }
 
     private func moveHighlight(_ direction: TaskSelectionModel.Direction) {
