@@ -1,4 +1,5 @@
-/// Moves a Task to Trash with its subtasks at every depth. It leaves the board, lists and search but keeps its Task key, which is never reused.
+/// Moves a Task to Trash with its subtasks at every depth. It leaves the board, lists and search but
+/// keeps its Task key, which is never reused.
 public struct DeleteTask: Command {
     public static let name = "delete_task"
     public static let summary = """

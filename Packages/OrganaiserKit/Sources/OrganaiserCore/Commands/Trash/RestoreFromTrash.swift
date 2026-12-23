@@ -1,6 +1,7 @@
 import Foundation
 
-/// Takes an item out of Trash. Restoring a Task brings back the subtasks that went to Trash with it, restoring a Project brings back the Tasks and Notes that went to Trash with it.
+/// Takes an item out of Trash. Restoring a Task brings back the subtasks that went to Trash with it, restoring a
+/// Project brings back the Tasks and Notes that went to Trash with it.
 public struct RestoreFromTrash: Command {
     public static let name = "restore_from_trash"
     public static let summary = """
@@ -34,22 +35,24 @@ public struct RestoreFromTrash: Command {
             note.deletedWithProject = nil
             context.state.notes[note.id] = note
         case .project:
-            guard var project = context.state.projects[item] else { break }
-            for var task in context.state.tasks.values where context.state.wentToTrashWithProject(task) {
-                guard task.projectID == project.id else { continue }
-                task.takeOutOfTrash()
-                context.state.tasks[task.id] = task
-            }
-            for var note in context.state.notes.values where context.state.wentToTrashWithProject(note) {
-                guard note.projectID == project.id else { continue }
-                note.deletedAt = nil
-                note.deletedWithProject = nil
-                context.state.notes[note.id] = note
-            }
-            project.deletedAt = nil
-            context.state.projects[project.id] = project
+            Self.restoreProject(item, in: &context.state)
         }
         return entry
+    }
+
+    private static func restoreProject(_ id: Project.ID, in state: inout TrackerState) {
+        guard var project = state.projects[id] else { return }
+        for var task in state.tasks.values where task.projectID == id && state.wentToTrashWithProject(task) {
+            task.takeOutOfTrash()
+            state.tasks[task.id] = task
+        }
+        for var note in state.notes.values where note.projectID == id && state.wentToTrashWithProject(note) {
+            note.deletedAt = nil
+            note.deletedWithProject = nil
+            state.notes[note.id] = note
+        }
+        project.deletedAt = nil
+        state.projects[id] = project
     }
 
     /// Restores a subtask with its parent. When its own Project went to Trash meanwhile, it comes back with that.

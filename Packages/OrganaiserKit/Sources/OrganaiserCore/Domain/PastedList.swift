@@ -13,6 +13,11 @@ public enum PastedList {
 
     /// Marks that also start ordinary text need a space after them: “-5 degrees” and “1.5 litres” are titles.
     private static var mark: Regex<Substring> {
-        /^\s*(?:[-*+–—](?=\s|$)|[•◦▪‣·●○])?\s*(?:(?:\d+(?:\.\d+)*[.)]|\(\d+\))(?=\s|$))?\s*(?:\[[ xX]?\](?=\s|$)|[☐☑☒□✓✔✅]\u{FE0F}?)?/
+        #/
+            ^\s*
+            (?: [-*+–—](?=\s|$) | [•◦▪‣·●○] )? \s*
+            (?: (?: \d+(?:\.\d+)*[.\)] | \(\d+\) )(?=\s|$) )? \s*
+            (?: \[[\x20xX]?\](?=\s|$) | [☐☑☒□✓✔✅]\u{FE0F}? )?
+        /#
     }
 }

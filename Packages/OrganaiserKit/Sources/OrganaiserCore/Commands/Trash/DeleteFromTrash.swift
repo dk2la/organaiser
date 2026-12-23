@@ -1,12 +1,12 @@
 import Foundation
 
-/// Deletes an item in Trash permanently, a Task with the subtasks that went to Trash with it. Deleting a Project permanently also deletes its Tasks and Notes.
-/// Task keys of deleted Tasks are still never reused.
+/// Deletes an item in Trash permanently, a Task with the subtasks that went to Trash with it. Deleting a
+/// Project permanently also deletes its Tasks and Notes. Task keys of deleted Tasks are still never reused.
 public struct DeleteFromTrash: Command {
     public static let name = "delete_from_trash"
     public static let summary = """
-        Permanently delete a Task, Note or Project that is in Trash. A Task takes the subtasks that went to Trash with it \
-        along, and a Project its Tasks and Notes. \
+        Permanently delete a Task, Note or Project that is in Trash. A Task takes the subtasks that went to Trash with \
+        it along, and a Project its Tasks and Notes. \
         Only items already in Trash can be deleted permanently; use delete_task, delete_note or delete_project first.
         """
     public static let argumentDescriptions = ["item": "The id of the item in Trash, as list_trash returns it."]
