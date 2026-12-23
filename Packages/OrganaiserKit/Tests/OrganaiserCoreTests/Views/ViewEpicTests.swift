@@ -122,6 +122,6 @@ struct ViewEpicTests {
         // The epic is gone: nothing says which Project it was in.
         let gone = try await board(TaskCondition(.epic, .isOneOf, [UUID().uuidString]))
         #expect(gone.groups.count == 5)
-        #expect(gone.groups.allSatisfy(\.tasks.isEmpty))
+        #expect(gone.groups.allSatisfy { $0.tasks.isEmpty })
     }
 }
