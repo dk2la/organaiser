@@ -50,8 +50,11 @@ struct TrackerView: View {
             TrackerSearchResults(actions: actions)
         } else if let result = tracker.result {
             VStack(spacing: 0) {
+                TrackerFilterBar(actions: actions)
                 if tracker.showsEmptyState {
                     TrackerEmptyView(actions: actions, hiddenClosedCount: result.hiddenClosedCount)
+                } else if tracker.place.layout == .board, let lanes = tracker.lanes {
+                    TrackerLaneBoard(actions: actions, result: result, lanes: lanes).id(tracker.place)
                 } else if tracker.place.layout == .board {
                     TrackerBoard(actions: actions, result: result).id(tracker.place)
                 } else {
@@ -87,6 +90,7 @@ struct TrackerView: View {
             .pickerStyle(.segmented)
             .help(AppAction.switchLayout.tooltip)
         }
+        TrackerViewTools(actions: actions)
         ToolbarItem {
             Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
                 .help(AppAction.newTask.tooltip)

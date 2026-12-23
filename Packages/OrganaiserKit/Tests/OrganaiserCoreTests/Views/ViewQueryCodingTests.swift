@@ -51,7 +51,7 @@ struct ViewQueryCodingTests {
         var settings = ViewSettings()
         #expect(VisibleProperty.allCases.filter(settings.shows).map(\.name)
             == ["Task key", "Status", "Priority", "Label", "Epic", "Milestone", "Sprint", "Estimate", "Deadline",
-                "Planned date", "Agent", "Relation"])
+                "Planned date", "Agent", "Blocked", "Subtasks"])
         #expect(VisibleProperty.allCases.filter { !settings.shows($0) }.map(\.name)
             == ["Project", "Parent", "Created", "Completed"])
 

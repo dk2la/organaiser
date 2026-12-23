@@ -137,11 +137,16 @@ public final class TrackerModel {
     /// The groups in the order shown: sections of the list or columns of the board.
     public var groups: [TaskGroup] { result?.groups ?? [] }
 
+    /// The swimlanes of a board, or how a list divides its groups: what Tasks of the view have, in order and without
+    /// the Tasks. nil when the groups are not divided. See `TaskGroup.part(in:)`.
+    public var lanes: [TaskGroup]? { result?.subgroupTotals }
+
     /// Whether a message takes the place of the groups. The columns of an empty board still take new Tasks, except
-    /// those of Today, which are too different for a Task to start in.
+    /// those of Today, which are too different for a Task to start in. With a filter the message says that it may be
+    /// the reason.
     public var showsEmptyState: Bool {
         guard let result, result.groups.allSatisfy(\.allTasks.isEmpty) else { return false }
-        return place.layout == .list || view == .today
+        return place.layout == .list || view == .today || options.hasFilter
     }
 
     /// What decides which Tasks the screen shows. When it changes, call `refresh()`.

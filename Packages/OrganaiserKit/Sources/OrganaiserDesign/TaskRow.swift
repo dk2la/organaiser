@@ -48,14 +48,15 @@ public struct TaskRow: View {
                 if let priority = content.priority { PriorityIcon(priority) }
             }
             .frame(width: iconSize)
-            key.frame(minWidth: keyWidth, alignment: .leading)
+            if content.showsKey { key.frame(minWidth: keyWidth, alignment: .leading) }
             if let status = content.status { StatusIcon(status) }
             Text(content.title)
                 .font(metrics.titleFont.font)
                 .foregroundStyle(ColorRole.text.color)
                 .lineLimit(1)
-            Spacer(minLength: Spacing.medium)
-            HStack(spacing: Spacing.large) { values }
+            // Below the others, so that these two share the room.
+            Spacer(minLength: Spacing.medium).layoutPriority(-1)
+            TrailingValuesLayout(spacing: Spacing.large) { values }
         }
     }
     #else
@@ -73,7 +74,7 @@ public struct TaskRow: View {
                     .foregroundStyle(ColorRole.text.color)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 WrappingLayout(spacing: Spacing.mediumPlus) {
-                    key
+                    if content.showsKey { key }
                     if let priority = content.priority { PriorityIcon(priority) }
                     values
                 }
