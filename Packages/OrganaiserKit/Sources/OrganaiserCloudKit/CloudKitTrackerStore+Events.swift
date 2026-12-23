@@ -1,0 +1,221 @@
+import CloudKit
+import Foundation
+import OrganaiserCore
+
+// MARK: - CKSyncEngineDelegate
+
+extension CloudKitTrackerStore: CKSyncEngineDelegate {
+    public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        switch event {
+        case .stateUpdate(let update):
+            guard var updated = try? loadedData() else { return }
+            updated.engineState = update.stateSerialization
+            saveLogging(updated)
+        case .accountChange(let change):
+            handleAccountChange(change, engine: syncEngine)
+        case .fetchedDatabaseChanges(let changes):
+            handleFetchedDatabaseChanges(changes, engine: syncEngine)
+        case .fetchedRecordZoneChanges(let changes):
+            handleFetchedRecordZoneChanges(changes, engine: syncEngine)
+        case .sentRecordZoneChanges(let sent):
+            handleSentRecordZoneChanges(sent, engine: syncEngine)
+        case .didFetchRecordZoneChanges(let fetched) where fetched.zoneID == CloudKitRecordMapper.zoneID:
+            handleFetchedZone(error: fetched.error, engine: syncEngine)
+        case .sentDatabaseChanges(let sent):
+            handleSentDatabaseChanges(sent)
+        case .willFetchChanges, .willFetchRecordZoneChanges, .didFetchRecordZoneChanges, .didFetchChanges,
+             .willSendChanges, .didSendChanges:
+            break
+        @unknown default:
+            logger.info("Unknown sync event: \(event.description, privacy: .public)")
+        }
+    }
+
+    public func nextRecordZoneChangeBatch(
+        _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
+    ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        guard let current = try? loadedData() else { return nil }
+        guard !current.provisional.awaitsFetch else {
+            // A new device sends nothing before it knows what the server has.
+            startFirstFetch()
+            return nil
+        }
+        var pending = syncEngine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
+        // A record deleted locally after its save was queued has nothing left to send.
+        let gone = pending.filter { change in
+            guard case .saveRecord(let recordID) = change else { return false }
+            return current.record(for: recordID) == nil
+        }
+        syncEngine.state.remove(pendingRecordZoneChanges: gone)
+        pending.removeAll(where: gone.contains)
+
+        while !pending.isEmpty {
+            let chosen = UploadBatch.next(from: pending, limit: batchLimit)
+            var records: [CKRecord.ID: CKRecord] = [:]
+            var unmappable: [CKSyncEngine.PendingRecordZoneChange] = []
+            for case .saveRecord(let recordID) in chosen {
+                guard let record = current.record(for: recordID) else { continue }
+                do {
+                    records[recordID] = try ckRecord(for: record)
+                } catch {
+                    logError("Could not map \(recordID.recordName)", error)
+                    unmappable.append(.saveRecord(recordID))
+                }
+            }
+            if !unmappable.isEmpty { refuse(unmappable, engine: syncEngine) }
+            let sendable = chosen.filter { !unmappable.contains($0) }
+            let toSave = records
+            if let batch = await CKSyncEngine.RecordZoneChangeBatch(
+                pendingChanges: sendable, recordProvider: { toSave[$0] }) { return batch }
+            pending.removeAll(where: chosen.contains)
+        }
+        return nil
+    }
+
+    /// Records this version cannot write to CloudKit: kept here, reported, and tried again later.
+    private func refuse(_ changes: [CKSyncEngine.PendingRecordZoneChange], engine: CKSyncEngine) {
+        engine.state.remove(pendingRecordZoneChanges: changes)
+        guard var updated = try? loadedData() else { return }
+        updated.refused.formUnion(changes.map { UploadBatch.recordID(of: $0).recordName })
+        saveLogging(updated)
+        setProblem(.unsupportedRecord, for: .upload)
+    }
+
+    /// Everything the Tracker zone has was fetched, or fetching it failed.
+    private func handleFetchedZone(error: CKError?, engine: CKSyncEngine) {
+        if let error {
+            zoneFetchFailed = true
+            logError("Could not fetch the Tracker zone", error)
+            if let problem = SyncProblem(fetchError: error) { setProblem(problem, for: .fetch) }
+            return
+        }
+        let wasHoldingUploads = (try? loadedData())?.provisional.awaitsFetch == true
+        finishFetch(engine: engine)
+        if wasHoldingUploads { _Concurrency.Task { await sendNow(engine: engine) } }
+    }
+
+    private func handleSentDatabaseChanges(_ sent: CKSyncEngine.Event.SentDatabaseChanges) {
+        if !sent.savedZones.isEmpty { setProblem(nil, for: .zone) }
+        for failure in sent.failedZoneSaves {
+            logError("Could not save the zone \(failure.zone.zoneID.zoneName)", failure.error)
+            if let problem = SyncProblem(uploadError: failure.error) { setProblem(problem, for: .zone) }
+        }
+    }
+
+    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange, engine: CKSyncEngine) {
+        switch change.changeType {
+        case .signIn:
+            // Upload what was created on this device while no account was signed in.
+            guard let current = try? loadedData() else { return }
+            queueEverything(in: current, engine: engine)
+            if current.provisional.awaitsFetch { startFirstFetch() }
+        case .signOut, .switchAccounts:
+            // The data belongs to the previous account: remove it from this device.
+            deleteLocalData()
+        @unknown default:
+            break
+        }
+    }
+
+    private func handleFetchedDatabaseChanges(
+        _ changes: CKSyncEngine.Event.FetchedDatabaseChanges, engine: CKSyncEngine
+    ) {
+        for deletion in changes.deletions where deletion.zoneID == CloudKitRecordMapper.zoneID {
+            if deletion.reason == .encryptedDataReset {
+                // The user reset their encrypted iCloud data: the local copy is all that is left.
+                reuploadEverything(engine: engine)
+            } else {
+                // The zone was deleted (e.g. the user removed the app's iCloud data).
+                deleteLocalData()
+            }
+        }
+    }
+
+    private func handleFetchedRecordZoneChanges(
+        _ changes: CKSyncEngine.Event.FetchedRecordZoneChanges, engine: CKSyncEngine
+    ) {
+        guard var updated = try? loadedData() else { return }
+        let pendingSaves = Set(engine.state.pendingRecordZoneChanges.compactMap { change -> String? in
+            if case .saveRecord(let id) = change { return id.recordName }
+            return nil
+        })
+        var reported: [TrackerChange] = []
+        for modification in changes.modifications {
+            let ckRecord = modification.record
+            let hasPendingSave = pendingSaves.contains(ckRecord.recordID.recordName)
+            do {
+                reported.append(.save(try updated.receive(ckRecord, hasPendingSave: hasPendingSave)))
+            } catch {
+                logError("Skipped \(ckRecord.recordID.recordName)", error)
+                setProblem(.unreadableRecord, for: .unreadableRecord)
+            }
+        }
+        for deletion in changes.deletions {
+            if let id = updated.receiveDeletion(of: deletion.recordID) { reported.append(.delete(id)) }
+        }
+        saveLogging(updated)
+        report(reported)
+    }
+
+    private func handleSentRecordZoneChanges(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) {
+        guard var updated = try? loadedData() else { return }
+        for record in sent.savedRecords {
+            updated.systemFields[record.recordID.recordName] = SyncFile.systemFields(of: record)
+            updated.uploaded(record.recordID)
+        }
+        for recordID in sent.deletedRecordIDs { updated.uploaded(recordID) }
+
+        // A record that is already gone from the server needs no deletion.
+        let failedDeletes = sent.failedRecordDeletes.filter { ![.unknownItem, .zoneNotFound].contains($0.value.code) }
+        let failures = sent.failedRecordSaves.map { ($0.record.recordID, $0.error) }
+            + failedDeletes.map { ($0.key, $0.value) }
+        for (recordID, error) in failures { logError("Could not upload \(recordID.recordName)", error) }
+        let batchSize = sent.savedRecords.count + sent.failedRecordSaves.count
+            + sent.deletedRecordIDs.count + sent.failedRecordDeletes.count
+        let outcome = updated.uploadFailed(failures, batchSize: batchSize)
+        if let limit = outcome.batchLimit { batchLimit = min(batchLimit, limit) }
+
+        saveLogging(updated)
+        if outcome.needsZone {
+            engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitRecordMapper.zoneID))])
+        }
+        // Refused changes wait for the next sync instead of failing in every batch until then.
+        let refused = Set(failures.map(\.0).filter { updated.refused.contains($0.recordName) })
+        engine.state.remove(pendingRecordZoneChanges: refused.map(updated.pendingChange(for:)))
+        engine.state.add(pendingRecordZoneChanges: outcome.sendAgain.map(updated.pendingChange(for:)))
+        report(outcome.reported)
+        if let problem = outcome.problem {
+            setProblem(problem, for: .upload)
+        } else if updated.refused.isEmpty {
+            setProblem(nil, for: .upload)
+        }
+    }
+
+    private func reuploadEverything(engine: CKSyncEngine) {
+        guard var updated = try? loadedData() else { return }
+        updated.systemFields = [:]
+        saveLogging(updated)
+        queueEverything(in: updated, engine: engine)
+    }
+
+    /// Queues every record except provisional ones: those wait for the first complete fetch.
+    private func queueEverything(in file: SyncFile, engine: CKSyncEngine) {
+        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitRecordMapper.zoneID))])
+        engine.state.add(pendingRecordZoneChanges: file.records.keys.filter { !file.isHeld($0) }.map {
+            .saveRecord(CloudKitRecordMapper.recordID(for: $0))
+        })
+    }
+
+    private func deleteLocalData() {
+        guard let current = try? loadedData() else { return }
+        var cleared = current
+        cleared.records = [:]
+        cleared.systemFields = [:]
+        cleared.provisional = ProvisionalRecords()
+        cleared.refused = []
+        cleared.unreadable = []
+        saveLogging(cleared)
+        for source in ProblemSource.allCases where source != .localFile { setProblem(nil, for: source) }
+        report(current.records.keys.map { .delete($0) })
+    }
+}

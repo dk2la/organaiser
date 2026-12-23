@@ -16,7 +16,7 @@ public actor CommandLayer {
     /// Merges remote changes from the store into `state` (see CommandLayer+Sync.swift).
     var remoteListener: _Concurrency.Task<Void, Never>?
     /// Remote changes that arrived while the data was loading; merged once it is loaded.
-    var remoteDuringLoad: [[TrackerChange]] = []
+    var remoteDuringLoad: [RemoteChanges] = []
     /// Subscribers of `updates()`.
     var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
@@ -139,15 +139,19 @@ public actor CommandLayer {
         // The merge is also setup, not a change by an Actor, so it has no Activity log entry:
         // a new organizer gets the default Statuses, and Task keys that met from two devices
         // while this one was closed are repaired (TrackerState+Sync.swift).
-        let setup = loaded.merge(remote: remoteDuringLoad.flatMap(\.self))
-        remoteDuringLoad = []
-        if !setup.isEmpty {
+        // Changes that arrive while the setup is saved are merged too, before anyone sees the data.
+        repeat {
+            let arrived = RemoteChanges(
+                remoteDuringLoad.flatMap(\.changes), isComplete: remoteDuringLoad.last?.isComplete ?? false)
+            remoteDuringLoad = []
+            let setup = loaded.merge(remote: arrived)
+            guard !setup.isEmpty else { continue }
             do {
-                try await store.apply(setup.map { .save($0) })
+                try await store.apply(setup)
             } catch {
                 throw .storageFailed(error.localizedDescription)
             }
-        }
+        } while !remoteDuringLoad.isEmpty
         if let state { return state }
         state = loaded
         return loaded

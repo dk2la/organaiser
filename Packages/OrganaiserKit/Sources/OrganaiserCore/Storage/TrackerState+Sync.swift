@@ -1,29 +1,47 @@
 extension TrackerState {
     /// Applies changes that another device made and the store has already saved.
-    /// Returns the records this device has to save back: where merging kept or produced
-    /// a value different from the remote one (see `repairTaskKeys()`).
-    mutating func merge(remote changes: [TrackerChange]) -> [TrackerRecord] {
+    /// Returns what this device has to save back: where merging kept or produced
+    /// a value different from the remote one (see `repairTaskKeys()`), and the default Statuses.
+    mutating func merge(remote: RemoteChanges) -> [TrackerChange] {
         var writeBack: [TrackerRecordID: TrackerRecord] = [:]
-        for change in changes {
+        for change in remote.changes {
             switch change {
-            case .save(let record):
+            case .save(let record), .saveProvisional(let record):
                 if let kept = merge(remote: record) { writeBack[kept.id] = kept }
             case .delete(let id):
                 remove(id)
             }
         }
-        for record in repairProjectKeys() + repairTaskKeys() + addDefaultStatusesIfNone() {
-            writeBack[record.id] = record
-        }
-        return writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
+        let defaults = addDefaultStatusesIfNone()
+        var repaired = repairProjectKeys() + repairTaskKeys()
+        if remote.isComplete { repaired += moveTasksWithoutStatusToBacklog() }
+        for record in repaired { writeBack[record.id] = record }
+        let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
+        return defaults.map { .saveProvisional($0) } + saves.map { .save($0) }
     }
 
     /// An organizer always has Statuses: a new one (or one whose data sync removed, e.g. after
-    /// signing out of iCloud) starts with the defaults. Returns the added records.
+    /// signing out of iCloud) starts with the defaults. Returns the added records. They are provisional:
+    /// the user may have changed or deleted them on another device.
     mutating func addDefaultStatusesIfNone() -> [TrackerRecord] {
         guard statuses.isEmpty else { return [] }
         for status in Status.defaults { statuses[status.id] = status }
         return Status.defaults.map { .status($0) }
+    }
+
+    /// Tasks whose Status another device deleted (or that were in a default Status this device dropped)
+    /// move to Backlog, as `DeleteStatus` does. Only once everything has arrived: before that the Status
+    /// may just not be here yet. Returns the changed records.
+    mutating func moveTasksWithoutStatusToBacklog() -> [TrackerRecord] {
+        guard let backlog else { return [] }
+        var changed: [TrackerRecord] = []
+        for var task in tasks.values where statuses[task.statusID] == nil {
+            task.statusID = backlog.id
+            task.doneAt = nil
+            tasks[task.id] = task
+            changed.append(.task(task))
+        }
+        return changed
     }
 
     /// Two Projects with the same Project key (both devices created one offline): the earlier Project

@@ -19,6 +19,7 @@ public actor FileTrackerStore: TrackerStore {
         for change in changes {
             switch change {
             case .save(let record): updated[record.id] = record
+            case .saveProvisional(let record): updated[record.id] = updated[record.id] ?? record
             case .delete(let id): updated[id] = nil
             }
         }
@@ -27,7 +28,7 @@ public actor FileTrackerStore: TrackerStore {
     }
 
     /// Nothing arrives from elsewhere: this store does not sync.
-    public func remoteChanges() async -> AsyncStream<[TrackerChange]> {
+    public func remoteChanges() async -> AsyncStream<RemoteChanges> {
         AsyncStream { _ in }
     }
 

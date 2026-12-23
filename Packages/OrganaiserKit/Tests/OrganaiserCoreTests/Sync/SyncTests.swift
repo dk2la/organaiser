@@ -164,8 +164,8 @@ struct Device {
     }
 }
 
-/// Hands every record of `source` to `target` as changes fetched from iCloud.
+/// Hands every record `source` may upload to `target` as changes fetched from iCloud.
 func deliver(from source: Device, to target: Device) async {
-    let records = (try? await source.store.load()) ?? []
+    let records = await source.store.recordsToUpload()
     await target.store.receiveRemote(records.map { .save($0) })
 }
