@@ -8,7 +8,7 @@ import SwiftUI
 /// Show it with `newTaskDialog(_:)`, or in a window of its own and close that when `isClosed` becomes true.
 struct NewTaskDialog: View {
     @Bindable var model: NewTaskModel
-    @FocusState private var focus: NewTaskField?
+    @FocusState private var focus: NewTaskFocus?
     /// Counts how often the dialog put the user into the title.
     @State private var titleVisits = 0
 
@@ -73,14 +73,14 @@ struct NewTaskDialog: View {
 
     /// Tab: through the texts to the row of properties, where the property keys work without Control, and round.
     private func moveFocus(back: Bool) {
-        let fields = [NewTaskField.title, .description] + model.subtasks.map { .subtask($0.id) } + [.properties]
+        let fields = [NewTaskFocus.title, .description] + model.subtasks.map { .subtask($0.id) } + [.properties]
         let place = focus.flatMap(fields.firstIndex) ?? (back ? 0 : fields.count - 1)
         focus = fields[(place + (back ? fields.count - 1 : 1)) % fields.count]
     }
 }
 
 /// What can have the keyboard focus in the dialog.
-enum NewTaskField: Hashable {
+enum NewTaskFocus: Hashable {
     case title
     case description
     case subtask(NewTaskModel.Subtask.ID)

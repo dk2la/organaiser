@@ -37,7 +37,7 @@ struct NewTaskHeader: View {
 /// Title, description and subtasks.
 struct NewTaskTexts: View {
     @Bindable var model: NewTaskModel
-    let focus: FocusState<NewTaskField?>.Binding
+    let focus: FocusState<NewTaskFocus?>.Binding
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
@@ -104,7 +104,7 @@ struct NewTaskTexts: View {
 private struct NewTaskSubtaskRow: View {
     let subtask: NewTaskModel.Subtask
     let model: NewTaskModel
-    let focus: FocusState<NewTaskField?>.Binding
+    let focus: FocusState<NewTaskFocus?>.Binding
     @State private var isHovered = false
 
     private var showsRemove: Bool {
