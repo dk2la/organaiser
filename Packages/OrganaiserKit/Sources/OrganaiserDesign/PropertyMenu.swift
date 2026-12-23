@@ -7,8 +7,6 @@ import SwiftUI
 /// have several, and the menu stays for the next one.
 public struct PropertyMenu: View {
     @State private var model: PropertyMenuModel
-    /// Where the pointer was last seen: entries that move under a resting pointer are not highlighted.
-    @State private var pointer: CGPoint?
     @FocusState private var isFieldFocused: Bool
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = PropertyMenu.baseRowHeight
     private let onChoose: (PropertyChoice) -> Void
@@ -16,7 +14,6 @@ public struct PropertyMenu: View {
     private static let width: CGFloat = 256
     private static let widthForTasks: CGFloat = 400
     private static let baseRowHeight = max(TrackerMetrics.current.minimumTarget, 28)
-    private static let mostRows = 10
 
     public init(_ model: PropertyMenuModel, onChoose: @escaping (PropertyChoice) -> Void) {
         _model = State(initialValue: model)
@@ -25,90 +22,30 @@ public struct PropertyMenu: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            field
+            MenuField(
+                prompt: model.prompt, text: $model.text, rowHeight: rowHeight,
+                moveHighlight: { model.moveHighlight(by: $0) }, choose: chooseHighlighted
+            )
+            .focused($isFieldFocused)
             Divider()
-            if model.entries.isEmpty {
-                Text("No matches")
-                    .font(TrackerMetrics.current.titleFont.font)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    .frame(maxWidth: .infinity, minHeight: rowHeight + 2 * Spacing.xSmall)
-            } else {
-                list
-            }
+            MenuList(
+                model.entries, highlightedID: model.highlightedID, emptyText: "No matches", rowHeight: rowHeight,
+                isCurrent: \.isCurrent, highlight: { model.highlight($0) }, choose: { choose($0.choice) },
+                label: { entry in
+                    MenuEntryLabel(
+                        icon: TaskPropertyIcon(entry.choice, statuses: model.statuses), name: entry.name,
+                        detail: entry.detail, isCurrent: entry.isCurrent,
+                        isHighlighted: entry.id == model.highlightedID, height: rowHeight)
+                })
             if model.isDate && model.text.isEmpty {
                 Divider()
-                calendar
+                MenuCalendar(day: model.currentDay) { onChoose(.day($0)) }.padding(Spacing.medium)
             }
         }
         .frame(width: model.findsTasks ? Self.widthForTasks : Self.width)
         .defaultFocus($isFieldFocused, true)
         // As the menu appears its window may not take the focus yet.
         .task { isFieldFocused = true }
-    }
-
-    private var field: some View {
-        TextField(model.prompt, text: $model.text)
-            .textFieldStyle(.plain)
-            .font(TrackerMetrics.current.titleFont.font)
-            .padding(.horizontal, Spacing.large)
-            .frame(minHeight: rowHeight + Spacing.medium)
-            .focused($isFieldFocused)
-            .onKeyPress(.upArrow) { moveHighlight(by: -1) }
-            .onKeyPress(.downArrow) { moveHighlight(by: 1) }
-            .onSubmit { chooseHighlighted() }
-    }
-
-    private var list: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(model.entries) { row($0) }
-                }
-                .padding(Spacing.xSmall)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: rowHeight * CGFloat(min(model.entries.count, Self.mostRows)) + 2 * Spacing.xSmall)
-            .onChange(of: model.highlightedID, initial: true) { _, id in
-                if let id { scroll.scrollTo(id) }
-            }
-        }
-    }
-
-    private func row(_ entry: PropertyMenuModel.Entry) -> some View {
-        Button { choose(entry.choice) } label: {
-            MenuEntryLabel(
-                icon: TaskPropertyIcon(entry.choice, statuses: model.statuses), name: entry.name, detail: entry.detail,
-                isCurrent: entry.isCurrent, isHighlighted: entry.id == model.highlightedID, height: rowHeight)
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .onContinuousHover(coordinateSpace: .global) { phase in
-            guard case .active(let location) = phase else { return }
-            if let pointer, pointer != location { model.highlight(entry.id) }
-            pointer = location
-        }
-        .accessibilityAddTraits(entry.isCurrent ? .isSelected : [])
-        .id(entry.id)
-    }
-
-    private var calendar: some View {
-        DatePicker(
-            "Day",
-            selection: Binding {
-                (model.currentDay ?? Day(containing: .now, in: .current)).start(in: .current)
-            } set: { date in
-                onChoose(.day(Day(containing: date, in: .current)))
-            },
-            displayedComponents: .date
-        )
-        .datePickerStyle(.graphical)
-        .labelsHidden()
-        .padding(Spacing.medium)
-    }
-
-    private func moveHighlight(by step: Int) -> KeyPress.Result {
-        model.moveHighlight(by: step)
-        return .handled
     }
 
     private func choose(_ choice: PropertyChoice) {

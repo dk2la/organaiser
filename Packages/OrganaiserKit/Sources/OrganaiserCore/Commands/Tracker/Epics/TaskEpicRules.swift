@@ -45,7 +45,7 @@ extension TrackerState {
         guard let epic = UUID(uuidString: reference.trimmed).flatMap({ epics[$0] }) else {
             throw .validation(field: field, message: """
                 There is no epic “\(reference.trimmed)” in Project \(projects[projectID]?.key ?? "")\
-                .\(Self.list(own.map(\.name), "epics")) create_epic adds one.
+                .\(own.map(\.name).listed(as: "epics")) create_epic adds one.
                 """)
         }
         return try checked(epic, forTasksIn: projectID, field: field)

@@ -25,7 +25,7 @@ extension TrackerState {
         guard let epic = UUID(uuidString: reference.trimmed).flatMap({ epics[$0] }) else {
             throw .validation(field: "epic", message: """
                 There is no epic “\(reference.trimmed)”\(project.map { " in Project \($0.key)" } ?? "")\
-                .\(Self.list(candidates.map(\.name), "epics"))
+                .\(candidates.map(\.name).listed(as: "epics"))
                 """)
         }
         if let project = trashedProject(epic.projectID) { throw .inTrash("Project \(project.key) “\(project.name)”") }
@@ -78,11 +78,7 @@ extension TrackerState {
     func noMilestone(_ reference: String, in epics: [Epic]) -> String {
         let place = epics.count == 1 ? " in the epic “\(epics[0].name)”" : ""
         let names = epics.flatMap { milestones(of: $0.id) }.map(\.name)
-        return "There is no milestone “\(reference.trimmed)”\(place).\(Self.list(names, "milestones"))"
-    }
-
-    static func list(_ names: [String], _ what: String) -> String {
-        names.isEmpty ? "" : " The \(what) are " + names.map { "“\($0)”" }.joined(separator: ", ") + "."
+        return "There is no milestone “\(reference.trimmed)”\(place).\(names.listed(as: "milestones"))"
     }
 
     // MARK: Checking
@@ -133,14 +129,4 @@ extension CommandContext {
         state.milestones[id] = milestone
         return milestone
     }
-}
-
-extension String {
-    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    /// The trimmed text; nil when nothing is left.
-    var nonEmpty: String? { trimmed.isEmpty ? nil : trimmed }
-
-    /// Whether both are the same name, whatever the case and the spaces around them.
-    func isSameName(as other: String) -> Bool { trimmed.lowercased() == other.trimmed.lowercased() }
 }

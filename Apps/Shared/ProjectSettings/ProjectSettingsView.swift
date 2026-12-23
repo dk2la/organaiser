@@ -81,7 +81,7 @@ private struct ProjectGeneralSection: View {
                 .onChange(of: isNaming) { if !isNaming { saveName() } }
             LabeledContent {
                 HStack {
-                    TextField("Project key", text: $model.key)
+                    TextField("Project key", text: $model.key.text)
                         .labelsHidden()
                         .monospaced()
                         .autocorrectionDisabled()

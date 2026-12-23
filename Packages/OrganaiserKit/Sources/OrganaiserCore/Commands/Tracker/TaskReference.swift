@@ -7,7 +7,7 @@ extension TrackerState {
     /// Of two Tasks with the same alias (both had the key after a key clash) the earlier one wins.
     /// A Task in Trash is not found for editing: it throws `.inTrash`.
     func task(referencedBy reference: String) throws(CommandError) -> Task {
-        let reference = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reference = reference.trimmed
         guard let task = heldTask(referencedBy: reference) ?? aliasedTask(referencedBy: reference) else {
             throw .notFound("The Task “\(reference)”")
         }

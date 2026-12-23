@@ -56,9 +56,9 @@ public struct TaskDraftContent: Hashable, Codable, Sendable {
 extension NewTask {
     /// The title, else the beginning of the description or of the first subtask with a text; nil without any text.
     fileprivate var firstText: String? {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = title.trimmed
         guard title.isEmpty else { return title }
-        let text = (fields.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (fields.description ?? "").trimmed
         guard !text.isEmpty else { return subtasks?.lazy.compactMap(\.firstText).first }
         let line = String(text.prefix { !$0.isNewline })
         return line.count > 40 ? line.prefix(40) + "…" : line

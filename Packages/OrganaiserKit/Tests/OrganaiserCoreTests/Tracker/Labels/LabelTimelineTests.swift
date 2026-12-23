@@ -3,7 +3,7 @@ import OrganaiserCore
 import Testing
 
 /// What the timeline of a Task and `⌘Z` make of labels.
-struct LabelHistoryTests {
+struct LabelTimelineTests {
     private let clock = FixedWallClock(now: day(0, hour: 10))
 
     /// What the timeline that `get_task` returns says after the creation of the Task.

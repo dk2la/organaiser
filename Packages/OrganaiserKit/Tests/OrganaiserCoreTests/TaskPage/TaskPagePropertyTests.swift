@@ -19,7 +19,7 @@ struct TaskPagePropertyTests {
         #expect(page.model.addableProperties == [.labels, .agent, .project, .plannedDate])
     }
 
-    @Test func eachPropertyIsSavedAtOnceWithItsOwnCommand() async throws {
+    @Test func eachPropertyIsSavedAtOnceAsAChangeOfItsOwn() async throws {
         let page = try await TaskPageTestbed(projectKey: "ORG")
         let statuses = page.model.statuses
         #expect(statuses.allSatisfy { $0.projectID != nil })
@@ -35,9 +35,49 @@ struct TaskPagePropertyTests {
         #expect(task.plannedDate == friday)
         #expect(task.deadline == friday.adding(days: 1))
         #expect(task.projectID == nil)
-        #expect(try await page.changes() == [
-            "move_task", "set_task_priority", "set_task_planned_date", "set_task_deadline", "move_task_to_project"
-        ])
+        #expect(try await page.changes().count == 5)
+    }
+
+    /// The Activity log, the timeline and undo cannot tell the page from the command for the one property.
+    @Test func aChangeOnThePageReadsAndIsUndoneLikeTheCommandForTheProperty() async throws {
+        let page = try await TaskPageTestbed(projectKey: "ORG"), other = try await TaskPageTestbed(projectKey: "ORG")
+        let toDo = page.model.statuses[1], same = other.model.statuses[1]
+        let task = other.id.uuidString
+        struct Step { let property: EditableProperty, choice: PropertyChoice, command: any Command }
+        let steps = [
+            Step(property: .status, choice: .status(toDo), command: MoveTask(task: task, statusID: same.id)),
+            Step(property: .priority, choice: .priority(.high), command: SetTaskPriority(task: task, priority: .high)),
+            Step(property: .priority, choice: .priority(nil), command: SetTaskPriority(task: task, priority: nil)),
+            Step(
+                property: .plannedDate, choice: .day(friday),
+                command: SetTaskPlannedDate(task: task, plannedDate: friday)),
+            Step(property: .plannedDate, choice: .day(nil), command: SetTaskPlannedDate(task: task, plannedDate: nil)),
+            Step(property: .deadline, choice: .day(friday), command: SetTaskDeadline(task: task, deadline: friday)),
+            Step(property: .deadline, choice: .day(nil), command: SetTaskDeadline(task: task, deadline: nil)),
+            Step(property: .project, choice: .project(nil), command: MoveTaskToProject(task: task, projectKey: nil))
+        ]
+        for step in steps {
+            let (property, choice, command) = (step.property, step.choice, step.command)
+            let before = try await page.stored()
+            await page.model.set(property, to: choice)
+            _ = try await other.commands.execute(command, as: .user)
+            #expect(try await page.commands.lastEntry().summary == other.commands.lastEntry().summary)
+            #expect(try await page.timeline() == other.timeline())
+
+            for bed in [page, other] { _ = try await bed.commands.execute(UndoLastChange(), as: .user) }
+            #expect(try await page.stored() == before)
+            #expect(try await page.commands.lastEntry().summary == other.commands.lastEntry().summary)
+            await page.model.refresh()
+            await page.model.set(property, to: choice)
+            _ = try await other.commands.execute(command, as: .user)
+        }
+    }
+
+    @Test func aRefusedChangeIsExplainedWithoutThePlaceInACommand() async throws {
+        let page = try await TaskPageTestbed()
+        let deleted = Status(id: UUID(), name: "Review", position: 9, category: .started)
+        await page.model.set(.status, to: .status(deleted))
+        #expect(page.model.errorMessage?.hasPrefix("There is no Status with the id") == true)
     }
 
     @Test func removingAValueTakesThePropertyOffThePage() async throws {

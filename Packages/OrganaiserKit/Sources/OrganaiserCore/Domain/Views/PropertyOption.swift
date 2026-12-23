@@ -52,7 +52,7 @@ extension [PropertyOption] {
     /// The options a value of a condition stands for: by id, otherwise by key, otherwise by name, in any case.
     /// A name can stand for several, e.g. a Status in every Project.
     func options(for value: String) -> [PropertyOption] {
-        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let value = value.trimmed
         func matching(_ field: KeyPath<PropertyOption, String>) -> [PropertyOption] {
             filter { $0[keyPath: field].caseInsensitiveCompare(value) == .orderedSame }
         }

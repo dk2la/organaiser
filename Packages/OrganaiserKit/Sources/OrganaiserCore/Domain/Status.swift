@@ -152,6 +152,6 @@ extension [Status] {
     /// same name and category, otherwise the first one of the category.
     public func counterpart(of status: Status) -> Status? {
         let siblings = filter { $0.category == status.category }
-        return siblings.first { $0.name.caseInsensitiveCompare(status.name) == .orderedSame } ?? siblings.first
+        return siblings.first { $0.name.isSameName(as: status.name) } ?? siblings.first
     }
 }

@@ -5,7 +5,7 @@ import Observation
 /// A thin wrapper: every change goes through the command layer.
 @MainActor
 @Observable
-public final class StatusEditorModel: SavesTypedTexts {
+public final class StatusEditorModel: SavesTypedTexts, CommandRunning {
     public let commands: CommandLayer
 
     public private(set) var projects: [Project] = []
@@ -42,9 +42,7 @@ public final class StatusEditorModel: SavesTypedTexts {
 
     /// Refreshes whenever the Tracker data changes, until the calling task is cancelled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     /// Adds the Status in `newStatusName`. A refused name stays there.
@@ -112,18 +110,5 @@ public final class StatusEditorModel: SavesTypedTexts {
     /// Whether `status` can be deleted or change its category: every category keeps at least one Status.
     public func canLeaveCategory(_ status: Status) -> Bool {
         statuses(in: status.category).count > 1
-    }
-
-    @discardableResult
-    private func run<C: Command>(_ command: C) async -> Bool {
-        defer { _Concurrency.Task { await refresh() } }
-        do {
-            _ = try await commands.execute(command, as: .user)
-            errorMessage = nil
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
     }
 }

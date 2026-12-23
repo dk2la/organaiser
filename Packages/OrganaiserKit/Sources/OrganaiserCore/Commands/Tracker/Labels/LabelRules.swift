@@ -14,10 +14,10 @@ extension TrackerState {
     func validLabelName(
         _ name: String, in projectID: Project.ID?, excluding: TaskLabel.ID? = nil
     ) throws(CommandError) -> String {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         guard !name.isEmpty else { throw .validation(field: "name", message: "A label needs a name.") }
         let taken = labels(forTasksIn: projectID).first {
-            $0.projectID == projectID && $0.id != excluding && $0.hasName(name)
+            $0.projectID == projectID && $0.id != excluding && $0.name.isSameName(as: name)
         }
         guard let taken else { return name }
         let project = projectID.flatMap { projects[$0]?.key }
@@ -30,14 +30,15 @@ extension TrackerState {
     /// The label a command changes: by id, or by name among those of the Project (nil: the shared ones).
     /// The labels of a Project in Trash cannot be changed.
     func labelToChange(_ reference: String, projectKey: String?) throws(CommandError) -> TaskLabel {
-        let reference = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reference = reference.trimmed
         let project = try projectKey.map { key throws(CommandError) in try requireProject(withKey: key) }
         let own = labels(forTasksIn: project?.id).filter { $0.projectID == project?.id }
-        if let named = own.first(where: { $0.hasName(reference) }) { return named }
+        if let named = own.first(where: { $0.name.isSameName(as: reference) }) { return named }
         guard let label = UUID(uuidString: reference).flatMap({ self.label($0) }) else {
             let scope = project.map { " in Project \($0.key)" } ?? ""
             throw .validation(field: "label", message: """
-                There is no \(project == nil ? "shared " : "")label “\(reference)”\(scope).\(Self.list(own))\
+                There is no \(project == nil ? "shared " : "")label “\(reference)”\(scope).\
+                \(own.map(\.name).listed(as: "labels"))\
                 \(project == nil ? " Give projectKey for a label of a Project." : "")
                 """)
         }
@@ -49,23 +50,19 @@ extension TrackerState {
     func label(
         _ reference: String, forTasksIn projectID: Project.ID?, field: String
     ) throws(CommandError) -> TaskLabel {
-        let reference = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        let reference = reference.trimmed
         if let named = label(named: reference, forTasksIn: projectID) { return named }
         guard let label = UUID(uuidString: reference).flatMap({ self.label($0) }) else {
             let owner = projectID.flatMap { projects[$0]?.key }.map { "of Project \($0)" } ?? "without a Project"
             throw .validation(field: field, message: """
-                There is no label “\(reference)” for Tasks \(owner).\(Self.list(labels(forTasksIn: projectID))) \
-                create_label adds one.
+                There is no label “\(reference)” for Tasks \(owner).\
+                \(labels(forTasksIn: projectID).map(\.name).listed(as: "labels")) create_label adds one.
                 """)
         }
         guard let owner = label.projectID, owner != projectID else { return label }
         throw .validation(field: field, message: """
             “\(label.name)” is a label of Project \(projects[owner]?.key ?? ""), so only its Tasks can have it.
             """)
-    }
-
-    private static func list(_ labels: [TaskLabel]) -> String {
-        labels.isEmpty ? "" : " The labels are " + labels.map { "“\($0.name)”" }.joined(separator: ", ") + "."
     }
 }
 
@@ -115,8 +112,8 @@ private extension TrackerState {
     /// The labels that `reference` can mean on some Task: a name stands for that label in every Project. An id may be
     /// of a label that is gone.
     func labelIDs(toRemoveFor reference: String) throws(CommandError) -> Set<TaskLabel.ID> {
-        let reference = reference.trimmingCharacters(in: .whitespacesAndNewlines)
-        let named = labels.values.filter { $0.mergedInto == nil && $0.hasName(reference) }
+        let reference = reference.trimmed
+        let named = labels.values.filter { $0.mergedInto == nil && $0.name.isSameName(as: reference) }
         if !named.isEmpty { return Set(named.map(\.id)) }
         guard let id = UUID(uuidString: reference) else {
             throw .validation(field: "removeLabels", message: "There is no label “\(reference)”.")

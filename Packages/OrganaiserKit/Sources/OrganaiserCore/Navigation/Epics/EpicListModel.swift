@@ -4,7 +4,7 @@ import Observation
 /// The epics of one Project, without any UI: shared by Mac and iPhone. Every change goes through the command layer.
 @MainActor
 @Observable
-public final class EpicListModel {
+public final class EpicListModel: CommandRunning {
     public let commands: CommandLayer
     public let projectID: Project.ID
 
@@ -46,9 +46,7 @@ public final class EpicListModel {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()  // Whatever changed before the subscription.
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     // MARK: Changing
@@ -58,15 +56,9 @@ public final class EpicListModel {
     @discardableResult
     public func create() async -> Epic.ID? {
         guard let project, !newName.trimmed.isEmpty else { return nil }
-        var id: Epic.ID?
-        do {
-            id = try await commands.execute(CreateEpic(name: newName, projectKey: project.key), as: .user).id
-            (newName, errorMessage) = ("", nil)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        await refresh()
-        return id
+        guard let epic = await output(of: CreateEpic(name: newName, projectKey: project.key)) else { return nil }
+        newName = ""
+        return epic.id
     }
 
     /// Whether there is an epic to change places with, `step` places further down among those shown with it.
@@ -100,15 +92,5 @@ public final class EpicListModel {
     private func move(_ epic: Epic.ID, toPlaceOf other: Epic.ID) async {
         guard let position = epics.firstIndex(where: { $0.id == other }) else { return }
         await run(MoveEpic(epic: epic.uuidString, position: position))
-    }
-
-    private func run(_ command: some Command) async {
-        do {
-            _ = try await commands.execute(command, as: .user)
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        await refresh()
     }
 }

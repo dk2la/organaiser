@@ -1,10 +1,10 @@
 import Foundation
 
-/// Keeps an unfinished Task for later, or replaces what a draft holds.
+/// Keeps a Task that is not created yet as a Draft, or replaces what a Draft holds.
 public struct SaveDraft: Command {
     public static let name = "save_draft"
     public static let summary = """
-        Save an unfinished Task as a draft for later, on every device of the user. A draft is not a Task: it has no \
+        Save a Task that is not created yet as a draft, on every device of the user. A draft is not a Task: it has no \
         Task key and is in no view or search until create_task_from_draft makes it one. The title may be missing, and \
         a Project, Status, label or Note that does not exist is no error; dropped in the result names such fields. \
         Without a title and a description nothing is saved, a draft that is replaced goes, and the result is null.

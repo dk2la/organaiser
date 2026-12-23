@@ -105,17 +105,18 @@ extension TaskActionsModel {
         change(property, of: menu.tasks, to: choice)
     }
 
+    private func change(_ property: EditableProperty, of tasks: [Task], to choice: PropertyChoice) {
+        enqueue { [self] in await set(property, of: tasks, to: choice) }
+    }
+
     /// Changes the Tasks as one change. Those that have the value already stay as they are, and those that
     /// disappeared meanwhile are left out: with them the command would change none.
-    private func change(_ property: EditableProperty, of tasks: [Task], to choice: PropertyChoice) {
-        guard let change = choice.change(of: property) else { return }
-        enqueue { [self] in
-            let changed = self.tasks(tasks.map(\.id)).filter { !has(choice, $0, property) }
-            guard !changed.isEmpty else { return }
-            await run(UpdateTasks(changed.map {
-                TaskUpdate(task: $0.id.uuidString, fields: change.fields, clear: change.clear)
-            }))
-        }
+    private func set(_ property: EditableProperty, of tasks: [Task], to choice: PropertyChoice) async {
+        let changed = self.tasks(tasks.map(\.id)).filter { !choice.isValue(of: property, in: $0) }
+        guard !changed.isEmpty, let change = choice.change(of: property) else { return }
+        await run(UpdateTasks(changed.map {
+            TaskUpdate(task: $0.id.uuidString, fields: change.fields, clear: change.clear)
+        }))
     }
 
     /// Makes the label and puts it on the Tasks. The menu stays open and lists it.
@@ -124,31 +125,10 @@ extension TaskActionsModel {
             do {
                 let label = try await tracker.commands.execute(new.command, as: .user)
                 menu.add(label)
-                await run(UpdateTasks(self.tasks(tasks.map(\.id)).map {
-                    TaskUpdate(task: $0.id.uuidString, fields: TaskFields(addLabels: [label.id.uuidString]))
-                }))
+                await set(.labels, of: tasks, to: .label(label, isOn: true))
             } catch {
                 tracker.errorMessage = error.localizedDescription
             }
-        }
-    }
-
-    // swiftlint:disable:next cyclomatic_complexity
-    private func has(_ choice: PropertyChoice, _ task: Task, _ property: EditableProperty) -> Bool {
-        switch choice {
-        case .status(let status): task.statusID == status.id
-        case .category: false  // The command leaves the ones in the category alone.
-        case .priority(let priority): task.priority == priority
-        case .estimate(let value): task.estimate == value?.points
-        case .project(let project): task.projectID == project?.id
-        // The menu stayed open, so the Tasks may have changed since.
-        case .label, .newLabel: false
-        case .agent(let agent): task.agent == agent
-        case .epic(let epic): task.epicID == epic?.id && task.milestoneID == nil
-        case .milestone(let milestone): task.milestoneID == milestone.id
-        case .sprint(let sprint): task.sprintID == sprint?.id
-        case .day(let day): (property == .deadline ? task.deadline : task.plannedDate) == day
-        default: true
         }
     }
 
@@ -293,36 +273,5 @@ extension TaskActionsModel {
             case .status, .priority, .labels, .agent, .project, .plannedDate, .deadline: true
             }
         }
-    }
-}
-
-extension PropertyChoice {
-    /// What sets the property to the choice; nil for one that is not a value.
-    func change(of property: EditableProperty) -> GroupValues? { // swiftlint:disable:this cyclomatic_complexity
-        switch self {
-        case .status(let status): GroupValues(fields: TaskFields(status: status.id.uuidString))
-        case .category(let category): GroupValues(fields: TaskFields(category: category))
-        case .priority(let priority): Self.values(priority.map { TaskFields(priority: $0) }, or: .priority)
-        case .estimate(let value): Self.values(value.map { TaskFields(estimate: $0.points) }, or: .estimate)
-        case .label(let label, let isOn):
-            GroupValues(fields: isOn
-                ? TaskFields(addLabels: [label.id.uuidString]) : TaskFields(removeLabels: [label.id.uuidString]))
-        case .agent(let agent): Self.values(agent.map { TaskFields(agent: $0) }, or: .agent)
-        case .project(let project): Self.values(project.map { TaskFields(projectKey: $0.key) }, or: .projectKey)
-        case .epic(let epic?): GroupValues(fields: TaskFields(epic: epic.id.uuidString), clear: [.milestone])
-        case .epic(nil): GroupValues(clear: [.epic])
-        case .milestone(let milestone): GroupValues(fields: TaskFields(milestone: milestone.id.uuidString))
-        case .sprint(let sprint): Self.values(sprint.map { TaskFields(sprint: $0.id.uuidString) }, or: .sprint)
-        case .day(let day):
-            Self.values(
-                day.map { property == .deadline ? TaskFields(deadline: $0) : TaskFields(plannedDate: $0) },
-                or: property == .deadline ? .deadline : .plannedDate)
-        default: nil
-        }
-    }
-
-    /// The fields, or without them what clears `field`.
-    private static func values(_ fields: TaskFields?, or field: ClearableTaskField) -> GroupValues {
-        fields.map { GroupValues(fields: $0) } ?? GroupValues(clear: [field])
     }
 }

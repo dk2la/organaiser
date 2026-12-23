@@ -15,7 +15,7 @@ struct StartCaptureIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        CaptureLauncher.shared.requestStart()
+        Launcher.capture.requestStart()
         return .result()
     }
 }

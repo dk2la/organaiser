@@ -143,7 +143,7 @@ extension TaskFields {
     func applyProperties(
         to task: inout Task, clearing: Set<ClearableTaskField> = [], in state: TrackerState
     ) throws(CommandError) {
-        let text = description?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = description?.trimmed
         task.description = try clearing.value(of: .description, given: text, current: task.description)
         if text == "" { task.description = nil }
         task.priority = try clearing.value(of: .priority, given: priority, current: task.priority)

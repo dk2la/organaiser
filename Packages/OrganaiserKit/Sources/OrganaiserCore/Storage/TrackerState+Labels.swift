@@ -40,7 +40,7 @@ extension TrackerState {
 
     /// What Tasks of the Project (nil: without one) call `name`: the Project's own label, otherwise the shared one.
     func label(named name: String, forTasksIn projectID: Project.ID?) -> TaskLabel? {
-        let named = labels(forTasksIn: projectID).filter { $0.hasName(name) }
+        let named = labels(forTasksIn: projectID).filter { $0.name.isSameName(as: name) }
         return named.first { $0.projectID != nil } ?? named.first
     }
 
@@ -137,10 +137,6 @@ extension [TaskLabel.ID: TaskLabel] {
 struct LabelScope: Hashable {
     var projectID: Project.ID?
     var name: String
-}
-
-extension TaskLabel {
-    func hasName(_ name: String) -> Bool { self.name.lowercased() == name.lowercased() }
 }
 
 extension Task {

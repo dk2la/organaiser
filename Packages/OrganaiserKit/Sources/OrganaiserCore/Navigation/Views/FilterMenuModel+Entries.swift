@@ -185,7 +185,7 @@ extension FilterMenuModel {
         return (isInNumbers ? read + relative : relative + read) + fixed
     }
 
-    private var typedPhrase: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var typedPhrase: String { text.trimmed }
 
     private func phraseEntry(_ phrase: String, of property: TaskProperty, isSelected: Bool = false) -> Entry {
         Entry(

@@ -26,7 +26,7 @@ struct GitHubIssueReading: Sendable {
         self.repository = repository
         repositoryID = id
         self.issue = issue
-        let title = issue.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = issue.title.trimmed
         self.title = title.isEmpty ? "Issue #\(issue.number)" : title
         description = Self.text(issue.body)
         descriptionDigest = description.map { UUID(derivedFrom: $0).uuidString }
@@ -34,7 +34,7 @@ struct GitHubIssueReading: Sendable {
 
     /// Text as Tasks and Comments keep it; nil when it is empty.
     static func text(_ body: String) -> String? {
-        let text = body.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = body.replacingOccurrences(of: "\r\n", with: "\n").trimmed
         return text.isEmpty ? nil : text
     }
 }

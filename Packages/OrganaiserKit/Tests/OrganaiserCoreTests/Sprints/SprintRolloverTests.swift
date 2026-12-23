@@ -127,7 +127,7 @@ struct SprintRolloverTests {
         try await bed.commands.rollOverSprints()
         #expect(try await bed.sprint(of: "ORG-1") == nil)
         #expect(try await bed.commands.execute(GetTask(task: "ORG-1"), as: .user).task.sprintID == nil)
-        #expect(await bed.message { try await bed.update("ORG-1", TaskFields(sprint: "current")) }?
+        #expect(await message { try await bed.update("ORG-1", TaskFields(sprint: "current")) }?
             .contains("does not use sprints") == true)
         // Opened again meanwhile: the sprint that is over keeps it as completed.
         try await bed.move("ORG-2", to: .unstarted)
@@ -148,7 +148,7 @@ struct SprintRolloverTests {
         bed.clock.now = day(7)
         try await bed.commands.rollOverSprints()
         let entry = try #require(try await bed.rollovers().first)
-        #expect(await bed.message { try await bed.run(UndoChange(entryID: entry.id)) }?
+        #expect(await message { try await bed.run(UndoChange(entryID: entry.id)) }?
             .contains("The end of a sprint cannot be undone") == true)
 
         // A change from before the end can still be undone, and the Task stays in its new sprint.
@@ -221,7 +221,7 @@ struct SprintRolloverTests {
         try await bed.task("Open", sprint: "current")
         bed.clock.now = day(7)
         await bed.store.failNextApply(with: CocoaError(.fileWriteOutOfSpace))
-        #expect(await bed.message { try await bed.commands.rollOverSprints() } != nil)
+        #expect(await message { try await bed.commands.rollOverSprints() } != nil)
         #expect(try await bed.result(1) == nil)
         try await bed.commands.rollOverSprints()
         #expect(try await bed.rollovers().count == 1)

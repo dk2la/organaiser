@@ -196,8 +196,7 @@ extension TrackerState {
         let own = statuses(of: projectID)
         let copy = original.copied(to: projectID)
         if statuses[copy.id] != nil { return nil }
-        if let similar = own.counterpart(of: original),
-           similar.name.caseInsensitiveCompare(original.name) == .orderedSame { return nil }
+        if let similar = own.counterpart(of: original), similar.name.isSameName(as: original.name) { return nil }
         guard !deletedStatuses.contains(where: { $0.id == copy.id }) else { return nil }
         return Status(
             id: copy.id, name: Status.freeName(like: copy.name, besides: own.map(\.name)), position: copy.position,

@@ -2,7 +2,7 @@ import Foundation
 import OrganaiserCore
 import Testing
 
-/// Saving an unfinished Task for later and creating it from there.
+/// Saving a Task as a Draft and creating it from there.
 struct TaskDraftTests {
     private let commands = makeCommandLayer()
 

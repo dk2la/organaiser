@@ -61,7 +61,9 @@ struct StatusRuleSettingsTests {
         }
         #expect(model.branches.count == 1)
         await #expect(throws: CommandError.self) { try await bed.setRule(.opened, to: "Nowhere") }
-        await #expect(throws: CommandError.self) { try await bed.setRule(.opened, to: "Duplicate") }
+        // A Task gets into Duplicate by a Relation only, as with every other command.
+        let error = await #expect(throws: CommandError.self) { try await bed.setRule(.opened, to: " duplicate ") }
+        #expect(error?.localizedDescription.contains("Only a duplicate is in the Status “Duplicate”") == true)
     }
 
     @Test(arguments: [

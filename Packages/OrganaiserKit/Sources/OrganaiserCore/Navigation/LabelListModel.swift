@@ -5,7 +5,7 @@ import Observation
 /// ones. Mac and iPhone show the same model.
 @MainActor
 @Observable
-public final class LabelListModel: SavesTypedTexts {
+public final class LabelListModel: SavesTypedTexts, CommandRunning {
     /// The labels of one Project, or the shared ones.
     public struct Group: Hashable, Sendable, Identifiable {
         /// nil for the shared labels.
@@ -40,9 +40,7 @@ public final class LabelListModel: SavesTypedTexts {
 
     /// Shows the labels and keeps them up to date until the calling task is canceled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     public func refresh() async {
@@ -66,14 +64,14 @@ public final class LabelListModel: SavesTypedTexts {
 
     // MARK: Changing
 
-    public var canAdd: Bool { !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public var canAdd: Bool { !newName.trimmed.isEmpty }
 
     /// Makes the label in `newName`, in a color that few others have, and empties the field for the next one.
     public func add() async {
         guard let command = creation else { return }
         let name = newName
         newName = ""  // At once: Return and closing the page can both ask for it.
-        if await !run(command), newName.isEmpty {
+        if await !change(command), newName.isEmpty {
             let message = errorMessage
             newName = name
             errorMessage = message
@@ -94,7 +92,7 @@ public final class LabelListModel: SavesTypedTexts {
     /// taken; the message says why.
     public func saveName(of label: TaskLabel.ID) async {
         guard let (name, before) = names.startSaving(label) else { return }
-        let succeeded = await run(EditLabel(label: label.uuidString, name: name))
+        let succeeded = await change(EditLabel(label: label.uuidString, name: name))
         names.endSaving(label, succeeded: succeeded, before: before)
         if !succeeded, names[label] == name { names.takeStored(label) }
     }
@@ -117,37 +115,31 @@ public final class LabelListModel: SavesTypedTexts {
 
     public func recolor(_ label: TaskLabel, _ color: LabelColor) async {
         guard color != label.color else { return }
-        await run(EditLabel(label: label.id.uuidString, color: color))
+        await change(EditLabel(label: label.id.uuidString, color: color))
     }
 
     /// Makes the label one of `project`, or with nil a shared one.
     public func move(_ label: TaskLabel, to project: Project?) async {
         guard label.projectID != project?.id else { return }
-        await run(EditLabel(
+        await change(EditLabel(
             label: label.id.uuidString, newProjectKey: project?.key, makesShared: project == nil ? true : nil))
     }
 
     /// Deletes the label and takes it off its Tasks. `undoDelete()` brings both back.
     public func delete(_ label: TaskLabel) async {
-        if await run(DeleteLabel(label: label.id.uuidString)) { deleted = label }
+        if await change(DeleteLabel(label: label.id.uuidString)) { deleted = label }
     }
 
     public func undoDelete() async {
         guard deleted != nil else { return }
-        await run(UndoLastChange())
+        await change(UndoLastChange())
     }
 
     @discardableResult
-    private func run(_ command: some Command) async -> Bool {
-        do {
-            _ = try await commands.execute(command, as: .user)
-            // Undo takes back the last change, so only the deletion that was the last one can be undone here.
-            (deleted, errorMessage) = (nil, nil)
-            await refresh()
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
+    private func change(_ command: some Command) async -> Bool {
+        guard await run(command) else { return false }
+        // Undo takes back the last change, so only the deletion that was the last one can be undone here.
+        deleted = nil
+        return true
     }
 }

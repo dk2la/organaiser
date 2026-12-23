@@ -9,25 +9,25 @@ struct CaptureLauncherTests {
     private let chunk = Data(repeating: 0, count: 3_200)
 
     @Test func theCaptureLinkIsOrganaiserColonCapture() {
-        #expect(CaptureLink.url.absoluteString == "organaiser://capture")
-        #expect(CaptureLink.isCaptureLink(URL(string: "organaiser://capture")!))
-        #expect(CaptureLink.isCaptureLink(URL(string: "ORGANAISER://Capture")!))
-        #expect(!CaptureLink.isCaptureLink(URL(string: "organaiser://task/\(UUID().uuidString)")!))
-        #expect(!CaptureLink.isCaptureLink(URL(string: "https://capture")!))
+        #expect(LaunchLink.capture.url.absoluteString == "organaiser://capture")
+        #expect(LaunchLink.capture.matches(URL(string: "organaiser://capture")!))
+        #expect(LaunchLink.capture.matches(URL(string: "ORGANAISER://Capture")!))
+        #expect(!LaunchLink.capture.matches(URL(string: "organaiser://task/\(UUID().uuidString)")!))
+        #expect(!LaunchLink.capture.matches(URL(string: "https://capture")!))
     }
 
     @Test func openingTheCaptureLinkRequestsAStartAndOtherLinksDoNot() {
-        let launcher = CaptureLauncher()
+        let launcher = Launcher(for: .capture)
         #expect(!launcher.open(URL(string: "organaiser://task/\(UUID().uuidString)")!))
         #expect(!launcher.hasPendingStart)
 
-        #expect(launcher.open(CaptureLink.url))
+        #expect(launcher.open(LaunchLink.capture.url))
         #expect(launcher.hasPendingStart)
     }
 
     @Test func aStartRequestStartsRecordingOnce() async throws {
         let recorder = FakeAudioRecorder()
-        let launcher = CaptureLauncher()
+        let launcher = Launcher(for: .capture)
         let model = CaptureModel(
             service: CaptureTestbed(llm: FakeCaptureLLM(replies: [])).service,
             recorder: recorder, transcriber: FakeSpeechTranscriber())
@@ -48,7 +48,7 @@ struct CaptureLauncherTests {
             service: CaptureTestbed(llm: FakeCaptureLLM(replies: [])).service,
             recorder: recorder, transcriber: FakeSpeechTranscriber())
 
-        await model.startRecording(ifRequestedBy: CaptureLauncher())
+        await model.startRecording(ifRequestedBy: Launcher(for: .capture))
 
         #expect(!model.isRecording)
         #expect(await recorder.startCount == 0)
@@ -58,7 +58,7 @@ struct CaptureLauncherTests {
         let recorder = FakeAudioRecorder()
         let llm = FakeCaptureLLM(replies: [[.createTask(title: "Buy milk")]])
         let testbed = CaptureTestbed(llm: llm)
-        let launcher = CaptureLauncher()
+        let launcher = Launcher(for: .capture)
         let model = CaptureModel(
             service: testbed.service, recorder: recorder,
             transcriber: FakeSpeechTranscriber(perChunk: [.committed("Buy milk.")]))

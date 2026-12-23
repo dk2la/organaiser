@@ -5,7 +5,7 @@ struct MenuSearch {
     private let readings: [String]
 
     init(_ typed: String) {
-        readings = TypedText.readings(of: typed.trimmingCharacters(in: .whitespacesAndNewlines)).map(Self.folded)
+        readings = TypedText.readings(of: typed.trimmed).map(Self.folded)
     }
 
     var isEmpty: Bool { readings.allSatisfy(\.isEmpty) }

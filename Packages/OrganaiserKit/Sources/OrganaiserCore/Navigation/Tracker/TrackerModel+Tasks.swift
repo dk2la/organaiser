@@ -80,30 +80,11 @@ extension TrackerModel {
         if await run(DeleteTask(task: task.uuidString)) { navigator.close(task: task) }
     }
 
-    /// Runs `command` as the user, keeps its error for the screen and shows the result.
-    @discardableResult
-    func run(_ command: some Command) async -> Bool {
-        await output(of: command) != nil
-    }
-
-    /// What `command` returns, run like `run`; nil when it failed.
-    func output<C: Command>(of command: C) async -> C.Output? {
-        var output: C.Output?
-        do {
-            output = try await commands.execute(command, as: .user)
-            errorMessage = nil
-        } catch {
-            errorMessage = error.message(forOne: true)
-        }
-        await refresh()
-        return output
-    }
-
     // MARK: Going to a Task
 
     /// Opens the Task that has this Task key or had it earlier, in any case.
     public func openTask(withKey text: String) async {
-        let key = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = text.trimmed
         guard !key.isEmpty else { return }
         do {
             let details = try await commands.execute(GetTask(task: key), as: .user)
@@ -112,14 +93,5 @@ extension TrackerModel {
         } catch {
             errorMessage = "No Task has the key “\(key.uppercased())”."
         }
-    }
-}
-
-extension CommandError {
-    /// The message without the place of the Task in a bulk command, which the user did not write.
-    /// - Parameter isOne: whether the command was for one Task, which then needs no name.
-    func message(forOne isOne: Bool) -> String {
-        guard case .item(_, let name, let error) = self else { return localizedDescription }
-        return isOne || name.isEmpty ? error.localizedDescription : "\(name): \(error.localizedDescription)"
     }
 }

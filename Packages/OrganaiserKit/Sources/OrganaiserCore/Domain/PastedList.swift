@@ -6,7 +6,7 @@ public enum PastedList {
     /// else are left out.
     public static func titles(in text: String) -> [String] {
         text.split(whereSeparator: \.isNewline).compactMap { line in
-            let title = line.replacing(mark, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = line.replacing(mark, with: "").trimmed
             return title.isEmpty ? nil : title
         }
     }

@@ -64,9 +64,9 @@ extension TrackerState {
         if let epic = repeated.min(by: { $0.name < $1.name }) {
             return "two epics of Project \(projects[epic.projectID]?.key ?? "") would be named “\(epic.name)”."
         }
-        let stages = Dictionary(grouping: milestones.values) { [$0.epicID.uuidString, $0.name.lowercased()] }
-        let repeatedStages = stages.values.filter { $0.count > 1 }.compactMap { $0.inOwnOrder().first }
-        return repeatedStages.min { $0.name < $1.name }.map { milestone in
+        let milestonesByName = Dictionary(grouping: milestones.values) { [$0.epicID.uuidString, $0.name.lowercased()] }
+        let repeatedMilestones = milestonesByName.values.filter { $0.count > 1 }.compactMap { $0.inOwnOrder().first }
+        return repeatedMilestones.min { $0.name < $1.name }.map { milestone in
             "two milestones of the epic “\(epics[milestone.epicID]?.name ?? "")” would be named “\(milestone.name)”."
         }
     }

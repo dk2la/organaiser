@@ -4,10 +4,6 @@ import Testing
 
 /// Notes on the Project screen, Note commands in the Activity log, and undoing them.
 struct NoteActivityTests {
-    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
-        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
-    }
-
     @Test func theProjectScreenListsTheProjectsNotes() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
@@ -26,7 +22,7 @@ struct NoteActivityTests {
 
         _ = try await commands.execute(CreateNote(title: "Roadmap"), as: .agent(name: "Claude"))
 
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.commandName == "create_note")
         #expect(entry.actor == .agent(name: "Claude"))
         #expect(entry.summary == "Created Note “Roadmap”")
@@ -36,7 +32,7 @@ struct NoteActivityTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateNote(title: "Roadmap"), as: .user)
 
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
         #expect(try await commands.execute(ListNotes(), as: .user).isEmpty)
     }
@@ -45,7 +41,7 @@ struct NoteActivityTests {
         let commands = makeCommandLayer()
         let note = try await commands.execute(CreateNote(title: "Roadmap", body: "v1"), as: .user)
         _ = try await commands.execute(EditNote(note: note.id, title: "Plan", body: "v2"), as: .user)
-        let edit = try await latestEntry(commands)
+        let edit = try await commands.lastEntry()
         #expect(edit.commandName == "edit_note")
         #expect(edit.summary == "Changed Note “Plan”")
 
@@ -59,7 +55,7 @@ struct NoteActivityTests {
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         let note = try await commands.execute(CreateNote(title: "Roadmap"), as: .user)
         _ = try await commands.execute(SetNoteProject(note: note.id, projectKey: "ORG"), as: .agent(name: "Claude"))
-        let move = try await latestEntry(commands)
+        let move = try await commands.lastEntry()
         #expect(move.commandName == "set_note_project")
         #expect(move.actor == .agent(name: "Claude"))
 
@@ -71,7 +67,7 @@ struct NoteActivityTests {
     @Test func aProjectThatHasNotesCannotBeUncreated() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
-        let created = try await latestEntry(commands)
+        let created = try await commands.lastEntry()
         _ = try await commands.execute(CreateNote(title: "Roadmap", projectKey: "ORG"), as: .user)
 
         let error = await #expect(throws: CommandError.self) {

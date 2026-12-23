@@ -339,7 +339,7 @@ extension NewTaskModel.Content {
     func task(projectKey: String?) -> NewTask {
         var fields = fields
         if fields.projectKey != nil, let projectKey { fields.projectKey = projectKey }
-        let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = description.trimmed
         fields.description = text.isEmpty ? nil : text
         let subtasks = subtasks.filter(\.isFilledIn).map { subtask -> NewTask in
             var task = subtask.rest

@@ -21,10 +21,6 @@ struct CommentTests {
         try await commands.execute(ListComments(task: task), as: .user)
     }
 
-    private func latestSummary(_ commands: CommandLayer) async throws -> String? {
-        try await commands.execute(ListActivityLog(), as: .user).first?.summary
-    }
-
     @Test func aCommentKeepsItsMarkdownItsActorAndItsTime() async throws {
         let commands = try await tracker()
 
@@ -64,7 +60,7 @@ struct CommentTests {
         _ = try await commands.execute(EditComment(comment: comment.id, text: "Two packs "), as: .user)
 
         #expect(try await comments(commands) == [comment])
-        #expect(try await latestSummary(commands) == "Created Comment “Two packs” on Task T-1")
+        #expect(try await commands.lastEntry().summary == "Created Comment “Two packs” on Task T-1")
     }
 
     @Test func aDeletedCommentIsGoneAndUndoBringsItBack() async throws {
@@ -73,7 +69,7 @@ struct CommentTests {
 
         _ = try await commands.execute(DeleteComment(comment: comment.id), as: .user)
         #expect(try await comments(commands).isEmpty)
-        #expect(try await latestSummary(commands) == "Removed Comment “Two packs” on Task T-1")
+        #expect(try await commands.lastEntry().summary == "Removed Comment “Two packs” on Task T-1")
 
         _ = try await commands.execute(UndoLastChange(), as: .user)
         #expect(try await comments(commands) == [comment])
@@ -112,7 +108,7 @@ struct CommentTests {
 
         _ = try await commands.execute(CreateComment(task: "T-1", text: text), as: .user)
 
-        let summary = try #require(try await latestSummary(commands))
+        let summary = try await commands.lastEntry().summary
         #expect(summary.hasPrefix("Created Comment “# Plan milk milk"))
         #expect(summary.hasSuffix("…” on Task T-1"))
         #expect(summary.count < 100)
