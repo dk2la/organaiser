@@ -7,9 +7,19 @@ protocol GitHubListItem: Decodable, Identifiable {
     var date: Date { get }
 }
 
+struct RepositoryAnswer: Decodable {
+    let id: Int
+}
+
 struct PullRequestAnswer: GitHubListItem {
     struct Branch: Decodable {
         let ref: String
+        /// nil when it was deleted.
+        let repo: RepositoryAnswer?
+    }
+
+    struct User: Decodable {
+        let type: String?
     }
 
     /// A requested person or team; only that there is one matters.
@@ -24,6 +34,7 @@ struct PullRequestAnswer: GitHubListItem {
     let draft: Bool?
     let head: Branch
     let base: Branch
+    let user: User?
     let requestedReviewers: [Reviewer]?
     let requestedTeams: [Reviewer]?
     /// Only a single pull request has it.
@@ -35,7 +46,7 @@ struct PullRequestAnswer: GitHubListItem {
     let authorAssociation: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, number, title, body, state, draft, head, base
+        case id, number, title, body, state, draft, head, base, user
         case htmlUrl = "html_url"
         case requestedReviewers = "requested_reviewers"
         case requestedTeams = "requested_teams"
@@ -57,7 +68,8 @@ struct PullRequestAnswer: GitHubListItem {
             isReviewRequested: requestedReviewers?.isEmpty == false || requestedTeams?.isEmpty == false,
             mergeState: mergeableState.map { GitHubMergeState(rawValue: $0) ?? .unknown },
             createdAt: createdAt, updatedAt: updatedAt, mergedAt: mergedAt, closedAt: closedAt,
-            authorAssociation: GitHubAuthorAssociation(authorAssociation))
+            authorAssociation: GitHubAuthorAssociation(authorAssociation),
+            isFromOwnBranch: user?.type == "User" && head.repo != nil && head.repo?.id == base.repo?.id)
     }
 }
 

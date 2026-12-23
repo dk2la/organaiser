@@ -84,16 +84,51 @@ struct StatusRuleOnceTests {
         #expect(try await bed.moves().count == 3)
     }
 
-    /// The Mac slept while the user went on with the Task on the iPhone.
-    @Test func whatTheUserDecidedAfterTheMergeStays() async throws {
-        let bed = try await GitHubBed()
-        try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+    /// A pull request that was merged now, but not read yet.
+    private func mergeUnread(_ bed: GitHubBed) async throws {
         await bed.set(try bed.pullRequest(
             1, branch: "work-1", state: .merged, minute: bed.clock.now.timeIntervalSince1970 / 60 - 30_000_000))
+    }
+
+    /// The Mac slept while the user went on with the Task on the iPhone.
+    @Test func aMoveByHandAfterTheMergeDoesNotKeepTheTaskOpen() async throws {
+        let bed = try await GitHubBed()
+        try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+        try await mergeUnread(bed)
         try await bed.move("WORK-1", to: "To Do")
         try await bed.poll()
         #expect(try await bed.links("WORK-1").first?.state.known == .merged)
-        #expect(try await bed.status("WORK-1") == "To Do")
+        #expect(try await bed.status("WORK-1") == "Done")
+    }
+
+    @Test func aTaskReopenedAfterTheMergeStaysOpenAlsoWhenTheMergeIsReadLater() async throws {
+        let bed = try await GitHubBed()
+        try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+        try await mergeUnread(bed)
+        try await bed.move("WORK-1", to: "Done")
+        try await bed.move("WORK-1", to: "To Do")
+        for _ in 0..<2 {
+            try await bed.poll()
+            #expect(try await bed.status("WORK-1") == "To Do")
+        }
+    }
+
+    @Test func aTaskReopenedBeforeTheMergeIsCompleted() async throws {
+        let bed = try await GitHubBed()
+        try await bed.poll(try bed.pullRequest(1, branch: "work-1"))
+        try await bed.move("WORK-1", to: "Done")
+        try await bed.move("WORK-1", to: "To Do")
+        bed.clock.advance(by: 60)
+        try await mergeUnread(bed)
+        try await bed.poll()
+        #expect(try await bed.status("WORK-1") == "Done")
+    }
+
+    /// Only a merge completes a Task whatever the user did meanwhile.
+    @Test func aMoveByHandAfterThePullRequestOpenedStays() async throws {
+        let bed = try await GitHubBed()
+        await bed.set(try bed.pullRequest(1, branch: "work-1"))
+        try await bed.move("WORK-1", to: "To Do")
         try await bed.poll()
         #expect(try await bed.status("WORK-1") == "To Do")
     }

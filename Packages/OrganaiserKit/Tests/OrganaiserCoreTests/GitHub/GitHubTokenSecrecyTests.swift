@@ -17,6 +17,7 @@ struct GitHubTokenSecrecyTests {
         _ = try await commands.execute(ConnectRepository(projectKey: "ORG", repository: "a/b"), as: .user)
         // GitHub repeats the token in its answer.
         await http.reply(status: 403, json: #"{"message": "\#(secret) may not do this"}"#)
+        await http.reply(json: #"{"id": 42}"#)
         await http.reply(json: "[\(Canned.pullRequest(number: 1, extra: #""author_association": "OWNER""#))]")
 
         let refused = try await commands.execute(RefreshGitHub(), as: .agent(name: "Claude"))

@@ -39,7 +39,7 @@ public struct SetIssueSync: Command {
         }
         if isOn {
             let other = context.state.connectedRepositories(of: nil).first {
-                $0.projectID != project.id && $0.issuesSince != nil && $0.gitHubRepository?.identity == name.identity
+                $0.projectID != project.id && $0.issuesSince != nil && $0.isSameRepository(as: connected)
             }
             if let other = other.flatMap({ context.state.projects[$0.projectID] }) {
                 throw .validation(field: "repository", message: """
