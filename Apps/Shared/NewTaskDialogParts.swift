@@ -107,14 +107,6 @@ private struct NewTaskSubtaskRow: View {
     let focus: FocusState<NewTaskFocus?>.Binding
     @State private var isHovered = false
 
-    private var showsRemove: Bool {
-        #if os(macOS)
-        isHovered
-        #else
-        true
-        #endif
-    }
-
     var body: some View {
         HStack(spacing: TrackerMetrics.current.iconSpacing) {
             TaskPropertyIconView(.status(StatusMark(.backlog)))
@@ -132,8 +124,10 @@ private struct NewTaskSubtaskRow: View {
             }
             Button { _ = remove() } label: { TaskPropertyIconView(.symbol("xmark")) }
                 .buttonStyle(.plain)
-                .opacity(showsRemove ? 1 : 0)
                 .accessibilityLabel("Remove subtask")
+                #if os(macOS)
+                .showsOnHover(isHovered)
+                #endif
         }
         .frame(minHeight: TrackerMetrics.current.minimumTarget)
         .padding(.vertical, Spacing.tiny)

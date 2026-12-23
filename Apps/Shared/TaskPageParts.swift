@@ -82,6 +82,26 @@ extension View {
     }
 }
 
+#if os(macOS)
+extension View {
+    /// For a button that shows only while the pointer is over its line. It keeps its room, so that nothing moves, and
+    /// it also shows while it has the keyboard focus and with VoiceOver, which skips what cannot be seen.
+    func showsOnHover(_ isHovered: Bool) -> some View { modifier(ShownOnHover(isHovered: isHovered)) }
+}
+
+private struct ShownOnHover: ViewModifier {
+    let isHovered: Bool
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
+
+    func body(content: Content) -> some View {
+        content
+            .focused($isFocused)
+            .opacity(isHovered || isFocused || isVoiceOverOn ? 1 : 0)
+    }
+}
+#endif
+
 /// The "…" of a line. On the Mac it shows only while the pointer is over the line.
 struct TaskPageMoreMenu<Actions: View>: View {
     let isShown: Bool
@@ -95,7 +115,7 @@ struct TaskPageMoreMenu<Actions: View>: View {
             .fixedSize()
             #if os(macOS)
             .menuStyle(.borderlessButton)
-            .opacity(isShown ? 1 : 0)
+            .showsOnHover(isShown)
             #else
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
             #endif
