@@ -38,7 +38,6 @@ public struct PromoteChecklistItem: Command {
             projectID: parent.projectID
         )
         context.state.tasks[parent.id] = parent
-        context.state.tasks[promoted.id] = promoted
-        return promoted
+        return context.state.add(promoted)
     }
 }

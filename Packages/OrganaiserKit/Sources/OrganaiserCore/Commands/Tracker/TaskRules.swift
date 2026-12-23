@@ -33,7 +33,7 @@ extension CommandContext {
         )
         task.enter(status, at: now)
         try properties.applyProperties(to: &task)
-        state.tasks[task.id] = task
+        task = state.add(task)
         return task
     }
 

@@ -40,7 +40,7 @@ struct TaskSorter {
 
     func sorted(_ tasks: [Task]) -> [Task] {
         tasks.enumerated()
-            .map { Key(rank: rank($1), createdAt: $1.createdAt, key: $1.key, index: $0) }
+            .map { Key(rank: rank($1), order: ManualOrder(of: $1), index: $0) }
             .sorted(by: Key.isBefore)
             .map { tasks[$0.index] }
     }
@@ -52,25 +52,26 @@ struct TaskSorter {
     /// Sorted instead of the Tasks themselves, which are large to move around.
     private struct Key {
         var rank: Double
-        var createdAt: Date
-        var key: TaskKey
+        var order: ManualOrder
         var index: Int
 
         static func isBefore(_ lhs: Key, _ rhs: Key) -> Bool {
-            (lhs.rank, lhs.createdAt, lhs.key.number, lhs.key.prefix)
-                < (rhs.rank, rhs.createdAt, rhs.key.number, rhs.key.prefix)
+            (lhs.rank, lhs.order) < (rhs.rank, rhs.order)
         }
     }
 }
 
 private extension TrackerState {
-    /// When each Task was last changed by a command, according to the Activity log.
+    /// When each Task was last changed by a command, according to the Activity log. Moving it in the Manual order
+    /// says nothing about the Task, so it does not count.
     func lastChangesOfTasks() -> [Task.ID: Date] {
         var result: [Task.ID: Date] = [:]
         // The log is sorted oldest first.
         for entry in activityLog {
             for change in entry.changes {
-                if let task = change.after?.task { result[task.id] = entry.time }
+                guard let task = change.after?.task else { continue }
+                if let before = change.before?.task, before.reorderedOnly(to: task) { continue }
+                result[task.id] = entry.time
             }
         }
         return result
