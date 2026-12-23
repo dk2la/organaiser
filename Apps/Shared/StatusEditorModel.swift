@@ -37,6 +37,13 @@ final class StatusEditorModel {
         }
     }
 
+    /// Refreshes whenever the Tracker data changes, until the calling task is cancelled.
+    func follow() async {
+        let updates = await commands.updates()
+        await refresh()
+        for await _ in updates { await refresh() }
+    }
+
     func createStatus() async {
         let command = CreateStatus(name: newStatusName, category: newStatusCategory, projectKey: projectKey)
         if await run(command) { newStatusName = "" }

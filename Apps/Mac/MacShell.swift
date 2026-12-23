@@ -44,7 +44,8 @@ struct MacShell: View {
     private func screen(for route: AppRoute) -> some View {
         switch route {
         case .projects: ProjectListView(commands: commands)
-        case .project(let key): ProjectView(commands: commands, projectKey: key)
+        case .projectSettings(let id):
+            ProjectSettingsView(commands: commands, projectID: id, close: { navigator.goBack() }).id(id)
         case .note(let id): NoteView(commands: commands, noteID: id)
         case .task(let id):
             TaskPageView(
