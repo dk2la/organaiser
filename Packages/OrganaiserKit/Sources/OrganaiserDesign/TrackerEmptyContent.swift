@@ -5,6 +5,8 @@ public struct TrackerEmptyContent: Hashable, Sendable {
     public var title: String
     public var systemImage: String
     public var message: String
+    /// Whether a new Task would show in the view. A sprint that is over takes none.
+    public var offersNewTask: Bool
 
     /// - Parameters:
     ///   - sprint: the state of the sprint the view shows, if known.
@@ -13,6 +15,7 @@ public struct TrackerEmptyContent: Hashable, Sendable {
     public init(
         view: TrackerViewID, sprint: SprintPhase? = nil, hasFilter: Bool = false, hiddenClosedCount: Int = 0
     ) {
+        offersNewTask = sprint != .past
         systemImage = sprint?.systemImage ?? TrackerSidebarContent.view(view, projects: []).systemImage
         if hasFilter {
             title = "No matching Tasks"
@@ -24,6 +27,9 @@ public struct TrackerEmptyContent: Hashable, Sendable {
         } else if view == .today {
             title = "Nothing for today"
             message = "Tasks appear here when they are due, planned for today or started."
+        } else if sprint == .past {
+            title = "No Tasks"
+            message = "Nothing was finished in this sprint."
         } else {
             title = "No Tasks"
             message = switch hiddenClosedCount {

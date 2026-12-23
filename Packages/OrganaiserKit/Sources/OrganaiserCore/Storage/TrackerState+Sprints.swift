@@ -127,7 +127,7 @@ extension TrackerState {
     }
 }
 
-private extension SprintTask {
+extension SprintTask {
     var category: StatusCategory {
         switch outcome.known {
         case .completed: .completed

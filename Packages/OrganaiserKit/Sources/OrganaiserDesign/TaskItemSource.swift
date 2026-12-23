@@ -16,11 +16,15 @@ public struct TaskItemSource {
     private let sprints: [Sprint.ID: Sprint]
     private let parents: [OrganaiserCore.Task.ID: String]
 
-    public init(_ result: ViewResult, settings: ViewSettings, projects: [Project], on days: RelativeDays) {
+    /// - Parameter view: the view the rows are in. In that of a sprint they do not name the sprint.
+    public init(
+        _ result: ViewResult, of view: TrackerViewID, settings: ViewSettings, projects: [Project], on days: RelativeDays
+    ) {
         self.result = result
         self.days = days
-        // What the header of a Task's group says about it needs no saying again.
-        let told = Set([result.groups.first?.property, result.subgroupTotals?.first?.property].compactMap(\.self))
+        // What the header of a Task's group or the title of the view says about it needs no saying again.
+        var told = Set([result.groups.first?.property, result.subgroupTotals?.first?.property].compactMap(\.self))
+        if case .sprint = view { told.insert(.sprint) }
         shown = Set(VisibleProperty.allCases.filter { visible in
             guard settings.shows(visible) else { return false }
             guard let property = visible.property, told.contains(property) else { return true }

@@ -28,6 +28,7 @@ public enum CommandCatalog {
         MoveMilestone.self,
         DeleteMilestone.self,
         ListSprints.self,
+        GetSprint.self,
         SetUpSprints.self,
         ListTasks.self,
         ListSavedViews.self,

@@ -17,7 +17,8 @@ struct PhoneTrackerItems {
         self.result = result
         days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
         items = TaskItemSource(
-            result, settings: actions.tracker.options.settings, projects: actions.tracker.projects, on: days)
+            result, of: actions.tracker.view, settings: actions.tracker.options.settings,
+            projects: actions.tracker.projects, on: days)
     }
 
     func content(of task: OrganaiserCore.Task) -> TaskItemContent {
