@@ -21,16 +21,17 @@ public final class TaskActionsModel {
     }
 
     /// What to scroll to so that the highlighted Task is well in sight.
-    public struct Reveal: Hashable, Sendable {
-        public enum Target: Hashable, Sendable {
-            case row(Row)
-            /// The start of the list or column, with what stands above the first Task.
-            case start
-        }
+    public enum RevealTarget: Hashable, Sendable {
+        case row(Row)
+        /// The start of the list or column, with what stands above the first Task.
+        case start
+    }
 
+    /// One request to scroll to the highlighted Task.
+    public struct Reveal: Hashable, Sendable {
         /// The group of the highlighted Task: a column of the board.
         public let group: TaskGroupRows.ID
-        public let target: Target
+        public let target: RevealTarget
         /// Tells two requests to scroll to the same place apart.
         let number: Int
     }
@@ -51,6 +52,7 @@ public final class TaskActionsModel {
     @ObservationIgnored var isOpeningMenu = false
     @ObservationIgnored var matcher = ShortcutMatcher()
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
+    @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
 
     public init(tracker: TrackerModel) {
@@ -70,7 +72,7 @@ public final class TaskActionsModel {
     }
 
     /// The one group of the search results.
-    public static let searchGroup = "Search"
+    public nonisolated static let searchGroup = "Search"
 
     /// Takes over what is on the screen. Call it when `shownGroups` or the layout changes.
     public func update() {
@@ -92,6 +94,9 @@ public final class TaskActionsModel {
 
     /// The Task that shows over the list while the user peeks.
     public var peekedTask: Task.ID? { isPeeking ? selection.highlight?.task : nil }
+
+    /// The Task whose page the user sees, as a whole page or a peek.
+    public var shownPage: Task.ID? { navigator.openTask ?? peekedTask }
 
     func task(_ id: Task.ID) -> Task? {
         search.isSearching
@@ -120,12 +125,20 @@ public final class TaskActionsModel {
             .filter { selection.layout == .list || $0.id == highlight.group }
             .flatMap { group in group.tasks.map { Row(group: group.id, task: $0) } }
         guard let index = rows.firstIndex(of: highlight) else { return }
-        let target: Reveal.Target = switch direction {
+        let target: RevealTarget = switch direction {
         case .up: index < 2 ? .start : .row(rows[index - 2])
         case .down: .row(rows[min(index + 1, rows.count - 1)])
         case .left, .right: index < 1 ? .start : .row(highlight)
         }
         reveal = Reveal(group: highlight.group, target: target, number: (reveal?.number ?? 0) + 1)
+    }
+
+    /// Where to scroll, once for each `reveal`. A column of the board that was out of sight asks as it appears.
+    /// - Parameter column: nil for the list.
+    public func takeReveal(in column: TaskGroupRows.ID? = nil) -> RevealTarget? {
+        guard let reveal, reveal.number > lastRevealed, column == nil || column == reveal.group else { return nil }
+        lastRevealed = reveal.number
+        return reveal.target
     }
 
     // MARK: Running actions
@@ -139,6 +152,12 @@ public final class TaskActionsModel {
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }
+        if action == .clearSelection { return leave() }
+        return performOnSelection(action) || performOnTasks(action, row: row) || performOnView(action)
+    }
+
+    /// The actions that change only what is highlighted and selected.
+    private func performOnSelection(_ action: AppAction) -> Bool {
         switch action {
         case .highlightPrevious: moveHighlight(.up)
         case .highlightNext: moveHighlight(.down)
@@ -149,11 +168,26 @@ public final class TaskActionsModel {
         case .extendSelectionUp: extendSelection(.up)
         case .extendSelectionDown: extendSelection(.down)
         case .selectAll: selection.selectAll()
-        case .clearSelection: return leave()
+        default: return false
+        }
+        return true
+    }
+
+    /// The actions for the highlighted or the selected Tasks.
+    private func performOnTasks(_ action: AppAction, row: Row?) -> Bool {
+        switch action {
         case .openTask: open(row ?? selection.highlight)
         case .peek: isPeeking = !isPeeking && selection.highlight != nil
         case .moveToTrash: moveToTrash(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
+        default: return false
+        }
+        return true
+    }
+
+    /// The actions that do not depend on a Task.
+    private func performOnView(_ action: AppAction) -> Bool {
+        switch action {
         case .newTask: navigator.perform(.newTask)
         case .search: navigator.perform(.searchTasks)
         case .goToToday:

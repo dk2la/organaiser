@@ -5,18 +5,24 @@ import SwiftUI
 /// What the rows and cards of a view need besides their Task.
 @MainActor
 struct TrackerItemContext {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     let result: ViewResult
     let days: RelativeDays
 
-    init(tracker: TrackerModel, result: ViewResult) {
-        self.tracker = tracker
+    var tracker: TrackerModel { actions.tracker }
+
+    init(actions: TaskActionsModel, result: ViewResult) {
+        self.actions = actions
         self.result = result
         days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
     }
 
     func content(of task: OrganaiserCore.Task) -> TaskItemContent {
         TaskItemContent(task: task, status: result.status(of: task), in: result.statuses, on: days)
+    }
+
+    func rows(of group: TaskGroup) -> [TrackerItemRow] {
+        group.tasks.map { TrackerItemRow(id: .init(group: group.id, task: $0.id), task: $0) }
     }
 
     func header(of group: TaskGroup) -> TrackerGroupHeaderContent {
@@ -29,50 +35,103 @@ struct TrackerItemContext {
     }
 }
 
-/// A Task as a row of the list or a card of the board, with what both can do: open on a click, be dragged to
-/// another group, and the right-click menu.
-struct TrackerItem: View {
+/// A Task in one of its groups; a Task with two labels is in both of theirs.
+struct TrackerItemRow: Identifiable {
+    let id: TaskActionsModel.Row
     let task: OrganaiserCore.Task
-    let context: TrackerItemContext
+}
+
+/// A Task as a row of the list or a card of the board, with what both can do: open or be selected by a click, be
+/// dragged to another group, the property menu and the right-click menu.
+struct TrackerItem: View {
+    let row: TaskActionsModel.Row
+    let content: TaskItemContent
+    let actions: TaskActionsModel
     let layout: ViewLayout
     @State private var isHovered = false
-
-    private var tracker: TrackerModel { context.tracker }
+    /// Where the pointer was last seen: rows that scroll under a resting pointer are not highlighted.
+    @State private var pointer: CGPoint?
 
     var body: some View {
-        item(state: state)
-            .onHover { isHovered = $0 }
-            .onTapGesture { open() }
-            .draggable(task.id.uuidString) {
-                TaskBoardCard(context.content(of: task)).frame(width: TrackerBoard.columnWidth)
-            }
-            .contextMenu {
-                Button(AppAction.openTask.title) { open() }
-                MoveMenu(task: task, statuses: context.result.statuses(for: task)) { status in
-                    _Concurrency.Task { await tracker.move(task.id, to: status) }
+        item
+            .onContinuousHover(coordinateSpace: .global) { phase in
+                switch phase {
+                case .active(let location):
+                    isHovered = true
+                    if let pointer, pointer != location { actions.point(at: row) }
+                    pointer = location
+                case .ended:
+                    isHovered = false
+                    pointer = nil
                 }
-                Divider()
-                Button(AppAction.moveToTrash.title, role: .destructive) {
-                    _Concurrency.Task { await tracker.moveToTrash(task.id) }
+            }
+            .onTapGesture { actions.click(row, modifiers: .pressedNow) }
+            .draggable(row.task.uuidString) {
+                TaskBoardCard(content).frame(width: TrackerBoard.columnWidth)
+            }
+            .contextMenu { contextMenu }
+            .popover(isPresented: showsMenu, attachmentAnchor: menuAnchor, arrowEdge: menuEdge) {
+                if let menu = actions.menu {
+                    PropertyMenu(menu.content) { actions.choose($0) }
                 }
             }
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { open() }
+            .accessibilityAction { actions.click(row) }
     }
 
-    @ViewBuilder
-    private func item(state: TrackerItemState) -> some View {
+    @ViewBuilder private var item: some View {
         switch layout {
-        case .list: TaskRow(context.content(of: task), state: state)
-        case .board: TaskBoardCard(context.content(of: task), state: state)
+        case .list: TaskRow(content, state: state)
+        case .board: TaskBoardCard(content, state: state)
         }
     }
 
     private var state: TrackerItemState {
-        isHovered ? .hovered : []
+        var state: TrackerItemState = isHovered ? .hovered : []
+        if actions.selection.highlight == row { state.insert(.highlighted) }
+        if actions.selection.isSelected(row.task) { state.insert(.selected) }
+        return state
     }
 
-    private func open() { tracker.navigator.open(task: task.id) }
+    private var showsMenu: Binding<Bool> {
+        Binding { actions.menu?.row == row } set: { if !$0, actions.menu?.row == row { actions.closeMenu() } }
+    }
+
+    /// In the list under the start of the title: the middle of a wide row is far from what the user looks at.
+    private var menuAnchor: PopoverAttachmentAnchor {
+        guard layout == .list else { return .rect(.bounds) }
+        return .rect(.rect(CGRect(x: 120, y: 0, width: 20, height: TrackerMetrics.current.rowMinHeight)))
+    }
+
+    private var menuEdge: Edge { layout == .list ? .bottom : .trailing }
+
+    @ViewBuilder private var contextMenu: some View {
+        action(.openTask)
+        Divider()
+        ForEach(EditableProperty.allCases) { action($0.action) }
+        if row.group != TaskActionsModel.searchGroup {
+            Divider()
+            ForEach([AppAction.moveUp, .moveDown, .moveToTop, .moveToBottom], id: \.self) { action($0) }
+        }
+        Divider()
+        action(.moveToTrash, role: .destructive)
+    }
+
+    /// For the selected Tasks when this one is among them, otherwise for this one.
+    private func action(_ action: AppAction, role: ButtonRole? = nil) -> some View {
+        Button(action.title, role: role) { actions.perform(action, on: row) }
+    }
+}
+
+private extension Set<KeyCombination.Modifier> {
+    /// The keys held down during the click that is being handled.
+    @MainActor static var pressedNow: Self {
+        let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        var modifiers: Self = []
+        if flags.contains(.command) { modifiers.insert(.command) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        return modifiers
+    }
 }
 
 /// The note under a group of closed Tasks about those closed too long ago to show.

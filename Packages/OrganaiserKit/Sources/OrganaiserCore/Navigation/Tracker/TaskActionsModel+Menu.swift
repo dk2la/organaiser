@@ -18,9 +18,19 @@ extension TaskActionsModel {
             // Looked up now: an earlier change may have given them other values.
             let tasks = tasks.compactMap(task)
             guard !tasks.isEmpty, let content = await content(for: property, of: tasks), isOpeningMenu else { return }
+            if tasks.count > 1 { content.prompt = Self.prompt(for: property, count: tasks.count) }
             menu = OpenMenu(property: property, tasks: tasks, row: row, content: content)
         }
         return true
+    }
+
+    /// Says how many Tasks change: the menu can stand next to one that is not selected.
+    private static func prompt(for property: EditableProperty, count: Int) -> String {
+        switch property {
+        case .status: "Change Status of \(count) Tasks…"
+        case .project: "Move \(count) Tasks to Project…"
+        case .priority, .plannedDate, .deadline: "Set \(property.name) of \(count) Tasks…"
+        }
     }
 
     /// The highlighted row; without one the first of the Tasks, which then is highlighted.

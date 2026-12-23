@@ -142,6 +142,17 @@ struct TaskActionsTests {
         #expect(screen.navigator.request == .newTask)
     }
 
+    @Test func onlyTheColumnOfTheHighlightScrollsAndOnlyOnce() async throws {
+        let work = try await screen.bed.project("Work", "WORK")
+        try await screen.bed.task("Idea", in: "WORK")
+        try await screen.bed.task("Doing", in: "WORK", category: .started)
+        await screen.open(.project(work.id), as: .board)
+        await screen.press(.us(.downArrow), .us(.rightArrow))
+        #expect(actions.takeReveal(in: try screen.row("Idea").group) == nil)
+        #expect(actions.takeReveal(in: try screen.row("Doing").group) == .start)
+        #expect(actions.takeReveal(in: try screen.row("Doing").group) == nil)
+    }
+
     @Test func theHighlightIsRevealedWithRowsBeyondIt() async throws {
         for number in 1...6 { try await screen.bed.task("\(number)") }
         await screen.open(.allTasks)

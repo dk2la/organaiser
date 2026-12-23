@@ -35,6 +35,7 @@ struct TaskActionsChangeTests {
         try screen.select("One", "Three")
         let before = try await screen.log().count
         await screen.press(.us("d", [.shift]))
+        #expect(actions.menu?.content.prompt == "Set Deadline of 2 Tasks…")
         try await screen.choose("Tomorrow")
         let tomorrow = Day.december(15)
         #expect(screen.tracker.groups.flatMap(\.tasks).map(\.deadline) == [tomorrow, nil, tomorrow])

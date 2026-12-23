@@ -9,10 +9,10 @@ struct TrackerList: View {
     @State private var position: ScrollPosition
     @State private var dropTarget: TaskGroup.ID?
 
-    init(tracker: TrackerModel, result: ViewResult) {
-        context = TrackerItemContext(tracker: tracker, result: result)
-        place = tracker.place
-        _position = State(initialValue: ScrollPosition(y: tracker.scrollOffset()))
+    init(actions: TaskActionsModel, result: ViewResult) {
+        context = TrackerItemContext(actions: actions, result: result)
+        place = actions.tracker.place
+        _position = State(initialValue: ScrollPosition(y: actions.tracker.scrollOffset()))
     }
 
     private var tracker: TrackerModel { context.tracker }
@@ -32,6 +32,7 @@ struct TrackerList: View {
                 .padding(.horizontal, Spacing.medium)
                 .padding(.bottom, Spacing.large)
             }
+            .revealsHighlight(of: context.actions, position: $position)
             .scrollPosition($position)
             .remembersScroll(of: place, column: nil, in: tracker)
             // The header of a group stays in sight when its first rows do not, and the field opens above them.
@@ -51,8 +52,9 @@ struct TrackerList: View {
                 .padding(.vertical, Spacing.xSmall)
                 .id(NewTaskRow.scrollID)
         }
-        ForEach(group.tasks) { task in
-            TrackerItem(task: task, context: context, layout: .list)
+        ForEach(context.rows(of: group)) { row in
+            TrackerItem(
+                row: row.id, content: context.content(of: row.task), actions: context.actions, layout: .list)
                 .background(dropTarget == group.id ? ColorRole.dropTarget.color : .clear)
                 .dropsTasks(on: group, of: tracker, target: $dropTarget)
         }
@@ -74,10 +76,11 @@ struct TrackerList: View {
 
 /// The Tasks found by the search, in one list without groups.
 struct TrackerSearchResults: View {
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
+    @State private var position = ScrollPosition()
 
     var body: some View {
-        let search = tracker.search
+        let search = actions.tracker.search
         if let message = search.errorMessage {
             Text(message).foregroundStyle(ColorRole.danger.color)
         } else if search.results.isEmpty {
@@ -86,33 +89,25 @@ struct TrackerSearchResults: View {
             let days = RelativeDays.current()
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(search.results) { result in
-                        SearchResultRow(result: result, days: days) {
-                            tracker.navigator.open(task: result.id)
-                        }
+                    ForEach(search.results.map(FoundTask.init)) { found in
+                        TrackerItem(
+                            row: found.id, content: content(of: found.result, on: days), actions: actions,
+                            layout: .list)
                     }
                 }
                 .padding(Spacing.medium)
             }
+            .revealsHighlight(of: actions, position: $position)
+            .scrollPosition($position)
         }
     }
-}
 
-private struct SearchResultRow: View {
-    let result: TaskSearchResult
-    let days: RelativeDays
-    let open: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: open) {
-            TaskRow(content, state: isHovered ? .hovered : [])
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+    private struct FoundTask: Identifiable {
+        let result: TaskSearchResult
+        var id: TaskActionsModel.Row { .init(group: TaskActionsModel.searchGroup, task: result.id) }
     }
 
-    private var content: TaskItemContent {
+    private func content(of result: TaskSearchResult, on days: RelativeDays) -> TaskItemContent {
         // The Status is the only one known here, so a Started one shows half full.
         var content = TaskItemContent(task: result.task, status: result.status, in: [result.status], on: days)
         content.add(.earlierKeys(result.task.aliases ?? []))
@@ -127,6 +122,40 @@ extension View {
             geometry.contentOffset.y + geometry.contentInsets.top
         } action: { _, offset in
             tracker.rememberScroll(offset, of: place, column: column)
+        }
+    }
+
+    /// Scrolls so that the Task the keyboard has just highlighted is in sight.
+    /// - Parameter column: nil for a list.
+    func revealsHighlight(
+        of actions: TaskActionsModel, column: TaskGroup.ID? = nil, position: Binding<ScrollPosition>
+    ) -> some View {
+        modifier(HighlightRevealer(actions: actions, column: column, position: position))
+    }
+}
+
+private struct HighlightRevealer: ViewModifier {
+    let actions: TaskActionsModel
+    let column: TaskGroup.ID?
+    @Binding var position: ScrollPosition
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { reader in
+            content
+                .onChange(of: actions.reveal) { reveal(with: reader) }
+                // A column that was out of sight until now can be scrolled only once it is laid out.
+                .task {
+                    try? await _Concurrency.Task.sleep(for: .milliseconds(20))
+                    reveal(with: reader)
+                }
+        }
+    }
+
+    private func reveal(with reader: ScrollViewProxy) {
+        switch actions.takeReveal(in: column) {
+        case .row(let row): reader.scrollTo(row)
+        case .start: position.scrollTo(edge: .top)
+        case nil: break
         }
     }
 }

@@ -7,9 +7,11 @@ import SwiftUI
 struct MacShell: View {
     let commands: CommandLayer
     let navigator: AppNavigator
-    let tracker: TrackerModel
+    let actions: TaskActionsModel
     /// Opens the Capture window and starts recording.
     let startCapture: () -> Void
+
+    private var tracker: TrackerModel { actions.tracker }
 
     var body: some View {
         NavigationSplitView {
@@ -31,8 +33,10 @@ struct MacShell: View {
         }
         .environment(navigator)
         .environment(tracker)
+        .environment(actions)
         .focusedSceneValue(\.appNavigator, navigator)
         .keepsUpToDate(tracker)
+        .sendsKeys(to: actions)
     }
 
     @ViewBuilder
@@ -43,10 +47,11 @@ struct MacShell: View {
         case .note(let id): NoteView(commands: commands, noteID: id)
         case .task(let id):
             TaskPageView(
-                commands: commands, taskID: id, back: { navigator.goBack() },
+                commands: commands, taskID: id, presentation: .page(back: { navigator.goBack() }),
                 openNote: { navigator.open(note: $0) }
             )
             .id(id)
+            .showsTrackerMessages(of: actions)
             // The page has its own way back, next to the Project and the Task key.
             .navigationBarBackButtonHidden()
         }

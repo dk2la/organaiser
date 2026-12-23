@@ -11,7 +11,8 @@ struct OrganaiserMacApp: App {
     private let commands: CommandLayer
     /// Where the user is. Kept here, not in the window, so closing and reopening the window keeps the place.
     @State private var navigator: AppNavigator
-    @State private var tracker: TrackerModel
+    /// The Tracker (`actions.tracker`) and what the user is doing with its Tasks.
+    @State private var actions: TaskActionsModel
     @State private var captureSettings = AppDependencies.makeCaptureSettings()
     @State private var agentAccess: AgentAccessModel
     @State private var notificationSettings: NotificationSettingsModel
@@ -23,7 +24,8 @@ struct OrganaiserMacApp: App {
         self.commands = commands
         let navigator = AppNavigator(selectedArea: .calendar)
         _navigator = State(initialValue: navigator)
-        _tracker = State(initialValue: TrackerModel(commands: commands, navigator: navigator))
+        _actions = State(initialValue: TaskActionsModel(
+            tracker: TrackerModel(commands: commands, navigator: navigator)))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)
@@ -39,9 +41,9 @@ struct OrganaiserMacApp: App {
 
     var body: some Scene {
         WindowGroup(id: MacScene.main) {
-            MacShell(commands: commands, navigator: navigator, tracker: tracker) { captureWindow.open() }
+            MacShell(commands: commands, navigator: navigator, actions: actions) { captureWindow.open() }
                 #if DEBUG
-                .task { await Demo.current?.show(navigator, tracker) }
+                .task { await Demo.current?.show(navigator, actions.tracker) }
                 #endif
                 .opensTaskLinks(commands: commands)
                 .environment(navigator)
@@ -52,7 +54,7 @@ struct OrganaiserMacApp: App {
                     }
                 }
         }
-        .commands { OrganaiserCommands(tracker: tracker) }
+        .commands { OrganaiserCommands(tracker: actions.tracker) }
         Settings {
             TabView {
                 CaptureSettingsView(settings: captureSettings) {

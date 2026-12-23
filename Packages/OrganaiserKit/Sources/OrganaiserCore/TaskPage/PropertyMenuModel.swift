@@ -43,7 +43,7 @@ public final class PropertyMenuModel {
     }
 
     /// The grey text of the empty field, e.g. "Set Deadline…".
-    public let prompt: String
+    public internal(set) var prompt: String
     /// Whether the entries are days, so that the menu can also offer a calendar.
     public let isDate: Bool
     /// What the user typed.
