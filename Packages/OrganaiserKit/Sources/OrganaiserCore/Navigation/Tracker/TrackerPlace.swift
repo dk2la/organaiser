@@ -7,7 +7,7 @@ public enum TrackerViewID: Hashable, Sendable {
     /// Kept by id, so the view stays open when the Project key changes.
     case project(Project.ID)
     /// The Tasks of a sprint by its number, which also names one that is over.
-    case sprint(Int, in: Project.ID)
+    case sprint(Int, project: Project.ID)
     case saved(SavedView.ID)
 
     /// What the view always filters by; the user cannot remove it. The filter of a Saved view is the user's own.

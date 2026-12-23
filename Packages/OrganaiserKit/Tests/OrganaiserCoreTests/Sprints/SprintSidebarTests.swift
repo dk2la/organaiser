@@ -42,18 +42,18 @@ struct SprintSidebarTests {
 
     @Test func aSprintOpensItsTasksGroupedByTheStatusesOfItsProject() async throws {
         let work = try await setUp()
-        tracker.open(.sprint(1, in: work.id))
+        tracker.open(.sprint(1, project: work.id))
         await tracker.refresh()
         #expect(tracker.outline == ["To Do: Now"])
         #expect(tracker.openSprint?.dates == "Dec 14 – 20")
-        tracker.open(.sprint(2, in: work.id))
+        tracker.open(.sprint(2, project: work.id))
         await tracker.refresh()
         #expect(tracker.outline == ["To Do: Later"])
     }
 
     @Test func aNewTaskGoesIntoTheOpenSprint() async throws {
         let work = try await setUp()
-        tracker.open(.sprint(2, in: work.id))
+        tracker.open(.sprint(2, project: work.id))
         await tracker.refresh()
         let group = try #require(tracker.groups.first)
         #expect(tracker.canCreateTask(in: group))
@@ -69,10 +69,10 @@ struct SprintSidebarTests {
         try await bed.commands.execute(MoveTask(task: "WORK-1", category: .completed), as: .user)
         _ = try await bed.commands.execute(CreateTasks([NewTask(title: "Open", fields: TaskFields(
             projectKey: "WORK", category: .unstarted, sprint: "current"))]), as: .user)
-        tracker.open(.sprint(1, in: work.id))
+        tracker.open(.sprint(1, project: work.id))
         bed.clock.advance(by: 21 * 86400)
         await tracker.refresh()
-        #expect(tracker.view == .sprint(1, in: work.id))
+        #expect(tracker.view == .sprint(1, project: work.id))
         #expect(tracker.outline == ["Done: Now"])
         #expect(tracker.openSprint == nil)
         #expect(tracker.newTaskFields().sprint == nil)
@@ -81,7 +81,7 @@ struct SprintSidebarTests {
 
     @Test func theViewGoesOnToTheProjectWhenItNoLongerUsesSprints() async throws {
         let work = try await setUp()
-        tracker.open(.sprint(1, in: work.id))
+        tracker.open(.sprint(1, project: work.id))
         await tracker.refresh()
         _ = try await bed.commands.execute(SetUpSprints(projectKey: "WORK", isOn: false), as: .user)
         await tracker.refresh()
@@ -92,7 +92,7 @@ struct SprintSidebarTests {
 
     @Test func theViewGoesOnToTodayWhenTheProjectIsGone() async throws {
         let work = try await setUp()
-        tracker.open(.sprint(1, in: work.id))
+        tracker.open(.sprint(1, project: work.id))
         await tracker.refresh()
         _ = try await bed.commands.execute(DeleteProject(projectKey: "WORK"), as: .user)
         await tracker.refresh()

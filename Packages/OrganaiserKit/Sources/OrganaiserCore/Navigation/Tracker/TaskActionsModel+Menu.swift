@@ -231,7 +231,8 @@ extension TaskActionsModel {
         }
     }
 
-    /// The properties to offer for a Task in its right-click menu: labels, the epic and the sprint only where they are in use.
+    /// The properties to offer for a Task in its right-click menu: labels, the epic and the sprint only where they
+    /// are in use.
     public func properties(for task: Task.ID) -> [EditableProperty] {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in

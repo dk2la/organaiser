@@ -36,7 +36,7 @@ struct MacSidebar: View {
                             Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
                         }
                     ForEach(tracker.sprints(of: project.id)) { sprint in
-                        view(.sprint(sprint.number, in: project.id), as: .sprint(sprint))
+                        view(.sprint(sprint.number, project: project.id), as: .sprint(sprint))
                             .padding(.leading, Spacing.large)
                             .accessibilityHint(project.name)
                     }

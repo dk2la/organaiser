@@ -4,8 +4,8 @@ import Foundation
 extension TrackerModel {
     // MARK: Creating a Task
 
-    /// Whether the group can take a new Task. Groups of closed Tasks and those of a sprint that is over do not: nobody writes
-    /// down a finished Task.
+    /// Whether the group can take a new Task. Groups of closed Tasks and those of a sprint that is over do not: nobody
+    /// writes down a finished Task.
     public func canCreateTask(in group: TaskGroup) -> Bool {
         result.flatMap { group.newTaskFields(projects: projects, today: $0.today) } != nil
             && result?.category(of: group)?.isClosed != true && result?.sprint(of: group)?.phase != .past
