@@ -54,7 +54,15 @@ struct EpicStages: View {
             tasks, of: .epic(epic.id, project: epic.projectID), settings: .tasksOfEpic, projects: [], on: .current())
     }
 
-    @ViewBuilder private var addMilestone: some View {
+    private var addMilestone: some View {
+        addMilestoneRow
+            // One that was half typed when the app ended is there again.
+            .onChange(of: model.newMilestone.isEmpty, initial: true) { _, isEmpty in
+                if !isEmpty { isAdding = true }
+            }
+    }
+
+    @ViewBuilder private var addMilestoneRow: some View {
         if isAdding {
             HStack(spacing: TrackerMetrics.current.iconSpacing) {
                 TaskPropertyIconView(.symbol("diamond"))

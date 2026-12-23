@@ -23,9 +23,9 @@ struct EpicPageView: View {
         var close: () -> Void
     }
 
-    init(commands: CommandLayer, epicID: Epic.ID, actions: Actions) {
+    init(commands: CommandLayer, epicID: Epic.ID, drafts: any CommentDraftStore, actions: Actions) {
         self.actions = actions
-        _model = State(initialValue: EpicPageModel(commands: commands, epicID: epicID))
+        _model = State(initialValue: EpicPageModel(commands: commands, epicID: epicID, drafts: drafts))
     }
 
     private var showsSidebar: Bool { TaskPageMetrics.showsSidebar(width: width) }

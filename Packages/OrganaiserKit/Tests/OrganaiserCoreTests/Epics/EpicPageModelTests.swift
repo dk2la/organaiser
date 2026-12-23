@@ -217,6 +217,28 @@ struct EpicPageModelTests {
         #expect(model.unsavedCommands.isEmpty)
     }
 
+    @Test func aHalfTypedMilestoneIsThereAgainWhenTheAppEndedMeanwhile() async throws {
+        let id = try await open().epicID
+        let drafts = InMemoryCommentDraftStore()
+        func reopen() async -> EpicPageModel {
+            let model = EpicPageModel(commands: commands, epicID: id, drafts: drafts)
+            await model.refresh()
+            return model
+        }
+        let first = await reopen()
+        first.newMilestone = "Gam"
+        #expect(drafts.load(of: id) == CommentDrafts())
+        await first.saveChangedTexts()
+        first.newMilestone = "Gamm"
+
+        let second = await reopen()
+        #expect(second.newMilestone == "Gamm")
+        #expect(outline(second) == ["Alpha: ", "Beta: "])
+        await second.saveTexts()
+        #expect(outline(second) == ["Alpha: ", "Beta: ", "Gamm: "])
+        #expect(await reopen().newMilestone.isEmpty)
+    }
+
     // MARK: The list
 
     @Test func closedEpicsStandApartAndMovingSkipsThem() async throws {

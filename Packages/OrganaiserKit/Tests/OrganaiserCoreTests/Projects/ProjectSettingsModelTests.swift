@@ -77,6 +77,28 @@ struct ProjectSettingsModelTests {
         #expect(model.key == "OGR")
     }
 
+    @Test func aNameBeingTypedIsNeitherReplacedNorLost() async throws {
+        let model = try await open()
+        #expect(model.unsavedCommands.isEmpty)
+        model.name = "Half a na"
+        model.key = "HALF"
+        _ = try await commands.execute(
+            RenameProject(projectKey: "ORG", name: "From the Agent"), as: .agent(name: "Claude"))
+        await model.refresh()
+        #expect(model.name == "Half a na")
+
+        // As the app quits. The key is changed only when asked for.
+        #expect(model.unsavedCommands.count == 1)
+        for command in model.unsavedCommands { _ = try await commands.execute(command, as: .user) }
+        await model.refresh()
+        #expect(model.project?.name == "Half a na" && model.project?.key == "ORG")
+
+        model.name = "Whole name"
+        await model.saveTexts()
+        #expect(model.project?.name == "Whole name" && model.project?.key == "ORG")
+        #expect(model.unsavedCommands.isEmpty)
+    }
+
     @Test func estimatesAreSwitchedOnAndTheirScaleIsChosen() async throws {
         let model = try await open()
         #expect(model.project?.estimateSettings == nil)
