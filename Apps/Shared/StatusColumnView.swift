@@ -8,16 +8,19 @@ struct BoardActions {
     /// The Task the detail shows; its card is outlined on the Mac.
     let selectedTaskID: UUID?
     let move: (OrganaiserCore.Task.ID, Status.ID) -> Void
+    /// Moves a Task into a column: a Status, or the Task's first Status of a category.
+    let drop: (OrganaiserCore.Task.ID, BoardColumn) -> Void
     let open: (OrganaiserCore.Task) -> Void
     let delete: (OrganaiserCore.Task) -> Void
 
-    /// What `task`'s card shows in `column`.
-    func cardContent(for task: OrganaiserCore.Task, in column: BoardColumn, today: Day) -> TaskCardContent {
+    /// What `task`'s card shows in `column`: its Status too when the column stands for a whole category.
+    func cardContent(for task: OrganaiserCore.Task, in column: BoardColumn, of board: Board) -> TaskCardContent {
         TaskCardContent(
             task: task,
-            status: column.status,
+            status: board.status(of: task),
             project: task.projectID.flatMap { id in projects.first { $0.id == id } },
-            on: RelativeDays(today: today, timeZone: .current, locale: .current)
+            on: RelativeDays(today: board.today, timeZone: .current, locale: .current),
+            showsStatus: column.status == nil
         )
     }
 }
@@ -62,7 +65,7 @@ struct NewTaskField: View {
     }
 }
 
-/// The card menu's "Move to" submenu: every Status other than the Task's own.
+/// The card menu's "Move to" submenu: every other Status of the Task's own set.
 struct MoveMenu: View {
     let task: OrganaiserCore.Task
     let statuses: [Status]
@@ -82,12 +85,12 @@ struct MoveMenu: View {
 func olderTasksNote(_ column: BoardColumn) -> String? {
     let count = column.olderTaskCount
     guard count > 0 else { return nil }
-    let closed = column.status.category == .canceled ? "canceled" : "completed"
+    let closed = column.category == .canceled ? "canceled" : "completed"
     return "\(count) \(count == 1 ? "Task" : "Tasks") \(closed) more than \(Board.recentlyClosedDays) days ago"
 }
 
 #if os(macOS)
-/// The Mac board (prototype `.board`): Status columns side by side on the soft surface.
+/// The Mac board (prototype `.board`): columns side by side on the soft surface.
 struct MacBoard: View {
     let board: Board
     let actions: BoardActions
@@ -101,7 +104,7 @@ struct MacBoard: View {
                         column: column,
                         board: board,
                         actions: actions,
-                        newTaskField: column.id == board.newTaskStatusID ? newTaskField : nil
+                        newTaskField: column.id == board.newTaskColumnID ? newTaskField : nil
                     )
                 }
             }
@@ -112,8 +115,8 @@ struct MacBoard: View {
     }
 }
 
-/// One board column (prototype `.colb`): the Status name and Task count, then its Task cards. Tasks
-/// dropped on it move to its Status.
+/// One board column (prototype `.colb`): the name of its Status or category and the Task count, then its
+/// Task cards. Tasks dropped on it move there.
 private struct StatusColumnView: View {
     let column: BoardColumn
     let board: Board
@@ -128,14 +131,14 @@ private struct StatusColumnView: View {
             if let newTaskField { newTaskField }
             ForEach(column.tasks) { task in
                 TaskCard(
-                    actions.cardContent(for: task, in: column, today: board.today),
+                    actions.cardContent(for: task, in: column, of: board),
                     isSelected: task.id == actions.selectedTaskID
                 )
                 .onTapGesture { actions.open(task) }
                 .draggable(task.id.uuidString)
                 .contextMenu {
                     Button("Open") { actions.open(task) }
-                    MoveMenu(task: task, statuses: board.columns.map(\.status)) { actions.move(task.id, $0) }
+                    MoveMenu(task: task, statuses: board.statuses(for: task)) { actions.move(task.id, $0) }
                     Divider()
                     Button("Delete", role: .destructive) { actions.delete(task) }
                 }
@@ -156,20 +159,20 @@ private struct StatusColumnView: View {
         )
         .dropDestination(for: String.self) { items, _ in
             let taskIDs = items.compactMap(UUID.init(uuidString:))
-            for taskID in taskIDs { actions.move(taskID, column.status.id) }
+            for taskID in taskIDs { actions.drop(taskID, column) }
             return !taskIDs.isEmpty
         } isTargeted: { isTargeted = $0 }
     }
 
     private var header: some View {
         HStack(spacing: Spacing.small) {
-            Text(column.status.name).foregroundStyle(BoardColumnStyle.nameColor.color)
+            Text(column.name).foregroundStyle(BoardColumnStyle.nameColor.color)
             Text("\(column.tasks.count)")
                 .fontWeight(.regular)
                 .monospacedDigit()
                 .foregroundStyle(BoardColumnStyle.countColor.color)
             Spacer(minLength: Spacing.xSmall)
-            if let subtitle = BoardColumnStyle.subtitle(for: column.status) {
+            if let subtitle = BoardColumnStyle.subtitle(for: column.category) {
                 Text(subtitle)
                     .fontWeight(.regular)
                     .foregroundStyle(BoardColumnStyle.countColor.color)

@@ -12,7 +12,10 @@ final class TaskDetailModel {
     let taskID: UUID
 
     private(set) var details: TaskDetails?
+    /// The Statuses the Task can have: those of the chosen Project.
     private(set) var statuses: [Status] = []
+    /// The Project `statuses` belong to.
+    private var statusesProjectID: Project.ID?
     private(set) var projects: [Project] = []
     var title = ""
     var descriptionText = ""
@@ -48,8 +51,9 @@ final class TaskDetailModel {
     func load() async {
         do {
             let details = try await commands.execute(GetTask(task: taskID.uuidString), as: .user)
-            statuses = try await commands.execute(ListBoard(), as: .user).columns.map(\.status)
             projects = try await commands.execute(ListProjects(), as: .user)
+            statuses = try await listStatuses(of: details.task.projectID)
+            statusesProjectID = details.task.projectID
             self.details = details
             title = details.task.title
             descriptionText = details.task.description ?? ""
@@ -64,6 +68,31 @@ final class TaskDetailModel {
             errorMessage = error.localizedDescription
         }
         await loadEvents()
+    }
+
+    /// Shows the Statuses of the Project the user chose and the one the Task gets there, unless the user picks
+    /// another one. Back in the Task's own Project it is the saved Status again.
+    func chosenProjectChanged() async {
+        guard let details, projectID != statusesProjectID else { return }
+        let projectID = projectID
+        do {
+            let statuses = try await listStatuses(of: projectID)
+            // Else another Project was chosen meanwhile, or this one is already shown.
+            guard projectID == self.projectID, projectID != statusesProjectID else { return }
+            let chosen = self.statuses.first { $0.id == statusID } ?? details.status
+            (self.statuses, statusesProjectID) = (statuses, projectID)
+            statusID = projectID == details.task.projectID ? details.status.id : statuses.counterpart(of: chosen)?.id
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func listStatuses(of projectID: Project.ID?) async throws(CommandError) -> [Status] {
+        try await commands.execute(ListStatuses(projectKey: projectKey(of: projectID)), as: .user)
+    }
+
+    private func projectKey(of projectID: Project.ID?) -> String? {
+        projectID.flatMap { id in projects.first { $0.id == id }?.key }
     }
 
     /// The Capture the Task was created from (on any device), if any.
@@ -121,6 +150,7 @@ final class TaskDetailModel {
 
     /// Saves the fields that differ from the stored Task. Returns true when everything was saved.
     func save() async -> Bool {
+        await chosenProjectChanged()  // In case Save came before the chosen Project's Statuses.
         guard let task = details?.task else { return false }
         let reference = taskID.uuidString
         do {
@@ -145,12 +175,14 @@ final class TaskDetailModel {
             if planned != task.plannedDate {
                 _ = try await commands.execute(SetTaskPlannedDate(task: reference, plannedDate: planned), as: .user)
             }
-            if let statusID, statusID != task.statusID {
-                _ = try await commands.execute(MoveTask(task: reference, statusID: statusID), as: .user)
-            }
+            // First the Project: the chosen Status is one of its set.
+            var currentStatusID = task.statusID
             if projectID != task.projectID {
-                let projectKey = projectID.flatMap { id in projects.first { $0.id == id }?.key }
-                _ = try await commands.execute(MoveTaskToProject(task: reference, projectKey: projectKey), as: .user)
+                currentStatusID = try await commands.execute(
+                    MoveTaskToProject(task: reference, projectKey: projectKey(of: projectID)), as: .user).statusID
+            }
+            if let statusID, statusID != currentStatusID {
+                _ = try await commands.execute(MoveTask(task: reference, statusID: statusID), as: .user)
             }
             errorMessage = nil
             return true

@@ -2,7 +2,7 @@
 public struct GetProject: Query {
     public static let name = "get_project"
     public static let summary = """
-        Get one Project with its Tasks in board order (by Status, then oldest first), all Statuses, and its Notes \
+        Get one Project with its Tasks in board order (by Status, then oldest first), its Statuses, and its Notes \
         (most recently changed first).
         """
     public static let argumentDescriptions = ["projectKey": "The Project key (any case), e.g. ORG."]
@@ -16,7 +16,7 @@ public struct GetProject: Query {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> ProjectDetails {
         let project = try context.state.requireProject(withKey: projectKey)
-        let statuses = context.state.orderedStatuses
+        let statuses = context.state.statuses(of: project.id)
         let position = Dictionary(uniqueKeysWithValues: statuses.enumerated().map { ($1.id, $0) })
         let tasks = context.state.tasks.values
             .filter { $0.projectID == project.id && !$0.isInTrash }
@@ -36,7 +36,7 @@ public struct ProjectDetails: Hashable, Codable, Sendable {
     public var project: Project
     /// The Project's Tasks in board order: by Status, then oldest first.
     public var tasks: [Task]
-    /// All Statuses in board order, to show each Task's Status.
+    /// The Project's Statuses in board order.
     public var statuses: [Status]
     /// The Project's Notes, most recently changed first.
     public var notes: [Note]

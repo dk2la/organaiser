@@ -58,6 +58,7 @@ struct TaskDetailView: View {
                     }
             }
         }
+        .onChange(of: model.projectID) { _Concurrency.Task { await model.chosenProjectChanged() } }
         .task {
             await model.load()
             await model.loadCaptureSource()
@@ -354,8 +355,7 @@ private struct PhoneTaskDetail: View {
     }
 
     private var isClosed: Bool {
-        guard let task = model.details?.task else { return false }
-        return model.statuses.first { $0.id == task.statusID }?.category.isClosed ?? false
+        model.details?.status.category.isClosed ?? false
     }
 
     /// The saved Deadline as its pill (red when overdue, orange when due soon).

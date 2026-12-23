@@ -1,6 +1,6 @@
 import Foundation
 
-/// Deletes a Status. Its Tasks move to the first remaining Status of the same category.
+/// Deletes a Status. Its Tasks move to the first remaining Status of the same category in its set.
 /// The only Status in a category cannot be deleted.
 public struct DeleteStatus: Command {
     public static let name = "delete_status"
@@ -20,7 +20,7 @@ public struct DeleteStatus: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) {
-        let status = try context.state.status(withID: statusID)
+        let status = try context.state.statusToChange(withID: statusID)
         let target = try context.state.otherStatus(inCategoryOf: status)
         for var task in context.state.tasks.values where task.statusID == status.id {
             task.statusID = target.id

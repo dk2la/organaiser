@@ -25,7 +25,7 @@ public struct PromoteChecklistItem: Command {
         var parent: Task
         let index: Int
         (parent, index) = try context.state.checklistItem(item, ofTaskReferencedBy: task)
-        guard let backlog = context.state.backlog else { throw .notFound("The Backlog Status") }
+        let backlog = try context.state.backlog(of: parent.projectID)
         let promotedItem = parent.checklistItems.remove(at: index)
         let prefix = parent.projectID.flatMap { context.state.projects[$0]?.key } ?? TaskKey.noProjectPrefix
 

@@ -2,7 +2,7 @@ import Foundation
 
 extension TrackerState {
     /// The Status with `id`, or a validation error on `field` that tells how to find a valid one.
-    func status(withID id: Status.ID, field: String = "statusID") throws(CommandError) -> Status {
+    private func status(withID id: Status.ID, field: String) throws(CommandError) -> Status {
         guard let status = statuses[id] else {
             throw .validation(
                 field: field,
@@ -12,23 +12,51 @@ extension TrackerState {
         return status
     }
 
-    /// `name` trimmed, or a validation error when it is empty or another Status already has it
+    /// The Status with `id` for a command that changes it. The set of a Project in Trash cannot be changed.
+    func statusToChange(withID id: Status.ID) throws(CommandError) -> Status {
+        let status = try status(withID: id, field: "statusID")
+        if let project = trashedProject(status.projectID) { throw .inTrash("Project \(project.key) “\(project.name)”") }
+        return status
+    }
+
+    /// The Status with `id` for a Task of the Project (nil: without a Project): one of another set is an error.
+    func status(withID id: Status.ID, forTaskIn projectID: Project.ID?) throws(CommandError) -> Status {
+        let status = try status(withID: id, field: "statusID")
+        guard status.projectID != projectID else { return status }
+        let list = if let key = projectID.flatMap({ projects[$0]?.key }) {
+            "Project \(key) has its own Statuses: list them with list_statuses and projectKey \(key)."
+        } else {
+            "Tasks without a Project have their own Statuses: list them with list_statuses without a projectKey."
+        }
+        throw .validation(field: "statusID", message: "“\(status.name)” belongs to another set of Statuses. \(list)")
+    }
+
+    /// The id of the Project whose set a Status command acts on; nil for the set of Tasks without a Project.
+    func statusSet(ofProjectWithKey key: String?) throws(CommandError) -> Project.ID? {
+        guard let key else { return nil }
+        return try requireProject(withKey: key).id
+    }
+
+    /// `name` trimmed, or a validation error when it is empty or another Status of the set already has it
     /// (case-insensitive). `excluding` is the Status being renamed.
-    func validatedStatusName(_ name: String, excluding: Status.ID? = nil) throws(CommandError) -> String {
+    func validatedStatusName(
+        _ name: String, in projectID: Project.ID?, excluding: Status.ID? = nil
+    ) throws(CommandError) -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw .validation(field: "name", message: "A Status needs a name.") }
-        let taken = statuses.values.contains {
+        let taken = statuses(of: projectID).contains {
             $0.id != excluding && $0.name.caseInsensitiveCompare(name) == .orderedSame
         }
         guard !taken else {
-            throw .validation(field: "name", message: "There is already a Status named “\(name)”.")
+            throw .validation(field: "name", message: "There is already a Status named “\(name)” in this set.")
         }
         return name
     }
 
-    /// The first other Status in the category of `status`, or an error when it is the only one there.
+    /// The first other Status of the same set and category, or an error when `status` is the only one there.
     func otherStatus(inCategoryOf status: Status) throws(CommandError) -> Status {
-        guard let other = statuses(in: status.category).first(where: { $0.id != status.id }) else {
+        let siblings = statuses(in: status.category, of: status.projectID)
+        guard let other = siblings.first(where: { $0.id != status.id }) else {
             throw .onlyStatusInCategory(name: status.name, category: status.category)
         }
         return other
@@ -44,12 +72,11 @@ extension TrackerState {
         )
     }
 
-    /// Stores `ordered`, the Statuses of one category, as their order, renumbering positions 0, 1, 2 …
+    /// Stores `ordered`, the Statuses of one category of one set, as their order, renumbering positions 0, 1, 2 …
     /// Only Statuses whose position changes are touched, and nothing when they already are in this order.
     mutating func setStatusOrder(_ ordered: [Status]) {
-        guard let category = ordered.first?.category, statuses(in: category).map(\.id) != ordered.map(\.id) else {
-            return
-        }
+        guard let first = ordered.first,
+              statuses(in: first.category, of: first.projectID).map(\.id) != ordered.map(\.id) else { return }
         for (position, status) in ordered.enumerated() where status.position != position {
             statuses[status.id]?.position = position
         }

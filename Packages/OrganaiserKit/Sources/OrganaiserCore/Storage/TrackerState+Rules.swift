@@ -31,6 +31,13 @@ extension TrackerState {
         if let task = withoutStatus.min(by: { $0.key.description < $1.key.description }) {
             return "Task \(task.key) would be in a Status that does not exist."
         }
+        if let task = tasksInForeignStatuses.min(by: { $0.key.description < $1.key.description }) {
+            let status = statuses[task.statusID]
+            let owner = status?.projectID.map { projects[$0].map { "Project \($0.key)" } ?? "a deleted Project" }
+                ?? "the Tasks without a Project"
+            return "Task \(task.key) would be in “\(status?.name ?? "")”, which is a Status of \(owner), "
+                + "and each Project has its own Statuses now."
+        }
         return nil
     }
 }
