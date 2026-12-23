@@ -113,7 +113,10 @@ struct CaptureProposalTests {
                 description: CreateTask.argumentDescriptions["deadline"]),
             ArgumentProperty(
                 name: "plannedDate", schema: .string(format: "date"), isRequired: false,
-                description: CreateTask.argumentDescriptions["plannedDate"])
+                description: CreateTask.argumentDescriptions["plannedDate"]),
+            ArgumentProperty(
+                name: "priority", schema: .oneOf(["low", "medium", "high", "urgent"]), isRequired: false,
+                description: CreateTask.argumentDescriptions["priority"])
         ]))
         #expect(request.instructions.contains("Thursday, 17 December 2026, 14:30"))
         #expect(request.instructions.contains("Europe/Moscow (UTC+03:00)"))

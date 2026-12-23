@@ -5,7 +5,7 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + shownChanges.compactMap(\.summary)
+            ?? movedStatusSummary + shownChanges.compactMap(summary(of:))
             + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
@@ -13,20 +13,38 @@ extension ActivityEntry {
         if text.isEmpty, changes.contains(where: \.isStatusChange) { text = "Reordered Statuses" }
         if text.isEmpty, let decision = captureDecisionSummary { text = decision }
         if text.isEmpty { text = commandName.replacingOccurrences(of: "_", with: " ").capitalizedFirstLetter }
-        guard [UndoChange.name, UndoLastChange.name].contains(commandName) else { return text }
-        return "Undo: " + text.lowercasedFirstLetter
+        return isUndo ? "Undo: " + text.lowercasedFirstLetter : text
     }
+
+    var isUndo: Bool { [UndoChange.name, UndoLastChange.name].contains(commandName) }
 }
 
 extension ActivityEntry {
-    /// The record changes without the Statuses that come and go with their Project, Projects first, so deleting a
-    /// Project reads "Moved Project … to Trash, …".
+    /// The change in words, with the Task that the record belongs to.
+    private func summary(of change: RecordChange) -> String? {
+        if let text = relationSummary(of: change) { return text }
+        guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
+            return change.summary
+        }
+        let own = changes.lazy.compactMap { ($0.after ?? $0.before)?.task }.first { $0.id == taskID }?.key
+        guard let key = own ?? relatedTasks?.first(where: { $0.id == taskID })?.key else { return text }
+        return "\(text) on Task \(key)"
+    }
+
+    /// The record changes without what comes and goes with another record: the Statuses and labels of a Project,
+    /// what belongs to a Task. Projects come first, so deleting a Project reads "Moved Project … to Trash, …".
     private var shownChanges: [RecordChange] {
         let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
             (change.after ?? change.before)?.project?.id
         })
+        let tasksAddedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
+            (change.after ?? change.before)?.task?.id
+        })
         let shown = changes.filter { change in
-            guard let projectID = (change.after ?? change.before)?.status?.projectID else { return true }
+            let record = change.after ?? change.before
+            if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
+            if isToldByDuplicate(change) { return false }
+            guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
         return shown.enumerated().sorted { lhs, rhs in
@@ -136,6 +154,8 @@ extension RecordChange {
             TrackerRecord.task(after).readableName.map { "Reordered \($0)" }
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.relabeledOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Changed the labels of \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
             before.rekeyedSummary(to: after)
         case (.project(let before)?, .project(let after)?) where before.key != after.key:
@@ -183,22 +203,18 @@ extension Event {
 }
 
 private extension Task {
+    /// Whether `other` is this Task with other labels and nothing else changed.
+    func relabeledOnly(to other: Task) -> Bool {
+        var relabeled = self
+        relabeled.labelIDs = other.labelIDs
+        return labelIDs != other.labelIDs && relabeled == other
+    }
+
     /// Whether `other` is this Task with other Event links (scheduled or unscheduled) and nothing else changed.
     func relinkedOnly(to other: Task) -> Bool {
         var relinked = self
         relinked.eventLinks = other.eventLinks
         return eventLinks != other.eventLinks && relinked == other
-    }
-
-    /// Whether `other` is this Task in another Status, and so maybe at another place in the Manual order, and
-    /// nothing else changed.
-    func movedOnly(to other: Task) -> Bool {
-        var moved = self
-        moved.statusID = other.statusID
-        moved.doneAt = other.doneAt
-        moved.canceledAt = other.canceledAt
-        moved.manualOrder = other.manualOrder
-        return statusID != other.statusID && moved == other
     }
 
     /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
@@ -210,25 +226,41 @@ private extension Task {
     }
 }
 
-private extension Task {
+extension Task {
+    /// Whether `other` is this Task in another Status, and so maybe at another place in the Manual order, and
+    /// nothing else changed.
+    func movedOnly(to other: Task) -> Bool {
+        var moved = self
+        moved.statusID = other.statusID
+        moved.doneAt = other.doneAt
+        moved.canceledAt = other.canceledAt
+        moved.manualOrder = other.manualOrder
+        return statusID != other.statusID && moved == other
+    }
+
     /// How the checklist changed when `other` is this Task with only one checklist change, e.g.
     /// `Ticked Checklist item “A” of Task T-1`; nil when anything else changed.
-    func checklistChangeSummary(to other: Task) -> String? {
+    fileprivate func checklistChangeSummary(to other: Task) -> String? {
         var unchanged = self
         unchanged.checklist = other.checklist
         guard unchanged == other else { return nil }
+        return checklistChange(to: other).map { "\($0.text) \($0.link) Task \(other.key)" }
+    }
+
+    /// The one change that makes the checklist that of `other`, e.g. "Ticked Checklist item “A”", with the word
+    /// that links it to the Task; nil when there are several.
+    func checklistChange(to other: Task) -> (text: String, link: String)? {
         let old = checklistItems
         let new = other.checklistItems
         let oldIDs = Set(old.map(\.id))
         let newIDs = Set(new.map(\.id))
-        let task = "Task \(other.key)"
         if new.count == old.count + 1, oldIDs.isSubset(of: newIDs),
            let added = new.first(where: { !oldIDs.contains($0.id) }) {
-            return "Added \(added.readableName) to \(task)"
+            return ("Added \(added.readableName)", "to")
         }
         if old.count == new.count + 1, newIDs.isSubset(of: oldIDs),
            let removed = old.first(where: { !newIDs.contains($0.id) }) {
-            return "Removed \(removed.readableName) from \(task)"
+            return ("Removed \(removed.readableName)", "from")
         }
         guard oldIDs == newIDs, old.count == new.count else { return nil }
         guard old.map(\.id) == new.map(\.id) else {
@@ -237,16 +269,16 @@ private extension Task {
             let moved = new.first { item in
                 old.map(\.id).filter { $0 != item.id } == new.map(\.id).filter { $0 != item.id }
             }
-            return moved.map { "Moved \($0.readableName) in \(task)" }
+            return moved.map { ("Moved \($0.readableName)", "in") }
         }
         let changed = zip(old, new).filter { $0 != $1 }
         guard changed.count == 1, let (before, after) = changed.first else { return nil }
-        if before.title != after.title { return "Changed \(after.readableName) of \(task)" }
-        return "\(after.isDone ? "Ticked" : "Unticked") \(before.readableName) of \(task)"
+        if before.title != after.title { return ("Changed \(after.readableName)", "of") }
+        return ("\(after.isDone ? "Ticked" : "Unticked") \(before.readableName)", "of")
     }
 
     /// `Moved Task ORG-3 “…” to Project WORK as WORK-1`, or `Changed the key of Task ORG-3 “…” to OGR-3`.
-    func rekeyedSummary(to other: Task) -> String {
+    fileprivate func rekeyedSummary(to other: Task) -> String {
         let name = "Task \(key) “\(other.title)”"
         if projectID == other.projectID { return "Changed the key of \(name) to \(other.key)" }
         if other.projectID == nil { return "Moved \(name) out of its Project as \(other.key)" }
@@ -292,8 +324,10 @@ extension TrackerRecord {
         case .task(let task): "Task \(task.key) “\(task.title)”"
         case .project(let project): "Project \(project.key) “\(project.name)”"
         case .note(let note): "Note “\(note.title)”"
+        case .label(let label): "Label “\(label.name)”"
         case .capture(let capture): capture.readableName
-        case .taskKeyCounter, .activityEntry: nil
+        case .comment(let comment): "Comment “\(comment.excerpt)”"
+        case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
 }
@@ -305,7 +339,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture: false
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
         }
     }
 
@@ -323,13 +357,13 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture:
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
             return self
         }
     }
 }
 
-private extension String {
+extension String {
     var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
     var lowercasedFirstLetter: String { prefix(1).lowercased() + dropFirst() }
 }

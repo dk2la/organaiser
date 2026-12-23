@@ -7,6 +7,7 @@ struct ViewContext {
     let timeZone: TimeZone
     let firstWeekday: Int
     let today: Day
+    let relationRoles: RelationRoles
     /// The sets of Statuses that Tasks of the view can be from: Projects, and nil for Tasks without one.
     private(set) var sets: [Project.ID?]
     /// The Projects among `sets`.
@@ -17,6 +18,7 @@ struct ViewContext {
     /// `includingTrash` also takes the Projects in Trash, to name what a stored view refers to.
     init(_ context: CommandContext, includingTrash: Bool = false) {
         state = context.state
+        relationRoles = RelationRoles(context.state)
         now = context.now
         timeZone = context.timeZone
         firstWeekday = context.firstWeekday
@@ -24,8 +26,11 @@ struct ViewContext {
         let trashed = includingTrash ? context.state.projects.values.filter(\.isInTrash) : []
         projects = context.state.orderedProjects + trashed.sorted { $0.name < $1.name }
         sets = [nil] + projects.map(\.id)
-        statuses = sets.flatMap(context.state.statuses(of:))
+        statuses = sets.flatMap(context.state.shownStatuses(of:))
     }
+
+    /// The labels that Tasks of `sets` can have, by name.
+    var labels: [TaskLabel] { state.labels(ofProjects: Set(projects.map(\.id))) }
 
     /// Leaves only the sets that Tasks passing `filter` can be from.
     mutating func narrow(to filter: FilterMatcher) {

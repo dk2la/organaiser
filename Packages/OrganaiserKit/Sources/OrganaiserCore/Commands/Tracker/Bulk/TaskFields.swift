@@ -23,7 +23,21 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "description": "Free-form context for the Task; an empty string removes it.",
         "priority": "How much the Task matters.",
         "deadline": "The day by which the Task must be done, as YYYY-MM-DD.",
-        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD."
+        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD.",
+        "labels": """
+            All labels of the Task, by name (any case) or id: they replace those it has; an empty list removes them \
+            all. A name means the label of the Task's Project, otherwise the shared one; when projectKey is given \
+            too, of that Project. list_labels lists them; a label that does not exist is an error.
+            """,
+        "addLabels": "Instead of labels: labels to add to those the Task has.",
+        "removeLabels": """
+            Instead of labels: labels to take off the Task. One it does not have is ignored, so the same change fits \
+            Tasks with different labels.
+            """,
+        "agent": """
+            The name of the Agent the Task is for, e.g. yours as you gave it when connecting; an empty string \
+            removes it.
+            """
     ]
 
     /// The Project key of the Task's Project (any case).
@@ -36,10 +50,18 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     public var priority: Priority?
     public var deadline: Day?
     public var plannedDate: Day?
+    /// Names or ids of all labels the Task gets instead of those it has.
+    public var labels: [String]?
+    /// Instead of `labels`: names or ids of labels to add to or to take off the Task.
+    public var addLabels: [String]?
+    public var removeLabels: [String]?
+    /// The name of the Agent the Task is for; an empty one removes it.
+    public var agent: String?
 
     public init(
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
-        description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil
+        description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
+        labels: [String]? = nil, addLabels: [String]? = nil, removeLabels: [String]? = nil, agent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -48,6 +70,10 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.priority = priority
         self.deadline = deadline
         self.plannedDate = plannedDate
+        self.labels = labels
+        self.addLabels = addLabels
+        self.removeLabels = removeLabels
+        self.agent = agent
     }
 }
 
@@ -59,11 +85,16 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     case priority
     case deadline
     case plannedDate
+    case labels
+    case agent
 }
 
 extension TaskFields {
     /// Everything but the Project and the Status, which decide a Task's key and set (see `CommandContext`).
-    func applyProperties(to task: inout Task, clearing: Set<ClearableTaskField> = []) throws(CommandError) {
+    /// `task` is in its new Project already. `state` is there to look up what a property refers to.
+    func applyProperties(
+        to task: inout Task, clearing: Set<ClearableTaskField> = [], in state: TrackerState
+    ) throws(CommandError) {
         let text = description?.trimmingCharacters(in: .whitespacesAndNewlines)
         task.description = try clearing.value(of: .description, given: text, current: task.description)
         if text == "" { task.description = nil }
@@ -72,6 +103,9 @@ extension TaskFields {
             of: .deadline, given: Self.valid(deadline, "deadline"), current: task.deadline)
         task.plannedDate = try clearing.value(
             of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
+        try applyLabels(to: &task, clearing: clearing, in: state)
+        task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
+            .flatMap(TrackerState.validAgentName)
     }
 
     /// Whether the fields ask for a Status.

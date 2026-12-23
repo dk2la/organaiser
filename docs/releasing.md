@@ -70,13 +70,19 @@ TestFlight, App Store and Developer ID builds of Organaiser use the **Production
 
 Production schema changes are additive only: record types and fields can be added but never deleted or renamed, so review the diff before deploying.
 
-The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `TaskKeyCounter`, `ActivityEntry` and `Capture` with all their fields. Easy to miss, because they need an action of their own:
+The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: the record types `Status`, `Task`, `Project`, `Note`, `Label`, `Comment`, `Relation`, `TaskKeyCounter`, `ActivityEntry`, `Capture` and `ConnectedAgent` with all their fields. Easy to miss, because they need an action of their own:
 
 | Fields | How to give them a value |
 |---|---|
 | `Task.doneAt`, `Task.canceledAt` | Move a Task to a Completed and another to a Canceled Status |
 | `Task.aliases` | Move a Task with a Task key to another Project |
 | `Task.checklist`, `description`, `priority`, `deadline`, `plannedDate` | Fill them in |
+| `Task.labelIDs`, `Label.projectID` | Create a label of a Project and set it on a Task |
+| `Label.mergedInto` | Create a label with the same name on two devices while both are offline, then connect them |
+| `Task.agent` | Give a Task an Agent |
+| `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
+| `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
+| `ConnectedAgent` (all fields) | Connect an Agent to the Mac app |
 | `Task.eventLinks`, `ActivityEntry.eventChanges` | Schedule a Task as an Event |
 | `Task.noteID`, `Capture.noteID` | Generate Tasks from a Note |
 | `Capture.proposals`, `Capture.rejectedCalls` | Make a Capture that leads to Proposals, and check in the Console that both fields are there |

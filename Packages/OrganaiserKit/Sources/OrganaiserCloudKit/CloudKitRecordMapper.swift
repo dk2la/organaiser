@@ -8,9 +8,9 @@ import OrganaiserCore
 /// encoded with its `Codable` conformance and each top-level property becomes one field,
 /// so the data stays readable in CloudKit Console.
 ///
-/// To store a new property (e.g. `Task.plannedDate`), add one `Field` to its schema below; a test
-/// fails while a property has no field. To store a new kind of record, add a `TrackerRecord.Kind`
-/// case to `schema(for:)` and to `encode`/`decode`. Production schema changes must be
+/// To store a new property (e.g. `Task.plannedDate`), add one `Field` to its schema in
+/// CloudKitRecordMapper+Kinds.swift; a test fails while a property has no field. A new kind of record
+/// gets a case in each list there. Production schema changes must be
 /// additive: never rename or remove a field, and new properties must be optional. A field the app
 /// no longer writes becomes `readOnly`. Devices that fetched records before they knew a field or a record
 /// type fetch everything once more after the update, by themselves (`SyncFile+Refetch`).
@@ -58,45 +58,7 @@ enum CloudKitRecordMapper {
         let fields: [Field]
     }
 
-    static func schema(for kind: TrackerRecordID.Kind) -> Schema {
-        switch kind {
-        case .status:
-            Schema(recordType: "Status", fields: [
-                .string("id"), .string("name"), .int("position"), .string("category"), .string("projectID"),
-                // Written by earlier versions; a Status without a category gets it from this.
-                .string("role").readOnly
-            ])
-        case .task:
-            Schema(recordType: "Task", fields: [
-                .string("id"), .json("key"), .string("title"), .string("statusID"), .date("createdAt"),
-                .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
-                .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
-                .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
-                .string("manualOrder")
-            ])
-        case .project:
-            Schema(recordType: "Project", fields: [
-                .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt")
-            ])
-        case .note:
-            Schema(recordType: "Note", fields: [
-                .string("id"), .string("title"), .string("body"), .string("projectID"), .date("createdAt"),
-                .date("updatedAt"), .date("deletedAt"), .bool("deletedWithProject")
-            ])
-        case .taskKeyCounter:
-            Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
-        case .activityEntry:
-            Schema(recordType: "ActivityEntry", fields: [
-                .string("id"), .date("time"), .json("actor"), .string("commandName"),
-                .string("arguments"), .json("changes"), .json("eventChanges")
-            ])
-        case .capture:
-            Schema(recordType: "Capture", fields: [
-                .string("id"), .string("transcript"), .date("createdAt"), .json("status"), .json("proposals"),
-                .json("rejectedCalls"), .string("noteID")
-            ])
-        }
-    }
+    static func schema(for kind: TrackerRecordID.Kind) -> Schema { kind.schema }
 
     /// Every record type and field this version knows, e.g. `Task.title`. The sync file keeps them to notice
     /// that a later version knows more (`SyncFile.needsRefetch`).
@@ -104,32 +66,6 @@ enum CloudKitRecordMapper {
         let schema = schema(for: kind)
         return schema.fields.map { "\(schema.recordType).\($0.name)" }
     })
-
-    private static func encode(_ record: TrackerRecord) throws -> Data {
-        let encoder = JSONEncoder()
-        switch record {
-        case .status(let value): return try encoder.encode(value)
-        case .task(let value): return try encoder.encode(value)
-        case .project(let value): return try encoder.encode(value)
-        case .note(let value): return try encoder.encode(value)
-        case .taskKeyCounter(let value): return try encoder.encode(value)
-        case .activityEntry(let value): return try encoder.encode(value)
-        case .capture(let value): return try encoder.encode(value)
-        }
-    }
-
-    private static func decode(_ kind: TrackerRecordID.Kind, from data: Data) throws -> TrackerRecord {
-        let decoder = JSONDecoder()
-        switch kind {
-        case .status: return .status(try decoder.decode(Status.self, from: data))
-        case .task: return .task(try decoder.decode(Task.self, from: data))
-        case .project: return .project(try decoder.decode(Project.self, from: data))
-        case .note: return .note(try decoder.decode(Note.self, from: data))
-        case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
-        case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
-        case .capture: return .capture(try decoder.decode(Capture.self, from: data))
-        }
-    }
 
     // MARK: Record IDs
 
@@ -180,7 +116,7 @@ enum CloudKitRecordMapper {
         for field in recordSchema.fields {
             object[field.name] = try jsonValue(ckRecord[field.name], as: field, recordType: recordSchema.recordType)
         }
-        return try decode(kind, from: JSONSerialization.data(withJSONObject: object))
+        return try kind.decode(JSONSerialization.data(withJSONObject: object))
     }
 
     /// `local` with the server's values in the fields this device did not know when it stored the record,
@@ -196,11 +132,11 @@ enum CloudKitRecordMapper {
         for name in new.map(\.name) where merged[name] as? NSObject == before[name] as? NSObject {
             merged[name] = theirs[name]
         }
-        return try decode(local.id.kind, from: JSONSerialization.data(withJSONObject: merged))
+        return try local.id.kind.decode(JSONSerialization.data(withJSONObject: merged))
     }
 
     private static func object(of record: TrackerRecord) throws -> [String: Any] {
-        try JSONSerialization.jsonObject(with: try encode(record)) as? [String: Any] ?? [:]
+        try JSONSerialization.jsonObject(with: try JSONEncoder().encode(record.value)) as? [String: Any] ?? [:]
     }
 
     // MARK: Field values

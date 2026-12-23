@@ -26,7 +26,7 @@ struct ArgumentSchemaTests {
         let schema = try ArgumentSchema.arguments(of: ListActivityLog.self)
 
         #expect(schema == .object([
-            ArgumentProperty(name: "actor", schema: .oneOf(["user", "agent"]), isRequired: false,
+            ArgumentProperty(name: "actor", schema: .oneOf(["user", "agent", "automatic"]), isRequired: false,
                              description: "Only the changes of this kind of Actor; omit to list every change.")
         ]))
     }

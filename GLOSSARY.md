@@ -36,6 +36,14 @@ _Avoid_: stage, phase, column (as a model term)
 The fixed meaning of a Status, whatever its name: Backlog, Unstarted, Started, Completed or Canceled. Several Statuses can share one; views across Projects group Tasks by it.
 _Avoid_: role, status type
 
+**Duplicate**:
+A reserved Status that a Task marked as a duplicate of another moves to by itself. It counts as Canceled, cannot be changed or chosen, and shows only while a Task is in it.
+_Avoid_: duplicate category
+
+**Label**:
+A named, colored mark on Tasks, of which a Task can have several (e.g. Bug, Idea). A shared label works on every Task, a label of a Project only on the Tasks of that Project.
+_Avoid_: tag, category
+
 **Saved view**:
 A named set of filters over Tasks (e.g. "Work" for three Projects) that the user can open again.
 _Avoid_: board (as a synonym), custom filter
@@ -64,6 +72,22 @@ _Avoid_: rank, position, sort order
 The list of open Tasks that need attention today, in four groups: overdue, due today, planned for today or earlier, and started. Each Task is in the first group that fits.
 _Avoid_: My Issues, agenda
 
+**Relation**:
+A link between two Tasks that both of them show: one blocks the other (which is then blocked by it), they are related, or one is a duplicate of the other. A Task has at most one original it is a duplicate of.
+_Avoid_: link (that is an Event or a pull request), dependency, reference
+
+**Blocked**:
+Said of an open Task while at least one Task that blocks it is open too. It is worked out from the Relations, never set; a blocker that is closed or in Trash does not count.
+_Avoid_: on hold, stuck
+
+**Comment**:
+A remark on a Task in Markdown, by the user or an Agent; everyone may edit and delete it. It is shown and does nothing: its text never triggers a change. It goes to Trash and comes back with its Task.
+_Avoid_: message, reply, note
+
+**Timeline**:
+The Comments on a Task and the changes to it in one list, oldest first. The changes come from the Activity log, told from the Task's point of view.
+_Avoid_: history, feed, activity
+
 **Note**:
 Free-form text in the Tracker with an optional Project; Tasks may later be generated from it and link back to it.
 _Avoid_: memo
@@ -81,11 +105,11 @@ _Avoid_: item, card (as a model term), suggestion, draft
 ### Agents
 
 **Agent**:
-An external AI assistant (e.g. Claude) that works with the organizer with the same capabilities as the user.
+An external AI assistant (e.g. Claude) that works with the organizer with the same capabilities as the user. A Task can name the Agent it is for; that only tells whose it is, Organaiser never starts an Agent.
 _Avoid_: bot, assistant, integration
 
 **Actor**:
-Whoever made a change: the user or an Agent.
+Whoever made a change: the user, an Agent, or an automatic change that names its rule (e.g. the sprint rollover or GitHub). What follows directly from a command belongs to that command and its Actor.
 _Avoid_: author, source
 
 **Activity log**:
