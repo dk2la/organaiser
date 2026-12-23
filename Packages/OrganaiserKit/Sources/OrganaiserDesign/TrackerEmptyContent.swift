@@ -7,10 +7,13 @@ public struct TrackerEmptyContent: Hashable, Sendable {
     public var message: String
 
     /// - Parameters:
+    ///   - sprint: the state of the sprint the view shows, if known.
     ///   - hasFilter: the user's own filter may be what leaves nothing.
     ///   - hiddenClosedCount: how many Tasks were completed or canceled too long ago to show.
-    public init(view: TrackerViewID, hasFilter: Bool = false, hiddenClosedCount: Int = 0) {
-        systemImage = TrackerSidebarContent.view(view, projects: []).systemImage
+    public init(
+        view: TrackerViewID, sprint: SprintPhase? = nil, hasFilter: Bool = false, hiddenClosedCount: Int = 0
+    ) {
+        systemImage = sprint?.systemImage ?? TrackerSidebarContent.view(view, projects: []).systemImage
         if hasFilter {
             title = "No matching Tasks"
             message = switch hiddenClosedCount {

@@ -32,7 +32,8 @@ public struct ListTaskTimeline: Query {
         let limit = limit ?? Self.defaultLimit
         guard limit > 0 else { throw .validation(field: "limit", message: "The limit must be at least 1.") }
         let task = try context.state.task(referencedBy: task)
-        var timeline = context.state.timeline(of: task.id, in: context.timeZone, now: context.now)
+        var timeline = context.state.timeline(
+            of: task.id, in: context.timeZone, locale: context.locale, now: context.now)
         if let before {
             guard let index = timeline.items.firstIndex(where: { $0.id == before }) else {
                 throw .notFound("The timeline item to start before")

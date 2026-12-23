@@ -30,6 +30,8 @@ public final class CommandPaletteModel {
         public var keys: String?
         /// Whether the Tasks have this value now.
         public var isCurrent = false
+        /// Whether the sprint that the entry opens runs now or is still to come.
+        public var sprintPhase: SprintPhase?
 
         public var action: AppAction? { if case .action(let action) = target { action } else { nil } }
     }
@@ -232,6 +234,13 @@ public final class CommandPaletteModel {
                 Entry(
                     id: "epic:\(epic.id)", target: .epic(epic.id), title: epic.name,
                     detail: tracker.projects.first { $0.id == epic.projectID }?.key)
+            }),
+            Section(id: "sprints", title: "Sprints", entries: tracker.projects.flatMap { project in
+                tracker.sprints(of: project.id).map {
+                    Entry(
+                        id: "sprint:\($0.id)", target: .view(.sprint($0.number, project: project.id)), title: $0.name,
+                        detail: "\(project.name), \($0.dates(in: tracker.commands.locale))", sprintPhase: $0.phase)
+                }
             }),
             Section(id: "views", title: "Views", entries: [
                 Entry(id: "view:all", target: .view(.allTasks), title: "All Tasks"),

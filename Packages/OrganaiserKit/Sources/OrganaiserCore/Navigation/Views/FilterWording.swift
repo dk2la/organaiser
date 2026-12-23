@@ -87,7 +87,7 @@ struct FilterWording {
             let icon = PropertyIcon.property(property)
             if info.kind == .day {
                 let day = Day(value).flatMap { $0.isValid ? $0 : nil }
-                return FilterValue(id: value, name: day?.name(today: list.today) ?? value, icon: icon)
+                return FilterValue(id: value, name: day?.name(today: list.today, in: list.locale) ?? value, icon: icon)
             }
             // A value that is not a record is its own name.
             let definition = property.definition

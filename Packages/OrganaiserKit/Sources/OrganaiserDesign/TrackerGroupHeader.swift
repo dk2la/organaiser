@@ -42,6 +42,7 @@ public struct TrackerGroupHeaderContent: Hashable, Sendable {
         case .project: .symbol(group.value == nil ? "tray" : "folder")
         case .label:
             result.labels.first { $0.id.uuidString == group.value }.map { .label($0.color) } ?? .symbol("tag")
+        case .sprint: .symbol((result.sprint(of: group)?.phase ?? .current).systemImage)
         case .today, nil: nil
         case let property?:
             if case .symbol(let name) = TaskPropertyIcon(.property(property)) { .symbol(name) } else { nil }

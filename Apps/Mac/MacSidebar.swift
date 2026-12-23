@@ -47,6 +47,12 @@ struct MacSidebar: View {
                             Button("Epics") { showEpics(of: project) }
                             Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
                         }
+                    ForEach(tracker.sprints(of: project.id)) { sprint in
+                        view(.sprint(sprint.number, project: project.id), as: .sprint(sprint, in: .current))
+                            .padding(.leading, Spacing.large)
+                            .help(sprint.dates(in: .current))
+                            .accessibilityHint(project.name)
+                    }
                     if tracker.hasEpics(project.id) {
                         SidebarButton(content: .epics, isSelected: projectOfShownEpics == project.id) {
                             showEpics(of: project)
@@ -82,9 +88,9 @@ struct MacSidebar: View {
         }
     }
 
-    private func view(_ view: TrackerViewID) -> some View {
+    private func view(_ view: TrackerViewID, as content: TrackerSidebarContent? = nil) -> some View {
         SidebarButton(
-            content: .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
+            content: content ?? .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
             isSelected: navigator.selectedArea == .tracker && tracker.view == view && projectOfShownEpics == nil
                 && !showsDrafts
         ) {

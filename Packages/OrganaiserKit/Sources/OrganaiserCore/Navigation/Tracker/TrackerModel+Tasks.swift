@@ -9,7 +9,8 @@ extension TrackerModel {
     public func canCreateTask(in group: TaskGroup) -> Bool { canCreateTask(in: GroupPart(group)) }
 
     public func canCreateTask(in part: GroupPart) -> Bool {
-        guard let result, part.newTaskFields(projects: projects, today: result.today) != nil else { return false }
+        guard !isShowingPastSprint, let result,
+              part.newTaskFields(projects: projects, today: result.today) != nil else { return false }
         return ![part.group, part.subgroup].compactMap(\.self).contains {
             result.category(of: $0)?.isClosed == true || result.sprint(of: $0)?.phase == .past
         }
@@ -39,6 +40,12 @@ extension TrackerModel {
             fields.projectKey = ofEpic.projectKey
             // A milestone brings its epic.
             if fields.milestone == nil { fields.epic = ofEpic.epic }
+        case .sprint(let number, let project):
+            fields.projectKey = projects.first { $0.id == project }?.key
+            let isGroupedBySprint = [part?.group, part?.subgroup].contains { $0?.property == .sprint }
+            if !isGroupedBySprint, !isShowingPastSprint {
+                fields.sprint = Sprint.id(number, of: project).uuidString
+            }
         case .today where part == nil: fields.plannedDate = today
         case .today, .allTasks, .withoutProject, .saved: break
         }

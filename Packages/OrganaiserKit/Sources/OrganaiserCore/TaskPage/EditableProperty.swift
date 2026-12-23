@@ -3,7 +3,6 @@
 /// To add one: its case here and what the compiler then asks for: its value in `TaskPropertyValues`, a
 /// `PropertyMenuModel` factory, saving it in `TaskPageModel+Properties.swift`, writing it in `NewTaskModel`
 /// (NewTaskModel+Properties.swift), and its icon in `TaskPropertyContent` (OrganaiserDesign).
-/// Sprint goes after `epic`.
 public enum EditableProperty: String, Hashable, Sendable, CaseIterable, Identifiable {
     case status
     case priority
@@ -13,6 +12,8 @@ public enum EditableProperty: String, Hashable, Sendable, CaseIterable, Identifi
     case agent
     case project
     case epic
+    /// Only for Tasks of a Project that uses sprints.
+    case sprint
     case plannedDate
     case deadline
 
@@ -28,6 +29,7 @@ public enum EditableProperty: String, Hashable, Sendable, CaseIterable, Identifi
         case .agent: .agent
         case .project: .project
         case .epic: .epic
+        case .sprint: .sprint
         case .plannedDate: .plannedDate
         case .deadline: .deadline
         }
@@ -45,6 +47,7 @@ public enum EditableProperty: String, Hashable, Sendable, CaseIterable, Identifi
         case .agent: .setAgent
         case .project: .moveToProject
         case .epic: .setEpic
+        case .sprint: .setSprint
         case .plannedDate: .setPlannedDate
         case .deadline: .setDeadline
         }
@@ -59,6 +62,7 @@ public enum EditableProperty: String, Hashable, Sendable, CaseIterable, Identifi
         case .agent: values.agent != nil
         case .project: values.project != nil
         case .epic: values.epic != nil
+        case .sprint: values.sprint != nil
         case .plannedDate: values.plannedDate != nil
         case .deadline: values.deadline != nil
         }
@@ -77,13 +81,15 @@ public struct TaskPropertyValues: Hashable, Sendable {
     public var epic: EpicSummary?
     /// Comes with the epic, which shows it.
     public var milestone: MilestoneSummary?
+    /// The one the Task is in now; nil also when the Project does not use sprints.
+    public var sprint: Sprint?
     public var plannedDate: Day?
     public var deadline: Day?
 
     public init(
         status: Status, priority: Priority? = nil, estimate: EstimateValue? = nil, labels: [TaskLabel] = [],
         agent: String? = nil, project: Project? = nil, epic: EpicSummary? = nil, milestone: MilestoneSummary? = nil,
-        plannedDate: Day? = nil, deadline: Day? = nil
+        sprint: Sprint? = nil, plannedDate: Day? = nil, deadline: Day? = nil
     ) {
         self.status = status
         self.priority = priority
@@ -93,6 +99,7 @@ public struct TaskPropertyValues: Hashable, Sendable {
         self.project = project
         self.epic = epic
         self.milestone = milestone
+        self.sprint = sprint
         self.plannedDate = plannedDate
         self.deadline = deadline
     }
@@ -102,7 +109,7 @@ public struct TaskPropertyValues: Hashable, Sendable {
         self.init(
             status: details.status, priority: task.priority, estimate: details.estimate, labels: details.labels,
             agent: task.agent, project: project, epic: details.epic.map(EpicSummary.init),
-            milestone: details.milestone.map(MilestoneSummary.init), plannedDate: task.plannedDate,
-            deadline: task.deadline)
+            milestone: details.milestone.map(MilestoneSummary.init), sprint: details.sprint,
+            plannedDate: task.plannedDate, deadline: task.deadline)
     }
 }

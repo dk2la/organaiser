@@ -35,6 +35,11 @@ public struct TaskFilter: Hashable, Codable, Sendable {
         TaskFilter(conditions: [TaskCondition(.epic, .isOneOf, [epic])])
     }
 
+    /// The Tasks of one sprint, by its id or name.
+    public static func sprint(_ sprint: String) -> TaskFilter {
+        TaskFilter(conditions: [TaskCondition(.sprint, .isOneOf, [sprint])])
+    }
+
     /// The Tasks of one Project, by its id or Project key; for nil the Tasks without a Project.
     public static func project(_ project: String?) -> TaskFilter {
         TaskFilter(conditions: [

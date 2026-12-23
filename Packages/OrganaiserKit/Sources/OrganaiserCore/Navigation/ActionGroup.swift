@@ -46,7 +46,7 @@ extension AppAction {
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
         case .openTask, .peek, .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline,
-             .setPlannedDate, .moveToProject, .setEpic, .copyBranchName, .moveToTrash: .task
+             .setPlannedDate, .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash: .task
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: .savedView
         case .addSubtask, .createTask: .newTaskDialog
@@ -66,6 +66,7 @@ extension AppAction {
         case .setDeadline: ["Due Date"]
         case .setAgent: ["Assign"]
         case .setEstimate: ["Points"]
+        case .setSprint: ["Cycle"]
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
