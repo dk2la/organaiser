@@ -3,6 +3,7 @@ extension TrackerState {
     /// Returns what this device has to save back: where merging kept or produced
     /// a value different from the remote one (see `repairTaskKeys()`), and what `migrate()` changed.
     mutating func merge(remote: RemoteChanges) -> [TrackerChange] {
+        forgetUnsavedStatuses()
         var writeBack: [TrackerRecordID: TrackerRecord] = [:]
         for change in remote.changes {
             switch change {
@@ -12,31 +13,17 @@ extension TrackerState {
                 remove(id)
             }
         }
-        let migrated = migrate()
+        var migrated = migrate()
         var repaired = raiseTaskKeyCounters()
         // While more changes follow, a free key may turn out to be taken by a record that is not here yet.
         if remote.isComplete || remote.changes.isEmpty { repaired += repairProjectKeys() + repairTaskKeys() }
-        if remote.isComplete { repaired += moveTasksWithoutStatus() }
+        if remote.isComplete {
+            repaired += moveTasksOutOfUnknownStatuses()
+            migrated += takeUnsavedStatuses()
+        }
         for record in repaired { writeBack[record.id] = record }
         let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
         return migrated + saves.map { .save($0) }
-    }
-
-    /// Tasks whose Status another device deleted (or that were in a default Status this device dropped)
-    /// move to Backlog, or to the first Completed or Canceled Status when they are closed: the category of
-    /// a Status that is gone is not known any more. Only once everything has arrived: before that the Status
-    /// may just not be here yet. Returns the changed records.
-    mutating func moveTasksWithoutStatus() -> [TrackerRecord] {
-        var changed: [TrackerRecord] = []
-        for var task in tasks.values where statuses[task.statusID] == nil {
-            let category: StatusCategory =
-                if task.doneAt != nil { .completed } else if task.canceledAt != nil { .canceled } else { .backlog }
-            guard let status = statuses(in: category).first else { continue }
-            task.statusID = status.id
-            tasks[task.id] = task
-            changed.append(.task(task))
-        }
-        return changed
     }
 
     /// Two Projects with the same Project key (both devices created one offline): the earlier Project

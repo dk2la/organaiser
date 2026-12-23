@@ -35,7 +35,7 @@ public struct SearchTasks: Query {
                 return (lhs.createdAt, lhs.id.uuidString) > (rhs.createdAt, rhs.id.uuidString)
             }
             .compactMap { task in
-                guard let status = state.statuses[task.statusID] else { return nil }
+                guard let status = state.status(of: task) else { return nil }
                 let project = task.projectID.flatMap { state.projects[$0] }
                 return TaskSearchResult(task: task, status: status, project: project)
             }

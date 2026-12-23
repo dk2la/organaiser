@@ -10,7 +10,7 @@ struct CreateTaskTests {
 
         #expect(task.key.description == "T-1")
         let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first?.status.name == "Backlog")
+        #expect(board.columns.first?.name == "Backlog")
         #expect(board.columns.first?.tasks.map(\.title) == ["Buy milk"])
     }
 
@@ -22,7 +22,7 @@ struct CreateTaskTests {
         _ = try await commands.execute(CreateTask(title: "Already started", statusID: inProgress.id), as: .user)
 
         let board = try await commands.execute(ListBoard(), as: .user)
-        let column = try #require(board.columns.first { $0.status.id == inProgress.id })
+        let column = try #require(board.columns.first { $0.status?.id == inProgress.id })
         #expect(column.tasks.map(\.title) == ["Already started"])
     }
 

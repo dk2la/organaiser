@@ -41,8 +41,21 @@ enum OldTrackerData {
         return try JSONDecoder().decode(ActivityEntry.self, from: Data(entry.utf8))
     }
 
-    static func task(_ number: Int, _ title: String, in status: Int, doneAt: Date? = nil) -> Task {
-        Task(id: UUID(), key: TaskKey(prefix: "T", number: number), title: title, statusID: id(status),
-             createdAt: Date(timeIntervalSinceReferenceDate: Double(number)), doneAt: doneAt)
+    static func task(
+        _ number: Int, _ title: String, in status: Int, doneAt: Date? = nil, project: Project? = nil
+    ) -> Task {
+        Task(id: UUID(), key: TaskKey(prefix: project?.key ?? "T", number: number), title: title, statusID: id(status),
+             createdAt: Date(timeIntervalSinceReferenceDate: Double(number)), doneAt: doneAt, projectID: project?.id)
+    }
+
+    static func project(_ name: String, _ key: String) -> Project {
+        Project(id: UUID(), name: name, key: key, createdAt: Date(timeIntervalSinceReferenceDate: 0))
+    }
+
+    /// An Activity log entry for changes of records whose form did not change.
+    static func entry(_ commandName: String, _ changes: [RecordChange]) -> ActivityEntry {
+        ActivityEntry(
+            id: UUID(), time: Date(timeIntervalSinceReferenceDate: 0), actor: .user, commandName: commandName,
+            arguments: "{}", changes: changes)
     }
 }

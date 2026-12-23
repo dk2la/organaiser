@@ -68,7 +68,7 @@ struct StatusChangeTests {
         _ = try await commands.execute(MoveStatus(statusID: review.id, position: 0), as: .user)
 
         let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "Review", "In Progress", "Done", "Canceled"])
+        #expect(board.columns.map(\.name) == ["Backlog", "To Do", "Review", "In Progress", "Done", "Canceled"])
     }
 
     @Test(arguments: [-1, 2])
@@ -132,7 +132,7 @@ struct StatusChangeTests {
         try await commands.execute(DeleteStatus(statusID: Status.inProgress.id), as: .user)
 
         let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "Review", "Testing", "Done", "Canceled"])
+        #expect(board.columns.map(\.name) == ["Backlog", "To Do", "Review", "Testing", "Done", "Canceled"])
         #expect(board.columns.map { $0.tasks.map(\.title) } == [["Buy milk"], [], ["Call Anna"], [], [], []])
     }
 
@@ -188,8 +188,8 @@ struct StatusChangeTests {
 
         #expect(task.statusID == inbox.id)
         let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first?.status.name == "Inbox")
-        #expect(board.newTaskStatusID == inbox.id)
+        #expect(board.columns.first?.name == "Inbox")
+        #expect(board.newTaskColumnID == inbox.id.uuidString)
     }
 
     @Test func statusChangesSurviveARestart() async throws {

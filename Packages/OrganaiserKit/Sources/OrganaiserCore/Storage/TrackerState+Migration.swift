@@ -10,10 +10,16 @@ extension TrackerState {
     ///   (derive the ids of new records from existing ids);
     /// - repeatable: on migrated data it changes nothing.
     ///
+    /// The steps for the Statuses of Projects change only this data and save nothing (see
+    /// `TrackerState+StatusSets`).
+    ///
     /// Steps run in order; add a new one here. A value that follows from one record alone is better derived
     /// while decoding it, as `Status.category` is: then nothing has to be saved or synced.
     mutating func migrate() -> [TrackerChange] {
-        addMissingStatuses()
+        let changes = addMissingStatuses()
+        completeStatusesOfProjects()
+        moveTasksToStatusesOfTheirProject()
+        return changes
     }
 
     /// This data with the records of `changes` as they were before or after them, migrated like loaded data:
@@ -24,18 +30,23 @@ extension TrackerState {
             // A change always has a before or an after value.
             guard let id = (change.after ?? change.before)?.id else { continue }
             result.setRecord(change[keyPath: side], for: id)
+            // The Statuses of a Project go with it: the entry may be older than they are.
+            if change[keyPath: side] == nil, let project = (change.after ?? change.before)?.project {
+                result.statuses = result.statuses.filter { $0.value.projectID != project.id }
+            }
         }
         _ = result.migrate()
         return result
     }
 
-    /// Every category has at least one Status: one without any gets its default Status. So a new organizer
-    /// (or one whose data sync removed, e.g. after signing out of iCloud) starts with `Status.defaults`.
+    /// Every category of the set for Tasks without a Project has at least one Status: one without any gets its default
+    /// Status. So a new organizer (or one whose data sync removed, e.g. after signing out of iCloud) starts with
+    /// `Status.defaults`.
     /// The added records are provisional: the user may have changed or replaced them on another device.
     private mutating func addMissingStatuses() -> [TrackerChange] {
-        let present = Set(statuses.values.map(\.category))
+        let present = Set(statuses(of: nil).map(\.category))
         return StatusCategory.allCases.filter { !present.contains($0) }.map { category in
-            let status = Status.defaultStatus(in: category, besides: statuses)
+            let status = Status.defaultStatus(in: category, of: nil, besides: statuses)
             statuses[status.id] = status
             return .saveProvisional(.status(status))
         }

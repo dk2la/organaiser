@@ -2,32 +2,44 @@ import Foundation
 import Observation
 import OrganaiserCore
 
-/// State of the Statuses editor. A thin wrapper: every change goes through the command layer.
+/// State of the Statuses screen, which shows the set of one Project or of the Tasks without a Project.
+/// A thin wrapper: every change goes through the command layer.
 @MainActor
 @Observable
 final class StatusEditorModel {
     private let commands: CommandLayer
 
+    private(set) var projects: [Project] = []
+    /// The Project whose Statuses are shown; nil for the Tasks without a Project.
+    var projectID: Project.ID?
     private(set) var statuses: [Status] = []
     var newStatusName = ""
     var newStatusCategory = StatusCategory.started
     /// The last command error (e.g. a duplicate name or deleting the only Status of a category), shown above the list.
     var errorMessage: String?
 
-    init(commands: CommandLayer) {
+    init(commands: CommandLayer, projectID: Project.ID?) {
         self.commands = commands
+        self.projectID = projectID
     }
+
+    private var projectKey: String? { projects.first { $0.id == projectID }?.key }
 
     func refresh() async {
         do {
-            statuses = try await commands.execute(ListStatuses(), as: .user)
+            projects = try await commands.execute(ListProjects(), as: .user)
+            if projectKey == nil { projectID = nil }  // The Project is gone.
+            let shown = projectID
+            let statuses = try await commands.execute(ListStatuses(projectKey: projectKey), as: .user)
+            if projectID == shown { self.statuses = statuses }  // Else another Project was chosen meanwhile.
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     func createStatus() async {
-        if await run(CreateStatus(name: newStatusName, category: newStatusCategory)) { newStatusName = "" }
+        let command = CreateStatus(name: newStatusName, category: newStatusCategory, projectKey: projectKey)
+        if await run(command) { newStatusName = "" }
     }
 
     func rename(_ status: Status, to name: String) async {

@@ -87,6 +87,7 @@ struct CaptureProposalTests {
         ])
         let confirmed = try await capture.service.confirm(made.proposals[0].id, in: made.id)
         #expect(confirmed.createdItems.map(\.label) == ["Task ORG-1"])
+        #expect(try await capture.commands.statusName(of: "ORG-1") == "Backlog")
         #expect(try await capture.commands.execute(ListProjects(), as: .user).map(\.key) == ["ORG"])
     }
 

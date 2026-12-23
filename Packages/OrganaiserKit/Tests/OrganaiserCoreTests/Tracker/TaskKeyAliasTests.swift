@@ -30,7 +30,7 @@ struct TaskKeyAliasTests {
     @Test func theOldKeyStillFindsTheMovedTask() async throws {
         let commands = try await setUp()
         _ = try await commands.execute(MoveTaskToProject(task: "ORG-3", projectKey: "WORK"), as: .user)
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListBoard(projectKey: "WORK"), as: .user)
         let done = try #require(board.columns.last?.status)
 
         let moved = try await commands.execute(MoveTask(task: "org-3", statusID: done.id), as: .user)

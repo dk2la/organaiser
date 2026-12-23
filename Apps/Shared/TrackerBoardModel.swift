@@ -34,6 +34,9 @@ final class TrackerBoardModel {
         filteredProject?.key
     }
 
+    /// The Project whose Statuses the board shows; nil when it shows all or untriaged Tasks.
+    var shownProjectID: Project.ID? { filteredProject?.id }
+
     /// The Project the board is filtered by, with its current Project key.
     private var filteredProject: Project? {
         guard case .project(let id) = filter else { return nil }
@@ -69,10 +72,22 @@ final class TrackerBoardModel {
         }
     }
 
-    /// Moves a Task to another Status (drag and drop or the card's "Move to" menu).
+    /// Moves a Task to another Status of its set (the card's "Move to" menu).
     func move(_ taskID: OrganaiserCore.Task.ID, to statusID: Status.ID) async {
+        await run(MoveTask(task: taskID.uuidString, statusID: statusID))
+    }
+
+    /// Moves a Task into a column (drag and drop). A column of a category stands for the first Status the
+    /// Task's own set has there.
+    func move(_ taskID: OrganaiserCore.Task.ID, to column: BoardColumn) async {
+        let task = taskID.uuidString
+        await run(column.status.map { MoveTask(task: task, statusID: $0.id) }
+            ?? MoveTask(task: task, category: column.category))
+    }
+
+    private func run(_ move: MoveTask) async {
         do {
-            _ = try await commands.execute(MoveTask(task: taskID.uuidString, statusID: statusID), as: .user)
+            _ = try await commands.execute(move, as: .user)
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
