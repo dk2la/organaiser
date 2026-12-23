@@ -17,7 +17,7 @@ public struct GetTask: Query {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> TaskDetails {
         let task = try context.state.task(referencedBy: task)
-        guard let status = context.state.statuses[task.statusID] else { throw .notFound("The Task’s Status") }
+        guard let status = context.state.status(of: task) else { throw .notFound("The Task’s Status") }
         let note = task.noteID.flatMap { context.state.notes[$0] }.flatMap { $0.isInTrash ? nil : $0 }
         return TaskDetails(task: task, status: status, note: note)
     }

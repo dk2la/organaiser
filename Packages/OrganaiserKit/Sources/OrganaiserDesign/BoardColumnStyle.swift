@@ -16,8 +16,8 @@ public enum BoardColumnStyle {
     public static let headerFont = FontSpec(textStyle: .subheadline, weight: .semibold)
 
     /// "last 7 days" on Completed and Canceled columns, which show only Tasks closed that recently; nil elsewhere.
-    public static func subtitle(for status: Status) -> String? {
-        status.category.isClosed ? "last \(Board.recentlyClosedDays) days" : nil
+    public static func subtitle(for category: StatusCategory) -> String? {
+        category.isClosed ? "last \(Board.recentlyClosedDays) days" : nil
     }
 
     /// Column width on the Mac board.

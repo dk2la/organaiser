@@ -111,7 +111,13 @@ public actor CloudKitTrackerStore: TrackerStore {
         _Concurrency.Task {
             let isFetched = await fetchEverything(engine: engine)
             isFetchingFirst = false
-            if isFetched { await sendNow(engine: engine) }
+            guard isFetched else { return }
+            if (try? loadedData())?.provisional.awaitsFetch == true {
+                // What arrived made the command layer add provisional records: Statuses of Projects.
+                startFirstFetch()
+            } else {
+                await sendNow(engine: engine)
+            }
         }
     }
 

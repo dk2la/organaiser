@@ -59,7 +59,7 @@ struct SearchTasksTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship search", projectKey: "ORG"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "ORG-1", statusID: Status.inProgress.id), as: .user)
+        _ = try await commands.execute(MoveTask(task: "ORG-1", category: .started), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship snacks"), as: .user)
 
         let results = try await commands.execute(SearchTasks(text: "ship"), as: .user)

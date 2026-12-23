@@ -5,8 +5,9 @@ import Foundation
 public struct CreateTask: Command, Hashable {
     public static let name = "create_task"
     public static let summary = """
-        Create a Task. It lands in the first Backlog Status unless a Status is given, and gets the next Task key: \
-        from its Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter (e.g. T-12).
+        Create a Task. It lands in the first Backlog Status of its Project unless a Status is given, and gets the next \
+        Task key: from its Project's counter (e.g. ORG-3) when created in a Project, else from the shared T counter \
+        (e.g. T-12).
         """
     public static let argumentDescriptions = [
         "title": "The Task's title.",
@@ -14,7 +15,10 @@ public struct CreateTask: Command, Hashable {
         "deadline": "The day by which the Task must be done, as YYYY-MM-DD; omit for no Deadline.",
         "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD; omit for no Planned date.",
         "note": "The id of the Note the Task comes from (as list_notes returns it); omit when it comes from no Note.",
-        "statusID": "The id of the Status to put the Task in (as list_statuses returns it); omit for Backlog."
+        "statusID": """
+            The id of the Status to put the Task in, one of its Project's own (from list_statuses with its projectKey) \
+            or, without a Project, one of those for Tasks without a Project; omit for Backlog.
+            """
     ]
 
     public var title: String
@@ -46,13 +50,15 @@ public struct CreateTask: Command, Hashable {
         guard !title.isEmpty else {
             throw .validation(field: "title", message: "A Task needs a title.")
         }
-        let status = try statusID.map { id throws(CommandError) in try context.state.status(withID: id) }
-            ?? context.state.backlog
-        guard let status else { throw .notFound("The Backlog Status") }
         for (field, day) in [("deadline", deadline), ("plannedDate", plannedDate)] {
             if let day, !day.isValid { throw .validation(field: field, message: "\(day) is not a valid day.") }
         }
         let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
+        let status = if let statusID {
+            try context.state.status(withID: statusID, forTaskIn: project?.id)
+        } else {
+            try context.state.backlog(of: project?.id)
+        }
         let source = try note.map { id throws(CommandError) in try context.state.requireNote(id) }
 
         var task = Task(

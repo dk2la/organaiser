@@ -122,7 +122,7 @@ struct ImportMeetsICloudTests {
 
     private func tasksByStatus(in app: CommandLayer) async throws -> [String: [String]] {
         let columns = try await app.execute(ListBoard(), as: .user).columns
-        return Dictionary(uniqueKeysWithValues: columns.map { ($0.status.name, $0.tasks.map(\.title)) })
+        return Dictionary(uniqueKeysWithValues: columns.map { ($0.name, $0.tasks.map(\.title)) })
     }
 
     /// The earlier Task keeps the key, wherever it was made; the later one is found by its new key.
@@ -178,10 +178,10 @@ struct ImportMeetsICloudTests {
     ) async throws {
         defer { folder.remove() }
         let old = folder.appWithoutSync()
-        let review = try await old.execute(CreateStatus(name: "Review", category: .started), as: .user)
         let project = try await old.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
-        let task = try await old.execute(
-            CreateTask(title: "Mac", projectKey: "WORK", statusID: review.id), as: .user)
+        let review = try await old.execute(
+            CreateStatus(name: "Review", category: .started, projectKey: "WORK"), as: .user)
+        let task = try await old.execute(CreateTask(title: "Mac", projectKey: "WORK", statusID: review.id), as: .user)
         let note = try await old.execute(CreateNote(title: "Note"), as: .user)
         let capture = try await old.execute(QueueCapture(capture: UUID()), as: .user)
         let log = try await old.execute(ListActivityLog(), as: .user)
@@ -197,7 +197,7 @@ struct ImportMeetsICloudTests {
         let kept = try await store.load()
         #expect(Set(kept).isSuperset(of: imported))
         #expect(Set(try await store.recordsToUpload()).isSuperset(of: imported))
-        let columns = try await mac.execute(ListBoard(), as: .user).columns
+        let columns = try await mac.execute(ListBoard(projectKey: "WORK"), as: .user).columns
         #expect(columns.first { $0.status == review }?.tasks == [task])
     }
 
@@ -289,10 +289,10 @@ struct ImportMeetsICloudTests {
         let store = InMemoryTrackerStore()
         let iPhone = CommandLayer(store: store, clock: FixedWallClock(now: start.addingTimeInterval(60)))
         _ = try await iPhone.execute(RenameStatus(statusID: Status.defaults[1].id, name: "Next"), as: .user)
-        let own = try await iPhone.execute(CreateStatus(name: "Waiting", category: .started), as: .user)
+        _ = try await iPhone.execute(CreateStatus(name: "Waiting", category: .started), as: .user)
         _ = try await iPhone.execute(DeleteStatus(statusID: Status.defaults[2].id), as: .user)
         _ = try await iPhone.execute(CreateProject(name: "Home", key: "HOME"), as: .user)
-        _ = try await iPhone.execute(CreateTask(title: "iPhone", projectKey: "HOME", statusID: own.id), as: .user)
+        _ = try await iPhone.execute(CreateTask(title: "iPhone", projectKey: "HOME"), as: .user)
         _ = try await iPhone.execute(CreateTask(title: "iPhone 2"), as: .user)
         return try await store.load()
     }

@@ -7,7 +7,7 @@ A personal organizer for macOS and iOS: plan your time, track what needs doing a
 ## What it does
 
 - **Calendar** — your Events from iCloud and Google calendars, in week and month views.
-- **Tracker** — Projects and Tasks on a board with editable Statuses in five fixed categories (Backlog, Unstarted, Started, Completed, Canceled), Task keys like `ORG-12`, Deadlines and Planned dates.
+- **Tracker** — Projects and Tasks on a board, with editable Statuses per Project in five fixed categories (Backlog, Unstarted, Started, Completed, Canceled), Task keys like `ORG-12`, Deadlines and Planned dates.
 - **Notes** — Markdown notes that can turn into Tasks.
 - **Voice Capture** — dictate several things at once; each one becomes a Proposal (Event, Task or Note) you confirm before it's added. Russian and English.
 - **Agent access** — everything you can do by hand, an AI agent such as Claude can do through an MCP server built into the Mac app.

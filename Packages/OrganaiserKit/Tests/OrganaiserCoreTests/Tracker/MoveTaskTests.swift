@@ -132,6 +132,6 @@ struct MoveTaskTests {
 
 extension Board {
     func column(_ statusID: Status.ID) -> BoardColumn? {
-        columns.first { $0.status.id == statusID }
+        columns.first { $0.status?.id == statusID }
     }
 }

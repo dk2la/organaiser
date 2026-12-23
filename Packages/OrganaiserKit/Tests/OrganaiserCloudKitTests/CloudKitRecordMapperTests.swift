@@ -17,7 +17,7 @@ struct CloudKitRecordMapperTests {
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
-        .status(Status(id: UUID(), name: "Review", position: 3, category: .started)),
+        .status(Status(id: UUID(), name: "Review", position: 3, category: .started, projectID: UUID())),
         .task(Task(
             id: UUID(), key: TaskKey(prefix: "T", number: 8), title: "Dropped", statusID: Status.defaults[4].id,
             createdAt: created, canceledAt: created.addingTimeInterval(60))),

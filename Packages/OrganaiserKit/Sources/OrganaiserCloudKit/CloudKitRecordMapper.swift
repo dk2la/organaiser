@@ -61,7 +61,7 @@ enum CloudKitRecordMapper {
         switch kind {
         case .status:
             Schema(recordType: "Status", fields: [
-                .string("id"), .string("name"), .int("position"), .string("category"),
+                .string("id"), .string("name"), .int("position"), .string("category"), .string("projectID"),
                 // Written by earlier versions; a Status without a category gets it from this.
                 .string("role").readOnly
             ])
