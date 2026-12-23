@@ -51,13 +51,22 @@ extension TaskPageModel {
             draft.text = text
             commentEdits[id] = draft
         }
+        if let text = drafts.newItem, newItem.isEmpty { newItem = text }
+        if let text = drafts.newSubtask, newSubtask.isEmpty {
+            newSubtask = text
+            isAddingSubtask = true
+        }
+        keepsNewTexts = drafts.newItem != nil || drafts.newSubtask != nil
         hasRestoredComments = true
     }
 
     /// Keeps the unsent texts on this device.
-    func keepComments() {
+    func keepUnsentTexts() {
         guard hasRestoredComments else { return }
-        commentDrafts.save(CommentDrafts(new: newComment, edits: commentEdits.mapValues(\.text)), of: taskID)
+        var drafts = CommentDrafts(new: newComment, edits: commentEdits.mapValues(\.text))
+        if keepsNewTexts, !newItem.isEmpty { drafts.newItem = newItem }
+        if keepsNewTexts, !newSubtask.isEmpty { drafts.newSubtask = newSubtask }
+        commentDrafts.save(drafts, of: taskID)
     }
 
     // MARK: Writing
@@ -90,6 +99,11 @@ extension TaskPageModel {
 
     /// Whether the Comment was changed elsewhere while the user was editing it.
     public func isChangedElsewhere(_ comment: Comment.ID) -> Bool { commentEdits[comment]?.changedElsewhere ?? false }
+
+    /// The field was left without saving: what was typed stays there as unsent text. Without a change editing ends.
+    public func leaveEditing(_ comment: Comment.ID) {
+        if commentEdits[comment]?.hasChanges == false { cancelEditing(comment) }
+    }
 
     /// Ends editing and leaves the Comment as it is.
     public func cancelEditing(_ comment: Comment.ID) { commentEdits[comment] = nil }

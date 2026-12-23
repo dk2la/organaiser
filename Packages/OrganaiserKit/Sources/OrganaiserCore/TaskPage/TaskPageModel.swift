@@ -36,11 +36,15 @@ public final class TaskPageModel {
     public var title = TextDraft()
     public var description = TextDraft()
     /// The text of the Checklist item being added.
-    public var newItem = ""
+    public var newItem = "" {
+        didSet { if newItem != oldValue { keepUnsentTexts() } }
+    }
     /// What the user types in the Checklist items.
     var itemDrafts: [ChecklistItem.ID: TextDraft] = [:]
     /// The title of the subtask being added.
-    public var newSubtask = ""
+    public var newSubtask = "" {
+        didSet { if newSubtask != oldValue { keepUnsentTexts() } }
+    }
     /// Whether the field for a new subtask was asked for.
     public var isAddingSubtask = false
     /// The Comments and changes that are loaded.
@@ -49,11 +53,11 @@ public final class TaskPageModel {
     var unfoldedChanges: Set<TaskTimelineEntry.ID> = []
     /// The Comment being written.
     public var newComment = "" {
-        didSet { if newComment != oldValue { keepComments() } }
+        didSet { if newComment != oldValue { keepUnsentTexts() } }
     }
     /// The Comments being edited, with what the user types.
     var commentEdits: [Comment.ID: TextDraft] = [:] {
-        didSet { if commentEdits != oldValue { keepComments() } }
+        didSet { if commentEdits != oldValue { keepUnsentTexts() } }
     }
     /// The Events the Task was scheduled in; a deleted one has no `event` (a dead link).
     public internal(set) var linkedEvents: [LinkedEvent] = []
@@ -88,6 +92,9 @@ public final class TaskPageModel {
     @ObservationIgnored var loadedEventLinks: [EventLink]?
     @ObservationIgnored let commentDrafts: any CommentDraftStore
     @ObservationIgnored var hasRestoredComments = false
+    /// Whether this device keeps the new Checklist item and subtask too: from the first time the user left the app
+    /// in the middle of one. Closing the page adds them, so there is nothing to keep before.
+    @ObservationIgnored var keepsNewTexts = false
     /// The most items of the timeline to load, the latest ones.
     @ObservationIgnored var timelineLimit = 500
 
@@ -214,7 +221,17 @@ public final class TaskPageModel {
         await run(EditTask(task: reference, description: new)) { description.savingFailed(stored: old) }
     }
 
-    /// Saves the texts the user has typed, e.g. as the page closes.
+    /// Saves what the user has changed as they leave the app for a moment. A new Checklist item or subtask that is
+    /// half typed stays in its field and creates nothing; this device keeps it in case the app ends meanwhile.
+    public func saveChangedTexts() async {
+        keepsNewTexts = true
+        keepUnsentTexts()
+        await saveTitle()
+        await saveDescription()
+        for item in checklist { await saveItem(item.id) }
+    }
+
+    /// Saves the texts the user has typed as the page closes, and adds the new Checklist item and subtask.
     public func saveTexts() async {
         await saveTitle()
         await saveDescription()

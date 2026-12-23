@@ -46,8 +46,10 @@ struct PhoneTaskPage: View {
                 }
             }
             .onChange(of: focus) { old, _ in save(old) }
-            .onChange(of: scenePhase) { if scenePhase != .active { saveTexts() } }
-            .onDisappear { saveTexts() }
+            .onChange(of: scenePhase) {
+                if scenePhase != .active { _Concurrency.Task { await model.saveChangedTexts() } }
+            }
+            .onDisappear { _Concurrency.Task { await model.saveTexts() } }
             .task { await model.follow() }
     }
 
@@ -200,14 +202,11 @@ struct PhoneTaskPage: View {
             case .title: await model.saveTitle()
             case .description: await model.saveDescription()
             case .item(let item): await model.saveItem(item)
-            case .newItem: await model.addItem()
+            // Not when the field lost the focus because the user left the app.
+            case .newItem: if scenePhase == .active { await model.addItem() }
             case nil: break
             }
         }
-    }
-
-    private func saveTexts() {
-        _Concurrency.Task { await model.saveTexts() }
     }
 }
 
