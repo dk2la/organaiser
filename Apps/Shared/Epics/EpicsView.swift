@@ -30,6 +30,9 @@ struct EpicsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
         .navigationTitle(model.project.map { "\($0.name): Epics" } ?? "Epics")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
             ToolbarItem {
                 Button("New Epic", systemImage: "plus", action: startAdding)
@@ -160,12 +163,16 @@ private struct EpicListRow: View {
     @State private var isHovered = false
 
     var body: some View {
+        #if os(macOS)
         EpicRow(content, state: isHovered ? .hovered : [])
             // Not a button: that would keep the row from being dragged.
             .onTapGesture(perform: open)
             .onHover { isHovered = $0 }
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, open)
+        #else
+        Button(action: open) { EpicRow(content) }.buttonStyle(TrackerRowButtonStyle())
+        #endif
     }
 }
 
