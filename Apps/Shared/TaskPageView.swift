@@ -100,6 +100,10 @@ struct TaskPageView: View {
                         TaskPageSubtasks(model: model, open: open)
                             .padding(.top, TaskPageMetrics.sectionSpacing)
                     }
+                    if let issue = model.details?.issue {
+                        TaskPageIssue(issue: issue)
+                            .padding(.top, TaskPageMetrics.sectionSpacing)
+                    }
                     if !model.pullRequests.isEmpty {
                         TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
                             .padding(.top, TaskPageMetrics.sectionSpacing)

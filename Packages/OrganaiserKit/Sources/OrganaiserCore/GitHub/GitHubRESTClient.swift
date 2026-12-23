@@ -75,6 +75,14 @@ public struct GitHubRESTClient: GitHubClient {
         ).map { $0.filter { !$0.isPullRequest }.map(\.issue) }
     }
 
+    public func openIssues(in repository: GitHubRepository) async throws -> [GitHubIssue] {
+        let resource = GitHubResource(
+            repository, "issues?state=open&sort=updated&direction=desc&" + Self.pageSize)
+        guard case .changed(let issues, _) = try await list(
+            IssueAnswer.self, resource, validator: nil, order: .byUpdate(since: nil)) else { return [] }
+        return issues.filter { !$0.isPullRequest }.map(\.issue)
+    }
+
     public func subIssues(
         of number: Int, in repository: GitHubRepository, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubIssue]> {

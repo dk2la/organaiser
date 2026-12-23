@@ -7,8 +7,6 @@ import SwiftUI
 /// `TaskActionsModel` carries out every action.
 struct PhoneTracker: View {
     let actions: TaskActionsModel
-    /// Whether the user went back to the list of views.
-    @State private var showsViews = false
 
     private var tracker: TrackerModel { actions.tracker }
 
@@ -17,13 +15,32 @@ struct PhoneTracker: View {
         /// The view that is open in the model.
         case view
         case task(OrganaiserCore.Task.ID)
+        case drafts
+
+        /// The screen as the navigator keeps it.
+        var appRoute: AppRoute? {
+            switch self {
+            case .view: nil
+            case .task(let id): .task(id)
+            case .drafts: .drafts
+            }
+        }
+
+        /// nil for a screen that the Tracker does not open.
+        init?(_ appRoute: AppRoute) {
+            switch appRoute {
+            case .task(let id): self = .task(id)
+            case .drafts: self = .drafts
+            case .projects, .projectSettings, .note: return nil
+            }
+        }
     }
 
     var body: some View {
         NavigationStack(path: path) {
             PhoneTrackerViews(actions: actions) { view in
                 tracker.open(view)
-                showsViews = false
+                tracker.showsViewList = false
             }
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -32,26 +49,27 @@ struct PhoneTracker: View {
                     PhoneTaskPage(commands: tracker.commands, taskID: id, commentDrafts: actions.commentDrafts) {
                         tracker.navigator.open(task: $0)
                     }
+                case .drafts:
+                    DraftListView(commands: tracker.commands) { actions.open($0) }
+                        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+                        .navigationBarTitleDisplayMode(.inline)
                 }
             }
         }
         .showsSyncProblem()
-        .newTaskDialog(Bindable(actions).newTask)
         // Which property of which Task it sets, the model remembers.
         .sheet(item: propertyMenu) { menu in PropertySheet(menu) { actions.choose($0) } }
         .onChange(of: actions.shownGroups) { actions.update() }
     }
 
+    /// Over the open view or the list of views: the screens the user went to, one over the other.
     private var path: Binding<[Route]> {
         Binding {
-            (showsViews ? [] : [.view]) + tracker.navigator.path(over: .tracker).compactMap {
-                if case .task(let id) = $0 { .task(id) } else { nil }
-            }
+            (tracker.showsViewList ? [] : [.view]) + tracker.navigator.path(over: .tracker).compactMap(Route.init)
         } set: { path in
-            tracker.navigator.setPath(
-                path.compactMap { if case .task(let id) = $0 { .task(id) } else { nil } }, over: .tracker)
-            if !path.contains(.view), !showsViews {
-                showsViews = true
+            tracker.navigator.setPath(path.compactMap(\.appRoute), over: .tracker)
+            if !path.contains(.view), !tracker.showsViewList {
+                tracker.showsViewList = true
                 tracker.search.text = ""
             }
         }
@@ -62,20 +80,27 @@ struct PhoneTracker: View {
     }
 }
 
-/// Every view of the Tracker and every Project.
+/// Every view of the Tracker, the drafts while there are any, and every Project.
 struct PhoneTrackerViews: View {
     let actions: TaskActionsModel
     let open: (TrackerViewID) -> Void
     @State private var editing: ProjectSheet?
+    @State private var drafts: DraftListModel
+
+    init(actions: TaskActionsModel, open: @escaping (TrackerViewID) -> Void) {
+        self.actions = actions
+        self.open = open
+        _drafts = State(initialValue: DraftListModel(commands: actions.tracker.commands))
+    }
 
     private var tracker: TrackerModel { actions.tracker }
 
-    /// The screens to create and edit Projects.
+    /// The screens to create Projects and change their settings.
     private enum ProjectSheet: Identifiable {
         case all
-        case project(key: String)
+        case project(Project.ID)
 
-        var id: String { if case .project(let key) = self { key } else { "" } }
+        var id: Project.ID? { if case .project(let id) = self { id } else { nil } }
     }
 
     var body: some View {
@@ -85,13 +110,16 @@ struct PhoneTrackerViews: View {
                     row(.today)
                     row(.allTasks)
                     row(.withoutProject)
+                    if !drafts.drafts.isEmpty {
+                        row(.drafts(count: drafts.drafts.count)) { tracker.navigator.open(.drafts) }
+                    }
                 }
                 Section {
                     ForEach(tracker.projects) { project in
                         row(.project(project.id))
                             .contextMenu {
-                                Button("Edit Project…", systemImage: "pencil") {
-                                    editing = .project(key: project.key)
+                                Button("Project Settings…", systemImage: "gearshape") {
+                                    editing = .project(project.id)
                                 }
                             }
                     }
@@ -104,12 +132,16 @@ struct PhoneTrackerViews: View {
             .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
         }
         .navigationTitle("Tracker")
+        .task {
+            await drafts.refresh()
+            await drafts.followUpdates()
+        }
         .sheet(item: $editing) { sheet in
             NavigationStack {
                 Group {
                     switch sheet {
                     case .all: ProjectListView(commands: tracker.commands)
-                    case .project(let key): ProjectView(commands: tracker.commands, projectKey: key)
+                    case .project(let id): PhoneProjectSettings(commands: tracker.commands, projectID: id)
                     }
                 }
                 .toolbar {
@@ -120,8 +152,12 @@ struct PhoneTrackerViews: View {
     }
 
     private func row(_ view: TrackerViewID) -> some View {
-        Button { open(view) } label: {
-            TrackerSidebarRow(.view(view, projects: tracker.projects, todayCount: tracker.todayCount))
+        row(.view(view, projects: tracker.projects, todayCount: tracker.todayCount)) { open(view) }
+    }
+
+    private func row(_ content: TrackerSidebarContent, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            TrackerSidebarRow(content)
                 .padding(.horizontal, Spacing.medium)
         }
         .buttonStyle(TrackerRowButtonStyle())

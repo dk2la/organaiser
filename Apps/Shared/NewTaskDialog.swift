@@ -8,6 +8,8 @@ import SwiftUI
 /// Show it with `newTaskDialog(_:)`, or in a window of its own and close that when `isClosed` becomes true.
 struct NewTaskDialog: View {
     @Bindable var model: NewTaskModel
+    /// Called when the dialog closed itself.
+    var didClose: () -> Void = {}
     @FocusState private var focus: NewTaskFocus?
     /// Counts how often the dialog put the user into the title.
     @State private var titleVisits = 0
@@ -16,6 +18,15 @@ struct NewTaskDialog: View {
     /// How high title, description and subtasks grow on the Mac before they scroll.
     private static let mostTextHeight: CGFloat = 420
     static let inset: CGFloat = Spacing.xLarge
+
+    /// On the iPhone that of the other sheets, which stands out from the black screen in dark mode.
+    private static var background: ColorRole {
+        #if os(macOS)
+        .background
+        #else
+        .card
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -32,7 +43,8 @@ struct NewTaskDialog: View {
             NewTaskFooter(model: model, addSubtask: addSubtask)
         }
         .disabled(model.isCreating)
-        .background(ColorRole.background.color)
+        .background(Self.background.color)
+        .onChange(of: model.isClosed) { if model.isClosed { didClose() } }
         .defaultFocus($focus, .title)
         .task {
             writeTitle()  // As the dialog appears its window may not take the focus yet.
@@ -101,18 +113,24 @@ extension View {
 #endif
 
 extension View {
-    /// Shows the new-Task dialog while there is a model for it: on the Mac over this view, on the iPhone as a sheet.
-    /// The model is set to nil when the dialog closes.
+    /// Shows the new-Task dialog while there is a model for it: on the Mac over this view, on the iPhone as a sheet
+    /// over the whole app. The model is set to nil when the dialog closes.
     func newTaskDialog(_ model: Binding<NewTaskModel?>) -> some View {
+        #if os(macOS)
         modifier(NewTaskPresentation(model: model))
+        #else
+        background { NewTaskSheet(model: model).accessibilityHidden(true) }
+        #endif
     }
 }
 
+#if os(macOS)
 private struct NewTaskPresentation: ViewModifier {
     @Binding var model: NewTaskModel?
 
+    private static let top: CGFloat = 96
+
     func body(content: Content) -> some View {
-        #if os(macOS)
         // Without an animation: it is opened from the keyboard many times a day.
         content.overlay {
             if let model {
@@ -122,7 +140,8 @@ private struct NewTaskPresentation: ViewModifier {
                         .contentShape(Rectangle())
                         .onTapGesture { model.leave() }
                         .accessibilityHidden(true)
-                    dialog(model)
+                    NewTaskDialog(model: model) { if self.model === model { self.model = nil } }
+                        .id(ObjectIdentifier(model))
                         .floats()
                         .padding(.horizontal, Spacing.xxLarge)
                         .padding(.top, Self.top)
@@ -130,26 +149,6 @@ private struct NewTaskPresentation: ViewModifier {
                 }
             }
         }
-        #else
-        content.sheet(isPresented: Binding { model != nil } set: { isPresented in
-            guard !isPresented else { return }
-            model?.leave()  // Swiped away.
-            model = nil
-        }) {
-            if let model { dialog(model) }
-        }
-        #endif
-    }
-
-    #if os(macOS)
-    private static let top: CGFloat = 96
-    #endif
-
-    private func dialog(_ model: NewTaskModel) -> some View {
-        NewTaskDialog(model: model)
-            .id(ObjectIdentifier(model))
-            .onChange(of: model.isClosed) { _, isClosed in
-                if isClosed { self.model = nil }
-            }
     }
 }
+#endif

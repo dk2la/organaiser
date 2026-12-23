@@ -15,14 +15,20 @@ public struct Comment: Identifiable, Hashable, Codable, Sendable {
     public var createdAt: Date
     /// When the text was last changed; nil while it is as it was written.
     public var editedAt: Date?
+    /// The login of whoever wrote it on GitHub, for a Comment that was read there; its Actor is then the automatic one.
+    public var gitHubAuthor: String?
 
-    public init(id: UUID, taskID: Task.ID, text: String, actor: Actor, createdAt: Date, editedAt: Date? = nil) {
+    public init(
+        id: UUID, taskID: Task.ID, text: String, actor: Actor, createdAt: Date, editedAt: Date? = nil,
+        gitHubAuthor: String? = nil
+    ) {
         self.id = id
         self.taskID = taskID
         self.text = text
         self.actor = actor
         self.createdAt = createdAt
         self.editedAt = editedAt
+        self.gitHubAuthor = gitHubAuthor
     }
 
     private static let excerptLength = 60

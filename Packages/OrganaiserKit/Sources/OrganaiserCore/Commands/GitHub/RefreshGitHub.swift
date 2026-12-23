@@ -41,7 +41,8 @@ public struct RefreshGitHub: PreparedCommand {
         guard context.canRunAutomaticRules else { throw .gitHub(.waitingForICloud) }
         let names = context.state.repositoriesToRead
         var result = self
-        result.pullRequests = await gitHub.read(names, isAsked: !isScheduled)
+        result.pullRequests = await gitHub.read(
+            names, issues: context.state.issueSources, isAsked: !isScheduled)
         result.work = await gitHub.readWork(for: context.state, isAsked: !isScheduled)
         result.status = await gitHub.status(of: names)
         return result

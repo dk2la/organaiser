@@ -27,6 +27,8 @@ struct StatusSetSection: View {
         } footer: {
             #if os(macOS)
             Text("Every category keeps at least one Status. The Tasks of a deleted Status move to the first other one.")
+            #else
+            Text("Statuses are set up on the Mac.")
             #endif
         }
     }
