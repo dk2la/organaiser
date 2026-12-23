@@ -81,17 +81,3 @@ private struct PhoneChangedElsewhereNote: View {
         .font(TextRole.callout.font)
     }
 }
-
-extension View {
-    /// For a field that wraps, where Return would start a new line: a typed or pasted line break becomes a space,
-    /// and Return at the end ends the text.
-    func endsOnReturn(_ text: Binding<String>, perform onReturn: @escaping () -> Void) -> some View {
-        onChange(of: text.wrappedValue) { old, new in
-            guard new.contains(where: \.isNewline) else { return }
-            let isReturn = new.filter { !$0.isNewline } == old
-            text.wrappedValue = isReturn
-                ? old : new.split(whereSeparator: \.isNewline).joined(separator: " ")
-            if isReturn { onReturn() }
-        }
-    }
-}

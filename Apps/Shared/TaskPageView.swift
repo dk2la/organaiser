@@ -61,9 +61,7 @@ struct TaskPageView: View {
             if actions?.page === model { actions?.page = nil }
             _Concurrency.Task { await model.saveTexts() }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-            saveBeforeQuitting()
-        }
+        .savesBeforeQuitting(with: commands) { model.unsavedCommands }
         .task { await model.follow() }
         .sheet(isPresented: $model.isScheduling) {
             ScheduleTaskView(
@@ -150,19 +148,6 @@ struct TaskPageView: View {
             .font(TextRole.callout.font)
             .padding(.bottom, Spacing.large)
         }
-    }
-
-    /// The app quits without closing its pages, so what was typed last is saved here. Waiting does not block the
-    /// command layer, which never needs the main thread; the limit is for a disk that does not answer.
-    private func saveBeforeQuitting() {
-        let unsaved = model.unsavedCommands
-        guard !unsaved.isEmpty else { return }
-        let saved = DispatchSemaphore(value: 0)
-        _Concurrency.Task.detached { [commands] in
-            for command in unsaved { _ = try? await commands.execute(command, as: .user) }
-            saved.signal()
-        }
-        _ = saved.wait(timeout: .now() + 2)
     }
 }
 
