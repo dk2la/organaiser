@@ -235,16 +235,20 @@ public final class TaskActionsModel {
         case .goToToday:
             tracker.open(.today)
             navigator.show(.tracker)
-        case .switchLayout, .addFilter, .displayOptions:
-            // Not behind a page or the dialog, where the user would not see it happen.
-            guard isInOverview, newTask == nil else { return false }
-            switch action {
-            case .switchLayout: if !search.isSearching { tracker.switchLayout() }
-            case .addFilter: openFilterMenu()
-            default: toggleDisplayOptions()
-            }
+        case .switchLayout, .addFilter, .displayOptions: return performOnOverview(action)
         case .undo: undo()
         default: return false
+        }
+        return true
+    }
+
+    /// The actions that arrange the list or board. Not behind a page or the dialog, where the user would not see it.
+    private func performOnOverview(_ action: AppAction) -> Bool {
+        guard isInOverview, newTask == nil else { return false }
+        switch action {
+        case .switchLayout: if !search.isSearching { tracker.switchLayout() }
+        case .addFilter: openFilterMenu()
+        default: toggleDisplayOptions()
         }
         return true
     }
