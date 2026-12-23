@@ -48,6 +48,8 @@ extension TaskActionsModel {
         switch action {
         case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
         case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
+        case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
+             .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }
         case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
         // For Tasks: `taskActions(on:)` has them.
         case .openTask, .peek, .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline,

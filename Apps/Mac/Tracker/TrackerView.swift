@@ -51,6 +51,7 @@ struct TrackerView: View {
         } else if let result = tracker.result {
             VStack(spacing: 0) {
                 TrackerFilterBar(actions: actions)
+                MissingProjectsNotice(tracker: tracker)
                 if tracker.showsEmptyState {
                     TrackerEmptyView(actions: actions, hiddenClosedCount: result.hiddenClosedCount)
                 } else if tracker.place.layout == .board, let lanes = tracker.lanes {
@@ -70,7 +71,9 @@ struct TrackerView: View {
     }
 
     private var title: String {
-        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, epics: tracker.epics).title
+        TrackerSidebarContent.view(
+            tracker.view, projects: tracker.projects, epics: tracker.epics, savedViews: tracker.savedViews
+        ).title
     }
 
     /// The Project whose view is open.
@@ -98,21 +101,22 @@ struct TrackerView: View {
                 .help(AppAction.newTask.tooltip)
         }
         ToolbarItem {
-            // Today and All Tasks have no Statuses of their own.
-            if case .epic(let id, _) = tracker.view {
-                Button("Epic Page", systemImage: "square.stack.3d.up") { navigator.open(.epic(id)) }
-                    .help("Open the page of the epic")
-            } else if project != nil || tracker.view == .withoutProject {
-                Menu("More", systemImage: "ellipsis") {
-                    if let project {
-                        Button("Epics") { navigator.open(.epics(project.id)) }
-                        Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
-                    } else {
-                        Button("Edit Statuses…") { isShowingStatuses = true }
-                    }
+            Menu("More", systemImage: "ellipsis") {
+                OpenViewMenuItems(actions: actions)
+                // Today, All Tasks and Saved views have no Statuses of their own.
+                if let project {
+                    Divider()
+                    Button("Epics") { navigator.open(.epics(project.id)) }
+                    Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                } else if case .epic(let id, _) = tracker.view {
+                    Divider()
+                    Button("Epic Page") { navigator.open(.epic(id)) }
+                } else if tracker.view == .withoutProject {
+                    Divider()
+                    Button("Edit Statuses…") { isShowingStatuses = true }
                 }
-                .menuIndicator(.hidden)
             }
+            .menuIndicator(.hidden)
         }
     }
 }

@@ -155,7 +155,8 @@ struct CommandPaletteView: View {
             _Concurrency.Task { await palette.choose(entry.id) }
         } label: {
             CommandPaletteRow(
-                entry: entry, statuses: palette.statuses, isHighlighted: isHighlighted, height: rowHeight)
+                entry: entry, statuses: palette.statuses, savedViews: palette.savedViews, isHighlighted: isHighlighted,
+                height: rowHeight)
         }
         .buttonStyle(.plain)
         .focusable(false)
@@ -177,6 +178,7 @@ struct CommandPaletteView: View {
 private struct CommandPaletteRow: View {
     let entry: CommandPaletteModel.Entry
     let statuses: [Status]
+    let savedViews: [SavedView]
     let isHighlighted: Bool
     let height: CGFloat
 
@@ -219,7 +221,8 @@ private struct CommandPaletteRow: View {
         // The Status is the only one known here, so a Started one shows half full.
         case .task(let found): .status(StatusMark(found.status, in: [found.status]))
         case .epic: .symbol(TrackerSidebarContent.epics.systemImage)
-        case .view(let view): .symbol(TrackerSidebarContent.view(view, projects: []).systemImage)
+        case .view(let view):
+            .symbol(TrackerSidebarContent.view(view, projects: [], savedViews: savedViews).systemImage)
         case .value(let choice): TaskPropertyIcon(choice, statuses: statuses)
         }
     }

@@ -33,17 +33,20 @@ extension TrackerModel {
 
     /// Saves what the open view shows as a new Saved view and opens that, at the same place. Without a name it is
     /// called like the open view. Changes to an open Saved view then belong to the new one only.
-    public func saveView(named name: String? = nil) async {
+    /// - Returns: the new view; nil when it could not be saved.
+    @discardableResult
+    public func saveView(named name: String? = nil) async -> SavedView? {
         let source = place
         let command = CreateSavedView(
             name: name ?? Status.freeName(like: nameOfView, besides: savedViews.map(\.name)),
             settings: options.wholeSettings)
-        guard let created = await output(of: command) else { return }
+        guard let created = await output(of: command) else { return nil }
         if case .saved(let id) = source.view { discardChanges(to: id) }
-        guard view == source.view else { return }  // The user went on to another view.
+        guard view == source.view else { return created }  // The user went on to another view.
         copyPlace(source, to: .saved(created.id))
         open(.saved(created.id))
         await refresh()
+        return created
     }
 
     /// Saves the changes to the open Saved view.
@@ -94,18 +97,23 @@ extension TrackerModel {
         await run(MoveSavedView(view: id.uuidString, after: after?.uuidString, before: before?.uuidString))
     }
 
-    /// Makes a copy, as the view is saved, and opens it.
-    public func duplicateSavedView(_ id: SavedView.ID) async {
-        guard let copy = await output(of: DuplicateSavedView(view: id.uuidString)) else { return }
+    /// Makes a copy, as the view is saved, opens and returns it.
+    @discardableResult
+    public func duplicateSavedView(_ id: SavedView.ID) async -> SavedView? {
+        guard let copy = await output(of: DuplicateSavedView(view: id.uuidString)) else { return nil }
         open(.saved(copy.id))
         await refresh()
+        return copy
     }
 
-    /// Deletes a Saved view; Today opens when it was open.
-    public func deleteSavedView(_ id: SavedView.ID) async {
+    /// Deletes a Saved view; Today opens when it was open. False when it could not be deleted.
+    @discardableResult
+    public func deleteSavedView(_ id: SavedView.ID) async -> Bool {
         let wasOpen = view == .saved(id)
         if wasOpen { open(.today) }
-        if await !run(DeleteSavedView(view: id.uuidString)), wasOpen { open(.saved(id)) }
+        let isDeleted = await run(DeleteSavedView(view: id.uuidString))
+        if !isDeleted, wasOpen { open(.saved(id)) }
+        return isDeleted
     }
 
     // MARK: Unsaved changes
