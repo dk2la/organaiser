@@ -8,7 +8,16 @@ struct MacSidebar: View {
     let navigator: AppNavigator
     let tracker: TrackerModel
     let startCapture: () -> Void
-    @State private var hotkey = CaptureHotkeyHint()
+    @State private var drafts: DraftListModel
+    /// nil in a picture of the window.
+    @Environment(HotkeysModel.self) private var hotkeys: HotkeysModel?
+
+    init(navigator: AppNavigator, tracker: TrackerModel, startCapture: @escaping () -> Void) {
+        self.navigator = navigator
+        self.tracker = tracker
+        self.startCapture = startCapture
+        _drafts = State(initialValue: DraftListModel(commands: tracker.commands))
+    }
 
     var body: some View {
         ScrollView {
@@ -24,6 +33,7 @@ struct MacSidebar: View {
                 view(.today)
                 view(.allTasks)
                 view(.withoutProject)
+                draftsRow
                 header("Projects") {
                     Button("New Project", systemImage: "plus") { showProjects(.projects) }
                         .labelStyle(.iconOnly)
@@ -41,16 +51,32 @@ struct MacSidebar: View {
             .padding(.bottom, Spacing.large)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            CaptureButton(placement: .sidebar(hint: hotkey.text), action: startCapture)
+            CaptureButton(placement: .sidebar(hint: hotkeys?.keys(for: .capture)?.text), action: startCapture)
                 .padding(.horizontal, Spacing.mediumPlus)
                 .padding(.bottom, Spacing.medium)
+        }
+        .task {
+            await drafts.refresh()
+            await drafts.followUpdates()
+        }
+    }
+
+    private var showsDrafts: Bool { navigator.selectedArea == .tracker && navigator.path.last == .drafts }
+
+    /// Out of the way while there are no drafts.
+    @ViewBuilder private var draftsRow: some View {
+        if showsDrafts || !drafts.drafts.isEmpty {
+            SidebarButton(content: .drafts(count: drafts.drafts.count), isSelected: showsDrafts) {
+                navigator.showStart(of: .tracker)
+                navigator.open(.drafts)
+            }
         }
     }
 
     private func view(_ view: TrackerViewID) -> some View {
         SidebarButton(
             content: .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
-            isSelected: navigator.selectedArea == .tracker && tracker.view == view
+            isSelected: navigator.selectedArea == .tracker && tracker.view == view && !showsDrafts
         ) {
             tracker.open(view)
             navigator.show(.tracker)

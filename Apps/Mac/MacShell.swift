@@ -45,6 +45,7 @@ struct MacShell: View {
         switch route {
         case .projects: ProjectListView(commands: commands)
         case .project(let key): ProjectView(commands: commands, projectKey: key)
+        case .drafts: DraftListView(commands: commands) { actions.open($0) }
         case .note(let id): NoteView(commands: commands, noteID: id)
         case .task(let id):
             TaskPageView(
