@@ -43,12 +43,18 @@ extension TaskPageModel {
         let task = details?.task
         return switch menu {
         case .add: .add(addableProperties)
-        case .property(.status): .status(statuses, current: details?.status)
+        case .property(.status): .status(statusesWithCurrent, current: details?.status)
         case .property(.priority): .priority(current: task?.priority)
         case .property(.project): .project(projects, current: project)
         case .property(.plannedDate): .day(.plannedDate, commands: commands, current: task?.plannedDate)
         case .property(.deadline): .day(.deadline, commands: commands, current: task?.deadline)
         }
+    }
+
+    /// Duplicate is a Status nobody chooses, but the menu of a duplicate shows that the Task is in it.
+    private var statusesWithCurrent: [Status] {
+        guard let current = details?.status, !statuses.contains(where: { $0.id == current.id }) else { return statuses }
+        return statuses + [current]
     }
 
     /// Carries out what was chosen in the open menu: closes it and saves the value, or goes on to the next step.

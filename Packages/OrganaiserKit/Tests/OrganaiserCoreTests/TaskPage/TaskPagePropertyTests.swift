@@ -56,6 +56,25 @@ struct TaskPagePropertyTests {
         #expect(try await page.changes().isEmpty)
     }
 
+    @Test func theStatusMenuOfADuplicateShowsWhereItIsAndLeadsOut() async throws {
+        let page = try await TaskPageTestbed(projectKey: "ORG")
+        let original = try await page.commands.execute(CreateTask(title: "Original"), as: .user)
+        _ = try await page.commands.execute(
+            AddRelation(task: page.id.uuidString, kind: .duplicateOf, others: [original.id.uuidString]), as: .user)
+        await page.model.refresh()
+
+        page.model.openMenu = .property(.status)
+        let entries = try #require(page.model.menuContent).entries
+        #expect(entries.map(\.name) == page.model.statuses.map(\.name) + ["Duplicate"])
+        #expect(entries.filter(\.isCurrent).map(\.name) == ["Duplicate"])
+
+        await page.model.choose(.status(page.model.statuses[0]))
+        #expect(page.model.details?.status == page.model.statuses[0])
+        #expect(page.model.details?.relations == [])
+        page.model.openMenu = .property(.status)
+        #expect(page.model.menuContent?.entries.map(\.name).contains("Duplicate") == false)
+    }
+
     @Test func aTaskMovedToAnotherProjectShowsItsStatuses() async throws {
         let page = try await TaskPageTestbed(projectKey: "ORG")
         let project = try await page.commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
