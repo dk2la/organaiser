@@ -11,6 +11,8 @@ public struct ConnectedRepository: Identifiable, Hashable, Codable, Sendable {
     public let repository: String
     /// When it was connected. What happened on GitHub before is linked, but is no news.
     public var connectedAt: Date
+    /// Since when its commits are linked too; nil while they are not.
+    public var commitsSince: Date?
 
     public init(_ repository: GitHubRepository, to project: Project.ID, at date: Date) {
         id = Self.id(of: repository, in: project)

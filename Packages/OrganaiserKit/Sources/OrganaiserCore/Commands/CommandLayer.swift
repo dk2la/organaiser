@@ -76,7 +76,7 @@ public actor CommandLayer {
         guard !changes.isEmpty || !context.eventChanges.isEmpty else { return output }
 
         let entry = ActivityEntry(
-            id: UUID(),
+            id: context.entryID ?? UUID(),
             time: now,
             actor: C.automaticRule.map { .automatic(rule: $0) } ?? actor,
             commandName: C.name,

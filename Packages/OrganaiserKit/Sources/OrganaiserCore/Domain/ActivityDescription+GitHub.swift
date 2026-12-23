@@ -3,9 +3,20 @@ extension ActivityEntry {
     /// else.
     func gitHubSummary(of change: RecordChange) -> String? {
         if let repository = (change.after ?? change.before)?.repository {
+            if let before = change.before?.repository, let after = change.after?.repository {
+                let isOn = after.commitsSince != nil
+                return before.commitsSince == nil && isOn || before.commitsSince != nil && !isOn
+                    ? "Switched \(isOn ? "on" : "off") linking the commits of “\(repository.repository)”"
+                    : "Changed the repository “\(repository.repository)”"
+            }
             return "\(change.after == nil ? "Disconnected" : "Connected") the repository “\(repository.repository)”"
         }
+        if let rule = (change.after ?? change.before)?.statusRule {
+            return "\(change.after == nil ? "Removed" : change.before == nil ? "Set" : "Changed") \(rule.readableName)"
+        }
         guard let link = (change.after ?? change.before)?.gitHubLink, let words = change.gitHubWords else { return nil }
+        // Beside the move of the Task it says why.
+        if commandName == ApplyStatusRules.name { return words.lowercasedFirstLetter }
         guard let key = key(of: link.taskID) else { return words }
         return switch (change.before, change.after) {
         case (nil, _): "\(words) to Task \(key)"
@@ -27,10 +38,17 @@ extension RecordChange {
     }
 
     private static func words(from earlier: GitHubLink, to link: GitHubLink) -> String {
-        guard earlier.state != link.state, let state = link.state.known else { return "Updated \(link.name)" }
+        // What a Status rule was applied for is told beside the move of the Task.
+        let previous = earlier.state != link.state ? earlier.state : earlier.appliedState
+        guard previous != link.state, earlier.state != link.state || earlier.appliedState != link.appliedState,
+              let state = link.state.known else { return "Updated \(link.name)" }
+        if link.kind.known == .commit {
+            let what = state == .merged ? "reached the default branch" : "was pushed"
+            return "\(link.name.capitalizedFirstLetter) \(what)"
+        }
         let what = switch state {
         case .draft: "became a draft"
-        case .open: earlier.state.known == .closed ? "was reopened" : "was opened"
+        case .open: previous?.known == .closed ? "was reopened" : "was opened"
         case .reviewRequested: "waits for a review"
         case .readyForMerge: "is ready for merge"
         case .merged: "was merged"

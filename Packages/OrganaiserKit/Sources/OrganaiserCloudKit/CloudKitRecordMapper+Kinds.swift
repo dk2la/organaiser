@@ -26,7 +26,8 @@ extension TrackerRecordID.Kind {
             CloudKitRecordMapper.Schema(recordType: "Project", fields: [
                 .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt"),
                 .bool("closesParents"), .bool("closesSubtasks"), .bool("usesEstimates"), .string("estimateScale"),
-                .bool("extendsEstimates"), .bool("allowsZeroEstimates"), .bool("countsUnestimated")
+                .bool("extendsEstimates"), .bool("allowsZeroEstimates"), .bool("countsUnestimated"),
+                .bool("startsWithBranchName")
             ])
         case .note:
             CloudKitRecordMapper.Schema(recordType: "Note", fields: [
@@ -83,7 +84,12 @@ extension TrackerRecordID.Kind {
             ])
         case .repository:
             CloudKitRecordMapper.Schema(recordType: "ConnectedRepository", fields: [
-                .string("id"), .string("projectID"), .string("repository"), .date("connectedAt")
+                .string("id"), .string("projectID"), .string("repository"), .date("connectedAt"), .date("commitsSince")
+            ])
+        case .statusRule:
+            CloudKitRecordMapper.Schema(recordType: "StatusRule", fields: [
+                .string("id"), .string("projectID"), .string("event"), .string("branch"), .string("statusID"),
+                .string("category")
             ])
         case .taskKeyCounter:
             CloudKitRecordMapper.Schema(recordType: "TaskKeyCounter", fields: [.string("prefix"), .int("lastNumber")])
@@ -136,6 +142,7 @@ extension TrackerRecordID.Kind {
         case .gitHubLink: { .gitHubLink(try value($0)) }
         case .gitHubLinkRemoval: { .gitHubLinkRemoval(try value($0)) }
         case .repository: { .repository(try value($0)) }
+        case .statusRule: { .statusRule(try value($0)) }
         case .taskKeyCounter: { .taskKeyCounter(try value($0)) }
         case .activityEntry: { .activityEntry(try value($0)) }
         case .capture: { .capture(try value($0)) }
@@ -164,6 +171,7 @@ extension TrackerRecord {
         case .gitHubLink(let value): value
         case .gitHubLinkRemoval(let value): value
         case .repository(let value): value
+        case .statusRule(let value): value
         case .taskKeyCounter(let value): value
         case .activityEntry(let value): value
         case .capture(let value): value

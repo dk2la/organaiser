@@ -58,14 +58,14 @@ struct GitHubBed {
     func pullRequest(
         _ number: Int, title: String = "Change", branch: String = "change", body: String = "",
         state: GitHubPullRequest.State = .open, isDraft: Bool = false, isReviewRequested: Bool = false,
-        minute: Double = 0, by author: GitHubAuthorAssociation = .owner
+        minute: Double = 0, into target: String = "develop", by author: GitHubAuthorAssociation = .owner
     ) throws -> GitHubPullRequest {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let updated = start + minute * 60
         return GitHubPullRequest(
             id: 1000 + number, number: number, title: title, body: body,
             address: try #require(URL(string: "https://github.com/dk2la/organaiser/pull/\(number)")),
-            branch: branch, targetBranch: "develop", state: state, isDraft: isDraft,
+            branch: branch, targetBranch: target, state: state, isDraft: isDraft,
             isReviewRequested: isReviewRequested, createdAt: start, updatedAt: updated,
             mergedAt: state == .merged ? updated : nil, closedAt: state == .open ? nil : updated,
             authorAssociation: author)

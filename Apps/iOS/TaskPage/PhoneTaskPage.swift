@@ -96,7 +96,9 @@ struct PhoneTaskPage: View {
                     UIPasteboard.general.string = model.details?.task.key.description
                 }
                 Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
-                    if let task = model.details?.task { Clipboard.copy(task.branchName) }
+                    guard let task = model.details?.task else { return }
+                    Clipboard.copy(task.branchName)
+                    _Concurrency.Task { await model.branchNameWasCopied() }
                 }
             }
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {

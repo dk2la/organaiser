@@ -123,6 +123,8 @@ public actor GitHubReader {
 
     /// Where the token of `client` is kept, for the settings.
     nonisolated let tokens: any GitHubTokenStore
+    /// Reads what the Status rules need beyond the pull requests.
+    nonisolated let work: GitHubWorkReader
     private let client: any GitHubClient
     private let progress: any GitHubProgressStore
     private let clock: any WallClock
@@ -137,6 +139,7 @@ public actor GitHubReader {
         clock: any WallClock = SystemWallClock()
     ) {
         self.client = client
+        work = GitHubWorkReader(client: client, clock: clock)
         self.tokens = tokens
         self.progress = progress
         self.clock = clock
@@ -211,15 +214,19 @@ public actor GitHubReader {
 
     private func fail(_ name: GitHubRepository, with error: any Error) {
         repositories[name.identity]?.schedule.pollFailed(with: error, at: clock.now)
-        let needsToken = switch error as? GitHubError {
+        repositories[name.identity]?.problem = (error.localizedDescription, Self.needsToken(error))
+    }
+
+    private static func needsToken(_ error: any Error) -> Bool {
+        switch error as? GitHubError {
         case .missingToken, .tokenRejected, .insufficientAccess: true
         default: false
         }
-        repositories[name.identity]?.problem = (error.localizedDescription, needsToken)
     }
 
     /// Call when the token was added, replaced or removed: what was refused may work now, and the other way round.
-    public func tokenChanged() {
+    public func tokenChanged() async {
+        await work.tokenChanged()
         for identity in repositories.keys {
             repositories[identity]?.schedule.pollSoon()
             repositories[identity]?.validator = nil
@@ -228,14 +235,26 @@ public actor GitHubReader {
 
     // MARK: Status
 
-    func status(of names: [GitHubRepository]) -> [GitHubRepositoryStatus] {
-        names.map { name in
+    /// Why the pull requests of the repository could not be read last; nil when that worked.
+    func problem(of name: GitHubRepository) -> String? { repositories[name.identity]?.problem?.message }
+
+    func status(of names: [GitHubRepository]) async -> [GitHubRepositoryStatus] {
+        var result: [GitHubRepositoryStatus] = []
+        for name in names {
+            let other = await work.problem(of: name)
             let known = repositories[name.identity]
-            return GitHubRepositoryStatus(
+            var status = GitHubRepositoryStatus(
                 repository: name.description, readAt: known?.readAt, problem: known?.problem?.message,
                 needsToken: known?.problem?.needsToken ?? false,
                 nextTry: known?.problem == nil ? nil : known?.schedule.nextPoll)
+            if status.problem == nil, let other {
+                status.problem = other.error.localizedDescription
+                status.needsToken = Self.needsToken(other.error)
+                status.nextTry = other.nextTry
+            }
+            result.append(status)
         }
+        return result
     }
 
     /// Yields after every time something was read or could not be.

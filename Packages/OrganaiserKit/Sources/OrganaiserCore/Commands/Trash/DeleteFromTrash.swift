@@ -66,6 +66,7 @@ extension TrackerState {
                 milestones = milestones.filter { $0.value.epicID != epic.id }
             }
             repositories = repositories.filter { $0.value.projectID != entry.id }
+            statusRules = statusRules.filter { $0.value.projectID != entry.id }
             sprintPlans = sprintPlans.filter { $0.value.projectID != entry.id }
             sprintResults = sprintResults.filter { $0.value.projectID != entry.id }
             projects[entry.id] = nil

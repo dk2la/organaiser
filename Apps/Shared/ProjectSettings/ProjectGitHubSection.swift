@@ -5,15 +5,20 @@ import SwiftUI
 /// The repositories of a Project on GitHub and how reading them goes, and the token. The iPhone shows the repositories
 /// only, because the Mac reads them.
 struct ProjectGitHubSection: View {
+    private let project: Project
+    private let settings: ProjectSettingsModel
     @State private var model: GitHubSettingsModel
 
     init(project: Project, model: ProjectSettingsModel) {
+        self.project = project
+        settings = model
         _model = State(initialValue: GitHubSettingsModel(commands: model.commands, project: project.id))
     }
 
     var body: some View {
         repositories
             .task { await model.follow() }
+        ProjectStatusRulesSection(project: project, settings: settings, gitHub: model)
         if model.readsGitHub { GitHubTokenSection(model: model) }
     }
 

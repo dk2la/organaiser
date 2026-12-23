@@ -57,6 +57,10 @@ public struct CommandContext: Sendable {
     /// `deleteEvent`; the command layer records them in the Activity log entry.
     public internal(set) var eventChanges: [EventChange] = []
 
+    /// The id of the Activity log entry, for a command that must not be logged twice when two devices run it at the
+    /// same moment; nil for a new one.
+    var entryID: UUID?
+
     /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
     mutating func sprints() -> SprintIndex {
         if let sprintIndex { return sprintIndex }

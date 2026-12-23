@@ -1,6 +1,6 @@
 import Foundation
 
-/// A pull request on GitHub that belongs to a Task because it names it.
+/// A pull request or a commit on GitHub that belongs to a Task because it names it.
 ///
 /// It is a record of its own, written only by the Mac that reads GitHub, and syncs to the iPhone. Its id is worked out
 /// from GitHub's id of the item and the Task, so two Macs that find the same pull request end up with one record, also
@@ -12,6 +12,8 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
     /// The raw values are stored: never change them.
     public enum Kind: String, Hashable, Codable, Sendable, CaseIterable {
         case pullRequest
+        /// It is `open` once it was pushed and `merged` when it is on the default branch.
+        case commit
     }
 
     /// How far a pull request is. The raw values are stored, also in Saved views: never change them.
@@ -53,7 +55,7 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
     public let taskID: Task.ID
     /// One that only a later version knows is kept, and so is a later `state` and `mention`.
     public let kind: Choice<Kind>
-    /// GitHub's id of the item, unique across repositories.
+    /// GitHub's id of the item, unique across repositories; of a commit its hash.
     public let itemID: String
     /// The repository as `owner/name`.
     public var repository: String
@@ -78,7 +80,7 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
     public var readyForMergeAt: Date?
     public var mergedAt: Date?
     public var closedAt: Date?
-    /// The last state that a Status rule was applied for, and when, so that each one is applied once.
+    /// The last state that the Status rules were applied for, and when it was entered, so that each is applied once.
     public var appliedState: Choice<State>?
     public var appliedAt: Date?
 
@@ -101,6 +103,23 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
         // Only the times GitHub tells are known of what it was before.
         openedAt = pullRequest.isDraft ? nil : pullRequest.createdAt
         enter(pullRequest.state, of: pullRequest, first: true)
+    }
+
+    init(
+        id: UUID, taskID: Task.ID, kind: Kind, itemID: String, repository: String, title: String, address: URL,
+        mention: Mention, isByCollaborator: Bool, state: State, updatedAt: Date
+    ) {
+        self.id = id
+        self.taskID = taskID
+        self.kind = Choice(kind)
+        self.itemID = itemID
+        self.repository = repository
+        self.title = title
+        self.address = address
+        self.mention = Choice(mention)
+        self.isByCollaborator = isByCollaborator
+        self.state = Choice(state)
+        self.updatedAt = updatedAt
     }
 
     /// Follows the pull request as GitHub has it now.
@@ -140,7 +159,8 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
 
     /// E.g. "pull request #12 “Fix the login”".
     public var name: String {
-        "pull request" + (number.map { " #\($0)" } ?? "") + " “\(title)”"
+        if kind.known == .commit { return "commit \(itemID.prefix(7)) “\(title)”" }
+        return "pull request" + (number.map { " #\($0)" } ?? "") + " “\(title)”"
     }
 }
 
