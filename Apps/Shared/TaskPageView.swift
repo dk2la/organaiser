@@ -240,11 +240,11 @@ private struct TaskPageHeader: View {
         Menu("More", systemImage: "ellipsis") {
             Button("Copy Task Key", systemImage: "doc.on.doc") {
                 guard let key = model.details?.task.key.description else { return }
-                NSPasteboard.general.setCopied(key)
+                Clipboard.copy(key)
             }
             Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
                 guard let task = model.details?.task else { return }
-                NSPasteboard.general.setCopied(task.branchName)
+                Clipboard.copy(task.branchName)
                 _Concurrency.Task { await model.branchNameWasCopied() }
             }
             Divider()
