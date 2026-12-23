@@ -173,7 +173,7 @@ extension TaskActionsModel {
         }
     }
 
-    /// The properties to offer for a Task in its menu (`menuActions(for:)`): labels and the epic only where they are in use.
+    /// The properties to offer in the menu of a Task: labels and the epic only where they are in use.
     public func properties(for task: Task.ID) -> [EditableProperty] {
         let projectID = self.task(task)?.projectID
         return EditableProperty.allCases.filter { property in
