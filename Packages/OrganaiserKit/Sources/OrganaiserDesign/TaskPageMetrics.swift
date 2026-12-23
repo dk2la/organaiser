@@ -8,7 +8,7 @@ public enum TaskPageMetrics {
     /// Left and right of the text.
     public static let textInset: CGFloat = 40
     public static let narrowTextInset: CGFloat = Spacing.xxLarge
-    /// Between the parts of the page: title and description, Checklist items, and later subtasks and timeline.
+    /// Between the parts of the page: title and description, subtasks, Checklist items and so on.
     public static let sectionSpacing: CGFloat = 28
     /// The widest the page gets as a card over the list, which stays in sight beside it.
     public static let peekWidth: CGFloat = 560
