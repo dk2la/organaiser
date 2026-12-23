@@ -16,6 +16,8 @@ extension TrackerState {
     /// The states of the pull requests of each Task, worked out once per query.
     var linkStates: [Task.ID: Set<GitHubLink.State>] {
         gitHubLinks.values.reduce(into: [:]) { states, link in
+            // The commits of a branch stay open after a squash.
+            guard link.kind.known == .pullRequest else { return }
             // A state only a later version knows still means that there is a link.
             guard !isRemoved(link) else { return }
             var own: Set<GitHubLink.State> = link.state.known.map { [$0] } ?? []
