@@ -56,9 +56,10 @@ struct TaskMentionTests {
         for word in words {
             for spelling in [word, word.capitalized, word.uppercased()] {
                 let text = "\(spelling) ORG-12"
-                #expect(mentions(in: PullRequestCase(title: text, expected: [])) == ["ORG-12 \(kind)*"], "\(text)")
-                #expect(mentions(in: PullRequestCase(description: text, expected: [])) == ["ORG-12 \(kind)*"], "\(text)")
-                #expect(TaskMention.mentions(inCommitMessage: text).map(\.summary) == ["ORG-12 \(kind)*"], "\(text)")
+                let expected = ["ORG-12 \(kind)*"]
+                #expect(mentions(in: PullRequestCase(title: text, expected: [])) == expected, "\(text)")
+                #expect(mentions(in: PullRequestCase(description: text, expected: [])) == expected, "\(text)")
+                #expect(TaskMention.mentions(inCommitMessage: text).map(\.summary) == expected, "\(text)")
             }
         }
     }
