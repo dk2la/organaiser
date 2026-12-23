@@ -55,19 +55,3 @@ struct CaptureStatusLabel: View {
         Pill(CaptureStatusStyle.pill(for: status))
     }
 }
-
-/// On an item's detail: the Capture it was created from, so the user sees where it came from.
-struct CaptureSourceSection: View {
-    let source: Capture
-
-    var body: some View {
-        Section {
-            Text(source.transcript)
-                .foregroundStyle(ColorRole.textTranscript.color)
-                .textSelection(.enabled)
-            LabeledContent("Captured", value: source.createdAt.formatted(date: .abbreviated, time: .shortened))
-        } header: {
-            SectionHeader("From Capture")
-        }
-    }
-}

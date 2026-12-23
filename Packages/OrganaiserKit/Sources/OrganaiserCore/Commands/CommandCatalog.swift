@@ -81,6 +81,7 @@ public enum CommandCatalog {
         MoveEvent.self,
         DeleteEvent.self,
         DeleteTask.self,
+        DeleteTasks.self,
         DeleteNote.self,
         DeleteProject.self,
         ListTrash.self,

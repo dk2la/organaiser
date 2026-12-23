@@ -10,21 +10,29 @@ import SwiftUI
 /// Subtasks go between the Checklist items and the end of the text column; comments and the timeline after
 /// them. Labels, relations, epic, sprint, estimate, Agent and pull requests go into `TaskPageProperties`.
 struct TaskPageView: View {
+    enum Presentation {
+        /// The whole screen; `back` returns to where the Task was opened from.
+        case page(back: () -> Void)
+        /// A card over the list.
+        case peek(close: () -> Void, open: () -> Void)
+    }
+
     @State private var model: TaskPageModel
     @State private var width: CGFloat = 1000
     @FocusState private var focus: TaskPageField?
     private let commands: CommandLayer
-    /// Goes back to where the Task was opened from.
-    private let back: () -> Void
+    private let presentation: Presentation
+    /// Takes the actions of the keyboard to this page while it is shown.
+    @Environment(TaskActionsModel.self) private var actions: TaskActionsModel?
     /// Opens the Note the Task came from; nil shows it without a link.
     private let openNote: ((Note.ID) -> Void)?
 
     init(
-        commands: CommandLayer, taskID: OrganaiserCore.Task.ID, back: @escaping () -> Void,
+        commands: CommandLayer, taskID: OrganaiserCore.Task.ID, presentation: Presentation,
         openNote: ((Note.ID) -> Void)? = nil
     ) {
         self.commands = commands
-        self.back = back
+        self.presentation = presentation
         self.openNote = openNote
         _model = State(initialValue: TaskPageModel(commands: commands, taskID: taskID))
     }
@@ -33,7 +41,7 @@ struct TaskPageView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TaskPageHeader(model: model, back: back)
+            TaskPageHeader(model: model, presentation: presentation)
             Divider()
             switch model.state {
             case .loading: Color.clear
@@ -44,9 +52,14 @@ struct TaskPageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
+        .modifier(PageTitle(presentation: presentation, title: model.details?.task.key.description ?? "Task"))
+        .onAppear { actions?.page = model }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in save(old) }
-        .onDisappear { _Concurrency.Task { await model.saveTexts() } }
+        .onDisappear {
+            if actions?.page === model { actions?.page = nil }
+            _Concurrency.Task { await model.saveTexts() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
             saveBeforeQuitting()
         }
@@ -147,6 +160,16 @@ struct TaskPageView: View {
     }
 }
 
+/// Names the window after the Task; a peek leaves it to the list.
+private struct PageTitle: ViewModifier {
+    let presentation: TaskPageView.Presentation
+    let title: String
+
+    func body(content: Content) -> some View {
+        if case .page = presentation { content.navigationTitle(title) } else { content }
+    }
+}
+
 /// The fields of the page that can have the keyboard focus.
 enum TaskPageField: Hashable {
     case title
@@ -158,16 +181,14 @@ enum TaskPageField: Hashable {
 /// The bar on top: the way back, where the Task is, and what can be done with it as a whole.
 private struct TaskPageHeader: View {
     let model: TaskPageModel
-    let back: () -> Void
+    let presentation: TaskPageView.Presentation
 
     var body: some View {
         HStack(spacing: Spacing.xSmall) {
-            Button(action: back) {
-                TaskPropertyIconView(.symbol("chevron.left"))
+            switch presentation {
+            case .page(let back): button("Back", icon: "chevron.left", keys: .clearSelection, action: back)
+            case .peek(let close, _): button("Close", icon: "xmark", keys: .clearSelection, action: close)
             }
-            .buttonStyle(TrackerButtonStyle())
-            .accessibilityLabel("Back")
-            .help("Back")
             if let project = model.project {
                 Text(project.name)
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
@@ -185,12 +206,30 @@ private struct TaskPageHeader: View {
                     .layoutPriority(1)
             }
             Spacer(minLength: Spacing.medium)
+            if case .peek(_, let open) = presentation {
+                button(
+                    AppAction.openTask.title, icon: "arrow.up.left.and.arrow.down.right", keys: .openTask, action: open)
+            }
             if model.state == .shown { menu }
         }
         .font(TrackerMetrics.current.keyFont.font)
         .lineLimit(1)
         .padding(.horizontal, Spacing.medium)
         .frame(height: TaskPageMetrics.headerHeight)
+    }
+
+    private func button(
+        _ title: String, icon: String, keys: AppAction, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) { TaskPropertyIconView(.symbol(icon)) }
+            .buttonStyle(TrackerButtonStyle())
+            .accessibilityLabel(title)
+            .help(([title] + keys.readableKeys.prefix(1).map { "(\($0))" }).joined(separator: " "))
+    }
+
+    /// Leaves the page of a Task that was moved to Trash; the peek goes on to the next Task by itself.
+    private func leave() {
+        if case .page(let back) = presentation { back() }
     }
 
     private var menu: some View {
@@ -203,7 +242,7 @@ private struct TaskPageHeader: View {
             Divider()
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {
                 _Concurrency.Task {
-                    if await model.moveToTrash() { back() }
+                    if await model.moveToTrash() { leave() }
                 }
             }
         }

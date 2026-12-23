@@ -6,7 +6,7 @@ struct AreaView: View {
     let area: Area
     let commands: CommandLayer
     #if os(macOS)
-    @Environment(TrackerModel.self) private var tracker: TrackerModel?
+    @Environment(TaskActionsModel.self) private var actions: TaskActionsModel?
     #endif
 
     var body: some View {
@@ -17,7 +17,7 @@ struct AreaView: View {
         switch area {
         case .tracker:
             #if os(macOS)
-            if let tracker { TrackerView(tracker: tracker) }
+            if let actions { TrackerView(actions: actions) }
             #else
             TrackerBoardView(commands: commands)
             #endif

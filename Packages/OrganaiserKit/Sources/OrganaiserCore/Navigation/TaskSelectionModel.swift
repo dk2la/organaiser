@@ -27,6 +27,11 @@ public final class TaskSelectionModel {
     public struct Row: Hashable, Sendable {
         public let group: TaskGroupRows.ID
         public let task: Task.ID
+
+        public init(group: TaskGroupRows.ID, task: Task.ID) {
+            self.group = group
+            self.task = task
+        }
     }
 
     /// A stretch of selected rows: from `start` to `end`, on top of the Tasks selected before it.
