@@ -119,6 +119,11 @@ struct PhoneTrackerViews: View {
                                     editing = .project(project.id)
                                 }
                             }
+                        ForEach(tracker.sprints(of: project.id)) { sprint in
+                            row(.sprint(sprint.number, project: project.id), as: .sprint(sprint, in: .current))
+                                .padding(.leading, Spacing.large)
+                                .accessibilityHint(project.name)
+                        }
                     }
                 } header: {
                     projectsHeader
@@ -156,8 +161,8 @@ struct PhoneTrackerViews: View {
         }
     }
 
-    private func row(_ view: TrackerViewID) -> some View {
-        row(.view(view, projects: tracker.projects, todayCount: tracker.todayCount)) { open(view) }
+    private func row(_ view: TrackerViewID, as content: TrackerSidebarContent? = nil) -> some View {
+        row(content ?? .view(view, projects: tracker.projects, todayCount: tracker.todayCount)) { open(view) }
     }
 
     private func row(_ content: TrackerSidebarContent, open: @escaping () -> Void) -> some View {

@@ -141,7 +141,8 @@ struct TrackerEmptyView: View {
     var body: some View {
         let tracker = actions.tracker
         let content = TrackerEmptyContent(
-            view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: hiddenClosedCount)
+            view: tracker.view, sprint: tracker.openSprint?.phase, hasFilter: tracker.options.hasFilter,
+            hiddenClosedCount: hiddenClosedCount)
         ContentUnavailableView {
             Label(content.title, systemImage: content.systemImage)
         } description: {

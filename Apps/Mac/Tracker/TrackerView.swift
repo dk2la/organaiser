@@ -26,6 +26,7 @@ struct TrackerView: View {
             .peeks(with: actions)
             .showsTrackerMessages(of: actions)
             .navigationTitle(title)
+            .navigationSubtitle(subtitle)
             .searchable(text: $search.text, prompt: "Search Tasks or keys")
             .searchFocused($isSearchFocused)
             .onSubmit(of: .search) {
@@ -74,10 +75,18 @@ struct TrackerView: View {
         TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
     }
 
-    /// The Project whose view is open.
+    /// Whose sprint is open, and its days.
+    private var subtitle: String {
+        guard case .sprint = tracker.view else { return "" }
+        return [project?.name, tracker.openSprint?.dates(in: .current)].compactMap(\.self).joined(separator: ", ")
+    }
+
+    /// The Project whose view, or one of whose sprints, is open.
     private var project: Project? {
-        guard case .project(let id) = tracker.view else { return nil }
-        return tracker.projects.first { $0.id == id }
+        switch tracker.view {
+        case .project(let id), .sprint(_, let id): tracker.projects.first { $0.id == id }
+        default: nil
+        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

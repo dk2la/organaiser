@@ -24,6 +24,7 @@ struct KeyboardShortcutTests {
         (.setPlannedDate, ["D"]),
         (.moveToProject, ["⇧⌘M"]),
         (.setEpic, ["⇧P"]),
+        (.setSprint, ["⇧C"]),
         (.moveToTrash, ["⌘⌫"]),
         (.highlightPrevious, ["↑", "K"]),
         (.highlightNext, ["↓", "J"]),

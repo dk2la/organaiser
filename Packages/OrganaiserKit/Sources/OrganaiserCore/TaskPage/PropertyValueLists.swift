@@ -17,6 +17,13 @@ extension CommandLayer {
         return try await execute(ListEpics(projectKey: project.key), as: .user).map { EpicSummary($0.epic) }
     }
 
+    /// The sprints of the Project by number, past ones too; none while it does not use sprints.
+    func sprints(of project: Project?) async throws(CommandError) -> [Sprint] {
+        guard let project else { return [] }
+        let result = try await execute(ListSprints(projectKey: project.key), as: .user)
+        return result.settings?.isOn == true ? result.sprints.map(\.sprint) : []
+    }
+
     /// The milestones of all epics of the Project.
     func milestones(of project: Project?) async throws(CommandError) -> [MilestoneSummary] {
         guard let project else { return [] }
