@@ -77,7 +77,8 @@ private struct PullRequestRow: View {
 
     /// E.g. "Review requested · acme/organaiser #41 · into develop".
     private var details: String {
-        let place = [link.repository, link.number.map { "#\($0)" } ?? shortHash].compactMap(\.self).joined(separator: " ")
+        let place = [link.repository, link.number.map { "#\($0)" } ?? shortHash]
+            .compactMap(\.self).joined(separator: " ")
         return [
             mark.name, place, link.targetBranch.map { "into \($0)" },
             link.isByCollaborator ? nil : "from outside the repository"
