@@ -7,7 +7,11 @@ import Foundation
 /// cannot forget to log or to save.
 public struct TrackerState: Sendable, Equatable {
     public internal(set) var statuses: [Status.ID: Status] = [:]
-    public internal(set) var tasks: [Task.ID: Task] = [:]
+    public internal(set) var tasks: [Task.ID: Task] = [:] {
+        didSet { lastInOrder = LastInOrder() }  // Without `oldValue`, so that a change does not copy the Tasks.
+    }
+    /// The last place in the Manual order, while `add` knows it: looking for it reads every Task.
+    var lastInOrder = LastInOrder()
     public internal(set) var projects: [Project.ID: Project] = [:]
     public internal(set) var notes: [Note.ID: Note] = [:]
     /// All labels by id, also those merged into another one (see `TrackerState+Labels`).
