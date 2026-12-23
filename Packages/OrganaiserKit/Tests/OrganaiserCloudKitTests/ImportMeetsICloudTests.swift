@@ -185,7 +185,10 @@ struct ImportMeetsICloudTests {
 
         #expect(tasks.map(\.title) == ["New title"])
     }
+}
 
+/// What is imported and what iCloud has are both kept.
+extension ImportMeetsICloudTests {
     /// iCloud is empty, or an iPhone with its own Statuses, Tasks and Projects is already in use.
     @Test(arguments: [false, true], [false, true])
     func everythingImportedIsKeptAndUploadedAfterTheFirstFetch(

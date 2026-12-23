@@ -30,7 +30,8 @@ extension TrackerState {
     mutating func correctClosingTimes(closingAt time: Date? = nil) {
         let wrong = tasks.values.filter { task in
             guard let category = statuses[task.statusID]?.category else { return false }
-            return (task.doneAt != nil) != (category == .completed) || (task.canceledAt != nil) != (category == .canceled)
+            return (task.doneAt != nil) != (category == .completed)
+                || (task.canceledAt != nil) != (category == .canceled)
         }
         guard !wrong.isEmpty else { return }
         let changes = time == nil ? StatusChangeTimes(activityLog) : StatusChangeTimes([])

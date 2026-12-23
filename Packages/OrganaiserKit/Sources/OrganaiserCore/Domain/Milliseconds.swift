@@ -21,7 +21,8 @@ extension TrackerRecord {
         (try? JSONEncoder().encode(self)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
     }
 
-    /// `JSONEncoder` writes a date as its seconds. No other number in a record has fractions, so those have to be equal.
+    /// `JSONEncoder` writes a date as its seconds. No other number in a record has fractions, so the others have to be
+    /// equal.
     private static func isSame(_ mine: Any, _ theirs: Any) -> Bool {
         switch (mine, theirs) {
         case (let mine as [String: Any], let theirs as [String: Any]):
