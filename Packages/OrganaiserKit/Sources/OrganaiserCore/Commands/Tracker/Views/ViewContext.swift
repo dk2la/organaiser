@@ -7,6 +7,7 @@ struct ViewContext {
     let timeZone: TimeZone
     let firstWeekday: Int
     let today: Day
+    let relationRoles: RelationRoles
     /// The sets of Statuses that Tasks of the view can be from: Projects, and nil for Tasks without one.
     private(set) var sets: [Project.ID?]
     /// The Projects among `sets`.
@@ -17,6 +18,7 @@ struct ViewContext {
     /// `includingTrash` also takes the Projects in Trash, to name what a stored view refers to.
     init(_ context: CommandContext, includingTrash: Bool = false) {
         state = context.state
+        relationRoles = RelationRoles(context.state)
         now = context.now
         timeZone = context.timeZone
         firstWeekday = context.firstWeekday

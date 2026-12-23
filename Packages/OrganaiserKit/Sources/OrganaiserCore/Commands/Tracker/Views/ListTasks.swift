@@ -9,7 +9,7 @@ public struct ListTasks: Query {
         started. \
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
-        Statuses of all of them, to look up the statusID of a Task. To find a Task by its text only, use search_tasks.
+        Statuses of all of them, to look up the statusID of a Task. blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. To find a Task by its text only, use search_tasks.
         """
     public static let argumentDescriptions = [
         "filter": "Only Tasks that pass these conditions; omit for every Task.",
@@ -68,7 +68,8 @@ public struct ListTasks: Query {
         let grouper = TaskGrouper(context: view, filter: filter, showsEmptyGroups: query.showsEmptyGroups ?? false)
         return ViewResult(
             today: view.today, groups: grouper.groups(of: shown, hidden: hidden, by: properties[...]),
-            count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses)
+            count: shown.count, hiddenClosedCount: hidden.count, statuses: view.statuses,
+            blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }))
     }
 
     /// The properties to group by, first level first. Each Project has its own Statuses, so Tasks from more than

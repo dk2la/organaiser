@@ -11,6 +11,11 @@ public struct ViewResult: Hashable, Codable, Sendable {
     /// The Statuses of every set the view can show Tasks of, each set in board order, with Duplicate while a
     /// Task is in it.
     public var statuses: [Status]
+    /// The Tasks shown that an open Task blocks.
+    public var blockedTaskIDs: Set<Task.ID>
+
+    /// Whether to mark `task` as blocked.
+    public func isBlocked(_ task: Task) -> Bool { blockedTaskIDs.contains(task.id) }
 
     public func status(of task: Task) -> Status? {
         statuses.first { $0.id == task.statusID }
