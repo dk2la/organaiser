@@ -28,6 +28,7 @@ public enum CommandCatalog {
         EditComment.self,
         DeleteComment.self,
         ListComments.self,
+        ListTaskTimeline.self,
         SearchTasks.self,
         EditTask.self,
         SetTaskPriority.self,

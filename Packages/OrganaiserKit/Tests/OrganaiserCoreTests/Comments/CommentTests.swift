@@ -75,7 +75,7 @@ struct CommentTests {
         #expect(try await comments(commands).isEmpty)
         #expect(try await latestSummary(commands) == "Removed Comment “Two packs” on Task T-1")
 
-        try await commands.execute(UndoLastChange(), as: .user)
+        _ = try await commands.execute(UndoLastChange(), as: .user)
         #expect(try await comments(commands) == [comment])
     }
 

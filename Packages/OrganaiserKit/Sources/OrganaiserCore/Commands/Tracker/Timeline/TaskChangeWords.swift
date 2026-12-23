@@ -1,0 +1,130 @@
+import Foundation
+
+/// Puts a change to a Task into words for its timeline, where the Task itself need not be named.
+///
+/// A new Task property needs a part here and a line in `withToldFields`; until then a change to it reads
+/// "Changed the Task".
+struct TaskChangeWords {
+    let namesBefore: RecordNames
+    let namesAfter: RecordNames
+    let isUndo: Bool
+    /// The day of the change.
+    let today: Day
+
+    /// What changed, each starting with a capital letter; empty when nothing did that is worth telling.
+    func parts(from before: Task?, to after: Task?) -> [String] {
+        guard let after else { return ["Deleted the Task permanently"] }
+        guard let before else { return [isUndo ? "Brought back the Task" : "Created the Task"] }
+        let parts = [
+            trash(before, after), title(before, after), project(before, after), status(before, after),
+            closing(before, after), description(before, after),
+            value("priority", before.priority?.name, after.priority?.name),
+            value("Deadline", name(before.deadline), name(after.deadline)),
+            value("Planned date", name(before.plannedDate), name(after.plannedDate)),
+            value("Agent", before.agent, after.agent),
+            checklist(before, after), events(before, after)
+        ].compactMap(\.self)
+        return parts.isEmpty && Self.withToldFields(of: after, before) != after ? ["Changed the Task"] : parts
+    }
+
+    /// `task` with the values of `other` in the fields that are told, and in those that are not worth telling,
+    /// such as the place in the Manual order.
+    private static func withToldFields(of other: Task, _ task: Task) -> Task {
+        var result = task
+        result.deletedAt = other.deletedAt
+        result.deletedWithProject = other.deletedWithProject
+        result.title = other.title
+        result.projectID = other.projectID
+        result.key = other.key
+        result.aliases = other.aliases
+        result.statusID = other.statusID
+        result.doneAt = other.doneAt
+        result.canceledAt = other.canceledAt
+        result.description = other.description
+        result.priority = other.priority
+        result.deadline = other.deadline
+        result.plannedDate = other.plannedDate
+        result.agent = other.agent
+        result.checklist = other.checklist
+        result.eventLinks = other.eventLinks
+        result.manualOrder = other.manualOrder
+        return result
+    }
+
+    private func trash(_ before: Task, _ after: Task) -> String? {
+        guard before.isInTrash != after.isInTrash else { return nil }
+        guard after.isInTrash else { return "Restored from Trash" }
+        return after.deletedWithProject == true ? "Moved to Trash with its Project" : "Moved to Trash"
+    }
+
+    private func title(_ before: Task, _ after: Task) -> String? {
+        before.title == after.title ? nil : "Renamed from “\(before.title)” to “\(after.title)”"
+    }
+
+    private func project(_ before: Task, _ after: Task) -> String? {
+        if before.projectID == after.projectID {
+            return before.key == after.key ? nil : "Changed the Task key from \(before.key) to \(after.key)"
+        }
+        guard let id = after.projectID else {
+            return "Moved out of \(Self.project(before.projectID, namesBefore, namesAfter)) as \(after.key)"
+        }
+        return "Moved to \(Self.project(id, namesAfter, namesBefore)) as \(after.key)"
+    }
+
+    private static func project(_ id: Project.ID?, _ names: RecordNames, _ others: RecordNames) -> String {
+        id.flatMap { names.projects[$0] ?? others.projects[$0] }.map { "Project “\($0)”" } ?? "a deleted Project"
+    }
+
+    private func status(_ before: Task, _ after: Task) -> String? {
+        guard before.statusID != after.statusID else { return nil }
+        let old = Self.status(before.statusID, namesBefore, namesAfter)
+        let new = Self.status(after.statusID, namesAfter, namesBefore)
+        // In another Project it is in the Status of the same name there.
+        return old == new ? nil : "Moved from \(old) to \(new)"
+    }
+
+    private static func status(_ id: Status.ID, _ names: RecordNames, _ others: RecordNames) -> String {
+        (names.statuses[id] ?? others.statuses[id]).map { "“\($0)”" } ?? "a deleted Status"
+    }
+
+    /// The Task stayed in its Status, and that one began or stopped to count as closed.
+    private func closing(_ before: Task, _ after: Task) -> String? {
+        guard before.statusID == after.statusID,
+              (before.doneAt == nil) != (after.doneAt == nil) || (before.canceledAt == nil) != (after.canceledAt == nil)
+        else { return nil }
+        let what = after.doneAt != nil ? "Completed" : after.canceledAt != nil ? "Canceled" : "Reopened"
+        return "\(what), because \(Self.status(after.statusID, namesAfter, namesBefore)) changed its category"
+    }
+
+    private func description(_ before: Task, _ after: Task) -> String? {
+        switch (before.description, after.description) {
+        case (nil, _?): "Added a description"
+        case (_?, nil): "Removed the description"
+        case (let old, let new): old == new ? nil : "Changed the description"
+        }
+    }
+
+    private func value(_ property: String, _ before: String?, _ after: String?) -> String? {
+        guard before != after else { return nil }
+        guard let after else { return "Removed the \(property) (\(before ?? ""))" }
+        guard let before else { return "Set the \(property) to \(after)" }
+        return "Changed the \(property) from \(before) to \(after)"
+    }
+
+    private func name(_ day: Day?) -> String? { day?.name(today: today) }
+
+    private func checklist(_ before: Task, _ after: Task) -> String? {
+        guard before.checklistItems != after.checklistItems else { return nil }
+        return before.checklistChange(to: after)?.text ?? "Changed the Checklist"
+    }
+
+    private func events(_ before: Task, _ after: Task) -> String? {
+        let old = before.eventLinks ?? [], new = after.eventLinks ?? []
+        guard old != new else { return nil }
+        return switch new.count - old.count {
+        case 1...: "Scheduled as an Event"
+        case ..<0: "Removed the link to an Event"
+        default: "Changed the link to an Event"
+        }
+    }
+}

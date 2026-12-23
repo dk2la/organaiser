@@ -13,9 +13,10 @@ extension ActivityEntry {
         if text.isEmpty, changes.contains(where: \.isStatusChange) { text = "Reordered Statuses" }
         if text.isEmpty, let decision = captureDecisionSummary { text = decision }
         if text.isEmpty { text = commandName.replacingOccurrences(of: "_", with: " ").capitalizedFirstLetter }
-        guard [UndoChange.name, UndoLastChange.name].contains(commandName) else { return text }
-        return "Undo: " + text.lowercasedFirstLetter
+        return isUndo ? "Undo: " + text.lowercasedFirstLetter : text
     }
+
+    var isUndo: Bool { [UndoChange.name, UndoLastChange.name].contains(commandName) }
 }
 
 extension ActivityEntry {
@@ -227,25 +228,30 @@ private extension Task {
     }
 }
 
-private extension Task {
+extension Task {
     /// How the checklist changed when `other` is this Task with only one checklist change, e.g.
     /// `Ticked Checklist item “A” of Task T-1`; nil when anything else changed.
-    func checklistChangeSummary(to other: Task) -> String? {
+    fileprivate func checklistChangeSummary(to other: Task) -> String? {
         var unchanged = self
         unchanged.checklist = other.checklist
         guard unchanged == other else { return nil }
+        return checklistChange(to: other).map { "\($0.text) \($0.link) Task \(other.key)" }
+    }
+
+    /// The one change that makes the checklist that of `other`, e.g. "Ticked Checklist item “A”", with the word
+    /// that links it to the Task; nil when there are several.
+    func checklistChange(to other: Task) -> (text: String, link: String)? {
         let old = checklistItems
         let new = other.checklistItems
         let oldIDs = Set(old.map(\.id))
         let newIDs = Set(new.map(\.id))
-        let task = "Task \(other.key)"
         if new.count == old.count + 1, oldIDs.isSubset(of: newIDs),
            let added = new.first(where: { !oldIDs.contains($0.id) }) {
-            return "Added \(added.readableName) to \(task)"
+            return ("Added \(added.readableName)", "to")
         }
         if old.count == new.count + 1, newIDs.isSubset(of: oldIDs),
            let removed = old.first(where: { !newIDs.contains($0.id) }) {
-            return "Removed \(removed.readableName) from \(task)"
+            return ("Removed \(removed.readableName)", "from")
         }
         guard oldIDs == newIDs, old.count == new.count else { return nil }
         guard old.map(\.id) == new.map(\.id) else {
@@ -254,16 +260,16 @@ private extension Task {
             let moved = new.first { item in
                 old.map(\.id).filter { $0 != item.id } == new.map(\.id).filter { $0 != item.id }
             }
-            return moved.map { "Moved \($0.readableName) in \(task)" }
+            return moved.map { ("Moved \($0.readableName)", "in") }
         }
         let changed = zip(old, new).filter { $0 != $1 }
         guard changed.count == 1, let (before, after) = changed.first else { return nil }
-        if before.title != after.title { return "Changed \(after.readableName) of \(task)" }
-        return "\(after.isDone ? "Ticked" : "Unticked") \(before.readableName) of \(task)"
+        if before.title != after.title { return ("Changed \(after.readableName)", "of") }
+        return ("\(after.isDone ? "Ticked" : "Unticked") \(before.readableName)", "of")
     }
 
     /// `Moved Task ORG-3 “…” to Project WORK as WORK-1`, or `Changed the key of Task ORG-3 “…” to OGR-3`.
-    func rekeyedSummary(to other: Task) -> String {
+    fileprivate func rekeyedSummary(to other: Task) -> String {
         let name = "Task \(key) “\(other.title)”"
         if projectID == other.projectID { return "Changed the key of \(name) to \(other.key)" }
         if other.projectID == nil { return "Moved \(name) out of its Project as \(other.key)" }
@@ -347,7 +353,7 @@ private extension TrackerRecord {
     }
 }
 
-private extension String {
+extension String {
     var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
     var lowercasedFirstLetter: String { prefix(1).lowercased() + dropFirst() }
 }

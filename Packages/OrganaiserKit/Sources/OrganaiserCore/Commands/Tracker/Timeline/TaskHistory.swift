@@ -1,0 +1,89 @@
+import Foundation
+
+extension TrackerState {
+    /// Everything that happened to a Task, oldest first. Items of the same moment are ordered by id, so every
+    /// device shows them alike.
+    func timeline(of task: Task.ID, in timeZone: TimeZone) -> TaskTimeline {
+        let changes = TaskHistory(state: self, taskID: task, timeZone: timeZone).items()
+        let items = (comments(on: task).map(TimelineItem.init) + changes).sorted {
+            ($0.time, $0.id.uuidString) < ($1.time, $1.id.uuidString)
+        }
+        return TaskTimeline(items: items, omitted: 0)
+    }
+}
+
+/// The names of Statuses and Projects at one moment.
+struct RecordNames {
+    private(set) var statuses: [Status.ID: String]
+    private(set) var projects: [Project.ID: String]
+
+    init(_ state: TrackerState) {
+        statuses = state.statuses.mapValues(\.name)
+        projects = state.projects.mapValues(\.name)
+    }
+
+    /// Goes back to before `change`.
+    mutating func rewind(_ change: RecordChange) {
+        switch change.before {
+        case .status(let status): statuses[status.id] = status.name
+        case .project(let project): projects[project.id] = project.name
+        default: break
+        }
+    }
+}
+
+/// Finds the changes to one Task in the Activity log and puts them into words.
+///
+/// It goes through the log once, from the end: that way it knows what each Status and Project was called at the
+/// time, also when it was renamed or deleted since.
+struct TaskHistory {
+    let state: TrackerState
+    let taskID: Task.ID
+    let timeZone: TimeZone
+
+    /// Latest first.
+    func items() -> [TimelineItem] {
+        var items: [TimelineItem] = []
+        var names = RecordNames(state)
+        for entry in state.activityLog.reversed() {
+            var earlier = names
+            for change in entry.changes.reversed() { earlier.rewind(change) }
+            if let text = text(of: entry, from: earlier, to: names) {
+                items.append(TimelineItem(id: entry.id, kind: .change, time: entry.time, actor: entry.actor, text: text))
+            }
+            names = earlier
+        }
+        return items
+    }
+
+    /// What the entry did to the Task, e.g. "Moved from “To Do” to “Done”, set the priority to High"; nil when
+    /// there is nothing to tell.
+    private func text(of entry: ActivityEntry, from before: RecordNames, to after: RecordNames) -> String? {
+        var parts: [String] = []
+        for change in entry.changes {
+            switch change.after ?? change.before {
+            case .task(let task) where task.id == taskID:
+                let words = TaskChangeWords(
+                    namesBefore: before, namesAfter: after, isUndo: entry.isUndo,
+                    today: Day(containing: entry.time, in: timeZone))
+                parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
+            case .comment(let comment) where comment.taskID == taskID:
+                if let part = Self.part(for: change, in: entry) { parts.append(part) }
+            default: break
+            }
+        }
+        guard let first = parts.first else { return nil }
+        let text = ([first] + parts.dropFirst().map(\.lowercasedFirstLetter)).joined(separator: ", ")
+        return entry.isUndo ? "Undo: " + text.lowercasedFirstLetter : text
+    }
+
+    /// A new Comment and an edit by its author show in the Comment itself.
+    private static func part(for change: RecordChange, in entry: ActivityEntry) -> String? {
+        switch (change.before?.comment, change.after?.comment) {
+        case (nil, let after?): entry.isUndo ? "Brought back the Comment “\(after.excerpt)”" : nil
+        case (_?, let after?): entry.actor == after.actor ? nil : "Edited the Comment “\(after.excerpt)”"
+        case (let before?, nil): "Deleted the Comment “\(before.excerpt)”"
+        case (nil, nil): nil
+        }
+    }
+}
