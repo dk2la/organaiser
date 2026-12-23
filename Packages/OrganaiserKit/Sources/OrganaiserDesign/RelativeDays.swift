@@ -60,7 +60,7 @@ public struct RelativeDays: Hashable, Sendable {
         }
     }
 
-    private func formatted(_ day: Day, _ fields: (Date.FormatStyle) -> Date.FormatStyle) -> String {
+    func formatted(_ day: Day, _ fields: (Date.FormatStyle) -> Date.FormatStyle) -> String {
         let style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, timeZone: timeZone)
         return day.start(in: timeZone).formatted(fields(style))
     }
