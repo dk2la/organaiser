@@ -12,6 +12,7 @@ public enum PropertyChoice: Hashable, Sendable {
     case agent(String?)
     case project(Project?)
     case epic(EpicSummary?)
+    case sprint(Sprint?)
     case day(Day?)
     /// Goes on to the values of this property ("Add").
     case property(EditableProperty)
@@ -42,6 +43,7 @@ public final class PropertyMenuModel {
             case .agent(let name): "agent:\(name ?? "")"
             case .project(let project): "project:\(project?.id.uuidString ?? "")"
             case .epic(let epic): "epic:\(epic?.id.uuidString ?? "")"
+            case .sprint(let sprint): "sprint:\(sprint?.id.uuidString ?? "")"
             case .day(let day): "day:\(day?.description ?? "")"
             case .property(let property): "property:\(property.rawValue)"
             case .schedule: "schedule"
@@ -257,6 +259,25 @@ extension PropertyMenuModel {
             })
     }
 
+    /// - Parameter sprints: those of the Task's Project. Past ones are offered only while a Task is in them.
+    public static func sprint(_ sprints: [Sprint], current: Sprint?) -> PropertyMenuModel {
+        sprint(sprints, values: [current?.id])
+    }
+
+    static func sprint(_ sprints: [Sprint], values: Set<Sprint.ID?>) -> PropertyMenuModel {
+        let choices: [Sprint?] = [nil] + sprints.filter { $0.phase != .past || values.contains($0.id) }
+        let next = sprints.first { $0.phase == .upcoming }?.id
+        return PropertyMenuModel(
+            prompt: AppAction.setSprint.title,
+            entries: choices.map { sprint in
+                let place = sprint?.phase == .current ? "Current" : sprint?.id == next ? "Next" : nil
+                return Entry(
+                    choice: .sprint(sprint), name: sprint?.name ?? "No sprint",
+                    detail: sprint.map { [place, $0.dates].compactMap(\.self).joined(separator: ", ") },
+                    isCurrent: values == [sprint?.id])
+            })
+    }
+
     public static func project(_ projects: [Project], current: Project?) -> PropertyMenuModel {
         project(projects, values: [current?.id])
     }
@@ -299,8 +320,12 @@ extension PropertyMenuModel {
 }
 
 private extension PropertyMenuModel.Entry {
-    /// What else finds the entry: the Project key.
+    /// What else finds the entry: the Project key, or "current" and the days of a sprint.
     var otherWords: [String] {
-        if case .project(let project?) = choice { [project.key] } else { [] }
+        switch choice {
+        case .project(let project?): [project.key]
+        case .sprint(_?): detail.map { [$0] } ?? []
+        default: []
+        }
     }
 }

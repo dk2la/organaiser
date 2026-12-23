@@ -7,11 +7,14 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     public var systemImage: String
     /// nil shows no count.
     public var count: Int?
+    /// A few words at the end of the row, such as the days of a sprint.
+    public var detail: String?
 
-    public init(title: String, systemImage: String, count: Int? = nil) {
+    public init(title: String, systemImage: String, count: Int? = nil, detail: String? = nil) {
         self.title = title
         self.systemImage = systemImage
         self.count = count
+        self.detail = detail
     }
 
     public static func today(count: Int? = nil) -> TrackerSidebarContent {
@@ -43,9 +46,16 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         case .project(let id):
             projects.first { $0.id == id }.map { .project($0) }
                 ?? TrackerSidebarContent(title: "Project", systemImage: "folder")
+        case .sprint(let number, _):
+            TrackerSidebarContent(title: Sprint.name(number), systemImage: SprintPhase.current.systemImage)
         // Its own name and icon come with the screens of Saved views.
         case .saved: TrackerSidebarContent(title: "Saved view", systemImage: "line.3.horizontal.decrease")
         }
+    }
+
+    /// A sprint below its Project, with its days.
+    public static func sprint(_ sprint: Sprint) -> TrackerSidebarContent {
+        TrackerSidebarContent(title: sprint.name, systemImage: sprint.phase.systemImage, detail: sprint.dates)
     }
 
     /// Another part of the app, in the same sidebar.
@@ -53,8 +63,10 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         TrackerSidebarContent(title: area.title, systemImage: area.systemImage)
     }
 
-    /// What VoiceOver reads: "Today, 5 Tasks".
-    public var sentence: String { count.map { "\(title), \(TaskCount.text($0))" } ?? title }
+    /// What VoiceOver reads: "Today, 5 Tasks" or "Sprint 4, Dec 14 – 27".
+    public var sentence: String {
+        [title, count.map(TaskCount.text), detail].compactMap(\.self).joined(separator: ", ")
+    }
 }
 
 /// A row of the Tracker's sidebar: icon, title and, when known, the number of Tasks. `selected` is the view
@@ -88,6 +100,13 @@ public struct TrackerSidebarRow: View {
                 .foregroundStyle(ColorRole.text.color)
                 .lineLimit(1)
             Spacer(minLength: Spacing.xSmall)
+            if let detail = content.detail {
+                Text(detail)
+                    .font(metrics.keyFont.font)
+                    .monospacedDigit()
+                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                    .lineLimit(1)
+            }
             if let count = content.count {
                 Text(count, format: .number)
                     .font(metrics.keyFont.font)

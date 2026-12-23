@@ -29,6 +29,12 @@ extension Day {
         return year == today.year ? date : "\(date), \(year)"
     }
 
+    /// The days from this one to `last`: "Dec 14 – 27", or "Dec 28 – Jan 10" over the end of a month.
+    func name(through last: Day) -> String {
+        let end = (year, month) == (last.year, last.month) ? "" : "\(Self.monthNames[last.month - 1]) "
+        return "\(Self.monthNames[month - 1]) \(day) – \(end)\(last.day)"
+    }
+
     private static let weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     private static let monthNames = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"

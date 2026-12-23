@@ -20,6 +20,8 @@ public final class TrackerModel {
     public private(set) var options: ViewOptionsModel
     /// Every Project, for the sidebar.
     public private(set) var projects: [Project] = []
+    /// The current and the upcoming sprints of all Projects that use them, by Project and number.
+    public private(set) var sprints: [Sprint] = []
     /// The Saved views, the pinned ones first (see TrackerModel+SavedViews.swift).
     public internal(set) var savedViews: [SavedView] = []
     /// What the user changed in Saved views and has not saved.
@@ -153,8 +155,12 @@ public final class TrackerModel {
             let result = try await commands.execute(ListTasks(request.query), as: .user).arranged(for: place.layout)
             // An answer to a question that changed meanwhile could arrive after the newer one's.
             if request == self.request || place != self.place, results[place] != result { results[place] = result }
-            let count = try await commands.execute(ListTasks(.today()), as: .user).count
-            if count != todayCount { todayCount = count }
+            let today = try await commands.execute(ListTasks(.today()), as: .user)
+            if today.count != todayCount { todayCount = today.count }
+            // Today looks at every Project, so it knows the sprints of all.
+            let sprints = (today.sprints ?? []).filter { $0.phase != .past }
+            if sprints != self.sprints { self.sprints = sprints }
+            if leaveProjectWithoutSprints() { await refresh() }
         } catch {
             errorMessage = error.localizedDescription
         }

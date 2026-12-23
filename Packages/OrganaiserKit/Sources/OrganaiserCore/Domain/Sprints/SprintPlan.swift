@@ -27,9 +27,9 @@ public struct SprintPlan: Identifiable, Hashable, Codable, Sendable {
         self.addsCompleted = addsCompleted
     }
 
-    static let weeksAllowed = 1...8
-    static let cooldownAllowed = 0...3
-    static let upcomingAllowed = 1...15
+    public static let weeksAllowed = 1...8
+    public static let cooldownAllowed = 0...3
+    public static let upcomingAllowed = 1...15
     static let defaultWeeks = 2
     public static let defaultUpcoming = 2
 

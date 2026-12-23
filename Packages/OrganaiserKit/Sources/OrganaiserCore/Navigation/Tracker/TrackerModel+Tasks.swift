@@ -4,11 +4,12 @@ import Foundation
 extension TrackerModel {
     // MARK: Creating a Task
 
-    /// Whether the group can take a new Task. Groups of closed Tasks and of a sprint that is over do not: nobody writes
+    /// Whether the group can take a new Task. Groups of closed Tasks and those of a sprint that is over do not: nobody writes
     /// down a finished Task.
     public func canCreateTask(in group: TaskGroup) -> Bool {
         result.flatMap { group.newTaskFields(projects: projects, today: $0.today) } != nil
             && result?.category(of: group)?.isClosed != true && result?.sprint(of: group)?.phase != .past
+            && !isShowingPastSprint
     }
 
     /// What a new Task gets from the open view, and from the group whose `+` was used: the values the dialog for it
@@ -20,6 +21,11 @@ extension TrackerModel {
         switch view {
         case .project(let id):
             fields.projectKey = projects.first { $0.id == id }?.key
+        case .sprint(let number, let project):
+            fields.projectKey = projects.first { $0.id == project }?.key
+            if group?.property != .sprint, !isShowingPastSprint {
+                fields.sprint = Sprint.id(number, of: project).uuidString
+            }
         case .today where group == nil:
             fields.plannedDate = today
         case .saved:

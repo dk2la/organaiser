@@ -50,6 +50,7 @@ public enum AppAction: Hashable, Sendable {
     case setPlannedDate
     case moveToProject
     case setEpic
+    case setSprint
     case moveToTrash
     /// The new-Task dialog: add a subtask, create the Task.
     case addSubtask
@@ -74,7 +75,7 @@ public enum AppAction: Hashable, Sendable {
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-            .moveToProject, .setEpic, .moveToTrash, .addSubtask, .createTask,
+            .moveToProject, .setEpic, .setSprint, .moveToTrash, .addSubtask, .createTask,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .search, .undo
         ]
     }
@@ -116,6 +117,7 @@ public enum AppAction: Hashable, Sendable {
         case .setPlannedDate: "Set Planned Date…"
         case .moveToProject: "Move to Project…"
         case .setEpic: "Set Epic…"
+        case .setSprint: "Set Sprint…"
         case .moveToTrash: "Move to Trash"
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
@@ -168,6 +170,7 @@ public enum AppAction: Hashable, Sendable {
         case .setPlannedDate: return [.property("d")]
         case .moveToProject: return [.property("m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
+        case .setSprint: return [.property("c", [.shift])]
         case .moveToTrash: return [.tracker(.delete, [.command])]
         case .addSubtask: return [.on([.dialog], "o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]

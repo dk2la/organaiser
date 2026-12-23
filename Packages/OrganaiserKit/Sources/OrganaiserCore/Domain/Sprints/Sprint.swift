@@ -24,7 +24,10 @@ public struct Sprint: Identifiable, Hashable, Codable, Sendable {
         self.phase = phase
     }
 
-    static func name(_ number: Int) -> String { "Sprint \(number)" }
+    /// Its days, e.g. "Dec 14 – 27".
+    public var dates: String { startDay.name(through: endDay) }
+
+    public static func name(_ number: Int) -> String { "Sprint \(number)" }
 
     /// The id of the sprint: the same on every device. Stored Tasks depend on it, so it must never change.
     static func id(_ number: Int, of projectID: Project.ID) -> UUID {
