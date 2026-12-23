@@ -6,7 +6,8 @@ public struct CreateTasks: Command, Hashable {
     public static let summary = """
         Create several Tasks in one step, each with its own fields. If one of them is invalid none is created, and \
         the error names it. The whole call is one Activity log entry, undone together. A Task can list its subtasks, \
-        and they theirs. Returns the new Tasks in the order given, each followed by its subtasks. A Task lands in the first Backlog Status of its Project unless a status or a category is given.
+        and they theirs. Returns the new Tasks in the order given, each followed by its subtasks. A Task lands \
+        in the first Backlog Status of its Project unless a status or a category is given.
         """
     public static let argumentDescriptions = ["tasks": "The Tasks to create, in order; at least one."]
 

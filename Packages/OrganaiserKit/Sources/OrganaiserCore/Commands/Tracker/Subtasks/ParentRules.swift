@@ -19,7 +19,8 @@ extension TaskFields {
         }
         guard !state.isSubtask(parent.id, of: task.id) else {
             throw .validation(field: "parent", message: """
-                \(parent.key) is itself a subtask of \(task.key), directly or through others, so it cannot be its parent.
+                \(parent.key) is itself a subtask of \(task.key), directly or through others, so it cannot be its \
+                parent.
                 """)
         }
         return parent.id

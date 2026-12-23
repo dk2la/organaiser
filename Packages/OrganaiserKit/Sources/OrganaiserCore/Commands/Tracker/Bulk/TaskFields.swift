@@ -10,7 +10,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "projectKey": """
             The Project key of the Task's Project (any case). Moving a Task to another Project gives it a new Task \
             key, and the Status with the same name and category there (otherwise the first one of the category) \
-            unless a Status is given too.
+            unless a Status is given too. Its subtasks from the same Project move along, at every depth.
             """,
         "status": """
             The Status: its name (any case) or its id, looked up in the set of the Task's Project; when projectKey \
@@ -40,8 +40,8 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
             """,
         "parent": """
             The Task key or id of the Task this one is a subtask of. A new subtask takes the Project and the priority \
-            of its parent unless they are given; an existing Task keeps its own. Subtasks can have subtasks, but a Task \
-            cannot be below itself.
+            of its parent unless they are given; an existing Task keeps its own. Subtasks can have subtasks, but a \
+            Task cannot be below itself.
             """
     ]
 

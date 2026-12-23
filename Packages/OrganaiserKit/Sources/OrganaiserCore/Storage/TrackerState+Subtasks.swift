@@ -68,6 +68,17 @@ extension TrackerState {
         loop.min { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
     }
 
+    /// Takes the parent off the top of every loop, so that it does not close again when another Task of it is
+    /// detached. Returns the changed records.
+    mutating func openSubtaskLoops() -> [TrackerRecord] {
+        subtaskLoops.compactMap(\.first).map { top in
+            var top = top
+            top.parentID = nil
+            tasks[top.id] = top
+            return .task(top)
+        }
+    }
+
     /// The Tasks of every loop, its top first.
     var subtaskLoops: [[Task]] {
         var loops: [[Task]] = []
@@ -110,11 +121,13 @@ struct TaskTree {
     /// In no particular order.
     func subtasks(of task: Task.ID) -> [Task.ID] { children[task] ?? [] }
 
-    /// The subtasks at every depth, in no particular order. There are no loops here, so this ends.
-    func allSubtasks(of task: Task.ID) -> [Task.ID] {
+    /// The subtasks at every depth, without `excluded` and what is below them, in no particular order. There are no
+    /// loops here, so this ends.
+    func allSubtasks(of task: Task.ID, besides excluded: Set<Task.ID> = []) -> [Task.ID] {
         var result: [Task.ID] = []
         var next = subtasks(of: task)
         while let id = next.popLast() {
+            guard !excluded.contains(id) else { continue }
             result.append(id)
             next += subtasks(of: id)
         }

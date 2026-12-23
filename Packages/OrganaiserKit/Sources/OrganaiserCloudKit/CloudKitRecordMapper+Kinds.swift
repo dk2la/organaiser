@@ -23,7 +23,8 @@ extension TrackerRecordID.Kind {
             ])
         case .project:
             CloudKitRecordMapper.Schema(recordType: "Project", fields: [
-                .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt")
+                .string("id"), .string("name"), .string("key"), .date("createdAt"), .date("deletedAt"),
+                .bool("closesParents"), .bool("closesSubtasks")
             ])
         case .note:
             CloudKitRecordMapper.Schema(recordType: "Note", fields: [

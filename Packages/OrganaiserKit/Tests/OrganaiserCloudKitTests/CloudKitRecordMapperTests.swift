@@ -43,7 +43,8 @@ struct CloudKitRecordMapperTests {
             eventLinks: [EventLink(
                 externalID: "8C1E-EXT", eventID: "local-1", title: "Write the report", start: created,
                 end: created.addingTimeInterval(3600))])),
-        .project(Project(id: UUID(), name: "Organaiser", key: "ORG", createdAt: created)),
+        .project(Project(
+            id: UUID(), name: "Organaiser", key: "ORG", createdAt: created, closesParents: true, closesSubtasks: true)),
         .project(Project(
             id: UUID(), name: "Old", key: "OLD", createdAt: created, deletedAt: created.addingTimeInterval(120))),
         .note(Note(
