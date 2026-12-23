@@ -354,8 +354,8 @@ private extension TrackerRecord {
             project.deletedAt = nil
             return .project(project)
         case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
-             .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .connectedAgent, .savedView,
-             .taskDraft:
+             .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .connectedAgent,
+             .savedView, .taskDraft:
             return self
         }
     }
