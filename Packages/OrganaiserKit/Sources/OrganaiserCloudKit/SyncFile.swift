@@ -227,7 +227,8 @@ struct SyncFile: Codable {
     /// except provisional ones it was not asked about yet.
     /// The engine saves its own queue later than this file is saved, so it may have forgotten some of them.
     var changesToQueueAtLaunch: [CKSyncEngine.PendingRecordZoneChange] {
-        let unsent = records.keys.filter { !isHeld($0) && !unreadable.contains($0) }.map(CloudKitRecordMapper.recordID(for:)).filter {
+        let ready = records.keys.filter { !isHeld($0) && !unreadable.contains($0) }
+        let unsent = ready.map(CloudKitRecordMapper.recordID(for:)).filter {
             systemFields[$0.recordName] == nil && !refused.contains($0.recordName)
         }
         return refusedChanges + unsent.map { .saveRecord($0) }
