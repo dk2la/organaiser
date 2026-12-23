@@ -16,6 +16,8 @@ struct PhoneTracker: View {
         case view
         case task(OrganaiserCore.Task.ID)
         case drafts
+        case epics(Project.ID)
+        case epic(Epic.ID)
 
         /// The screen as the navigator keeps it.
         var appRoute: AppRoute? {
@@ -23,6 +25,8 @@ struct PhoneTracker: View {
             case .view: nil
             case .task(let id): .task(id)
             case .drafts: .drafts
+            case .epics(let project): .epics(project)
+            case .epic(let id): .epic(id)
             }
         }
 
@@ -31,7 +35,9 @@ struct PhoneTracker: View {
             switch appRoute {
             case .task(let id): self = .task(id)
             case .drafts: self = .drafts
-            case .projects, .projectSettings, .epics, .epic, .note: return nil
+            case .epics(let project): self = .epics(project)
+            case .epic(let id): self = .epic(id)
+            case .projects, .projectSettings, .note: return nil
             }
         }
     }
@@ -53,6 +59,8 @@ struct PhoneTracker: View {
                     DraftListView(commands: tracker.commands) { actions.open($0) }
                         .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
                         .navigationBarTitleDisplayMode(.inline)
+                case .epics(let project): PhoneEpics(actions: actions, projectID: project)
+                case .epic(let id): PhoneEpicPage(actions: actions, epicID: id)
                 }
             }
         }
@@ -120,12 +128,20 @@ struct PhoneTrackerViews: View {
                     ForEach(tracker.projects) { project in
                         row(.project(project.id))
                             .contextMenu {
+                                Button("Epics", systemImage: "square.stack.3d.up") {
+                                    tracker.navigator.open(.epics(project.id))
+                                }
                                 Button("Project Settings…", systemImage: "gearshape") {
                                     editing = .project(project.id)
                                 }
                             }
                         ForEach(tracker.sprints(of: project.id)) { sprint in
                             row(.sprint(sprint.number, project: project.id), as: .sprint(sprint, in: .current))
+                                .padding(.leading, Spacing.large)
+                                .accessibilityHint(project.name)
+                        }
+                        if tracker.hasEpics(project.id) {
+                            row(.epics) { tracker.navigator.open(.epics(project.id)) }
                                 .padding(.leading, Spacing.large)
                                 .accessibilityHint(project.name)
                         }

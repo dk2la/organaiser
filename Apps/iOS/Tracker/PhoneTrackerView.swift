@@ -52,7 +52,9 @@ struct PhoneTrackerView: View {
     }
 
     private var title: String {
-        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+        TrackerSidebarContent.view(
+            tracker.view, projects: tracker.projects, epics: tracker.epics, savedViews: tracker.savedViews
+        ).title
     }
 
     private var filterMenu: Binding<FilterMenuModel?> {
@@ -126,6 +128,7 @@ struct PhoneTrackerView: View {
                 Button("Display Options…", systemImage: "slider.horizontal.3") { actions.toggleDisplayOptions() }
                     .disabled(tracker.search.isSearching)
                 PhoneSavedViewActions(actions: actions)
+                PhoneEpicLinks(tracker: tracker)
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
