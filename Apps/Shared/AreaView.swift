@@ -5,6 +5,9 @@ import SwiftUI
 struct AreaView: View {
     let area: Area
     let commands: CommandLayer
+    #if os(macOS)
+    @Environment(TrackerModel.self) private var tracker: TrackerModel?
+    #endif
 
     var body: some View {
         screen.showsSyncProblem()
@@ -13,7 +16,11 @@ struct AreaView: View {
     @ViewBuilder private var screen: some View {
         switch area {
         case .tracker:
+            #if os(macOS)
+            if let tracker { TrackerView(tracker: tracker) }
+            #else
             TrackerBoardView(commands: commands)
+            #endif
         case .calendar:
             CalendarView(commands: commands)
         case .capture:

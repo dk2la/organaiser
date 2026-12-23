@@ -86,4 +86,10 @@ struct TaskValueTests {
         #expect(today?.spoken == "deadline today")
         #expect(planned?.spoken == "planned for Friday, December 18")
     }
+
+    @Test func earlierTaskKeysAreShownAfterASearch() {
+        #expect(TaskValue.earlierKeys([]) == nil)
+        let keys = [TaskKey(prefix: "T", number: 3), TaskKey(prefix: "WORK", number: 7)]
+        #expect(TaskValue.earlierKeys(keys)?.text == "was T-3, WORK-7")
+    }
 }

@@ -21,6 +21,8 @@ final class CaptureWindowController: NSObject, NSWindowDelegate {
     init(model: CaptureWindowModel) {
         self.model = model
         super.init()
+        // A demo next to the user's own Organaiser must not take its hotkey.
+        guard AppAdapters.isLive else { return }
         KeyboardShortcuts.onKeyDown(for: .captureWindow) { [weak self] in
             self?.hotkeyPressed()
         }
