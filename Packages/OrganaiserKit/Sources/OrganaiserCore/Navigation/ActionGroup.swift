@@ -41,7 +41,7 @@ extension AppAction {
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
         case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-             .moveToProject, .setEpic, .moveToTrash: .task
+             .moveToProject, .setEpic, .setSprint, .moveToTrash: .task
         case .addSubtask, .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext: .calendar
@@ -58,6 +58,7 @@ extension AppAction {
         case .moveToTrash: ["Delete", "Remove"]
         case .setDeadline: ["Due Date"]
         case .setAgent: ["Assign"]
+        case .setSprint: ["Cycle"]
         case .switchLayout: ["Layout", "View"]
         case .showShortcuts: ["Help"]
         case .search: ["Find", "Filter"]

@@ -49,6 +49,9 @@ struct ProjectSettingsView: View {
         ProjectGeneralSection(project: project, model: model)
         ProjectStatusSection(project: project, model: model)
         ProjectEstimateSection(project: project, model: model)
+        #if os(macOS)
+        ProjectSprintSection(project: project, model: model)
+        #endif
         ProjectTrashSection(project: project, model: model, close: close)
     }
 

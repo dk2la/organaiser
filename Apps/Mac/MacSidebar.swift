@@ -45,6 +45,12 @@ struct MacSidebar: View {
                         .contextMenu {
                             Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
                         }
+                    ForEach(tracker.sprints(of: project.id)) { sprint in
+                        view(.sprint(sprint.number, project: project.id), as: .sprint(sprint))
+                            .padding(.leading, Spacing.large)
+                            .help(sprint.dates)
+                            .accessibilityHint(project.name)
+                    }
                 }
             }
             .padding(.horizontal, Spacing.mediumPlus)
@@ -73,9 +79,9 @@ struct MacSidebar: View {
         }
     }
 
-    private func view(_ view: TrackerViewID) -> some View {
+    private func view(_ view: TrackerViewID, as content: TrackerSidebarContent? = nil) -> some View {
         SidebarButton(
-            content: .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
+            content: content ?? .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
             isSelected: navigator.selectedArea == .tracker && tracker.view == view && !showsDrafts
         ) {
             tracker.open(view)

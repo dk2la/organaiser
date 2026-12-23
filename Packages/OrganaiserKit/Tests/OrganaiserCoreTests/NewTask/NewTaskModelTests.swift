@@ -265,6 +265,7 @@ struct NewTaskModelTests {
         _ = try await bed.project("Work", "WORK")
         try await bed.commands.label("Bug")
         try await bed.commands.epic("Launch", in: "WORK")
+        try await bed.commands.weeklySprints(in: "WORK")
         let model = await bed.open(.new(TaskFields(projectKey: "WORK", agent: "Claude")))
         #expect(Set(model.properties + [.project]) == Set(EditableProperty.allCases))
         for property in EditableProperty.allCases {

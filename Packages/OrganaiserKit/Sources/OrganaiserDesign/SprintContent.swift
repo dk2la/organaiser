@@ -3,8 +3,6 @@ import OrganaiserCore
 
 /// What the top of a sprint's view says and draws. Plain data, testable without rendering.
 public struct SprintContent: Hashable, Sendable {
-    /// "Dec 14 – Dec 27".
-    public var dates: String
     /// "5 days left", "Starts tomorrow"; nil for a past sprint.
     public var time: String?
     /// nil when there is nothing to draw: an upcoming sprint, or one that never had Tasks.
@@ -18,7 +16,6 @@ public struct SprintContent: Hashable, Sendable {
 
     public init(_ report: SprintReport, on days: RelativeDays) {
         let sprint = report.sprint
-        dates = "\(days.dayOfYear(sprint.startDay)) – \(days.dayOfYear(sprint.endDay))"
         let hadTasks = ([report.start] + report.days.map(\.numbers)).contains { $0?.scope ?? 0 > 0 }
         if hadTasks { graph = SprintGraphContent(report, on: days) }
         switch sprint.phase {

@@ -2,6 +2,20 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
+/// The top of the open view when that is one of a sprint, and otherwise nothing.
+struct OpenSprintHeader: View {
+    let tracker: TrackerModel
+
+    var body: some View {
+        if case .sprint(let number, let project) = tracker.view {
+            SprintHeader(commands: tracker.commands, projectID: project, number: number) {
+                tracker.open(.sprint($0, project: project))
+            }
+            .id(tracker.view)
+        }
+    }
+}
+
 /// The top of a sprint's view, above its Tasks: its days, the way to the sprints before and after, and its graph or,
 /// for an upcoming one, its capacity. The graph can be hidden, to leave the room to the Tasks.
 struct SprintHeader: View {
@@ -52,8 +66,8 @@ struct SprintHeader: View {
             .accessibilityHint("Choose another sprint")
             step("Next Sprint", "chevron.right", to: model.next)
             ViewThatFits(in: .horizontal) {
-                Text([sprint.phase.name, content.dates, content.time].compactMap(\.self).joined(separator: " · "))
-                Text(content.time ?? content.dates)
+                Text([sprint.phase.name, sprint.dates, content.time].compactMap(\.self).joined(separator: " · "))
+                Text(content.time ?? sprint.dates)
             }
             .lineLimit(1)
             .foregroundStyle(ColorRole.trackerTextSecondary.color)

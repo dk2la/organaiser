@@ -218,7 +218,8 @@ private struct CommandPaletteRow: View {
         case .action(let action): TaskPropertyIcon(action)
         // The Status is the only one known here, so a Started one shows half full.
         case .task(let found): .status(StatusMark(found.status, in: [found.status]))
-        case .view(let view): .symbol(TrackerSidebarContent.view(view, projects: []).systemImage)
+        case .view(let view):
+            .symbol(entry.sprintPhase?.systemImage ?? TrackerSidebarContent.view(view, projects: []).systemImage)
         case .value(let choice): TaskPropertyIcon(choice, statuses: statuses)
         }
     }

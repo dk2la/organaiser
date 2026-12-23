@@ -27,10 +27,11 @@ public final class TaskPageModel {
     /// The Statuses the Task can have, in order: those of its own set.
     public private(set) var statuses: [Status] = []
     public private(set) var projects: [Project] = []
-    /// The labels the Task can have, the Agents Organaiser knows and the epics of the Project.
+    /// The labels the Task can have, the Agents Organaiser knows, and the epics and sprints of the Project.
     public private(set) var labels: [TaskLabel] = []
     public private(set) var agents: [String] = []
     public private(set) var epics: [EpicSummary] = []
+    public private(set) var sprints: [Sprint] = []
     public var title = TextDraft()
     public var description = TextDraft()
     /// The text of the Checklist item being added.
@@ -102,9 +103,10 @@ public final class TaskPageModel {
             let labels = try await commands.labels(forTasksIn: project)
             let agents = try await commands.agents()
             let epics = try await commands.epics(of: project)
+            let sprints = try await commands.sprints(of: project)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
-            (self.labels, self.agents, self.epics) = (labels, agents, epics)
+            (self.labels, self.agents, self.epics, self.sprints) = (labels, agents, epics, sprints)
             let isFirst = self.details == nil
             show(details)
             if isFirst { await findCaptureSource() }

@@ -156,6 +156,13 @@ struct SprintIndex {
         task.projectID.flatMap { timelines[$0] }.flatMap { $0.isOn ? $0.settings : nil }
     }
 
+    /// The current and the upcoming sprints that Tasks of the Project can be planned for; none while it does not use
+    /// sprints.
+    func plannable(in project: Project.ID) -> [Sprint] {
+        guard let timeline = timelines[project], timeline.isOn else { return [] }
+        return timeline.shown(with: []).filter { $0.phase != .past }
+    }
+
     /// The sprints that Tasks are in now.
     func used(by tasks: some Sequence<Task>) -> Set<Sprint.ID> {
         timelines.isEmpty ? [] : Set(tasks.lazy.compactMap { sprint(of: $0)?.id })

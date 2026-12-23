@@ -11,7 +11,12 @@ struct PhoneTrackerView: View {
 
     var body: some View {
         PhoneTrackerSearch(actions: actions) {
-            if let result = tracker.result { shown(result) }
+            if let result = tracker.result {
+                VStack(spacing: 0) {
+                    OpenSprintHeader(tracker: tracker)
+                    shown(result).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
