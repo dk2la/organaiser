@@ -9,6 +9,7 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case status
     case statusCategory
     case priority
+    case label
     case deadline
     case plannedDate
     case created
@@ -65,6 +66,7 @@ extension TaskProperty {
                         PropertyOption(value: $0.rawValue, name: $0.name, icon: .priority($0))
                     }
                 }))
+        case .label: .label
         case .deadline:
             TaskPropertyDefinition(
                 name: "Deadline", nameOfNone: "No Deadline", values: .day { task, _ in task.deadline })

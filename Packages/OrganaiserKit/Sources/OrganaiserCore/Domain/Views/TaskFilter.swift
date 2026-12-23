@@ -67,12 +67,14 @@ extension TaskCondition: ArgumentsDescribing {
             project, status, statusCategory, priority and today take is (one of the values), isNot (none of them) \
             and, except the two Statuses, hasNone (not set) and hasAny (set). \
             deadline, plannedDate, created and completed take is, isNot, before and after (with one value) and, \
-            except created, hasNone and hasAny. text takes includesAny, includesAll and includesNone.
+            except created, hasNone and hasAny. text takes includesAny, includesAll and includesNone; label (a Task \
+            can have several) takes these, hasNone and hasAny.
             """,
         "values": """
             What to compare with; omit for hasNone and hasAny. project: Project keys or ids. status: Status names \
             or ids (a name means that Status in every Project). \
             statusCategory and priority: their names, e.g. started or urgent. \
+            label: label names or ids (a name means that label in every Project). \
             today (why an open Task needs attention today; the first that fits): overdue, dueToday, planned (for today \
             or earlier) or started. \
             Days: YYYY-MM-DD, or today, yesterday, tomorrow, thisWeek, lastWeek, nextWeek, thisMonth, lastMonth or \

@@ -37,7 +37,8 @@ indirect enum FilterMatcher {
         }
     }
 
-    /// Whether a Task can pass that has these ids for some properties, whatever its other properties are.
+    /// Whether a Task can pass that has these ids for some properties, whatever its other properties are. Of a
+    /// property with several values the Task may have others too, unless it is known to have none.
     func canMatch(_ known: [TaskProperty: [String]]) -> Bool {
         switch self {
         case .condition(let property, let test): known[property].map(test.matches(ids:)) ?? true
@@ -69,11 +70,12 @@ struct ConditionTest {
             throw .validation(field: "filter", message: "The condition on \(definition.name) needs a value.")
         }
         switch definition.values {
-        case .options(_, let ids, let all):
+        case .options(let isList, let ids, let all):
             let wanted = comparison.valueCount == .zero
                 ? [] : try Self.ids(for: values, among: all(context), named: definition.name)
             let idTest = Self.idTest(comparison, wanted)
-            self.idTest = idTest
+            // With other values besides these a Task can still pass, but for the operators that rule values out.
+            self.idTest = isList && !comparison.isNegative ? { !$0.isEmpty || idTest($0) } : idTest
             test = { idTest(ids($0, context)) }
         case .day(let day):
             let ranges = comparison.valueCount == .zero ? [] : try values.map { value throws(CommandError) in
