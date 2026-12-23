@@ -1,0 +1,25 @@
+import Foundation
+
+/// Weeks, months and years around a day.
+extension Day {
+    /// 0 for Monday to 6 for Sunday, whatever first weekday the user has chosen.
+    var daysAfterMonday: Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return (calendar.component(.weekday, from: start(in: .gmt)) + 5) % 7
+    }
+
+    /// The Monday of the day's week.
+    var startOfWeek: Day { adding(days: -daysAfterMonday) }
+
+    var startOfMonth: Day { Day(year: year, month: month, day: 1) }
+    var endOfMonth: Day { startOfMonth.adding(months: 1).adding(days: -1) }
+
+    /// The same day `months` months later, or the last day of that month if it is shorter.
+    func adding(months: Int) -> Day {
+        let monthsSinceYearZero = year * 12 + month - 1 + months
+        var result = Day(year: monthsSinceYearZero / 12, month: monthsSinceYearZero % 12 + 1, day: day)
+        while !result.isValid, result.day > 28 { result.day -= 1 }
+        return result
+    }
+}
