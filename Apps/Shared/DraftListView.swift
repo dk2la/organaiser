@@ -19,7 +19,7 @@ struct DraftListView: View {
             List(model.drafts) { draft in
                 DraftRow(content: DraftRowContent(draft), open: { open(draft) }, delete: { delete(draft) })
                     #if !os(macOS)
-                    .listRowSeparator(.hidden, edges: .top)
+                    .listRowSeparator(draft.id == model.drafts.first?.id ? .hidden : .automatic, edges: .top)
                     #endif
                     .swipeActions(edge: .trailing) {
                         Button("Delete", systemImage: "trash", role: .destructive) { delete(draft) }
