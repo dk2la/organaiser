@@ -80,7 +80,7 @@ extension TrackerModel {
 
     /// Runs `command` as the user, keeps its error for the screen and shows the result.
     @discardableResult
-    private func run(_ command: some Command) async -> Bool {
+    func run(_ command: some Command) async -> Bool {
         var succeeded = false
         do {
             _ = try await commands.execute(command, as: .user)
