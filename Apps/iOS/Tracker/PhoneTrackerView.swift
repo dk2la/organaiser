@@ -13,30 +13,27 @@ struct PhoneTrackerView: View {
     var body: some View {
         PhoneTrackerSearch(actions: actions) {
             if let result = tracker.result {
-                // An inset, so that the list still reaches the navigation bar and moves its search field away.
+                // An inset, so that the search field in the bar above still belongs to the list.
                 shown(result)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .safeAreaInset(edge: .top, spacing: 0) { OpenSprintHeader(tracker: tracker) }
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        VStack(spacing: 0) {
+                            OpenSprintHeader(tracker: tracker)
+                            filterBar
+                        }
+                    }
             }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) {
-                PhoneTrackerMessages(actions: actions)
-                if !tracker.search.isSearching {
-                    MissingProjectsNotice(tracker: tracker)
-                    SavedViewChanges(actions: actions)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.horizontal, Spacing.xLarge)
-                        .padding(.bottom, tracker.hasUnsavedViewChanges ? Spacing.medium : 0)
-                }
-            }
-            .background((tracker.place.layout == .board ? ColorRole.surface : .background).color)
+            PhoneTrackerMessages(actions: actions)
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .sheet(item: filterMenu) { menu in FilterSheet(menu) { actions.closeFilterMenu() } }
+        .sheet(isPresented: Bindable(actions).isShowingDisplayOptions) { DisplayOptionsSheet(tracker.options) }
         .sheet(isPresented: $showsLabels) {
             LabelEditorView(commands: tracker.commands, projectID: project?.id)
         }
@@ -60,6 +57,24 @@ struct PhoneTrackerView: View {
         ).title
     }
 
+    private var filterMenu: Binding<FilterMenuModel?> {
+        Binding { actions.filterMenu } set: { if $0 == nil { actions.closeFilterMenu() } }
+    }
+
+    /// The filter, with Save and Reset for a changed Saved view.
+    private var filterBar: some View {
+        VStack(spacing: 0) {
+            MissingProjectsNotice(tracker: tracker)
+            FilterBar(
+                tracker.options, menu: actions.filterMenu, open: { actions.openFilterMenu(at: $0) },
+                close: { actions.closeFilterMenu() }, showsWithoutFilter: tracker.hasUnsavedViewChanges,
+                trailing: { SavedViewChanges(actions: actions).padding(.trailing, Spacing.xLarge) })
+            .padding(.bottom, Spacing.xSmall)
+        }
+        .frame(maxWidth: .infinity)
+        .background((tracker.place.layout == .board ? ColorRole.surface : .background).color)
+    }
+
     @ViewBuilder
     private func shown(_ result: ViewResult) -> some View {
         let items = PhoneTrackerItems(actions: actions, result: result)
@@ -81,6 +96,9 @@ struct PhoneTrackerView: View {
         } description: {
             Text(content.message)
         } actions: {
+            if tracker.options.hasFilter {
+                Button("Remove Filters") { tracker.options.clearFilter() }
+            }
             if content.offersNewTask {
                 Button(AppAction.newTask.title) { actions.startNewTask() }
             }
@@ -102,7 +120,13 @@ struct PhoneTrackerView: View {
             ) { tracker.switchLayout() }
         }
         ToolbarItem(placement: .topBarTrailing) {
+            Button(AppAction.addFilter.title, systemImage: "line.3.horizontal.decrease") { actions.openFilterMenu() }
+                .disabled(tracker.search.isSearching)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
+                Button("Display Options…", systemImage: "slider.horizontal.3") { actions.toggleDisplayOptions() }
+                    .disabled(tracker.search.isSearching)
                 PhoneSavedViewActions(actions: actions)
                 PhoneEpicLinks(tracker: tracker)
                 if project != nil {

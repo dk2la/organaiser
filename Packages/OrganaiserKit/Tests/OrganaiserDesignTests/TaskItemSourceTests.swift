@@ -115,4 +115,18 @@ struct TaskItemSourceTests {
         #expect(!kinds.contains { $0 == .epic || $0 == .agent })
         #expect(kinds.contains(.label))
     }
+
+    @Test func aCardLeavesOutThePriorityItsSwimlaneSays() async throws {
+        try await makeTasks()
+        var settings = everything
+        settings.query.grouping = TaskGrouping(.status).map { Choice($0) }
+        #expect(try await content(of: "Full", settings).showsPriorityOnCard)
+
+        settings.query.subgrouping = TaskGrouping(.priority).map { Choice($0) }
+        let content = try await content(of: "Full", settings)
+
+        #expect(!content.showsPriorityOnCard)
+        #expect(!content.showsStatusOnCard)
+        #expect(content.priority == .high)  // A row keeps it: its icons stand in columns.
+    }
 }

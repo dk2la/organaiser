@@ -13,6 +13,8 @@ public struct TaskItemContent: Hashable, Sendable {
     public var status: StatusMark?
     /// Whether a card shows it too: not when the column says it already.
     public var showsStatusOnCard = false
+    /// Whether a card shows its priority: not when the column or the swimlane says it already.
+    public var showsPriorityOnCard = true
     /// The small values that are set, in the order of `TaskValue.Kind`.
     public private(set) var values: [TaskValue] = []
 

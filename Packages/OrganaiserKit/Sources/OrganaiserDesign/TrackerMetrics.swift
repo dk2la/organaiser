@@ -16,6 +16,8 @@ public struct TrackerMetrics: Hashable, Sendable {
     /// The smallest target for a click or a tap.
     public var minimumTarget: CGFloat
     public var horizontalPadding: CGFloat
+    /// How much lower a chip looks than its target, above and below.
+    public var chipInset: CGFloat
 
     public static func `for`(_ platform: DesignPlatform) -> TrackerMetrics {
         switch platform {
@@ -29,7 +31,8 @@ public struct TrackerMetrics: Hashable, Sendable {
                 headerFont: FontSpec(textStyle: .body, weight: .semibold),
                 rowMinHeight: 34,
                 minimumTarget: 24,
-                horizontalPadding: Spacing.medium)
+                horizontalPadding: Spacing.medium,
+                chipInset: 0)
         case .iPhone:
             TrackerMetrics(
                 iconSize: 17,
@@ -40,7 +43,8 @@ public struct TrackerMetrics: Hashable, Sendable {
                 headerFont: FontSpec(textStyle: .subheadline, weight: .semibold),
                 rowMinHeight: 44,
                 minimumTarget: 44,
-                horizontalPadding: Spacing.xLarge)
+                horizontalPadding: Spacing.xLarge,
+                chipInset: Spacing.small)
         }
     }
 

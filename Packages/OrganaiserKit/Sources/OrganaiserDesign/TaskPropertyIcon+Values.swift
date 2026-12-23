@@ -27,7 +27,7 @@ extension TaskPropertyIcon {
         case .sprint: TaskPropertyIcon(EditableProperty.sprint)
         case .estimate: .symbol("triangle")
         case .relation: .symbol("arrow.left.arrow.right")
-        case .link: .symbol("link")
+        case .link: .symbol("arrow.triangle.pull")
         case .parent: .symbol("arrow.turn.down.right")
         case .created: .symbol("clock")
         case .completed: .symbol("checkmark.circle")
