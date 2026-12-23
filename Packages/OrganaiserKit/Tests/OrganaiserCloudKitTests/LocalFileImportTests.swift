@@ -54,6 +54,7 @@ struct LocalFileImportTests {
         _ = try await folder.appWithoutSync().execute(CreateTask(title: "Old Task"), as: .user)
         let store = folder.appWithSync().store
         #expect(try await store.load().contains { $0.id.kind == .task })
+        try await store.sync(with: ICloud())
 
         try await store.signOut()
 

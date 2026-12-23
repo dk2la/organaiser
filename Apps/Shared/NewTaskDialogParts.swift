@@ -107,14 +107,6 @@ private struct NewTaskSubtaskRow: View {
     let focus: FocusState<NewTaskFocus?>.Binding
     @State private var isHovered = false
 
-    private var showsRemove: Bool {
-        #if os(macOS)
-        isHovered
-        #else
-        true
-        #endif
-    }
-
     var body: some View {
         HStack(spacing: TrackerMetrics.current.iconSpacing) {
             TaskPropertyIconView(.status(StatusMark(.backlog)))
@@ -132,8 +124,10 @@ private struct NewTaskSubtaskRow: View {
             }
             Button { _ = remove() } label: { TaskPropertyIconView(.symbol("xmark")) }
                 .buttonStyle(.plain)
-                .opacity(showsRemove ? 1 : 0)
                 .accessibilityLabel("Remove subtask")
+                #if os(macOS)
+                .showsOnHover(isHovered)
+                #endif
         }
         .frame(minHeight: TrackerMetrics.current.minimumTarget)
         .padding(.vertical, Spacing.tiny)
@@ -227,9 +221,10 @@ private struct NewTaskMenuButton<Label: View>: View {
 
     /// The name and the key, with and without the focus in a text.
     private var help: String {
-        let keys = NewTaskModel.readableKeys(of: property)
-        let whileTyping = NewTaskModel.readableKeys(of: property, isEditingText: true)
-        guard let keys, let whileTyping else { return property.name }
+        guard let keys = NewTaskModel.readableKeys(of: property) else { return property.name }
+        guard let whileTyping = NewTaskModel.readableKeys(of: property, isEditingText: true) else {
+            return "\(property.name) (\(keys), outside the texts)"
+        }
         return keys == whileTyping
             ? "\(property.name) (\(keys))" : "\(property.name) (\(keys), while typing \(whileTyping))"
     }

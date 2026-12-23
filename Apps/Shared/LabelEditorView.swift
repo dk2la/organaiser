@@ -36,6 +36,7 @@ struct LabelEditorView: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .savesTypedTexts(of: model)
             .task { await model.follow() }
         }
         #if os(macOS)
@@ -111,8 +112,7 @@ struct DeletedLabelRow: View {
 /// One label: its color, its name, edited in place, and where it belongs.
 struct LabelRow: View {
     let label: TaskLabel
-    let model: LabelListModel
-    @State private var name = ""
+    @Bindable var model: LabelListModel
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -131,14 +131,12 @@ struct LabelRow: View {
             .fixedSize()
             .help("Change the color")
             .accessibilityLabel("Color: \(label.color.name)")
-            TextField("Name", text: $name)
+            TextField("Name", text: $model.names[label.id])
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.leading)
                 .focused($isFocused)
                 .onSubmit(rename)
-                .onAppear { name = label.name }
-                .onChange(of: label.name) { name = label.name }
                 .onChange(of: isFocused) { _, isFocused in if !isFocused { rename() } }
             Menu("Actions", systemImage: "ellipsis") {
                 Menu("Move To") {
@@ -164,9 +162,6 @@ struct LabelRow: View {
     }
 
     private func rename() {
-        _Concurrency.Task {
-            // A name that is taken goes back, like an empty one; the message says why.
-            if await !model.rename(label, to: name) { name = label.name }
-        }
+        _Concurrency.Task { await model.saveName(of: label.id) }
     }
 }

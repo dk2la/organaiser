@@ -6,7 +6,7 @@ import Observation
 /// its milestones.
 @MainActor
 @Observable
-public final class EpicPageModel: CommandRunning {
+public final class EpicPageModel: SavesTypedTexts, CommandRunning {
     public enum State: Hashable, Sendable {
         case loading
         case shown
@@ -25,17 +25,30 @@ public final class EpicPageModel: CommandRunning {
     public private(set) var tasks: ViewResult?
     public var name = TextDraft()
     public var description = TextDraft()
+    /// The names and the descriptions of the milestones as they stand in their fields.
+    public var milestoneNames = TextDrafts<Milestone.ID>()
+    public var milestoneDescriptions = TextDrafts<Milestone.ID>(allowsEmpty: true)
     /// The name of the milestone being added.
-    public var newMilestone = ""
+    public var newMilestone = "" {
+        didSet { if newMilestone != oldValue { keepNewMilestone() } }
+    }
     /// Why the last change was not saved, in user-facing English.
     public var errorMessage: String?
 
     /// Counts loads and saves; a load that is no longer the latest is dropped.
     @ObservationIgnored private var revision = 0
 
-    public init(commands: CommandLayer, epicID: Epic.ID) {
+    @ObservationIgnored private let drafts: any CommentDraftStore
+    @ObservationIgnored private var hasRestoredTexts = false
+    /// Whether this device keeps the new milestone: from the first time the user left the app in the middle of it.
+    /// Closing the page adds it, so there is nothing to keep before.
+    @ObservationIgnored private var keepsNewMilestone = false
+
+    /// - Parameter drafts: where this device keeps a new milestone that is half typed.
+    public init(commands: CommandLayer, epicID: Epic.ID, drafts: any CommentDraftStore = InMemoryCommentDraftStore()) {
         self.commands = commands
         self.epicID = epicID
+        self.drafts = drafts
     }
 
     private var reference: String { epicID.uuidString }
@@ -82,6 +95,10 @@ public final class EpicPageModel: CommandRunning {
             (self.details, self.project, self.tasks, state) = (details, project, tasks, .shown)
             name.receive(details.epic.name)
             description.receive(details.epic.description ?? "")
+            let milestones = details.milestones.map(\.milestone)
+            milestoneNames.receive(milestones.map { ($0.id, $0.name) })
+            milestoneDescriptions.receive(milestones.map { ($0.id, $0.description ?? "") })
+            restoreNewMilestone()
         } catch {
             guard revision == self.revision else { return }
             switch error {
@@ -94,6 +111,22 @@ public final class EpicPageModel: CommandRunning {
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
         await commands.follow { await refresh() }
+    }
+
+    /// Takes up the new milestone that was being typed when the app ended, once.
+    private func restoreNewMilestone() {
+        guard !hasRestoredTexts else { return }
+        hasRestoredTexts = true
+        guard let text = drafts.load(of: epicID).newMilestone else { return }
+        keepsNewMilestone = true
+        if newMilestone.isEmpty { newMilestone = text }
+    }
+
+    private func keepNewMilestone() {
+        guard hasRestoredTexts, keepsNewMilestone else { return }
+        var texts = CommentDrafts()
+        if !newMilestone.isEmpty { texts.newMilestone = newMilestone }
+        drafts.save(texts, of: epicID)
     }
 
     // MARK: The epic
@@ -120,22 +153,40 @@ public final class EpicPageModel: CommandRunning {
         }
     }
 
-    /// Saves what the user was typing, when the page closes.
-    public func saveTexts() async {
+    public func saveChangedTexts() async {
+        keepsNewMilestone = true
+        keepNewMilestone()
         await saveName()
         await saveDescription()
+        for milestone in details?.milestones ?? [] {
+            await saveName(of: milestone.id)
+            await saveDescription(of: milestone.id)
+        }
+    }
+
+    public func saveTexts() async {
+        await saveChangedTexts()
         await addMilestone()
     }
 
-    /// The commands that save the unsaved texts, for when the app quits.
     public var unsavedCommands: [any Command] {
         let new = name.text.trimmed
         let name = name.hasChanges && !new.isEmpty ? new : nil
         let description = description.hasChanges ? description.text : nil
         let hasTexts = name != nil || description != nil
         let texts = hasTexts ? [EditEpic(epic: reference, name: name, description: description)] : []
-        let milestones = newMilestone.trimmed.isEmpty ? [] : [CreateMilestone(epic: reference, name: newMilestone)]
-        return texts + milestones
+        let names: [any Command] = (details?.milestones ?? []).compactMap { milestone in
+            milestoneNames.change(of: milestone.id).map {
+                EditMilestone(milestone: milestone.id.uuidString, name: $0)
+            }
+        }
+        let descriptions: [any Command] = (details?.milestones ?? []).compactMap { milestone in
+            milestoneDescriptions.change(of: milestone.id).map {
+                EditMilestone(milestone: milestone.id.uuidString, description: $0)
+            }
+        }
+        let added = newMilestone.trimmed.isEmpty ? [] : [CreateMilestone(epic: reference, name: newMilestone)]
+        return texts + names + descriptions + added
     }
 
     /// An epic without a start day gets today when it goes In Progress.
@@ -163,6 +214,7 @@ public final class EpicPageModel: CommandRunning {
     public func delete() async -> Bool {
         guard await run(DeleteEpic(epic: reference)) else { return false }
         state = .gone
+        newMilestone = ""
         return true
     }
 
@@ -178,18 +230,19 @@ public final class EpicPageModel: CommandRunning {
         }
     }
 
-    /// Returns the name it has then: an empty or refused one is not taken.
-    @discardableResult
-    public func rename(_ milestone: Milestone.ID, to name: String) async -> String {
-        guard let current = self.milestone(milestone)?.name else { return name }  // Deleted meanwhile.
-        guard !name.trimmed.isEmpty, name.trimmed != current else { return current }
-        await run(EditMilestone(milestone: milestone.uuidString, name: name))
-        return self.milestone(milestone)?.name ?? current
+    /// Saves the name in the field of a milestone. An empty or refused one goes back to the stored one.
+    public func saveName(of milestone: Milestone.ID) async {
+        guard let (name, before) = milestoneNames.startSaving(milestone) else { return }
+        let succeeded = await run(EditMilestone(milestone: milestone.uuidString, name: name))
+        milestoneNames.endSaving(milestone, succeeded: succeeded, before: before)
+        if !succeeded, milestoneNames[milestone] == name { milestoneNames.takeStored(milestone) }
     }
 
-    public func setDescription(_ text: String, of milestone: Milestone.ID) async {
-        guard let stored = self.milestone(milestone), text.trimmed != stored.description?.trimmed ?? "" else { return }
-        await run(EditMilestone(milestone: milestone.uuidString, description: text))
+    /// Saves the description in the field of a milestone; an empty one is removed.
+    public func saveDescription(of milestone: Milestone.ID) async {
+        guard let (text, before) = milestoneDescriptions.startSaving(milestone) else { return }
+        let succeeded = await run(EditMilestone(milestone: milestone.uuidString, description: text))
+        milestoneDescriptions.endSaving(milestone, succeeded: succeeded, before: before)
     }
 
     public func set(day: Day?, of milestone: Milestone.ID) async {

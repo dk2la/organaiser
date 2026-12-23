@@ -59,9 +59,8 @@ struct TaskPageView: View {
         .onChange(of: focus) { old, _ in _Concurrency.Task { await model.save(leaving: old) } }
         .onDisappear {
             if actions?.page === model { actions?.page = nil }
-            _Concurrency.Task { await model.saveTexts() }
         }
-        .savesBeforeQuitting(with: commands) { model.unsavedCommands }
+        .savesTypedTexts(of: model)
         .task { await model.follow() }
         .sheet(isPresented: $model.isScheduling) {
             ScheduleTaskView(

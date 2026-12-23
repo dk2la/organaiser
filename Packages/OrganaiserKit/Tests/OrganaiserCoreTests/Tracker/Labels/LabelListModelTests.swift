@@ -48,8 +48,13 @@ struct LabelListModelTests {
         let model = await model()
         let bug = try #require(model.groups.first?.labels.first)
         await model.recolor(bug, .teal)
-        #expect(await model.rename(bug, to: "Defect"))
-        #expect(await model.rename(bug, to: "  ") == false)
+        #expect(model.names[bug.id] == "Bug")
+        model.names[bug.id] = " Defect "
+        await model.saveName(of: bug.id)
+        #expect(names(model) == ["shared: Defect"])
+        model.names[bug.id] = "  "
+        await model.saveName(of: bug.id)
+        #expect(model.names[bug.id] == "Defect")
         await model.move(bug, to: org)
         #expect(names(model) == ["ORG: Defect"])
         #expect(model.groups.first?.labels.first?.color == .teal)
@@ -65,6 +70,48 @@ struct LabelListModelTests {
         await model.recolor(bug, .teal)
         #expect(model.errorMessage != nil)
         #expect(model.groups.isEmpty)
+    }
+
+    @Test func aTakenNameGoesBackAndSaysWhy() async throws {
+        try await commands.label("Bug")
+        try await commands.label("Idea")
+        let model = await model()
+        let bug = try #require(model.groups.first?.labels.first { $0.name == "Bug" })
+        model.names[bug.id] = "idea"
+        await model.saveName(of: bug.id)
+        #expect(model.names[bug.id] == "Bug")
+        #expect(model.errorMessage != nil)
+    }
+
+    @Test func aNameBeingTypedIsNeitherReplacedNorLost() async throws {
+        try await commands.label("Bug")
+        let model = await model()
+        let bug = try #require(model.groups.first?.labels.first)
+        #expect(model.unsavedCommands.isEmpty)
+        model.names[bug.id] = "Defe"
+        model.newName = "Ide"
+        _ = try await commands.execute(
+            EditLabel(label: bug.id.uuidString, name: "Fault"), as: .agent(name: "Claude"))
+        await model.refresh()
+        #expect(model.names[bug.id] == "Defe")
+
+        // As the app quits.
+        for command in model.unsavedCommands { _ = try await commands.execute(command, as: .user) }
+        #expect(names(await self.model()) == ["shared: Defe, Ide"])
+    }
+
+    @Test func closingThePageSavesWhatWasTypedAndLeavingTheAppCreatesNothing() async throws {
+        try await commands.label("Bug")
+        let model = await model()
+        let bug = try #require(model.groups.first?.labels.first)
+        model.names[bug.id] = "Defect"
+        model.newName = "Idea"
+        await model.saveChangedTexts()
+        #expect(names(model) == ["shared: Defect"])
+        #expect(model.newName == "Idea")
+        await model.saveTexts()
+        #expect(names(model) == ["shared: Defect, Idea"])
+        #expect(model.newName.isEmpty && model.unsavedCommands.isEmpty)
     }
 
     @Test func aDeletedLabelCanBeBroughtBack() async throws {

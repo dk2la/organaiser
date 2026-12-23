@@ -91,7 +91,7 @@ private struct PullRequestRow: View {
             .fixedSize()
             #if os(macOS)
             .menuStyle(.borderlessButton)
-            .opacity(isHovered ? 1 : 0)
+            .showsOnHover(isHovered)
             #else
             .frame(minWidth: metrics.minimumTarget, minHeight: metrics.minimumTarget)
             .foregroundStyle(ColorRole.trackerTextSecondary.color)

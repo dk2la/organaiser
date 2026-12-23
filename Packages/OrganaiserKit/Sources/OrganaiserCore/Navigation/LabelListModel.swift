@@ -5,7 +5,7 @@ import Observation
 /// ones. Mac and iPhone show the same model.
 @MainActor
 @Observable
-public final class LabelListModel: CommandRunning {
+public final class LabelListModel: SavesTypedTexts, CommandRunning {
     /// The labels of one Project, or the shared ones.
     public struct Group: Hashable, Sendable, Identifiable {
         /// nil for the shared labels.
@@ -17,6 +17,8 @@ public final class LabelListModel: CommandRunning {
 
     public private(set) var projects: [Project] = []
     private var labels: [TaskLabel] = []
+    /// The names as they stand in their fields.
+    public var names = TextDrafts<TaskLabel.ID>()
     /// The name of the label being added.
     public var newName = "" {
         didSet { if newName != oldValue { errorMessage = nil } }
@@ -28,7 +30,7 @@ public final class LabelListModel: CommandRunning {
     /// Why the last change was not made, in user-facing English.
     public var errorMessage: String?
 
-    @ObservationIgnored let commands: CommandLayer
+    @ObservationIgnored public let commands: CommandLayer
 
     /// - Parameter projectID: the Project the user comes from, for which a new label is made.
     public init(commands: CommandLayer, projectID: Project.ID? = nil) {
@@ -45,6 +47,7 @@ public final class LabelListModel: CommandRunning {
         do {
             projects = try await commands.execute(ListProjects(), as: .user)
             labels = try await commands.execute(ListLabels(), as: .user)
+            names.receive(labels.map { ($0.id, $0.name) })
             if !projects.contains(where: { $0.id == newProjectID }) { newProjectID = nil }
         } catch {
             errorMessage = error.localizedDescription
@@ -65,21 +68,49 @@ public final class LabelListModel: CommandRunning {
 
     /// Makes the label in `newName`, in a color that few others have, and empties the field for the next one.
     public func add() async {
-        guard canAdd else { return }
+        guard let command = creation else { return }
+        let name = newName
+        newName = ""  // At once: Return and closing the page can both ask for it.
+        if await !change(command), newName.isEmpty {
+            let message = errorMessage
+            newName = name
+            errorMessage = message
+        }
+    }
+
+    private var creation: CreateLabel? {
+        guard canAdd else { return nil }
         let project = projects.first { $0.id == newProjectID }
         // Those it can stand beside on a Task: a shared one meets the labels of every Project.
         let color = LabelColor.leastUsed(in: labels.filter { label in
             project == nil || label.projectID == nil || label.projectID == project?.id
         })
-        if await change(CreateLabel(name: newName, color: color, projectKey: project?.key)) { newName = "" }
+        return CreateLabel(name: newName, color: color, projectKey: project?.key)
     }
 
-    /// Returns whether the label has that name now; an empty one changes nothing.
-    @discardableResult
-    public func rename(_ label: TaskLabel, to name: String) async -> Bool {
-        let name = name.trimmed
-        guard !name.isEmpty, name != label.name else { return false }
-        return await change(EditLabel(label: label.id.uuidString, name: name))
+    /// Saves the name in the field of a label. An empty one goes back to the stored one, and so does one that is
+    /// taken; the message says why.
+    public func saveName(of label: TaskLabel.ID) async {
+        guard let (name, before) = names.startSaving(label) else { return }
+        let succeeded = await change(EditLabel(label: label.uuidString, name: name))
+        names.endSaving(label, succeeded: succeeded, before: before)
+        if !succeeded, names[label] == name { names.takeStored(label) }
+    }
+
+    public var unsavedCommands: [any Command] {
+        let edits: [any Command] = labels.compactMap { label in
+            names.change(of: label.id).map { EditLabel(label: label.id.uuidString, name: $0) }
+        }
+        return edits + (creation.map { [$0] } ?? [])
+    }
+
+    public func saveChangedTexts() async {
+        for label in labels { await saveName(of: label.id) }
+    }
+
+    public func saveTexts() async {
+        await saveChangedTexts()
+        await add()
     }
 
     public func recolor(_ label: TaskLabel, _ color: LabelColor) async {

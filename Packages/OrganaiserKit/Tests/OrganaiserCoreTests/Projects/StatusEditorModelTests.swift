@@ -76,6 +76,54 @@ struct StatusEditorModelTests {
         #expect(model.statuses(in: .started).map(\.name) == ["In Progress", "Review", "Testing"])
     }
 
+    @Test func aStatusIsRenamedAndARefusedNameStaysInItsField() async throws {
+        let model = try await open()
+        let review = try status("Review", in: model).id
+        model.names[review] = " Checking "
+        await model.saveName(of: review)
+        await model.refresh()
+        #expect(model.statuses(in: .started).map(\.name) == ["In Progress", "Checking"])
+        #expect(model.names[review] == "Checking")
+
+        model.names[review] = "In Progress"
+        await model.saveName(of: review)
+        await model.refresh()
+        #expect(model.names[review] == "In Progress")
+        #expect(model.errorMessage != nil)
+        model.names[review] = " "
+        await model.saveName(of: review)
+        #expect(model.names[review] == "Checking")
+    }
+
+    @Test func aNameBeingTypedIsNeitherReplacedNorLost() async throws {
+        let model = try await open()
+        let review = try status("Review", in: model).id
+        #expect(model.unsavedCommands.isEmpty)
+        model.names[review] = "Chec"
+        model.newStatusName = "Tes"
+        model.newStatusCategory = .started
+        _ = try await commands.execute(
+            RenameStatus(statusID: review, name: "Proofreading"), as: .agent(name: "Claude"))
+        await model.refresh()
+        #expect(model.names[review] == "Chec")
+        #expect(model.unsavedCommands.count == 2)
+
+        await model.saveTexts()
+        await model.refresh()
+        #expect(model.statuses(in: .started).map(\.name) == ["In Progress", "Chec", "Tes"])
+        #expect(model.unsavedCommands.isEmpty)
+    }
+
+    @Test func aStatusAskedForTwiceAtOnceIsAddedOnce() async throws {
+        let model = try await open()
+        model.newStatusName = "Testing"
+        async let byReturn: Void = model.createStatus()
+        async let byClosing: Void = model.createStatus()
+        _ = await (byReturn, byClosing)
+        #expect(model.errorMessage == nil)
+        #expect(model.newStatusName.isEmpty)
+    }
+
     @Test func aProjectThatIsGoneLeavesTheTasksWithoutAProject() async throws {
         let model = try await open()
         _ = try await commands.execute(DeleteProject(projectKey: "ORG"), as: .user)

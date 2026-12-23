@@ -176,7 +176,7 @@ private struct LaneCell: View {
                 // It keeps its room, so that nothing moves as the pointer comes.
                 Button("New Task in \(part.group.name), \(part.subgroup?.name ?? "")", systemImage: "plus", action: add)
                     .buttonStyle(TrackerAddButtonStyle())
-                    .opacity(isHovered ? 1 : 0)
+                    .showsOnHover(isHovered)
             }
         }
         .showsFirstDropLine(in: part, of: context.actions)

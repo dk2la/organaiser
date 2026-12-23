@@ -24,7 +24,7 @@ struct PhoneEpicPage: View {
 
     var body: some View {
         EpicPageView(
-            commands: tracker.commands, epicID: epicID,
+            commands: tracker.commands, epicID: epicID, drafts: actions.commentDrafts,
             actions: EpicPageView.Actions(
                 openTask: { tracker.navigator.open(task: $0) },
                 newTask: { actions.startNewTask(with: $0) },

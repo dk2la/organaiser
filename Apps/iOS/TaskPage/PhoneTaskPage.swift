@@ -45,9 +45,8 @@ struct PhoneTaskPage: View {
                     }
                 }
             }
-            .onChange(of: focus) { old, _ in _Concurrency.Task { await model.save(leaving: old) } }
-            .onChange(of: scenePhase) { if scenePhase != .active { saveTexts() } }
-            .onDisappear { saveTexts() }
+            .onChange(of: focus) { old, _ in save(old) }
+            .savesTypedTexts(of: model)
             .task { await model.follow() }
     }
 
@@ -184,8 +183,11 @@ struct PhoneTaskPage: View {
 
     // MARK: Saving
 
-    private func saveTexts() {
-        _Concurrency.Task { await model.saveTexts() }
+    /// Saves the field the user has just left. A new Checklist item stays in its field when that lost the focus
+    /// because the user left the app.
+    private func save(_ field: TaskPageField?) {
+        guard field != .newItem || scenePhase == .active else { return }
+        _Concurrency.Task { await model.save(leaving: field) }
     }
 }
 

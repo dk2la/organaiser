@@ -181,7 +181,7 @@ public enum AppAction: Hashable, Sendable {
         case .showArea(let area):
             let number = (Area.allCases.firstIndex(of: area) ?? 0) + 1
             return [.anywhere(.character(Character(String(number))), [.command])]
-        case .newTask: return [.anywhere("n", [.command]), .tracker("c")]
+        case .newTask: return [.anywhere("n", [.command]), .trackerArea("c")]
         case .newNote: return [.anywhere("n", [.shift, .command])]
         case .newEvent: return [.anywhere("n", [.option, .command])]
         case .commandPalette: return [.anywhere("k", [.command])]
@@ -232,11 +232,11 @@ public enum AppAction: Hashable, Sendable {
         case .switchLayout: return [.overview("b", [.command])]
         case .addFilter: return [.overview("f")]
         case .displayOptions: return [.overview("v", [.shift])]
-        case .search: return [.tracker("/")]
+        case .search: return [.trackerArea("/")]
         case .saveView: return [.overview("v", [.option])]
         case .pinView: return [.overview("f", [.option])]
         case .saveViewChanges, .resetView, .editView, .duplicateView, .moveViewUp, .moveViewDown, .deleteView: return []
-        case .undo: return [.tracker("z", [.command])]
+        case .undo: return [.trackerArea("z", [.command])]
         }
     }
 }
@@ -318,6 +318,13 @@ extension ActionShortcut {
         _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
     ) -> ActionShortcut {
         on([.list, .board, .openTask], key, modifiers)
+    }
+
+    /// On every page of the Tracker, for what is about no particular Task.
+    fileprivate static func trackerArea(
+        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        on([.list, .board, .openTask, .trackerPage], key, modifiers)
     }
 
     /// Two keys, one after the other.

@@ -9,7 +9,6 @@ struct EpicPageView: View {
     @State private var width: CGFloat = 1000
     @State private var isDeleting = false
     @FocusState private var focus: EpicPageField?
-    @Environment(\.scenePhase) private var scenePhase
     private let actions: Actions
 
     /// What the page asks the app for.
@@ -24,9 +23,9 @@ struct EpicPageView: View {
         var close: () -> Void
     }
 
-    init(commands: CommandLayer, epicID: Epic.ID, actions: Actions) {
+    init(commands: CommandLayer, epicID: Epic.ID, drafts: any CommentDraftStore, actions: Actions) {
         self.actions = actions
-        _model = State(initialValue: EpicPageModel(commands: commands, epicID: epicID))
+        _model = State(initialValue: EpicPageModel(commands: commands, epicID: epicID, drafts: drafts))
     }
 
     private var showsSidebar: Bool { TaskPageMetrics.showsSidebar(width: width) }
@@ -45,16 +44,9 @@ struct EpicPageView: View {
         .toolbar { toolbar }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in save(old) }
-        .onDisappear { _Concurrency.Task { await model.saveTexts() } }
-        #if os(macOS)
-        .savesBeforeQuitting(with: model.commands) { model.unsavedCommands }
-        #else
+        .savesTypedTexts(of: model)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: scenePhase) {
-            guard scenePhase == .background else { return }  // The app may end there without another word.
-            focus = nil
-            _Concurrency.Task { await model.saveTexts() }
-        }
         #endif
         .task { await model.follow() }
         .confirmationDialog("Delete “\(model.details?.epic.name ?? "")”?", isPresented: $isDeleting) {

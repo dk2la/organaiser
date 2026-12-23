@@ -58,7 +58,9 @@ struct MacShell: View {
         case .epics(let id):
             EpicsView(commands: commands, projectID: id, open: { navigator.open(.epic($0)) }).id(id)
         case .epic(let id):
-            EpicPageView(commands: commands, epicID: id, actions: epicActions(id)).id(id)
+            EpicPageView(
+                commands: commands, epicID: id, drafts: actions.commentDrafts, actions: epicActions(id)
+            ).id(id)
                 .showsTrackerMessages(of: actions)
         case .note(let id): NoteView(commands: commands, noteID: id)
         case .task(let id):

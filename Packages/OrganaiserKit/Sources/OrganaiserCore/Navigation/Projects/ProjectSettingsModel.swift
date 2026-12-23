@@ -8,7 +8,7 @@ import Observation
 /// of its own.
 @MainActor
 @Observable
-public final class ProjectSettingsModel: CommandRunning {
+public final class ProjectSettingsModel: SavesTypedTexts, CommandRunning {
     public let commands: CommandLayer
     /// The Project is kept by id, so it stays open when its Project key changes.
     public let projectID: Project.ID
@@ -17,8 +17,12 @@ public final class ProjectSettingsModel: CommandRunning {
     public private(set) var project: Project?
     /// Whether the Project no longer exists or is in Trash.
     public private(set) var isGone = false
+    private var names = TextDrafts<Project.ID>()
     /// The name and the Project key as they stand in their fields.
-    public var name = TextDraft()
+    public var name: String {
+        get { names[projectID] }
+        set { names[projectID] = newValue }
+    }
     public var key = TextDraft()
     /// The last command error, shown until the next change or until the user closes it.
     public var errorMessage: String?
@@ -32,8 +36,8 @@ public final class ProjectSettingsModel: CommandRunning {
         do {
             let new = try await commands.execute(ListProjects(), as: .user).first { $0.id == projectID }
             isGone = new == nil
+            names.receive(new.map { [($0.id, $0.name)] } ?? [])
             guard new != project else { return }
-            name.receive(new?.name ?? "")
             key.receive(new?.key ?? "")
             project = new
         } catch {
@@ -46,15 +50,21 @@ public final class ProjectSettingsModel: CommandRunning {
         await commands.follow { await refresh() }
     }
 
-    /// Saves the name when its field is left. An empty one is taken back.
+    /// Saves the name when its field is left. An empty one is taken back; a refused one stays.
     public func saveName() async {
-        guard let project, name.hasChanges else { return }
-        let new = name.text.trimmed
-        guard !new.isEmpty, new != name.stored else { return name.takeStored() }
-        let before = name.stored
-        name.saving(new)
-        await run(RenameProject(projectKey: project.key, name: new)) { name.savingFailed(stored: before) }
+        guard let project, let (name, before) = names.startSaving(projectID) else { return }
+        let succeeded = await run(RenameProject(projectKey: project.key, name: name))
+        names.endSaving(projectID, succeeded: succeeded, before: before)
     }
+
+    /// Without the Project key, which is changed only on request.
+    public var unsavedCommands: [any Command] {
+        guard let project, let name = names.change(of: projectID) else { return [] }
+        return [RenameProject(projectKey: project.key, name: name)]
+    }
+
+    public func saveChangedTexts() async { await saveName() }
+    public func saveTexts() async { await saveName() }
 
     /// Whether the key field holds something else than the Project key.
     public var canChangeKey: Bool {
