@@ -38,7 +38,7 @@ struct TrackerView: View {
             .task { await search.followUpdates() }
             .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
-                StatusEditorView(commands: tracker.commands, projectID: project?.id)
+                StatusEditorView(commands: tracker.commands, projectID: nil)
             }
             .alert("Go to Key", isPresented: $isGoingToKey) {
                 TextField("Task key, e.g. ORG-12", text: $keyToFind).autocorrectionDisabled()
@@ -110,9 +110,10 @@ struct TrackerView: View {
             // Today and All Tasks have no Statuses of their own.
             if project != nil || tracker.view == .withoutProject {
                 Menu("More", systemImage: "ellipsis") {
-                    Button("Edit Statuses…") { isShowingStatuses = true }
                     if let project {
-                        NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
+                        Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                    } else {
+                        Button("Edit Statuses…") { isShowingStatuses = true }
                     }
                 }
                 .menuIndicator(.hidden)
