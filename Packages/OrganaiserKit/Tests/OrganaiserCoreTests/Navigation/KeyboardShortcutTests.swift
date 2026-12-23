@@ -44,6 +44,8 @@ struct KeyboardShortcutTests {
         (.addFilter, ["F"]),
         (.displayOptions, ["⇧V"]),
         (.search, ["/"]),
+        (.saveView, ["⌥V"]),
+        (.pinView, ["⌥F"]),
         (.goToToday, ["G then M"]),
         (.undo, ["⌘Z"]),
         (.copyBranchName, ["⇧⌘."])
@@ -88,10 +90,11 @@ struct KeyboardShortcutTests {
         }
     }
 
-    @Test func everyActionHasAUniqueTitleAndAShortcutThatAppliesSomewhere() {
+    @Test func everyActionHasAUniqueTitleAndItsShortcutsApplySomewhere() {
         for action in AppAction.allCases {
             #expect(!action.title.isEmpty)
-            #expect(!action.shortcuts.isEmpty)
+            // The others are in the palette and the right-click menu.
+            #expect(!action.shortcuts.isEmpty || action.group == .savedView)
             #expect(action.shortcuts.allSatisfy { !$0.places.isEmpty })
         }
         #expect(Set(AppAction.allCases.map(\.title)).count == AppAction.allCases.count)
@@ -115,6 +118,7 @@ struct KeyboardShortcutTests {
         #expect(listed.count == AppAction.allCases.count)
         #expect(Set(listed) == Set(AppAction.allCases))
         #expect(ActionGroup.allCases.allSatisfy { !$0.actions.isEmpty })
+        #expect(ActionGroup.savedView.actionsWithKeys == [.saveView, .pinView])
         #expect(ActionGroup.create.actions == [.newTask, .newNote, .newEvent])
     }
 

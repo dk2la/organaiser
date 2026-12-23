@@ -1,3 +1,6 @@
+#if canImport(AppKit)
+import AppKit
+#endif
 import Foundation
 import OrganaiserCore
 import OrganaiserDesign
@@ -48,6 +51,22 @@ struct TrackerNavigationContentTests {
         #expect(titles == ["Today", "All Tasks", "No Project", "Organaiser"])
     }
 
+    @Test func aSavedViewShowsItsNameAndIcon() async throws {
+        let clock = FixedWallClock(now: Fixtures.today.start(in: .gmt), timeZone: .gmt)
+        let commands = CommandLayer(store: InMemoryTrackerStore(), clock: clock)
+        let view = try await commands.execute(CreateSavedView(name: "Hot", icon: .flame), as: .user)
+        let content = TrackerSidebarContent.view(.saved(view.id), projects: [], savedViews: [view])
+        #expect(content == TrackerSidebarContent(title: "Hot", systemImage: "flame"))
+    }
+
+    @Test func everyIconOfASavedViewIsASymbolOfItsOwn() {
+        let symbols = SavedViewIcon.allCases.map(\.systemImage)
+        #expect(Set(symbols).count == symbols.count)
+        #if canImport(AppKit)
+        #expect(symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil } == [])
+        #endif
+    }
+
     @Test func onlyTodayShowsACountAndNoneWhenThereIsNothing() {
         #expect(TrackerSidebarContent.view(.today, projects: [], todayCount: 3).count == 3)
         #expect(TrackerSidebarContent.view(.today, projects: [], todayCount: 0).count == nil)
@@ -95,7 +114,7 @@ struct TrackerNavigationContentTests {
     @Test func anEmptyViewSaysWhy() {
         #expect(TrackerEmptyContent(view: .today).title == "Nothing for today")
         #expect(TrackerEmptyContent(view: .allTasks).offersNewTask)
-        #expect(!TrackerEmptyContent(view: .allTasks, isPastSprint: true).offersNewTask)
+        #expect(!TrackerEmptyContent(view: .allTasks, sprint: .past).offersNewTask)
         #expect(TrackerEmptyContent(view: .today, hasFilter: true).title == "No matching Tasks")
         #expect(TrackerEmptyContent(view: .allTasks, hiddenClosedCount: 1).message
             == "1 Task was closed a while ago and is not shown.")
@@ -103,5 +122,8 @@ struct TrackerNavigationContentTests {
             == "12 Tasks were closed a while ago and are not shown.")
         #expect(TrackerEmptyContent(view: .allTasks, hasFilter: true, hiddenClosedCount: 12).message
             == "12 Tasks pass the filter. They are closed and not shown.")
+        let sprint = TrackerViewID.sprint(2, project: UUID())
+        #expect(TrackerEmptyContent(view: sprint, sprint: .upcoming).systemImage == SprintPhase.upcoming.systemImage)
+        #expect(TrackerEmptyContent(view: sprint).systemImage == SprintPhase.current.systemImage)
     }
 }

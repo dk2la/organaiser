@@ -22,18 +22,20 @@ struct SprintHeader: View {
     @State private var model: SprintReportModel
     @AppStorage("showsSprintGraph") private var showsGraph = true
     @Environment(\.dynamicTypeSize) private var textSize
+    private let locale: Locale
     private let open: (Int) -> Void
 
     /// - Parameter open: opens the view of another sprint of the Project, by its number.
     init(commands: CommandLayer, projectID: Project.ID, number: Int, open: @escaping (Int) -> Void) {
         self.open = open
+        locale = commands.locale
         _model = State(initialValue: SprintReportModel(commands: commands, projectID: projectID, number: number))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let report = model.report {
-                let content = SprintContent(report, on: .current())
+                let content = SprintContent(report, on: RelativeDays(now: .now, timeZone: .current, locale: locale))
                 VStack(alignment: .leading, spacing: Spacing.large) {
                     bar(content, of: report.sprint)
                     if textSize.isAccessibilitySize { time(content, of: report.sprint) }
@@ -57,7 +59,9 @@ struct SprintHeader: View {
             step("Previous Sprint", "chevron.left", to: model.previous)
             Menu {
                 ForEach(model.sprints.reversed()) { other in
-                    Button("\(other.name) (\(other.phase.name))") { open(other.number) }
+                    Button("\(other.name) (\(other.phase.name))", systemImage: other.phase.systemImage) {
+                        open(other.number)
+                    }
                 }
             } label: {
                 Text(sprint.name).fontWeight(.semibold).foregroundStyle(ColorRole.text.color)
@@ -79,7 +83,7 @@ struct SprintHeader: View {
 
     /// When the sprint is, as far as there is room.
     private func time(_ content: SprintContent, of sprint: Sprint) -> some View {
-        let dates = sprint.dates(in: .current)
+        let dates = sprint.dates(in: locale)
         return ViewThatFits(in: .horizontal) {
             Text([sprint.phase.name, dates, content.time].compactMap(\.self).joined(separator: " · "))
             Text(content.time ?? dates)

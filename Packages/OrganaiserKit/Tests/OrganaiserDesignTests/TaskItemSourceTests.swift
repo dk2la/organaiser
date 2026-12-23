@@ -33,11 +33,12 @@ struct TaskItemSourceTests {
                 others: [try #require(tasks.first { $0.title == "Bare" }).key.description]), as: .user)
     }
 
-    private func content(of title: String, _ settings: ViewSettings) async throws -> TaskItemContent {
+    private func content(of title: String, _ settings: ViewSettings, in view: TrackerViewID = .allTasks) async throws -> TaskItemContent {
         let query = await ViewOptionsModel(commands: commands, settings: settings).query
         let result = try await commands.execute(ListTasks(query), as: .user)
         let projects = try await commands.execute(ListProjects(), as: .user)
-        let source = TaskItemSource(result, settings: settings, projects: projects, on: Fixtures.calendarDay)
+        let source = TaskItemSource(
+            result, of: view, settings: settings, projects: projects, on: Fixtures.calendarDay)
         return source.content(of: try #require(result.groups.flatMap(\.allTasks).first { $0.title == title }))
     }
 
@@ -60,6 +61,21 @@ struct TaskItemSourceTests {
         ])
         #expect(content.priority == .high)
         #expect(content.showsStatusOnCard)
+    }
+
+    @Test func theSprintShowsExceptInItsOwnView() async throws {
+        try await makeTasks()
+        _ = try await commands.execute(
+            SetUpSprints(projectKey: "ORG", isOn: true, weeks: 1, startDay: .monday), as: .user)
+        _ = try await commands.execute(
+            CreateTasks([NewTask(title: "Planned", fields: TaskFields(projectKey: "ORG", sprint: "next"))]), as: .user)
+        let project = try #require(try await commands.execute(ListProjects(), as: .user).first)
+
+        let elsewhere = try await content(of: "Planned", ViewSettings())
+        let inside = try await content(of: "Planned", ViewSettings(), in: .sprint(1, project: project.id))
+
+        #expect(elsewhere.values.map(\.kind) == [.sprint])
+        #expect(inside.values.isEmpty)
     }
 
     @Test func aSimpleTaskStaysJustATitle() async throws {

@@ -53,6 +53,7 @@ struct TrackerView: View {
             VStack(spacing: 0) {
                 OpenSprintHeader(tracker: tracker)
                 TrackerFilterBar(actions: actions)
+                MissingProjectsNotice(tracker: tracker)
                 if tracker.showsEmptyState {
                     TrackerEmptyView(actions: actions, hiddenClosedCount: result.hiddenClosedCount)
                 } else if tracker.place.layout == .board, let lanes = tracker.lanes {
@@ -71,7 +72,9 @@ struct TrackerView: View {
         tracker.place.layout == .board && !search.isSearching ? .surface : .background
     }
 
-    private var title: String { TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title }
+    private var title: String {
+        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+    }
 
     /// Whose sprint is open, and its days.
     private var subtitle: String {
@@ -106,17 +109,18 @@ struct TrackerView: View {
                 .help(AppAction.newTask.tooltip)
         }
         ToolbarItem {
-            // Today and All Tasks have no Statuses of their own.
-            if project != nil || tracker.view == .withoutProject {
-                Menu("More", systemImage: "ellipsis") {
-                    if let project {
-                        Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
-                    } else {
-                        Button("Edit Statuses…") { isShowingStatuses = true }
-                    }
+            Menu("More", systemImage: "ellipsis") {
+                OpenViewMenuItems(actions: actions)
+                // Today, All Tasks and Saved views have no Statuses of their own.
+                if let project {
+                    Divider()
+                    Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                } else if tracker.view == .withoutProject {
+                    Divider()
+                    Button("Edit Statuses…") { isShowingStatuses = true }
                 }
-                .menuIndicator(.hidden)
             }
+            .menuIndicator(.hidden)
         }
     }
 }

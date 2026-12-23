@@ -44,6 +44,7 @@ struct PhoneTracker: View {
             }
         }
         .showsSyncProblem()
+        .editsSavedView(Bindable(actions).savedViewEditor)
         // Which property of which Task it sets, the model remembers.
         .sheet(item: propertyMenu) { menu in PropertySheet(menu) { actions.choose($0) } }
         .onChange(of: actions.shownGroups) { actions.update() }
@@ -105,6 +106,7 @@ struct PhoneTrackerViews: View {
                     row(.today)
                     row(.allTasks)
                     row(.withoutProject)
+                    PhoneSavedViewRows(actions: actions, isPinned: true, open: open)
                     if !drafts.drafts.isEmpty {
                         row(.drafts(count: drafts.drafts.count)) { tracker.navigator.open(.drafts) }
                     }
@@ -126,11 +128,19 @@ struct PhoneTrackerViews: View {
                 } header: {
                     projectsHeader
                 }
+                if tracker.savedViews.contains(where: { !$0.isPinned }) {
+                    Section {
+                        PhoneSavedViewRows(actions: actions, isPinned: false, open: open)
+                    } header: {
+                        header("Other Saved Views")
+                    }
+                }
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
             .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { PhoneTrackerMessages(actions: actions) }
         .navigationTitle("Tracker")
         .task {
             await drafts.refresh()
@@ -166,17 +176,24 @@ struct PhoneTrackerViews: View {
     }
 
     private var projectsHeader: some View {
-        HStack {
-            Text("Projects")
-                .font(TrackerMetrics.current.headerFont.font)
-                .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
+        header("Projects") {
             Button("Create or Edit Projects", systemImage: "plus") { editing = .all }
                 .labelStyle(.iconOnly)
                 .frame(minWidth: TrackerMetrics.current.minimumTarget, minHeight: TrackerMetrics.current.minimumTarget)
                 .contentShape(Rectangle())
         }
+    }
+
+    private func header(_ title: String, @ViewBuilder trailing: () -> some View = { EmptyView() }) -> some View {
+        HStack {
+            Text(title)
+                .font(TrackerMetrics.current.headerFont.font)
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            trailing()
+        }
+        .frame(minHeight: TrackerMetrics.current.minimumTarget)
         .padding(.leading, Spacing.xLarge)
         .padding(.trailing, Spacing.medium)
         .background(ColorRole.background.color)

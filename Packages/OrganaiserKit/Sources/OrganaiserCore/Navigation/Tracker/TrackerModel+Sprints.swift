@@ -13,9 +13,12 @@ extension TrackerModel {
     }
 
     /// Whether the open view is one of a sprint that is over. Nothing new gets into it.
-    public var isShowingPastSprint: Bool {
+    var isShowingPastSprint: Bool {
         if case .sprint = view { openSprint == nil } else { false }
     }
+
+    /// The state of the sprint whose view is open; nil for another view.
+    public var sprintPhase: SprintPhase? { isShowingPastSprint ? .past : openSprint?.phase }
 
     /// Goes on from the view of a sprint to its Project when that no longer uses sprints, or to Today when it is gone.
     /// What is open over it stays, such as the settings where the user switched them off. Returns whether it did.

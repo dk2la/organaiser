@@ -2,32 +2,37 @@ import OrganaiserCore
 import SwiftUI
 
 /// The filter of the open view, over its Tasks: a chip for each condition, whose property, operator and values each
-/// open a menu in place. It takes no room while there is no filter.
+/// open a menu in place. It takes no room while there is no
+/// filter, unless something stands at its end.
 public struct FilterBar<Trailing: View>: View {
     private let options: ViewOptionsModel
     private let menu: FilterMenuModel?
     private let open: (FilterMenuModel.Step) -> Void
     private let close: () -> Void
+    private let showsWithoutFilter: Bool
     private let trailing: Trailing
 
     /// - Parameters:
     ///   - menu: the open filter menu; the bar shows it when it stands at one of its parts.
     ///   - open: opens the menu at a part.
+    ///   - showsWithoutFilter: whether the bar is there for `trailing` alone.
     ///   - trailing: stands at the end of the bar, such as buttons that keep the changes of a Saved view.
     public init(
         _ options: ViewOptionsModel, menu: FilterMenuModel?, open: @escaping (FilterMenuModel.Step) -> Void,
-        close: @escaping () -> Void, @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+        close: @escaping () -> Void, showsWithoutFilter: Bool = false,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.options = options
         self.menu = menu
         self.open = open
         self.close = close
+        self.showsWithoutFilter = showsWithoutFilter
         self.trailing = trailing()
     }
 
     public var body: some View {
         let content = FilterBarContent(options, hidden: menu?.newCondition)
-        if !content.isEmpty {
+        if !content.isEmpty || showsWithoutFilter {
             HStack(alignment: .top, spacing: Spacing.large) {
                 WrappingLayout(spacing: Spacing.small) {
                     ForEach(content.chips) { chip($0) }
