@@ -71,8 +71,8 @@ struct StatusSyncTests {
             #expect(try await device.taskTitles(in: "Backlog") == ["Paused"])
         }
         let restarted = makeCommandLayer(store: iPhone.store)
-        let board = try await restarted.execute(ListBoard(), as: .user)
-        #expect(board.columns[0].tasks.map(\.title) == ["Paused"])
+        let board = try await restarted.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups[0].tasks.map(\.title) == ["Paused"])
     }
 
     @Test func aTaskWhoseStatusTheOtherDeviceDeletedMovesToBacklog() async throws {
@@ -192,7 +192,7 @@ private extension Device {
     }
 
     func taskTitles(in status: String) async throws -> [String] {
-        try await board().columns.filter { $0.name == status }.flatMap(\.tasks).map(\.title)
+        try await board().groups.filter { $0.name == status }.flatMap(\.tasks).map(\.title)
     }
 }
 

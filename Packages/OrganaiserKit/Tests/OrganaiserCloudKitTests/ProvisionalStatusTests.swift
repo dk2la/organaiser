@@ -123,9 +123,9 @@ struct ProvisionalStatusTests {
         #expect(!settled.dropped.contains(id))
         #expect(!settled.pending.contains(.saveRecord(CloudKitRecordMapper.recordID(for: id))))
         // Tasks in Statuses this version cannot read must not move to Backlog.
-        #expect(!file.hasEveryStatus)
+        #expect(!file.hasEverything)
         _ = try file.receive(server(toDo), hasPendingSave: false)
-        #expect(file.hasEveryStatus)
+        #expect(file.hasEverything)
     }
 
     @Test func aFileWrittenBeforeProvisionalRecordsExistedStillLoads() throws {

@@ -67,8 +67,8 @@ struct StatusChangeTests {
 
         _ = try await commands.execute(MoveStatus(statusID: review.id, position: 0), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.map(\.name) == ["Backlog", "To Do", "Review", "In Progress", "Done", "Canceled"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.map(\.name) == ["Backlog", "To Do", "Review", "In Progress", "Done", "Canceled"])
     }
 
     @Test(arguments: [-1, 2])
@@ -131,9 +131,9 @@ struct StatusChangeTests {
 
         try await commands.execute(DeleteStatus(statusID: Status.inProgress.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.map(\.name) == ["Backlog", "To Do", "Review", "Testing", "Done", "Canceled"])
-        #expect(board.columns.map { $0.tasks.map(\.title) } == [["Buy milk"], [], ["Call Anna"], [], [], []])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.map(\.name) == ["Backlog", "To Do", "Review", "Testing", "Done", "Canceled"])
+        #expect(board.groups.map { $0.tasks.map(\.title) } == [["Buy milk"], [], ["Call Anna"], [], [], []])
     }
 
     @Test func tasksOfADeletedCompletedStatusStayCompleted() async throws {
@@ -172,7 +172,7 @@ struct StatusChangeTests {
 
         let names = try await commands.execute(ListStatuses(), as: .user).map(\.name)
         #expect(names == ["Backlog", "To Do", "In Progress", "Review", "Done", "Canceled"])
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Status.inProgress.id)?.tasks.map(\.title) == ["Buy milk"])
         #expect(board.column(review.id)?.tasks.isEmpty == true)
     }
@@ -187,9 +187,9 @@ struct StatusChangeTests {
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
 
         #expect(task.statusID == inbox.id)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first?.name == "Inbox")
-        #expect(board.newTaskColumnID == inbox.id.uuidString)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.first?.name == "Inbox")
+        #expect(board.newTaskGroupID == board.column(inbox.id)?.id)
     }
 
     @Test func statusChangesSurviveARestart() async throws {

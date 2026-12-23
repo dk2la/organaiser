@@ -5,7 +5,10 @@ import Foundation
 ///
 /// It is derived from the command's `Decodable` conformance (`arguments(of:)`), so a new
 /// command needs no schema code: property names, types and optionality come from its fields,
-/// descriptions from `Command.argumentDescriptions`.
+/// descriptions from `ArgumentsDescribing.argumentDescriptions`, for the command and for types inside it.
+///
+/// A type that contains itself, such as a filter group with groups in it, becomes a `definition` with a
+/// name, and a `reference` to that name wherever it appears inside itself.
 public indirect enum ArgumentSchema: Hashable, Sendable {
     /// A string; `format` is a JSON Schema format such as `uuid` or `date-time`.
     case string(format: String? = nil)
@@ -18,6 +21,10 @@ public indirect enum ArgumentSchema: Hashable, Sendable {
     case array(items: ArgumentSchema)
     /// An object with these properties, in declaration order.
     case object([ArgumentProperty])
+    /// The schema of a type that contains itself: a `reference` inside it stands for the whole again.
+    case definition(name: String, ArgumentSchema)
+    /// The `definition` with this name, which this schema is part of.
+    case reference(String)
 }
 
 /// One property of an object argument.
@@ -62,11 +69,34 @@ public struct ArgumentSchemaError: Error, CustomStringConvertible, Sendable {
 extension ArgumentSchema {
     /// The arguments of `type` (usually a `Command`) as an object schema.
     public static func arguments(of type: any Decodable.Type) throws(ArgumentSchemaError) -> ArgumentSchema {
-        let schema = try probe(type, path: String(describing: type)).schema
+        let schema = try probe(type, at: ProbePath(text: String(describing: type))).schema
         guard case .object = schema else {
             throw ArgumentSchemaError(description: "\(type) must decode from a JSON object.")
         }
         return schema
+    }
+
+    /// Every definition in this schema, by name.
+    public var definitions: [String: ArgumentSchema] {
+        switch self {
+        case .string, .integer, .number, .boolean, .oneOf, .reference: [:]
+        case .array(let items): items.definitions
+        case .object(let properties):
+            properties.reduce(into: [:]) { result, property in
+                result.merge(property.schema.definitions) { first, _ in first }
+            }
+        case .definition(let name, let schema): schema.definitions.merging([name: schema]) { _, own in own }
+        }
+    }
+
+    private func refers(to name: String) -> Bool {
+        switch self {
+        case .string, .integer, .number, .boolean, .oneOf: false
+        case .reference(let other): other == name
+        case .array(let items): items.refers(to: name)
+        case .object(let properties): properties.contains { $0.schema.refers(to: name) }
+        case .definition(_, let schema): schema.refers(to: name)
+        }
     }
 
     /// The schema with the descriptions that `type` gives its properties.
@@ -80,25 +110,29 @@ extension ArgumentSchema {
     }
 
     /// The schema of `type` and a placeholder value of it.
-    static func probe<T: Decodable>(_ type: T.Type, path: String) throws(ArgumentSchemaError) -> Probe {
+    static func probe<T: Decodable>(_ type: T.Type, at path: ProbePath) throws(ArgumentSchemaError) -> Probe {
         if let primitiveSchema = primitive(type) { return primitiveSchema }
         if let provider = type as? any ArgumentSchemaProviding.Type {
             return Probe(provider.argumentSchema, provider.schemaPlaceholder)
         }
         if let array = type as? any ArgumentArray.Type {
-            return try Probe(.array(items: array.elementSchema(path: path)), array.empty)
+            return try Probe(.array(items: array.elementSchema(at: path)), array.empty)
         }
-        let decoder = SchemaProbingDecoder(path: path)
+        let name = String(describing: type)
+        // Inside itself a type is only referred to, so probing ends.
+        if path.types.contains(ObjectIdentifier(type)) { return Probe(.reference(name), nil) }
+        let decoder = SchemaProbingDecoder(path: path.inside(type))
         do {
             let value = try T(from: decoder)
             if let error = decoder.recorder.error { throw error }
             // A type without fields (a command without arguments) decodes nothing.
-            return Probe((decoder.recorder.schema ?? .object([])).described(by: type), value)
+            let schema = (decoder.recorder.schema ?? .object([])).described(by: type)
+            return Probe(schema.refers(to: name) ? .definition(name: name, schema) : schema, value)
         } catch let error as ArgumentSchemaError {
             throw error
         } catch {
             throw ArgumentSchemaError(description: """
-                \(path): cannot derive the argument schema of \(T.self). \
+                \(path.text): cannot derive the argument schema of \(T.self). \
                 Conform it to ArgumentSchemaProviding (String enums only need the conformance).
                 """)
         }
@@ -120,24 +154,38 @@ extension ArgumentSchema {
 
     struct Probe {
         var schema: ArgumentSchema
-        var placeholder: Any
+        /// nil for a reference: the type it stands for is still being probed.
+        var placeholder: Any?
 
-        init(_ schema: ArgumentSchema, _ placeholder: Any) {
+        init(_ schema: ArgumentSchema, _ placeholder: Any?) {
             self.schema = schema
             self.placeholder = placeholder
         }
     }
 }
 
+/// Where in a command's arguments a probed type is: for error messages, and to notice a type inside itself.
+struct ProbePath {
+    var text: String
+    /// The types being probed, from the command inwards.
+    var types: Set<ObjectIdentifier> = []
+
+    func appending(_ text: String) -> ProbePath { ProbePath(text: self.text + text, types: types) }
+
+    func inside(_ type: Any.Type) -> ProbePath {
+        ProbePath(text: text, types: types.union([ObjectIdentifier(type)]))
+    }
+}
+
 /// Arrays of any probeable element.
 protocol ArgumentArray {
-    static func elementSchema(path: String) throws(ArgumentSchemaError) -> ArgumentSchema
+    static func elementSchema(at path: ProbePath) throws(ArgumentSchemaError) -> ArgumentSchema
     static var empty: Self { get }
 }
 
 extension Array: ArgumentArray where Element: Decodable {
-    static func elementSchema(path: String) throws(ArgumentSchemaError) -> ArgumentSchema {
-        try ArgumentSchema.probe(Element.self, path: path + "[]").schema
+    static func elementSchema(at path: ProbePath) throws(ArgumentSchemaError) -> ArgumentSchema {
+        try ArgumentSchema.probe(Element.self, at: path.appending("[]")).schema
     }
 
     static var empty: Self { [] }
@@ -160,7 +208,7 @@ private final class SchemaRecorder {
 /// A decoder that answers every request with a placeholder and records the requested
 /// keys and types. Running a type's synthesized `init(from:)` on it reveals its fields.
 private struct SchemaProbingDecoder: Decoder {
-    let path: String
+    let path: ProbePath
     let recorder = SchemaRecorder()
     var codingPath: [any CodingKey] = []
     var userInfo: [CodingUserInfoKey: Any] = [:]
@@ -171,7 +219,7 @@ private struct SchemaProbingDecoder: Decoder {
     }
 
     func unkeyedContainer() throws -> any UnkeyedDecodingContainer {
-        throw ArgumentSchemaError(description: "\(path): a custom collection type needs ArgumentSchemaProviding.")
+        throw ArgumentSchemaError(description: "\(path.text): a custom collection type needs ArgumentSchemaProviding.")
     }
 
     func singleValueContainer() throws -> any SingleValueDecodingContainer {
@@ -179,74 +227,83 @@ private struct SchemaProbingDecoder: Decoder {
     }
 }
 
-private func placeholder<T: Decodable>(_ type: T.Type, path: String) throws -> (ArgumentSchema, T) {
-    let probe = try ArgumentSchema.probe(type, path: path)
+private func placeholder<T: Decodable>(_ type: T.Type, at path: ProbePath) throws -> (ArgumentSchema, T) {
+    let probe = try ArgumentSchema.probe(type, at: path)
     guard let value = probe.placeholder as? T else {
-        throw ArgumentSchemaError(description: "\(path): no placeholder for \(T.self).")
+        throw ArgumentSchemaError(description: "\(path.text): no placeholder for \(T.self).")
     }
     return (probe.schema, value)
 }
 
 private struct KeyedProbe<Key: CodingKey>: KeyedDecodingContainerProtocol {
-    let path: String
+    let path: ProbePath
     let recorder: SchemaRecorder
     var codingPath: [any CodingKey] = []
     var allKeys: [Key] { [] }
 
     func contains(_ key: Key) -> Bool { true }
 
-    private func record<T: Decodable>(_ type: T.Type, forKey key: Key, isRequired: Bool) throws -> T {
-        let (schema, value) = try placeholder(type, path: "\(path).\(key.stringValue)")
+    private func record<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
+        let (schema, value) = try placeholder(type, at: path.appending("." + key.stringValue))
+        add(schema, forKey: key, isRequired: true)
+        return value
+    }
+
+    private func recordOptional<T: Decodable>(_ type: T.Type, forKey key: Key) throws {
+        let schema = try ArgumentSchema.probe(type, at: path.appending("." + key.stringValue)).schema
+        add(schema, forKey: key, isRequired: false)
+    }
+
+    private func add(_ schema: ArgumentSchema, forKey key: Key, isRequired: Bool) {
         recorder.properties.append(
             ArgumentProperty(name: key.stringValue, schema: schema, isRequired: isRequired, description: nil))
-        return value
     }
 
     func decodeNil(forKey key: Key) throws -> Bool { false }
 
     func decode<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T {
-        try record(type, forKey: key, isRequired: true)
+        try record(type, forKey: key)
     }
 
     func decodeIfPresent<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> T? {
-        _ = try record(type, forKey: key, isRequired: false)
+        try recordOptional(type, forKey: key)
         return nil
     }
 
     // The concrete overloads must be implemented; they all funnel into `record`.
-    func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool { try record(type, forKey: key, isRequired: true) }
+    func decode(_ type: Bool.Type, forKey key: Key) throws -> Bool { try record(type, forKey: key) }
     func decode(_ type: String.Type, forKey key: Key) throws -> String {
-        try record(type, forKey: key, isRequired: true)
+        try record(type, forKey: key)
     }
     func decode(_ type: Double.Type, forKey key: Key) throws -> Double {
-        try record(type, forKey: key, isRequired: true)
+        try record(type, forKey: key)
     }
-    func decode(_ type: Int.Type, forKey key: Key) throws -> Int { try record(type, forKey: key, isRequired: true) }
+    func decode(_ type: Int.Type, forKey key: Key) throws -> Int { try record(type, forKey: key) }
     func decodeIfPresent(_ type: Bool.Type, forKey key: Key) throws -> Bool? {
-        _ = try record(type, forKey: key, isRequired: false)
+        try recordOptional(type, forKey: key)
         return nil
     }
     func decodeIfPresent(_ type: String.Type, forKey key: Key) throws -> String? {
-        _ = try record(type, forKey: key, isRequired: false)
+        try recordOptional(type, forKey: key)
         return nil
     }
     func decodeIfPresent(_ type: Double.Type, forKey key: Key) throws -> Double? {
-        _ = try record(type, forKey: key, isRequired: false)
+        try recordOptional(type, forKey: key)
         return nil
     }
     func decodeIfPresent(_ type: Int.Type, forKey key: Key) throws -> Int? {
-        _ = try record(type, forKey: key, isRequired: false)
+        try recordOptional(type, forKey: key)
         return nil
     }
 
     func nestedContainer<NestedKey: CodingKey>(
         keyedBy type: NestedKey.Type, forKey key: Key
     ) throws -> KeyedDecodingContainer<NestedKey> {
-        throw ArgumentSchemaError(description: "\(path).\(key.stringValue): nested containers are not supported.")
+        throw ArgumentSchemaError(description: "\(path.text).\(key.stringValue): nested containers are not supported.")
     }
 
     func nestedUnkeyedContainer(forKey key: Key) throws -> any UnkeyedDecodingContainer {
-        throw ArgumentSchemaError(description: "\(path).\(key.stringValue): nested containers are not supported.")
+        throw ArgumentSchemaError(description: "\(path.text).\(key.stringValue): nested containers are not supported.")
     }
 
     func superDecoder() throws -> any Decoder { SchemaProbingDecoder(path: path) }
@@ -254,14 +311,14 @@ private struct KeyedProbe<Key: CodingKey>: KeyedDecodingContainerProtocol {
 }
 
 private struct SingleValueProbe: SingleValueDecodingContainer {
-    let path: String
+    let path: ProbePath
     let recorder: SchemaRecorder
     var codingPath: [any CodingKey] = []
 
     func decodeNil() -> Bool { false }
 
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
-        let (schema, value) = try placeholder(type, path: path)
+        let (schema, value) = try placeholder(type, at: path)
         recorder.single = schema
         return value
     }

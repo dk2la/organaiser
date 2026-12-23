@@ -20,8 +20,8 @@ struct TrashProjectTests {
         _ = try await commands.execute(DeleteProject(projectKey: "org"), as: .user)
 
         #expect(try await commands.execute(ListProjects(), as: .user).isEmpty)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.flatMap(\.tasks).map(\.title) == ["Buy milk"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.flatMap(\.tasks).map(\.title) == ["Buy milk"])
         #expect(try await commands.execute(ListNotes(), as: .user).isEmpty)
         let trash = try await commands.execute(ListTrash(), as: .user)
         #expect(trash == [TrashEntry(

@@ -7,12 +7,12 @@ import Testing
 struct DeadlineMarkTests {
     let today = Day(year: 2026, month: 12, day: 14)
 
-    private func board(withDeadline deadline: Day?, now: Date = day(0, hour: 10)) async throws -> (Board, Task) {
+    private func board(withDeadline deadline: Day?, now: Date = day(0, hour: 10)) async throws -> (ViewResult, Task) {
         let commands = makeCommandLayer(now: now)
         _ = try await commands.execute(CreateTask(title: "File taxes"), as: .user)
         try await commands.execute(SetTaskDeadline(task: "T-1", deadline: deadline), as: .user)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        return (board, try #require(board.columns[0].tasks.first))
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        return (board, try #require(board.groups[0].tasks.first))
     }
 
     @Test func theBoardKnowsTodayFromTheClock() async throws {
@@ -56,7 +56,7 @@ struct DeadlineMarkTests {
 
         try await commands.execute(MoveTask(task: "T-1", statusID: closed.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         let task = try #require(board.column(closed.id)?.tasks.first)
         #expect(board.deadlineMark(for: task) == nil)
     }
@@ -69,7 +69,7 @@ struct DeadlineMarkTests {
 
         clock.advance(by: 24 * 3600)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.deadlineMark(for: board.columns[0].tasks[0]) == .overdue)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.deadlineMark(for: board.groups[0].tasks[0]) == .overdue)
     }
 }

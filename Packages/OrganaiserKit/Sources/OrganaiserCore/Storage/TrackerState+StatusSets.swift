@@ -39,9 +39,16 @@ extension TrackerState {
     /// The Status to show for `task`; nil when it is unknown. While data is still arriving a Task can be in a
     /// Status of another set: then it is the one it would get in its own set.
     func status(of task: Task) -> Status? {
-        guard let status = statuses[task.statusID] else { return nil }
+        guard let status = statuses[task.statusID] ?? originalOfMissingCopy(in: task) else { return nil }
         let owner = statusOwner(of: task)
         return status.projectID == owner ? status : statuses(of: owner).counterpart(of: status) ?? status
+    }
+
+    /// The Status that `task` is in a missing copy of. While Statuses lack their Project (data an earlier version
+    /// fetched) those of a Project look shared, and a Task changed then is saved in a copy.
+    private func originalOfMissingCopy(in task: Task) -> Status? {
+        guard statuses[task.statusID] == nil, let owner = statusOwner(of: task) else { return nil }
+        return statuses.values.first { Status.copyID(of: $0.id, in: owner) == task.statusID }
     }
 
     /// The Project whose Statuses `task` uses: its Project, unless that no longer exists.
@@ -83,14 +90,19 @@ extension TrackerState {
         }
     }
 
-    /// Tasks of a Project that are in a Status of the shared set move to its copy.
+    /// Tasks of a Project that are in a Status of the shared set move to its copy, and those in a missing copy of
+    /// one of the Project's own Statuses to that Status.
     mutating func moveTasksToStatusesOfTheirProject() {
         var copies: [Project.ID: [Status.ID: Status.ID]] = [:]
         for task in tasks.values {
             guard let projectID = task.projectID, statuses[task.statusID]?.projectID != projectID else { continue }
             let copy = copies[projectID]?[task.statusID] ?? Status.copyID(of: task.statusID, in: projectID)
             copies[projectID, default: [:]][task.statusID] = copy
-            if statuses[copy]?.projectID == projectID { tasks[task.id]?.statusID = copy }
+            if statuses[copy]?.projectID == projectID {
+                tasks[task.id]?.statusID = copy
+            } else if let original = originalOfMissingCopy(in: task), original.projectID == projectID {
+                tasks[task.id]?.statusID = original.id
+            }
         }
     }
 

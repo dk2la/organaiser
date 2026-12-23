@@ -19,9 +19,9 @@ struct ChecklistPromotionTests {
         #expect(promoted.key.description == "ORG-2")
         #expect(promoted.title == "Write tests")
         #expect(promoted.projectID == parent.projectID)
-        let board = try await commands.execute(ListBoard(projectKey: "ORG"), as: .user)
-        #expect(board.columns[0].category == .backlog)
-        #expect(board.columns[0].tasks.map(\.key.description) == ["ORG-2"])
+        let board = try await commands.execute(ListTasks(.board(.project("ORG"))), as: .user)
+        #expect(board.category(of: board.groups[0]) == .backlog)
+        #expect(board.groups[0].tasks.map(\.key.description) == ["ORG-2"])
         let items = try await commands.execute(GetTask(task: "ORG-1"), as: .user).task.checklistItems
         #expect(items.map(\.title) == ["Write the release notes"])
     }
