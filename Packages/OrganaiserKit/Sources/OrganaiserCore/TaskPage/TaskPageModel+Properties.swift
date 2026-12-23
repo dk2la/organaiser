@@ -24,8 +24,13 @@ extension TaskPageModel {
     /// The values of the properties, set or not.
     public var values: TaskPropertyValues? { details.map { TaskPropertyValues($0, project: project) } }
 
+    /// Whether the menu of the property has anything to choose from or to remove.
+    func offers(_ property: EditableProperty) -> Bool {
+        hasChoices(for: property) || setProperties.contains(property)
+    }
+
     /// Without any label, Agent or epic there is nothing to set.
-    func hasChoices(for property: EditableProperty) -> Bool {
+    private func hasChoices(for property: EditableProperty) -> Bool {
         switch property {
         case .estimate: details?.estimateSettings?.values.isEmpty == false
         case .labels: !labels.isEmpty

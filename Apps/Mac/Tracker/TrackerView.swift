@@ -10,8 +10,6 @@ struct TrackerView: View {
     @Bindable private var search: TaskSearchModel
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
-    @State private var isGoingToKey = false
-    @State private var keyToFind = ""
     @FocusState private var isSearchFocused: Bool
 
     init(actions: TaskActionsModel) {
@@ -40,21 +38,8 @@ struct TrackerView: View {
             .sheet(isPresented: $isShowingStatuses) {
                 StatusEditorView(commands: tracker.commands, projectID: nil)
             }
-            .alert("Go to Key", isPresented: $isGoingToKey) {
-                TextField("Task key, e.g. ORG-12", text: $keyToFind).autocorrectionDisabled()
-                Button("Open") {
-                    let key = keyToFind
-                    _Concurrency.Task { await tracker.openTask(withKey: key) }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("A Task's current key or any key it had before it moved.")
-            }
             .onAreaRequest(navigator) { navigator in
-                if navigator.take(.goToTaskKey) {
-                    keyToFind = ""
-                    isGoingToKey = true
-                } else if navigator.take(.searchTasks) {
+                if navigator.take(.searchTasks) {
                     isSearchFocused = true
                 }
             }
@@ -102,11 +87,11 @@ struct TrackerView: View {
                     .accessibilityLabel("Board")
             }
             .pickerStyle(.segmented)
-            .help(help(.switchLayout))
+            .help(AppAction.switchLayout.tooltip)
         }
         ToolbarItem {
             Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
-                .help(help(.newTask))
+                .help(AppAction.newTask.tooltip)
         }
         ToolbarItem {
             // Today and All Tasks have no Statuses of their own.
@@ -125,9 +110,5 @@ struct TrackerView: View {
                 .menuIndicator(.hidden)
             }
         }
-    }
-
-    private func help(_ action: AppAction) -> String {
-        ([action.title] + (action.menuKeys.map { ["(\($0))"] } ?? [])).joined(separator: " ")
     }
 }
