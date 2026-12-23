@@ -41,7 +41,17 @@ extension TrackerState {
             return "Task \(task.key) would be in “\(status?.name ?? "")”, which is a Status of \(owner), "
                 + "and each Project has its own Statuses now."
         }
-        return repeatedLabelProblem
+        return repeatedLabelProblem ?? mutualBlockProblem
+    }
+
+    /// Two Tasks that block each other.
+    private var mutualBlockProblem: String? {
+        let opposite = relations.values.filter { $0.kind == .blocks && relations[$0.reversed.id] != nil }
+        let clashes = opposite.compactMap { relation in
+            tasks[relation.taskID].flatMap { task in tasks[relation.otherTaskID].map { [task.key, $0.key] } }
+        }
+        return clashes.map { $0.map(\.description).sorted() }.min { $0[0] < $1[0] }
+            .map { "\($0[0]) and \($0[1]) would block each other." }
     }
 
     /// Two labels with the same name in the same scope.

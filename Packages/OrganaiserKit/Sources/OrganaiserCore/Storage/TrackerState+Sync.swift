@@ -112,16 +112,9 @@ extension TrackerState {
 
     private mutating func remove(_ id: TrackerRecordID) {
         switch id.kind {
-        case .status: statuses = statuses.filter { $0.key.uuidString != id.name }
-        case .task: tasks = tasks.filter { $0.key.uuidString != id.name }
-        case .project: projects = projects.filter { $0.key.uuidString != id.name }
-        case .note: notes = notes.filter { $0.key.uuidString != id.name }
-        case .label: labels = labels.filter { $0.key.uuidString != id.name }
-        case .comment: comments = comments.filter { $0.key.uuidString != id.name }
-        case .taskKeyCounter: taskKeyCounters[id.name] = nil
         case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
         case .connectedAgent: connectedAgents = connectedAgents.filter { $0.key.uuidString != id.name }
-        case .capture: captures = captures.filter { $0.key.uuidString != id.name }
+        default: setRecord(nil, for: id)
         }
     }
 }

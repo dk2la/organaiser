@@ -13,6 +13,8 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case deadline
     case plannedDate
     case agent
+    /// What Relations make of a Task, `RelationRole`s.
+    case relation
     case created
     case completed
     /// Why an open Task is in the Today list, a `TodayGroup`; not set for other Tasks. It follows from the Deadline,
@@ -41,7 +43,7 @@ extension TaskProperty {
                 own: { task, context in context.state.status(of: task).map { [$0.id.uuidString] } ?? [] },
                 all: { context in
                     context.statuses.map { status in
-                        PropertyOption(
+                        var option = PropertyOption(
                             id: status.id.uuidString, name: status.name,
                             detail: context.sets.count > 1 ? context.nameOfSet(status.projectID) : nil,
                             icon: .status(status.category),
@@ -49,6 +51,8 @@ extension TaskProperty {
                                 .statusCategory: [status.category.rawValue],
                                 .project: status.projectID.map { [$0.uuidString] } ?? []
                             ])
+                        option.isShownEmpty = !status.isDuplicate
+                        return option
                     }
                 }))
         case .statusCategory:
@@ -78,6 +82,7 @@ extension TaskProperty {
             TaskPropertyDefinition(name: "Agent", nameOfNone: "No Agent", takesAnyValue: true, values: .options(
                 own: { task, _ in task.agent.map { [$0] } ?? [] },
                 all: { context in context.state.agentNames.map { PropertyOption(id: $0, name: $0) } }))
+        case .relation: .relation
         case .created:
             TaskPropertyDefinition(
                 name: "Created", isGroupable: false, visibility: .hidden,

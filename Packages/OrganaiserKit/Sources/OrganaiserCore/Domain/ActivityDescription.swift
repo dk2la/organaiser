@@ -22,6 +22,7 @@ extension ActivityEntry {
 extension ActivityEntry {
     /// The change in words, with the Task that the record belongs to.
     private func summary(of change: RecordChange) -> String? {
+        if let text = relationSummary(of: change) { return text }
         guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
             return change.summary
         }
@@ -41,7 +42,8 @@ extension ActivityEntry {
         })
         let shown = changes.filter { change in
             let record = change.after ?? change.before
-            if let taskID = record?.ownerTaskID { return !tasksAddedOrRemoved.contains(taskID) }
+            if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
+            if isToldByDuplicate(change) { return false }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
@@ -215,6 +217,16 @@ private extension Task {
         return eventLinks != other.eventLinks && relinked == other
     }
 
+    /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
+    func closedOrReopenedOnly(to other: Task) -> Bool {
+        var changed = self
+        changed.doneAt = other.doneAt
+        changed.canceledAt = other.canceledAt
+        return self != other && changed == other
+    }
+}
+
+extension Task {
     /// Whether `other` is this Task in another Status, and so maybe at another place in the Manual order, and
     /// nothing else changed.
     func movedOnly(to other: Task) -> Bool {
@@ -226,16 +238,6 @@ private extension Task {
         return statusID != other.statusID && moved == other
     }
 
-    /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
-    func closedOrReopenedOnly(to other: Task) -> Bool {
-        var changed = self
-        changed.doneAt = other.doneAt
-        changed.canceledAt = other.canceledAt
-        return self != other && changed == other
-    }
-}
-
-extension Task {
     /// How the checklist changed when `other` is this Task with only one checklist change, e.g.
     /// `Ticked Checklist item “A” of Task T-1`; nil when anything else changed.
     fileprivate func checklistChangeSummary(to other: Task) -> String? {
@@ -325,7 +327,7 @@ extension TrackerRecord {
         case .label(let label): "Label “\(label.name)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
-        case .taskKeyCounter, .activityEntry, .connectedAgent: nil
+        case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
 }
@@ -337,7 +339,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .connectedAgent: false
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent: false
         }
     }
 
@@ -355,7 +357,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .connectedAgent:
+        case .status, .label, .taskKeyCounter, .activityEntry, .capture, .comment, .relation, .connectedAgent:
             return self
         }
     }

@@ -59,14 +59,36 @@ public struct UndoChange: Command {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         if let problem = context.state.missingLabelProblem(since: earlier)
-            ?? Self.lostTask(from: earlier, to: context.state) {
+            ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         for change in entry.eventChanges.reversed() { try await Self.compensate(change, in: &context) }
     }
 
-    /// Why the undo would leave a Comment without its Task, or nil. Those sync brought without one do not count.
-    private static func lostTask(from earlier: TrackerState, to state: TrackerState) -> String? {
+    /// Why the undo would leave a Comment or a Relation without its Task, or nil. Those sync brought without one do
+    /// not count.
+    private static func lostTask(
+        from earlier: TrackerState, to state: TrackerState, undoing entry: ActivityEntry
+    ) -> String? {
+        lostTaskOfRelation(from: earlier, to: state, undoing: entry) ?? lostTaskOfComment(from: earlier, to: state)
+    }
+
+    private static func lostTaskOfRelation(
+        from earlier: TrackerState, to state: TrackerState, undoing entry: ActivityEntry
+    ) -> String? {
+        let orphaned = state.orphanedRelations.subtracting(earlier.orphanedRelations)
+        let texts = orphaned.compactMap { id -> (text: String, isBack: Bool)? in
+            guard let relation = state.relations[id] else { return nil }
+            let text = relation.text { earlier.tasks[$0]?.key ?? entry.key(of: $0) }
+            return (text, earlier.relations[id] == nil)
+        }
+        guard let (text, isBack) = texts.min(by: { $0.text < $1.text }) else { return nil }
+        return isBack
+            ? "a Task of the Relation “\(text)” was deleted permanently."
+            : "the Task has Relations, such as “\(text)”."
+    }
+
+    private static func lostTaskOfComment(from earlier: TrackerState, to state: TrackerState) -> String? {
         let orphaned = state.orphanedComments.subtracting(earlier.orphanedComments)
         guard let comment = orphaned.compactMap({ state.comments[$0] }).min(by: { $0.createdAt < $1.createdAt })
         else { return nil }
@@ -125,6 +147,7 @@ extension TrackerRecordID {
         case .note: "the Note"
         case .label: "the label"
         case .comment: "the Comment"
+        case .relation: "the Relation"
         case .taskKeyCounter: "the Task key counter"
         case .activityEntry: "the Activity log entry"
         case .capture: "the Capture"

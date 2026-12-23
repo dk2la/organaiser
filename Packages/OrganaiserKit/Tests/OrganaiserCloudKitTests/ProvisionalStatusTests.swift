@@ -79,6 +79,35 @@ struct ProvisionalStatusTests {
         ])
     }
 
+    /// The reserved Status counts as Canceled, but the set still needs a Canceled one.
+    @Test func theServersDuplicateDoesNotReplaceCanceled() async throws {
+        var file = newDevice
+        let duplicate = try await duplicateStatus()
+        for status in Status.defaults.dropLast() + [duplicate] {
+            _ = try file.receive(server(status), hasPendingSave: false)
+        }
+
+        #expect(file.finishFetch().dropped.isEmpty)
+        #expect(file.records[TrackerRecord.status(Status.defaults[4]).id] != nil)
+    }
+
+    @Test func anImportedDuplicateStaysAlthoughTheServerHasCanceled() async throws {
+        var file = SyncFile()
+        let duplicate = try await duplicateStatus()
+        _ = file.store([.saveProvisional(.status(duplicate))])
+        for status in Status.defaults { _ = try file.receive(server(status), hasPendingSave: false) }
+
+        #expect(file.finishFetch().dropped.isEmpty)
+    }
+
+    /// The Status of a Task that was marked as a duplicate.
+    private func duplicateStatus() async throws -> Status {
+        let commands = CommandLayer(store: InMemoryTrackerStore(), clock: FixedWallClock(now: Date()))
+        for title in ["One", "Two"] { _ = try await commands.execute(CreateTask(title: title), as: .user) }
+        _ = try await commands.execute(AddRelation(task: "T-2", kind: .duplicateOf, others: ["T-1"]), as: .user)
+        return try await commands.execute(GetTask(task: "T-2"), as: .user).status
+    }
+
     @Test func theDefaultsAreUploadedWhenTheServerHasNoStatuses() throws {
         var file = newDevice
 

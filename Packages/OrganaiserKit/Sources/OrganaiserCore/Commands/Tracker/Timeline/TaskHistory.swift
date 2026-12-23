@@ -76,12 +76,22 @@ struct TaskHistory {
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
             case .comment(let comment) where comment.taskID == taskID:
                 if let part = Self.part(for: change, in: entry) { parts.append(part) }
+            case .relation(let relation):
+                if let part = part(for: relation, change, in: entry) { parts.append(part) }
             default: break
             }
         }
         guard let first = parts.first else { return nil }
         let text = ([first] + parts.dropFirst().map(\.lowercasedFirstLetter)).joined(separator: ", ")
         return entry.isUndo ? "Undo: " + text.lowercasedFirstLetter : text
+    }
+
+    /// E.g. "Added the Relation “blocked by T-2”".
+    private func part(for relation: Relation, _ change: RecordChange, in entry: ActivityEntry) -> String? {
+        guard let end = relation.end(for: taskID) else { return nil }
+        let key = entry.key(of: end.other) ?? state.tasks[end.other]?.key
+        return "\(change.after == nil ? "Removed" : "Added") the Relation "
+            + "“\(end.kind.name) \(key?.description ?? "a deleted Task")”"
     }
 
     /// A new Comment and an edit by its author show in the Comment itself.
