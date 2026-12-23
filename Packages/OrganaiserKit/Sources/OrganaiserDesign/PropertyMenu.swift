@@ -75,29 +75,9 @@ public struct PropertyMenu: View {
 
     private func row(_ entry: PropertyMenuModel.Entry) -> some View {
         Button { choose(entry.choice) } label: {
-            HStack(spacing: TrackerMetrics.current.iconSpacing) {
-                TaskPropertyIconView(TaskPropertyIcon(entry.choice, statuses: model.statuses))
-                Text(entry.name).foregroundStyle(ColorRole.text.color)
-                Spacer(minLength: Spacing.medium)
-                if let detail = entry.detail {
-                    Text(detail)
-                        .font(TrackerMetrics.current.valueFont.font)
-                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                }
-                if entry.isCurrent {
-                    Image(systemName: "checkmark").foregroundStyle(ColorRole.text.color)
-                }
-            }
-            .font(TrackerMetrics.current.titleFont.font)
-            .lineLimit(1)
-            .padding(.horizontal, Spacing.medium)
-            .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight, alignment: .leading)
-            .background {
-                if entry.id == model.highlightedID {
-                    RoundedRectangle(cornerRadius: Radius.small).fill(ColorRole.trackerHighlight.color)
-                }
-            }
-            .contentShape(Rectangle())
+            MenuEntryLabel(
+                icon: TaskPropertyIcon(entry.choice, statuses: model.statuses), name: entry.name, detail: entry.detail,
+                isCurrent: entry.isCurrent, isHighlighted: entry.id == model.highlightedID, height: rowHeight)
         }
         .buttonStyle(.plain)
         .focusable(false)

@@ -15,6 +15,9 @@ struct AppAdapters: Sendable {
     var notificationTime: any NotificationTimeStore
     /// The text left in the dialog for a new Task.
     var unfinishedTask: any UnfinishedTaskStore
+    /// Reads the connected repositories, with the user's token from the Keychain. Only on the Mac: what it finds
+    /// reaches the iPhone through iCloud.
+    var gitHub: GitHubReader?
 
     /// The adapters this app runs on.
     static let current: AppAdapters = {
@@ -50,7 +53,19 @@ struct AppAdapters: Sendable {
             captureAudio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")),
             notifications: UserNotificationScheduler(),
             notificationTime: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault),
-            unfinishedTask: UserDefaultsUnfinishedTaskStore())
+            unfinishedTask: UserDefaultsUnfinishedTaskStore(),
+            gitHub: liveGitHub)
+    }
+
+    private static var liveGitHub: GitHubReader? {
+        #if os(macOS)
+        let tokens = KeychainGitHubTokenStore()
+        return GitHubReader(
+            client: GitHubRESTClient { try tokens.token() }, tokens: tokens,
+            progress: UserDefaultsGitHubProgressStore())
+        #else
+        return nil
+        #endif
     }
 
     /// Whether this device shows the morning notification until the user chooses: the iPhone does, the Mac

@@ -44,13 +44,22 @@ extension ViewResult {
     /// The result as `layout` shows it. A board has its columns in the order of the work. A list starts with what
     /// is under way, so the Backlog, often the longest, does not push it down.
     func arranged(for layout: ViewLayout) -> ViewResult {
-        guard layout == .list else { return self }
         var result = self
+        // Swimlanes stand below each other, like the groups of a list.
+        result.subgroupTotals = subgroupTotals.map(inListOrder)
+        guard layout == .list else { return result }
+        result.groups = inListOrder(groups)
+        for index in result.groups.indices {
+            result.groups[index].subgroups = result.groups[index].subgroups.map(inListOrder)
+        }
+        return result
+    }
+
+    private func inListOrder(_ groups: [TaskGroup]) -> [TaskGroup] {
         let ranks = groups.map { category(of: $0).flatMap(Self.listOrder.firstIndex(of:)) ?? 0 }
-        result.groups = groups.enumerated()
+        return groups.enumerated()
             .sorted { (ranks[$0.offset], $0.offset) < (ranks[$1.offset], $1.offset) }
             .map(\.element)
-        return result
     }
 
     /// The first group with Tasks in the order a list has them, so that a board starts with what is under way.

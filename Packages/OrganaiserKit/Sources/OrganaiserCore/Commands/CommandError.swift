@@ -24,6 +24,8 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
     case inTrash(String)
     /// A Capture step failed, e.g. the Proposal was already decided or the LLM could not be reached.
     indirect case capture(CaptureError)
+    /// GitHub cannot be read here. What goes wrong while reading it is in the result of `RefreshGitHub`.
+    case gitHub(GitHubUnavailable)
     /// One item of a bulk command is invalid, so nothing changed. `path` is its place in the arguments, e.g.
     /// `updates[1]`; `name` is what the caller knows it by (a Task key or a title) and may be empty.
     indirect case item(path: String, name: String, error: CommandError)
@@ -45,6 +47,7 @@ public enum CommandError: Error, Hashable, Sendable, LocalizedError {
         case .cannotUndo(let message): message
         case .inTrash(let what): "\(what) is in Trash. Restore it from Trash first (restore_from_trash)."
         case .capture(let error): error.localizedDescription
+        case .gitHub(let reason): reason.message
         case .item(let path, let name, let error):
             path + (name.isEmpty ? "" : " (\(name))") + ": \(error.localizedDescription) Nothing was changed."
         case .onlyStatusInCategory(let name, let category):

@@ -17,7 +17,11 @@ public struct TrackerEmptyContent: Hashable, Sendable {
         systemImage = TrackerSidebarContent.view(view, projects: []).systemImage
         if hasFilter {
             title = "No matching Tasks"
-            message = "No Task of this view passes the filter."
+            message = switch hiddenClosedCount {
+            case 0: "No Task of this view passes the filter."
+            case 1: "Only 1 Task passes the filter. It is closed and not shown."
+            default: "\(hiddenClosedCount) Tasks pass the filter. They are closed and not shown."
+            }
         } else if view == .today {
             title = "Nothing for today"
             message = "Tasks appear here when they are due, planned for today or started."

@@ -91,19 +91,25 @@ struct TaskHistory {
                     sprint: { sprints.name(of: $0, at: entry.time) },
                     today: Day(containing: entry.time, in: timeZone))
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
-            case .comment(let comment) where comment.taskID == taskID:
-                if let part = Self.part(for: change, in: entry) { parts.append(part) }
-            case .relation(let relation):
-                if let part = part(for: relation, change, in: entry) { parts.append(part) }
-            case .sprintResult(let result):
-                if let part = change.after == nil ? nil : result.text(for: taskID) { parts.append(part) }
-            default: break
+            default:
+                if let part = partBesideTask(for: change, in: entry) { parts.append(part) }
             }
         }
         parts += subtaskParts(of: entry)
         guard let first = parts.first else { return nil }
         let text = ([first] + parts.dropFirst().map(\.lowercasedFirstLetter)).joined(separator: ", ")
         return entry.isUndo ? "Undo: " + text.lowercasedFirstLetter : text
+    }
+
+    /// What a record that belongs to the Task tells about it.
+    private func partBesideTask(for change: RecordChange, in entry: ActivityEntry) -> String? {
+        switch change.after ?? change.before {
+        case .comment(let comment) where comment.taskID == taskID: Self.part(for: change, in: entry)
+        case .gitHubLink(let link) where link.taskID == taskID: change.gitHubWords
+        case .relation(let relation): part(for: relation, change, in: entry)
+        case .sprintResult(let result): change.after == nil ? nil : result.text(for: taskID)
+        default: nil
+        }
     }
 
     /// The subtasks the Task got and lost, e.g. "Added the subtasks T-2, T-3".

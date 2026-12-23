@@ -52,6 +52,7 @@ struct ProjectSettingsView: View {
         #if os(macOS)
         ProjectSprintSection(project: project, model: model)
         #endif
+        ProjectGitHubSection(project: project, model: model)
         ProjectTrashSection(project: project, model: model, close: close)
     }
 
