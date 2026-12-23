@@ -43,17 +43,21 @@ struct TaskPagePropertyTests {
         let page = try await TaskPageTestbed(projectKey: "ORG"), other = try await TaskPageTestbed(projectKey: "ORG")
         let toDo = page.model.statuses[1], same = other.model.statuses[1]
         let task = other.id.uuidString
-        let steps: [(EditableProperty, PropertyChoice, any Command)] = [
-            (.status, .status(toDo), MoveTask(task: task, statusID: same.id)),
-            (.priority, .priority(.urgent), SetTaskPriority(task: task, priority: .urgent)),
-            (.priority, .priority(nil), SetTaskPriority(task: task, priority: nil)),
-            (.plannedDate, .day(friday), SetTaskPlannedDate(task: task, plannedDate: friday)),
-            (.plannedDate, .day(nil), SetTaskPlannedDate(task: task, plannedDate: nil)),
-            (.deadline, .day(friday), SetTaskDeadline(task: task, deadline: friday)),
-            (.deadline, .day(nil), SetTaskDeadline(task: task, deadline: nil)),
-            (.project, .project(nil), MoveTaskToProject(task: task, projectKey: nil))
+        struct Step { let property: EditableProperty, choice: PropertyChoice, command: any Command }
+        let steps = [
+            Step(property: .status, choice: .status(toDo), command: MoveTask(task: task, statusID: same.id)),
+            Step(property: .priority, choice: .priority(.high), command: SetTaskPriority(task: task, priority: .high)),
+            Step(property: .priority, choice: .priority(nil), command: SetTaskPriority(task: task, priority: nil)),
+            Step(
+                property: .plannedDate, choice: .day(friday),
+                command: SetTaskPlannedDate(task: task, plannedDate: friday)),
+            Step(property: .plannedDate, choice: .day(nil), command: SetTaskPlannedDate(task: task, plannedDate: nil)),
+            Step(property: .deadline, choice: .day(friday), command: SetTaskDeadline(task: task, deadline: friday)),
+            Step(property: .deadline, choice: .day(nil), command: SetTaskDeadline(task: task, deadline: nil)),
+            Step(property: .project, choice: .project(nil), command: MoveTaskToProject(task: task, projectKey: nil))
         ]
-        for (property, choice, command) in steps {
+        for step in steps {
+            let (property, choice, command) = (step.property, step.choice, step.command)
             let before = try await page.stored()
             await page.model.set(property, to: choice)
             _ = try await other.commands.execute(command, as: .user)

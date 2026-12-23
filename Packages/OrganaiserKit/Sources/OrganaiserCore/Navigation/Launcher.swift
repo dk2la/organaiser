@@ -22,8 +22,8 @@ public struct LaunchLink: Hashable, Sendable {
     }
 }
 
-/// Starts a Capture or the dialog for a new Task from outside its screen: by the iPhone App Intent (Siri, Action Button,
-/// Control Center) or the link of the widget. The request waits until the screen takes it with
+/// Starts a Capture or the dialog for a new Task from outside its screen: by the iPhone App Intent (Siri, Action
+/// Button, Control Center) or the link of the widget. The request waits until the screen takes it with
 /// `CaptureModel.startRecording(ifRequestedBy:)` or `TaskActionsModel.startNewTask(ifRequestedBy:)`, so one made while
 /// the app is still launching is not lost.
 @MainActor

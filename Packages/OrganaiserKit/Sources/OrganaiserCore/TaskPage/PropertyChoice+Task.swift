@@ -24,7 +24,7 @@ extension PropertyChoice {
         }
     }
 
-    /// Whether `task`, as a query returns it, has the choice for its `property` already. Then there is nothing to change.
+    /// Whether `task`, as a query returns it, has the choice for its `property` already: there is nothing to change.
     func isValue(of property: EditableProperty, in task: Task) -> Bool { // swiftlint:disable:this cyclomatic_complexity
         switch self {
         case .status(let status): task.statusID == status.id
