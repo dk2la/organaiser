@@ -35,17 +35,17 @@ extension TaskActionsModel {
         !search.isSearching && (tracker.options.settings.query.ordering ?? Choice(.manual)) == Choice(.manual)
     }
 
-    /// Puts rows of a group at another place in it, given as a list reports a drag. They are there at once, and
-    /// stored after the changes before it. Closed Tasks stay where they are, after the open ones.
-    public func moveRows(_ rows: IndexSet, to destination: Int, in group: TaskGroup) {
-        let open = group.tasks.filter { status(of: $0)?.category.isClosed != true }
+    /// Puts rows of a group, or of a part of one, at another place in it, given as a list reports a drag. They are
+    /// there at once, and stored after the changes before it. Closed Tasks stay where they are, after the open ones.
+    public func moveRows(_ rows: IndexSet, to destination: Int, in part: GroupPart) {
+        let open = part.tasks.filter { status(of: $0)?.category.isClosed != true }
         let destination = min(destination, open.count)
         let moved = rows.filter(open.indices.contains).map { open[$0] }
         let before = open[..<destination].filter { !moved.contains($0) }
         let after = open[destination...].filter { !moved.contains($0) }
         let order = before + moved + after
         guard canReorder, !moved.isEmpty, order != open else { return }
-        tracker.showOrder(order + group.tasks.filter { !open.contains($0) }, in: group)
+        tracker.showOrder(order + part.tasks.filter { !open.contains($0) }, in: part)
         let command = ReorderTasks(
             moved.map(\.id.uuidString), after: before.last?.id.uuidString,
             before: before.isEmpty ? after.first?.id.uuidString : nil)

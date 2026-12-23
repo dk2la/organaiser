@@ -8,6 +8,7 @@ struct PhoneTrackerItems {
     let actions: TaskActionsModel
     let result: ViewResult
     private let days: RelativeDays
+    private let items: TaskItemSource
 
     var tracker: TrackerModel { actions.tracker }
 
@@ -15,19 +16,26 @@ struct PhoneTrackerItems {
         self.actions = actions
         self.result = result
         days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
+        items = TaskItemSource(
+            result, settings: actions.tracker.options.settings, projects: actions.tracker.projects, on: days)
     }
 
     func content(of task: OrganaiserCore.Task) -> TaskItemContent {
-        TaskItemContent(task: task, status: result.status(of: task), in: result.statuses, on: days)
+        items.content(of: task)
     }
 
     func header(of group: TaskGroup) -> TrackerGroupHeaderContent {
         TrackerGroupHeaderContent(group, in: result, on: days)
     }
 
-    /// What dragging rows of `group` does; nil where the order cannot be changed.
-    func onMove(in group: TaskGroup) -> ((IndexSet, Int) -> Void)? {
-        actions.canReorder ? { actions.moveRows($0, to: $1, in: group) } : nil
+    /// What dragging rows of `part` does; nil where the order cannot be changed.
+    func onMove(in part: GroupPart) -> ((IndexSet, Int) -> Void)? {
+        actions.canReorder ? { actions.moveRows($0, to: $1, in: part) } : nil
+    }
+
+    /// What the `+` of a group or of a part of one does; nil when it takes no new Task.
+    func addAction(for part: GroupPart) -> (() -> Void)? {
+        tracker.canCreateTask(in: part) ? { actions.startNewTask(in: part) } : nil
     }
 
     func isClosed(_ task: OrganaiserCore.Task) -> Bool {
@@ -107,13 +115,29 @@ struct PhoneTaskActions: View {
     }
 }
 
+/// The header of a part of a group, which scrolls with its rows.
+struct PhonePartHeader: View {
+    let part: GroupPart
+    let items: PhoneTrackerItems
+
+    var body: some View {
+        if let subgroup = part.subgroup {
+            TrackerGroupHeader(items.header(of: subgroup), placement: .part, onAdd: items.addAction(for: part))
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+        }
+    }
+}
+
 /// The note under a group of closed Tasks about those closed too long ago to show.
 struct PhoneOlderTasksNote: View {
     let group: TaskGroup
-    let result: ViewResult
+    let items: PhoneTrackerItems
 
     var body: some View {
-        if let note = olderTasksNote(group, of: result) {
+        let closed = items.tracker.options.closedTasksShown
+        if let note = olderTasksNote(group, of: items.result, closed: closed) {
             Text(note)
                 .font(TextRole.footnote.font)
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)

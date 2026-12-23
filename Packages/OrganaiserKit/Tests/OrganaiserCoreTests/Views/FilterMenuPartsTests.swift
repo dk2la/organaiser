@@ -49,6 +49,27 @@ struct FilterMenuPartsTests {
         #expect(menu.emptyText == "Type words and press Return")
     }
 
+    @Test func theSheetNamesEachStepAndLeadsBackOnlyFromNewValues() async throws {
+        let (options, menu) = await open()
+        menu.open(.add)
+        #expect(menu.title == "Add Filter")
+        #expect(menu.offersSearch && !menu.canGoBack)
+        await menu.type("priority")
+        menu.chooseHighlighted()
+        #expect(menu.title == "Priority")
+        #expect(menu.canGoBack)
+        menu.choose(try #require(menu.entries.first { $0.name == "High" }))
+        menu.close()
+
+        let id = try #require(options.conditions.first?.id)
+        menu.open(.values(id))
+        #expect(menu.title == "Priority")
+        #expect(!menu.canGoBack)
+        menu.open(.filterOperator(id))
+        #expect(menu.title == "Compare")
+        #expect(!menu.offersSearch)
+    }
+
     // MARK: Going through the parts of the filter
 
     @Test func leftAndRightGoThroughThePartsOfTheFilter() async throws {

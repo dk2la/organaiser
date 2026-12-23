@@ -73,24 +73,40 @@ struct TaskActionsRowTests {
     @Test func aDraggedTaskIsAtItsNewPlaceAtOnceAndStaysThere() async throws {
         for title in ["First", "Second", "Third"] { try await screen.bed.task(title) }
         await screen.open(.allTasks)
-        screen.actions.moveRows([0], to: 3, in: try group("Backlog"))
+        screen.actions.moveRows([0], to: 3, in: GroupPart(try group("Backlog")))
         #expect(screen.tracker.outline == ["Backlog: Second, Third, First"])
         await screen.actions.settle()
         #expect(screen.tracker.outline == ["Backlog: Second, Third, First"])
-        screen.actions.moveRows([2], to: 0, in: try group("Backlog"))
+        screen.actions.moveRows([2], to: 0, in: GroupPart(try group("Backlog")))
         // The next drag does not wait for the one before.
-        screen.actions.moveRows([1], to: 3, in: try group("Backlog"))
+        screen.actions.moveRows([1], to: 3, in: GroupPart(try group("Backlog")))
         await screen.actions.settle()
         #expect(screen.tracker.outline == ["Backlog: First, Third, Second"])
         await screen.tracker.refresh()
         #expect(screen.tracker.outline == ["Backlog: First, Third, Second"])
     }
 
+    @Test func aTaskIsDraggedWithinAPartOfItsGroup() async throws {
+        for title in ["First", "Second", "Third"] { try await screen.bed.task(title) }
+        await screen.open(.allTasks)
+        let options = screen.tracker.options
+        options.select(subgrouping: try #require(options.subgroupings.first { $0.name == "Priority" }))
+        await screen.tracker.refresh()
+        func part() throws -> GroupPart { try #require(try group("Backlog").parts.first) }
+        #expect(try part().subgroup != nil)
+
+        screen.actions.moveRows([0], to: 3, in: try part())
+        #expect(try part().tasks.map(\.title) == ["Second", "Third", "First"])
+        await screen.actions.settle()
+        await screen.tracker.refresh()
+        #expect(try part().tasks.map(\.title) == ["Second", "Third", "First"])
+    }
+
     @Test func aTaskDroppedWhereItWasChangesNothing() async throws {
         for title in ["First", "Second"] { try await screen.bed.task(title) }
         await screen.open(.allTasks)
         let before = try await screen.log().count
-        screen.actions.moveRows([0], to: 1, in: try group("Backlog"))
+        screen.actions.moveRows([0], to: 1, in: GroupPart(try group("Backlog")))
         await screen.actions.settle()
         #expect(try await screen.log().count == before)
     }
@@ -104,11 +120,12 @@ struct TaskActionsRowTests {
         await screen.tracker.refresh()
         let all = try #require(screen.tracker.groups.first { $0.tasks.count == 3 })
         #expect(all.tasks.map(\.title) == ["First", "Second", "Closed"])
-        screen.actions.moveRows([0], to: 3, in: all)
+        screen.actions.moveRows([0], to: 3, in: GroupPart(all))
         await screen.actions.settle()
         #expect(screen.tracker.groups.first { $0.id == all.id }?.tasks.map(\.title) == ["Second", "First", "Closed"])
         let before = try await screen.log().count
-        screen.actions.moveRows([2], to: 0, in: try #require(screen.tracker.groups.first { $0.id == all.id }))
+        let now = try #require(screen.tracker.groups.first { $0.id == all.id })
+        screen.actions.moveRows([2], to: 0, in: GroupPart(now))
         await screen.actions.settle()
         #expect(try await screen.log().count == before)
     }

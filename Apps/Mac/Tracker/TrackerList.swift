@@ -24,7 +24,7 @@ struct TrackerList: View {
                     Section {
                         rows(of: group)
                     } header: {
-                        header(of: group)
+                        if group.hasHeader { header(of: group) }
                     }
                 }
             }

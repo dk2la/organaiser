@@ -6,7 +6,7 @@ import SwiftUI
 public struct FilterMenu: View {
     private let model: FilterMenuModel
     /// What the menu showed last: it keeps that while it fades out.
-    @State private var last: Shown?
+    @State private var last: FilterMenuContent?
     /// Where the pointer was last seen: entries that move under a resting pointer are not highlighted.
     @State private var pointer: CGPoint?
     @FocusState private var isFieldFocused: Bool
@@ -19,29 +19,9 @@ public struct FilterMenu: View {
         self.model = model
     }
 
-    /// What is on the screen at one time.
-    private struct Shown: Equatable {
-        let prompt: String
-        let text: String
-        let entries: [FilterMenuModel.Entry]
-        let highlightedID: FilterMenuModel.Entry.ID?
-        let asksForDay: Bool
-        let emptyText: String
-
-        @MainActor
-        init(_ model: FilterMenuModel) {
-            prompt = model.prompt
-            text = model.text
-            entries = model.entries
-            highlightedID = model.highlightedID
-            asksForDay = model.asksForDay
-            emptyText = model.emptyText
-        }
-    }
-
     public var body: some View {
-        let now = model.step == nil ? nil : Shown(model)
-        let shown = now ?? last ?? Shown(model)
+        let now = model.step == nil ? nil : FilterMenuContent(model)
+        let shown = now ?? last ?? FilterMenuContent(model)
         VStack(spacing: 0) {
             field(shown)
             Divider()
@@ -55,7 +35,7 @@ public struct FilterMenu: View {
             }
             if shown.asksForDay && shown.text.isEmpty {
                 Divider()
-                calendar
+                FilterCalendar(model: model)
             }
         }
         .frame(width: Self.width)
@@ -68,7 +48,7 @@ public struct FilterMenu: View {
         .task(id: model.text) { await model.readDays() }
     }
 
-    private func field(_ shown: Shown) -> some View {
+    private func field(_ shown: FilterMenuContent) -> some View {
         TextField(shown.prompt, text: Binding { model.text } set: { model.edit($0) })
             .textFieldStyle(.plain)
             .font(TrackerMetrics.current.titleFont.font)
@@ -83,7 +63,7 @@ public struct FilterMenu: View {
             .onSubmit { chooseHighlighted() }
     }
 
-    private func list(_ shown: Shown) -> some View {
+    private func list(_ shown: FilterMenuContent) -> some View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -122,21 +102,6 @@ public struct FilterMenu: View {
         .id(entry.id)
     }
 
-    private var calendar: some View {
-        DatePicker(
-            "Day",
-            selection: Binding {
-                (model.chosenDay ?? Day(containing: .now, in: .current)).start(in: .current)
-            } set: { date in
-                model.choose(Day(containing: date, in: .current))
-            },
-            displayedComponents: .date
-        )
-        .datePickerStyle(.graphical)
-        .labelsHidden()
-        .padding(Spacing.medium)
-    }
-
     private func moveHighlight(by step: Int) -> KeyPress.Result {
         model.moveHighlight(by: step)
         return .handled
@@ -159,14 +124,19 @@ public struct FilterMenu: View {
 }
 
 extension View {
-    /// Shows the filter menu here while it stands at `place`.
+    /// Shows the filter menu here while it stands at `place`. The iPhone has a sheet instead, `FilterSheet`.
     public func filterMenu(
         _ menu: FilterMenuModel?, at place: FilterMenuModel.Place, close: @escaping () -> Void
     ) -> some View {
+        #if os(macOS)
         modifier(FilterMenuPopover(menu: menu?.place == place ? menu : nil, close: close))
+        #else
+        self
+        #endif
     }
 }
 
+#if os(macOS)
 private struct FilterMenuPopover: ViewModifier {
     let menu: FilterMenuModel?
     let close: () -> Void
@@ -184,8 +154,9 @@ private struct FilterMenuPopover: ViewModifier {
                 if !$0, menu != nil { close() }
             }, arrowEdge: .bottom) {
                 if let menu = menu ?? last {
-                    FilterMenu(menu).id(ObjectIdentifier(menu)).presentationCompactAdaptation(.popover)
+                    FilterMenu(menu).id(ObjectIdentifier(menu))
                 }
             }
     }
 }
+#endif

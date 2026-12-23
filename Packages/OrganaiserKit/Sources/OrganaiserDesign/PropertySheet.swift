@@ -82,25 +82,9 @@ public struct PropertySheet: View {
 
     private func row(_ entry: PropertyMenuModel.Entry) -> some View {
         Button { choose(entry.choice) } label: {
-            HStack(spacing: Spacing.large) {
-                TaskPropertyIconView(TaskPropertyIcon(entry.choice, statuses: model.statuses))
-                Text(entry.name).foregroundStyle(ColorRole.text.color)
-                Spacer(minLength: Spacing.medium)
-                if let detail = detail(of: entry) {
-                    Text(detail)
-                        .font(TextRole.subheadline.font)
-                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                }
-                if entry.isCurrent {
-                    Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
-                }
-            }
-            .font(TextRole.body.font)
-            .multilineTextAlignment(.leading)
-            .padding(.vertical, Spacing.small)
-            .padding(.horizontal, Spacing.xLarge)
-            .frame(maxWidth: .infinity, minHeight: rowHeight)
-            .contentShape(Rectangle())
+            SheetEntryLabel(
+                icon: TaskPropertyIcon(entry.choice, statuses: model.statuses), name: entry.name,
+                detail: detail(of: entry), isCurrent: entry.isCurrent, height: rowHeight)
         }
         .buttonStyle(TrackerRowButtonStyle())
         .accessibilityAddTraits(entry.isCurrent ? .isSelected : [])

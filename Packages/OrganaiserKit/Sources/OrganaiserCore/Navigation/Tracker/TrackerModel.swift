@@ -158,9 +158,14 @@ public final class TrackerModel {
     public var request: Request { Request(place: place, query: options.query) }
 
     /// Shows the Tasks of a group in this order until the next refresh.
-    func showOrder(_ tasks: [Task], in group: TaskGroup) {
-        guard let index = groups.firstIndex(where: { $0.id == group.id }) else { return }
-        results[place]?.groups[index].tasks = tasks
+    func showOrder(_ tasks: [Task], in part: GroupPart) {
+        guard let index = groups.firstIndex(where: { $0.id == part.group.id }) else { return }
+        guard let subgroup = part.subgroup else {
+            results[place]?.groups[index].tasks = tasks
+            return
+        }
+        guard let inner = groups[index].subgroups?.firstIndex(where: { $0.id == subgroup.id }) else { return }
+        results[place]?.groups[index].subgroups?[inner].tasks = tasks
     }
 
     /// Loads what the open view shows.

@@ -16,6 +16,7 @@ public struct TaskBoardCard: View {
     }
 
     private var showsStatus: Bool { content.showsStatusOnCard && content.status != nil }
+    private var priority: PriorityGlyph? { content.showsPriorityOnCard ? content.priority : nil }
     private var style: TrackerItemStyle { TrackerItemStyle(state) }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.card) }
 
@@ -33,9 +34,9 @@ public struct TaskBoardCard: View {
                 .multilineTextAlignment(.leading)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                 .fixedSize(horizontal: false, vertical: true)
-            if content.priority != nil || !content.values.isEmpty {
+            if priority != nil || !content.values.isEmpty {
                 WrappingLayout(spacing: Spacing.mediumPlus) {
-                    if let priority = content.priority { PriorityIcon(priority) }
+                    if let priority { PriorityIcon(priority) }
                     ForEach(content.values, id: \.self) { TaskValueLabel($0) }
                 }
                 .padding(.top, Spacing.tiny)

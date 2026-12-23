@@ -11,7 +11,12 @@ struct PhoneTrackerView: View {
 
     var body: some View {
         PhoneTrackerSearch(actions: actions) {
-            if let result = tracker.result { shown(result) }
+            if let result = tracker.result {
+                VStack(spacing: 0) {
+                    filterBar
+                    shown(result).frame(maxHeight: .infinity)
+                }
+            }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
@@ -19,6 +24,8 @@ struct PhoneTrackerView: View {
         .navigationTitle(TrackerSidebarContent.view(tracker.view, projects: tracker.projects).title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .sheet(item: filterMenu) { menu in FilterSheet(menu) { actions.closeFilterMenu() } }
+        .sheet(isPresented: Bindable(actions).isShowingDisplayOptions) { DisplayOptionsSheet(tracker.options) }
         .sheet(isPresented: $isEditingProject) {
             if let project {
                 NavigationStack {
@@ -29,6 +36,19 @@ struct PhoneTrackerView: View {
                 }
             }
         }
+    }
+
+    private var filterMenu: Binding<FilterMenuModel?> {
+        Binding { actions.filterMenu } set: { if $0 == nil { actions.closeFilterMenu() } }
+    }
+
+    private var filterBar: some View {
+        FilterBar(tracker.options, menu: actions.filterMenu) { step in
+            actions.openFilterMenu(at: step)
+        } close: {
+            actions.closeFilterMenu()
+        }
+        .background(ColorRole.background.color)
     }
 
     @ViewBuilder
@@ -51,6 +71,9 @@ struct PhoneTrackerView: View {
         } description: {
             Text(content.message)
         } actions: {
+            if tracker.options.hasFilter {
+                Button("Remove Filters") { tracker.options.clearFilter() }
+            }
             Button(AppAction.newTask.title) { actions.startNewTask() }
         }
     }
@@ -69,9 +92,15 @@ struct PhoneTrackerView: View {
                 systemImage: isBoard ? "list.bullet" : "rectangle.split.3x1"
             ) { tracker.switchLayout() }
         }
-        if project != nil {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: "ellipsis") {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(AppAction.addFilter.title, systemImage: "line.3.horizontal.decrease") { actions.openFilterMenu() }
+                .disabled(tracker.search.isSearching)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu("More", systemImage: "ellipsis") {
+                Button("Display Options…", systemImage: "slider.horizontal.3") { actions.toggleDisplayOptions() }
+                    .disabled(tracker.search.isSearching)
+                if project != nil {
                     Button("Edit Project…", systemImage: "pencil") { isEditingProject = true }
                 }
             }

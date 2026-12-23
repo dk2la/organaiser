@@ -18,6 +18,25 @@ extension FilterMenuModel {
         }
     }
 
+    /// The heading of the menu where it is a sheet.
+    public var title: String {
+        switch step {
+        case .add, nil: "Add Filter"
+        case .property: "Filter By"
+        case .filterOperator: "Compare"
+        case .match: "Match"
+        case .values(let id): info(of: id)?.name ?? "Values"
+        }
+    }
+
+    /// Whether typing is worth a field where the keyboard takes half of the screen: not for a few fixed choices.
+    public var offersSearch: Bool {
+        switch step {
+        case .filterOperator, .match, nil: false
+        case .add, .property, .values: true
+        }
+    }
+
     /// Whether the menu asks for days, so that a calendar helps.
     public var asksForDay: Bool {
         if case .values(let id) = step { info(of: id)?.kind == .day } else { false }
