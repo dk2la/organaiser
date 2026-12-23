@@ -10,8 +10,6 @@ struct TrackerView: View {
     @Bindable private var search: TaskSearchModel
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
-    @State private var isGoingToKey = false
-    @State private var keyToFind = ""
     @FocusState private var isSearchFocused: Bool
 
     init(actions: TaskActionsModel) {
@@ -38,23 +36,10 @@ struct TrackerView: View {
             .task { await search.followUpdates() }
             .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
-                StatusEditorView(commands: tracker.commands, projectID: project?.id)
-            }
-            .alert("Go to Key", isPresented: $isGoingToKey) {
-                TextField("Task key, e.g. ORG-12", text: $keyToFind).autocorrectionDisabled()
-                Button("Open") {
-                    let key = keyToFind
-                    _Concurrency.Task { await tracker.openTask(withKey: key) }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("A Task's current key or any key it had before it moved.")
+                StatusEditorView(commands: tracker.commands, projectID: nil)
             }
             .onAreaRequest(navigator) { navigator in
-                if navigator.take(.goToTaskKey) {
-                    keyToFind = ""
-                    isGoingToKey = true
-                } else if navigator.take(.searchTasks) {
+                if navigator.take(.searchTasks) {
                     isSearchFocused = true
                 }
             }
@@ -103,20 +88,21 @@ struct TrackerView: View {
                     .accessibilityLabel("Board")
             }
             .pickerStyle(.segmented)
-            .help(AppAction.switchLayout.help)
+            .help(AppAction.switchLayout.tooltip)
         }
         TrackerViewTools(actions: actions)
         ToolbarItem {
             Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
-                .help(AppAction.newTask.help)
+                .help(AppAction.newTask.tooltip)
         }
         ToolbarItem {
             // Today and All Tasks have no Statuses of their own.
             if project != nil || tracker.view == .withoutProject {
                 Menu("More", systemImage: "ellipsis") {
-                    Button("Edit Statuses…") { isShowingStatuses = true }
                     if let project {
-                        NavigationLink("Edit Project…", value: AppRoute.project(key: project.key))
+                        Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                    } else {
+                        Button("Edit Statuses…") { isShowingStatuses = true }
                     }
                 }
                 .menuIndicator(.hidden)

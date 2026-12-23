@@ -1,10 +1,44 @@
-/// The property menus over the list and board.
+/// The property menus over the list and board, and their values in the command palette.
 extension TaskActionsModel {
+    /// The values of a property for the Tasks the actions are for now, to be shown somewhere else than at the Tasks.
+    struct ValueMenu {
+        let property: EditableProperty
+        let content: PropertyMenuModel
+        /// Changes the Task of this page; nil changes `tasks`.
+        fileprivate let page: TaskPageModel?
+        fileprivate let tasks: [Task]
+    }
+
+    /// nil when there is nothing to change or to choose; `notice` says so then.
+    func valueMenu(for property: EditableProperty) async -> ValueMenu? {
+        await settle()  // An earlier change may give the Tasks other values.
+        if let page = activePage {
+            guard page.offers(property) else {
+                notice = Self.nothingToChoose(for: property)
+                return nil
+            }
+            return ValueMenu(property: property, content: page.menu(.property(property)), page: page, tasks: [])
+        }
+        let tasks = navigator.openTask == nil ? tasks(target(on: nil)) : []
+        guard !tasks.isEmpty, let content = await content(for: property, of: tasks) else { return nil }
+        if tasks.count > 1 { content.prompt = Self.prompt(for: property, count: tasks.count) }
+        return ValueMenu(property: property, content: content, page: nil, tasks: tasks)
+    }
+
+    /// Gives the Tasks of `menu` what was chosen in it.
+    func choose(_ choice: PropertyChoice, in menu: ValueMenu) {
+        if let page = menu.page {
+            enqueue { await page.set(menu.property, to: choice) }
+        } else {
+            change(menu.property, of: menu.tasks, to: choice)
+        }
+    }
+
     /// Opens the menu of `property`: on the page the user looks at, otherwise next to the row for the target Tasks.
     func openMenu(for property: EditableProperty, on row: Row?) -> Bool {
         if row == nil {
             if let page = activePage {
-                guard page.hasChoices(for: property) || page.setProperties.contains(property) else {
+                guard page.offers(property) else {
                     notice = Self.nothingToChoose(for: property)
                     return true
                 }
@@ -21,7 +55,7 @@ extension TaskActionsModel {
         enqueue { [self] in
             defer { isOpeningMenu = false }
             // Looked up now: an earlier change may have given them other values.
-            let tasks = tasks.compactMap(task)
+            let tasks = self.tasks(tasks)
             guard !tasks.isEmpty, let content = await content(for: property, of: tasks), isOpeningMenu else { return }
             if tasks.count > 1 { content.prompt = Self.prompt(for: property, count: tasks.count) }
             menu = OpenMenu(property: property, tasks: tasks, row: row, content: content)
@@ -54,15 +88,20 @@ extension TaskActionsModel {
         isOpeningMenu = false
     }
 
-    /// Gives the Tasks of the open menu what was chosen in it, as one change. Those that have it already stay as
-    /// they are.
+    /// Gives the Tasks of the open menu what was chosen in it.
     public func choose(_ choice: PropertyChoice) {
         guard let menu else { return }
         if case .label = choice {} else { self.menu = nil }  // The menu of labels stays for more.
-        guard let change = choice.change(of: menu.property) else { return }
-        let changed = menu.tasks.filter { !has(choice, $0, menu.property) }
-        guard !changed.isEmpty else { return }
+        change(menu.property, of: menu.tasks, to: choice)
+    }
+
+    /// Changes the Tasks as one change. Those that have the value already stay as they are, and those that
+    /// disappeared meanwhile are left out: with them the command would change none.
+    private func change(_ property: EditableProperty, of tasks: [Task], to choice: PropertyChoice) {
+        guard let change = choice.change(of: property) else { return }
         enqueue { [self] in
+            let changed = self.tasks(tasks.map(\.id)).filter { !has(choice, $0, property) }
+            guard !changed.isEmpty else { return }
             await run(UpdateTasks(changed.map {
                 TaskUpdate(task: $0.id.uuidString, fields: change.fields, clear: change.clear)
             }))

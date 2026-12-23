@@ -7,7 +7,7 @@ public actor CommandLayer {
     private let calendar: any CalendarStore
     /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
     public nonisolated let capturePipeline: CapturePipeline?
-    private let clock: any WallClock
+    let clock: any WallClock
     let ownChangeStore: any OwnChangeStore
     /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
     var ownChanges: [ActivityEntry.ID]
@@ -16,6 +16,8 @@ public actor CommandLayer {
     /// True while a command runs; commands run one at a time (see `execute`).
     private var isRunning = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// Whether a fetch has brought a part of what is on the server, and more follows.
+    var isFetching = false
     /// Merges remote changes from the store into `state` (see CommandLayer+Sync.swift).
     var remoteListener: _Concurrency.Task<Void, Never>?
     /// Remote changes that arrived while the data was loading; merged once it is loaded.
@@ -53,12 +55,17 @@ public actor CommandLayer {
         // second command from starting on the same state and overwriting the first one's changes.
         await startRunning()
         defer { finishRunning() }
-        let current = try await loadedState()
         let now = clock.now
+        let current = try await rolledOverState(at: now, saving: !(command is any Query))
         var context = CommandContext(
             state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday, actor: actor,
             calendar: calendar, ownChanges: ownChanges)
-        let output = context.state.withVisibleEstimates(try await output(of: command, in: &context))
+        var output = try await output(of: command, in: &context)
+        // Undoing brings back what was, whatever follows from it otherwise.
+        if !(command is any Query), ![UndoChange.name, UndoLastChange.name].contains(C.name) {
+            context.joinSprints(since: current)
+        }
+        output = context.state.withVisibleValues(output, at: now)
         if command is any Query { return output }
 
         let changes = context.state.changes(since: current)
@@ -149,7 +156,7 @@ public actor CommandLayer {
         try await command.prepared(in: context)
     }
 
-    private func startRunning() async {
+    func startRunning() async {
         guard isRunning else {
             isRunning = true
             return
@@ -157,7 +164,7 @@ public actor CommandLayer {
         await withCheckedContinuation { waiting.append($0) }
     }
 
-    private func finishRunning() {
+    func finishRunning() {
         if waiting.isEmpty {
             isRunning = false
         } else {
@@ -165,7 +172,7 @@ public actor CommandLayer {
         }
     }
 
-    private func loadedState() async throws(CommandError) -> TrackerState {
+    func loadedState() async throws(CommandError) -> TrackerState {
         if let state { return state }
         // Subscribe before loading so no remote change falls between the two.
         await listenToRemoteChanges()
@@ -187,6 +194,7 @@ public actor CommandLayer {
         repeat {
             let arrived = RemoteChanges(
                 remoteDuringLoad.flatMap(\.changes), isComplete: remoteDuringLoad.last?.isComplete ?? false)
+            if !remoteDuringLoad.isEmpty { isFetching = !arrived.isComplete }
             remoteDuringLoad = []
             let setup = loaded.merge(remote: arrived)
             guard !setup.isEmpty else { continue }

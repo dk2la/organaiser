@@ -23,6 +23,7 @@ extension TaskPropertyIcon {
         case .plannedDate: TaskPropertyIcon(EditableProperty.plannedDate)
         case .deadline: TaskPropertyIcon(EditableProperty.deadline)
         case .milestone: .symbol("diamond")
+        case .sprint: .symbol("arrow.triangle.2.circlepath")
         case .estimate: .symbol("triangle")
         case .relation: .symbol("arrow.left.arrow.right")
         case .parent: .symbol("arrow.turn.down.right")

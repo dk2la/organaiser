@@ -10,7 +10,7 @@ public struct ListTasks: Query {
         For a board, group by status with showsEmptyGroups. Each Project has its own Statuses: grouping by status \
         uses the Status category when the Tasks can come from more than one set. statuses in the result has the \
         Statuses of all of them, to look up the statusID of a Task, and labels the labels to look up \
-        its labelIDs; epics and milestones do the same for its epicID and milestoneID. \
+        its labelIDs; epics, milestones and sprints do the same for its epicID, milestoneID and sprintID. \
         blockedTaskIDs has the ids of the Tasks shown that an open Task blocks. A Task with a \
         parentID is a subtask: parents has the parents, also those the filter hides, and progress the completed and \
         the total number of subtasks (without canceled ones) by Task id. Where Projects \
@@ -59,6 +59,7 @@ public struct ListTasks: Query {
             }
             var visible = view.state.withVisibleEstimate(
                 view.state.withVisibleEpic(view.state.withVisibleLabels(task)))
+            visible = view.sprints.withVisibleSprint(visible)
             visible.parentID = view.tree.parent(of: task.id)
             shown.append(visible)
         }
@@ -76,6 +77,7 @@ public struct ListTasks: Query {
             statuses: view.statuses,
             labels: view.labels, epics: epics.map(EpicSummary.init),
             milestones: epics.flatMap { view.state.milestones(of: $0.id) }.map(MilestoneSummary.init),
+            sprints: view.sprints(for: shown),
             blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }),
             parents: Set(shown.compactMap(\.parentID)).compactMap { view.state.tasks[$0] }
                 .compactMap(view.state.summary(of:)),

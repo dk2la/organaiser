@@ -60,6 +60,7 @@ extension TaskFields {
         result.agent = agent ?? other.agent
         result.epic = epic ?? other.epic
         result.milestone = milestone ?? other.milestone
+        result.sprint = sprint ?? other.sprint
         result.parent = parent ?? other.parent
         result.addLabels = addLabels.map { $0 + (other.addLabels ?? []) } ?? other.addLabels
         return result

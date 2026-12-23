@@ -49,8 +49,8 @@ public struct TaskValue: Hashable, Sendable {
     /// The properties in the order rows and cards show them, the most pressing ones last: a row without room for
     /// all leaves out the first ones. A property gets its value with a factory here or in TaskValue+Properties.swift.
     public enum Kind: Int, Hashable, Sendable, Comparable {
-        case earlierKeys, parent, project, label, epic, milestone, created, completed, agent, subtasks, estimate,
-             blocked, planned, deadline
+        case earlierKeys, parent, project, label, epic, milestone, sprint, created, completed, agent, subtasks,
+             estimate, blocked, planned, deadline
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool { lhs.rawValue < rhs.rawValue }
     }

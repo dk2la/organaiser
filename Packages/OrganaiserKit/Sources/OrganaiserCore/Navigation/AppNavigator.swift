@@ -4,14 +4,13 @@ import Observation
 public enum AreaRequest: Hashable, Sendable {
     case newNote
     case newEvent
-    case goToTaskKey
     /// Put the cursor into the Tracker's search field.
     case searchTasks
 
     /// The Area that handles the request.
     public var area: Area {
         switch self {
-        case .goToTaskKey, .searchTasks: .tracker
+        case .searchTasks: .tracker
         case .newNote: .notes
         case .newEvent: .calendar
         }
@@ -22,9 +21,11 @@ public enum AreaRequest: Hashable, Sendable {
 public enum AppRoute: Hashable, Sendable {
     /// Every Project, to create and edit them.
     case projects
-    case project(key: String)
+    case projectSettings(Project.ID)
     case task(Task.ID)
     case note(Note.ID)
+    /// The Tasks written down but not created.
+    case drafts
 }
 
 /// Which Area a Mac window shows, the screens opened over it, and the request a menu command left for it. Menu

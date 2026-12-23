@@ -64,11 +64,11 @@ extension TaskCondition: ArgumentsDescribing {
     public static let argumentDescriptions = [
         "property": "The property of the Task to look at. text is its title, description and Task keys.",
         "operator": """
-            project, status, statusCategory, priority, epic, milestone, estimate, parent, agent and today take is \
-            (one of the values), isNot (none of them) and, except the two Statuses, hasNone (not set) and hasAny \
-            (set). deadline, plannedDate, created and completed take is, isNot, before and after (with one value) and, \
-            except created, hasNone and hasAny. text and relation take includesAny, includesAll and includesNone; \
-            label (a Task can have several) takes these, hasNone and hasAny.
+            project, status, statusCategory, priority, epic, milestone, sprint, estimate, parent, agent and today \
+            take is (one of the values), isNot (none of them) and, except the two Statuses, hasNone (not set) and \
+            hasAny (set). deadline, plannedDate, created and completed take is, isNot, before and after (with one \
+            value) and, except created, hasNone and hasAny. text and relation take includesAny, includesAll and \
+            includesNone; label (a Task can have several) takes these, hasNone and hasAny.
             """,
         "values": """
             What to compare with; omit for hasNone and hasAny. project: Project keys or ids. status: Status names \
@@ -76,6 +76,8 @@ extension TaskCondition: ArgumentsDescribing {
             statusCategory and priority: their names, e.g. started or urgent. \
             label: label names or ids (a name means that label in every Project). \
             epic and milestone: their names or ids (a name means every one that has it). \
+            sprint: current, next or previous, which move with the time (in every Project that uses sprints), or \
+            names, numbers or ids. \
             estimate: points or T-shirt sizes, e.g. 3 or M (which is 3). \
             parent (the Task it is a subtask of): Task keys or ids. \
             agent: the names of Agents, in any case. \

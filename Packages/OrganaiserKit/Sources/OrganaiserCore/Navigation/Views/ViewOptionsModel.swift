@@ -270,7 +270,7 @@ public final class ViewOptionsModel {
         }
         var isFound = false
         let rest = values.flatMap { stored -> [String] in
-            let ids = (info.options + info.otherOptions).options(for: stored).map(\.id)
+            let ids = info.allOptions.options(for: stored).map(\.id)
             guard stored == value || ids.contains(value) else { return [stored] }
             isFound = true
             return ids.filter { $0 != value }

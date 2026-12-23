@@ -12,6 +12,7 @@ public struct TaskItemSource {
     private let labels: [TaskLabel.ID: (order: Int, label: TaskLabel)]
     private let epics: [Epic.ID: String]
     private let milestones: [Milestone.ID: String]
+    private let sprints: [Sprint.ID: String]
     private let parents: [OrganaiserCore.Task.ID: String]
 
     public init(_ result: ViewResult, settings: ViewSettings, projects: [Project], on days: RelativeDays) {
@@ -22,7 +23,7 @@ public struct TaskItemSource {
         shown = Set(VisibleProperty.allCases.filter { visible in
             guard settings.shows(visible) else { return false }
             guard let property = visible.property, told.contains(property) else { return true }
-            return ![.project, .epic, .milestone, .agent, .parent].contains(property)
+            return ![.project, .epic, .milestone, .sprint, .agent, .parent].contains(property)
         })
         showsStatusOnCard = told.isDisjoint(with: [.status, .statusCategory])
         let sets = Dictionary(grouping: result.statuses, by: \.projectID)
@@ -33,6 +34,7 @@ public struct TaskItemSource {
         labels = Dictionary(uniqueKeysWithValues: result.labels.enumerated().map { ($1.id, ($0, $1)) })
         epics = Dictionary(uniqueKeysWithValues: result.epics.map { ($0.id, $0.name) })
         milestones = Dictionary(uniqueKeysWithValues: result.milestones.map { ($0.id, $0.name) })
+        sprints = Dictionary(uniqueKeysWithValues: (result.sprints ?? []).map { ($0.id, $0.name) })
         parents = Dictionary(uniqueKeysWithValues: result.parents.map { ($0.id, $0.title) })
     }
 
@@ -64,6 +66,7 @@ public struct TaskItemSource {
         add(task.projectID.flatMap { projects[$0] }, .project, as: .project, spoken: "project", to: &content)
         add(task.epicID.flatMap { epics[$0] }, .epic, as: .epic, spoken: "epic", to: &content)
         add(task.milestoneID.flatMap { milestones[$0] }, .milestone, as: .milestone, spoken: "milestone", to: &content)
+        add(task.sprintID.flatMap { sprints[$0] }, .sprint, as: .sprint, spoken: "sprint", to: &content)
         add(task.agent, .agent, as: .agent, spoken: "for", to: &content)
     }
 

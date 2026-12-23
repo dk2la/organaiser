@@ -1,4 +1,3 @@
-import KeyboardShortcuts
 import OrganaiserCore
 import OrganaiserDesign
 import OrganaiserMCP
@@ -18,15 +17,19 @@ struct OrganaiserMacApp: App {
     @State private var notificationSettings: NotificationSettingsModel
     /// The Spotlight-style Capture window, opened by the global hotkey and the menu bar icon.
     @State private var captureWindow: CaptureWindowController
+    /// The dialog for a new Task over other apps, opened by the global hotkey and the menu bar icon.
+    @State private var newTaskWindow: NewTaskWindowController
+    @State private var hotkeys: HotkeysModel
 
     init() {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
         let navigator = AppNavigator(selectedArea: .calendar)
         _navigator = State(initialValue: navigator)
-        _actions = State(initialValue: TaskActionsModel(
+        let actions = TaskActionsModel(
             tracker: TrackerModel(commands: commands, navigator: navigator),
-            unfinishedTask: AppAdapters.current.unfinishedTask))
+            unfinishedTask: AppAdapters.current.unfinishedTask)
+        _actions = State(initialValue: actions)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let agentAccess = AgentAccessModel(commands: commands, version: version)
         _agentAccess = State(initialValue: agentAccess)
@@ -35,9 +38,21 @@ struct OrganaiserMacApp: App {
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
-        _captureWindow = State(initialValue: CaptureWindowController(
-            model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands))))
+        let captureWindow = CaptureWindowController(
+            model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands)))
+        _captureWindow = State(initialValue: captureWindow)
+        let newTaskWindow = NewTaskWindowController(model: NewTaskWindowModel(actions: actions))
+        _newTaskWindow = State(initialValue: newTaskWindow)
+        let hotkeys = HotkeysModel(system: AppAdapters.makeHotkeys())
+        hotkeys.start { hotkey in
+            switch hotkey {
+            case .capture: captureWindow.hotkeyPressed()
+            case .newTask: newTaskWindow.open()
+            }
+        }
+        _hotkeys = State(initialValue: hotkeys)
         AppDependencies.startCaptureQueue(commands: commands)
+        AppDependencies.startSprintRollover(commands: commands)
     }
 
     var body: some Scene {
@@ -48,24 +63,27 @@ struct OrganaiserMacApp: App {
                 #endif
                 .opensTaskLinks(commands: commands)
                 .environment(navigator)
+                .environment(hotkeys)
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
-                        _Concurrency.Task { await AppDependencies.syncNow() }
+                        _Concurrency.Task {
+                            await AppDependencies.syncNow()
+                            try? await commands.rollOverSprints()
+                        }
                         _Concurrency.Task { await AppDependencies.processCaptureQueue(commands: commands) }
                     }
                 }
         }
-        .commands { OrganaiserCommands(actions: actions) }
+        .commands {
+            OrganaiserCommands(actions: actions)
+            TaskCommands(actions: actions)
+        }
         Settings {
             TabView {
-                CaptureSettingsView(settings: captureSettings) {
-                    Section {
-                        KeyboardShortcuts.Recorder("Capture hotkey", name: .captureWindow)
-                    } footer: {
-                        Text("Opens the Capture window from any app and starts recording; press it again to stop.")
-                    }
-                }
-                .tabItem { Label("Capture", systemImage: "mic") }
+                HotkeySettingsView(hotkeys: hotkeys)
+                    .tabItem { Label("Hotkeys", systemImage: "keyboard") }
+                CaptureSettingsView(settings: captureSettings)
+                    .tabItem { Label("Capture", systemImage: "mic") }
                 AgentAccessSettingsView(access: agentAccess)
                     .tabItem { Label("Agent access", systemImage: "point.3.connected.trianglepath.dotted") }
                 NotificationSettingsView(settings: notificationSettings)
@@ -74,7 +92,7 @@ struct OrganaiserMacApp: App {
             .frame(minWidth: 520, minHeight: 440)
         }
         MenuBarExtra {
-            CaptureMenu(captureWindow: captureWindow)
+            MenuBarIconMenu(captureWindow: captureWindow, newTaskWindow: newTaskWindow, hotkeys: hotkeys)
         } label: {
             Image(systemName: captureWindow.model.capture.isRecording ? "waveform.circle.fill" : "waveform")
                 .accessibilityLabel("Organaiser")
@@ -82,21 +100,20 @@ struct OrganaiserMacApp: App {
     }
 }
 
-enum MacScene {
-    /// The main window (sidebar and Areas).
-    static let main = "main"
-}
-
-/// The menu bar icon's menu: start a Capture from any app, or bring Organaiser forward.
-private struct CaptureMenu: View {
+/// The menu bar icon's menu: start a Capture or write a Task from any app, or bring Organaiser forward.
+private struct MenuBarIconMenu: View {
     let captureWindow: CaptureWindowController
+    let newTaskWindow: NewTaskWindowController
+    let hotkeys: HotkeysModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button(captureWindow.model.capture.isRecording ? "Stop Capture" : "New Capture") {
             captureWindow.hotkeyPressed()
         }
-        .globalKeyboardShortcut(.captureWindow)
+        .keyboardShortcut(hotkeys.keys(for: .capture)?.shortcut.toSwiftUI)
+        Button("New Task…") { newTaskWindow.open() }
+            .keyboardShortcut(hotkeys.keys(for: .newTask)?.shortcut.toSwiftUI)
         Button("Open Organaiser") {
             // The main window may have been closed; the Capture panel is not a main window.
             if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
@@ -126,22 +143,17 @@ struct OrganaiserCommands: Commands {
     var body: some Commands {
         // File: create items (replaces New Window: the app works in one window).
         CommandGroup(replacing: .newItem) {
-            Button(AppAction.newTask.title) { actions.startNewTask() }
-                .keyboardShortcut(.newTask)
-                .disabled(navigator == nil)
-            request(.newNote, action: .newNote)
-            request(.newEvent, action: .newEvent)
+            item(.newTask)
+            item(.newNote)
+            item(.newEvent)
         }
         // View: switch Areas, in sidebar order.
         CommandGroup(before: .sidebar) {
             ForEach(Area.allCases) { area in
-                Button(area.title) { navigator?.show(area) }
-                    .keyboardShortcut(.showArea(area))
-                    .disabled(navigator == nil)
+                item(.showArea(area))
             }
             Divider()
-            Button(AppAction.switchLayout.title) { actions.tracker.switchLayout() }
-                .keyboardShortcut(.switchLayout)
+            item(.switchLayout)
                 .disabled(navigator?.selectedArea != .tracker)
             ForEach([AppAction.addFilter, .displayOptions], id: \.self) { action in
                 Button(action.title) { actions.perform(action) }
@@ -150,6 +162,13 @@ struct OrganaiserCommands: Commands {
             Divider()
         }
         CommandMenu("Go") {
+            Button(AppAction.commandPalette.title) {
+                // Under a sheet the palette would be out of reach.
+                if NSApp.keyWindow?.sheetParent == nil { actions.perform(.commandPalette) }
+            }
+            .keyboardShortcut(.commandPalette)
+            .disabled(navigator == nil)
+            Divider()
             Button(AppAction.showToday.title) { calendar?.showToday() }
                 .keyboardShortcut(.showToday)
                 .disabled(calendar == nil)
@@ -159,13 +178,14 @@ struct OrganaiserCommands: Commands {
             Button("\(AppAction.showNext.title) \(calendar?.unit ?? "Week")") { calendar?.showNext() }
                 .keyboardShortcut(.showNext)
                 .disabled(calendar == nil)
-            Divider()
-            request(.goToTaskKey, action: .goToTaskKey)
+        }
+        CommandGroup(replacing: .help) {
+            item(.showShortcuts).badge(AppAction.showShortcuts.readableKeys.first.map { Text($0) })
         }
     }
 
-    private func request(_ request: AreaRequest, action: AppAction) -> some View {
-        Button(action.title) { navigator?.perform(request) }
+    private func item(_ action: AppAction) -> some View {
+        Button(action.title) { actions.perform(action) }
             .keyboardShortcut(action)
             .disabled(navigator == nil)
     }

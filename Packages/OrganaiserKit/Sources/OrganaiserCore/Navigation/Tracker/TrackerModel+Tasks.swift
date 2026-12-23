@@ -4,12 +4,15 @@ import Foundation
 extension TrackerModel {
     // MARK: Creating a Task
 
-    /// Whether the group can take a new Task. Groups of closed Tasks do not: nobody writes down a finished Task.
+    /// Whether the group can take a new Task. Groups of closed Tasks and of a sprint that is over do not: nobody writes
+    /// down a finished Task.
     public func canCreateTask(in group: TaskGroup) -> Bool { canCreateTask(in: GroupPart(group)) }
 
     public func canCreateTask(in part: GroupPart) -> Bool {
         guard let result, part.newTaskFields(projects: projects, today: result.today) != nil else { return false }
-        return ![part.group, part.subgroup].contains { $0.flatMap(result.category(of:))?.isClosed == true }
+        return ![part.group, part.subgroup].compactMap(\.self).contains {
+            result.category(of: $0)?.isClosed == true || result.sprint(of: $0)?.phase == .past
+        }
     }
 
     public func newTaskFields(in group: TaskGroup? = nil) -> TaskFields {
@@ -35,7 +38,7 @@ extension TrackerModel {
         return fields
     }
 
-    /// The Project whose Tasks can have the epic, the milestone and the labels of `fields`; nil when any can.
+    /// The Project whose Tasks can have the epic, milestone, sprint and labels of `fields`; nil when any can.
     private func owner(of fields: TaskFields) -> Project? {
         guard let result else { return nil }
         let milestone = result.milestones.first { $0.id.uuidString == fields.milestone }
@@ -43,7 +46,8 @@ extension TrackerModel {
         let label = result.labels.first {
             $0.projectID != nil && fields.addLabels?.contains($0.id.uuidString) == true
         }
-        guard let id = epic?.projectID ?? label?.projectID else { return nil }
+        let sprint = result.sprints?.first { $0.id.uuidString == fields.sprint }
+        guard let id = epic?.projectID ?? sprint?.projectID ?? label?.projectID else { return nil }
         return projects.first { $0.id == id }
     }
 

@@ -52,8 +52,14 @@ public final class TaskActionsModel {
     public var newTask: NewTaskModel?
     /// Changes when the keyboard moved the highlight. The mouse never scrolls the list under itself.
     public private(set) var reveal: Reveal?
+    /// Whether the sheet with all shortcuts shows.
+    public var isShowingShortcuts = false
+    /// Finds and runs these actions, and opens Tasks and views.
+    @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
+    /// The dialog for a new Task over other apps. While it is open there is none here.
+    @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
@@ -124,6 +130,14 @@ public final class TaskActionsModel {
             : tracker.groups.lazy.flatMap(\.allTasks).first { $0.id == id }
     }
 
+    /// Those of the Tasks that are still on the screen.
+    func tasks(_ ids: [Task.ID]) -> [Task] {
+        guard ids.count > 1 else { return ids.compactMap(task) }
+        let shown = search.isSearching ? search.results.map(\.task) : tracker.groups.flatMap(\.allTasks)
+        let tasks = Dictionary(shown.map { ($0.id, $0) }) { first, _ in first }
+        return ids.compactMap { tasks[$0] }
+    }
+
     func status(of task: Task) -> Status? {
         search.isSearching
             ? search.results.first { $0.id == task.id }?.status
@@ -173,11 +187,14 @@ public final class TaskActionsModel {
     @discardableResult
     public func perform(_ action: AppAction, on row: Row? = nil) -> Bool {
         update()
+        // Another menu than the palette's own was used, e.g. with ⌘N.
+        if action != .commandPalette, action != .clearSelection { palette.close() }
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }
         if action == .clearSelection { return leave() }
         return performOnSelection(action) || performOnTasks(action, row: row) || performOnView(action)
+            || performInApp(action)
     }
 
     /// The actions that change only what is highlighted and selected.
@@ -201,7 +218,9 @@ public final class TaskActionsModel {
     private func performOnTasks(_ action: AppAction, row: Row?) -> Bool {
         switch action {
         case .openTask: open(row ?? selection.highlight)
-        case .peek: isPeeking = !isPeeking && selection.highlight != nil
+        case .peek:
+            if let row { selection.highlight(row.task, in: row.group) }
+            isPeeking = !isPeeking && selection.highlight != nil
         case .moveToTrash: moveToTrash(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
         default: return false
@@ -235,14 +254,24 @@ public final class TaskActionsModel {
 
     /// The same from the `+` of a group or of a part of one.
     public func startNewTask(in part: GroupPart?) {
-        guard newTask == nil else { return }
+        let isInTracker = navigator.selectedArea == .tracker
+        openNewTask(.new(isInTracker ? tracker.newTaskFields(in: part) : TaskFields()))
+    }
+
+    /// Opens a draft in the dialog, to finish it.
+    public func open(_ draft: SavedDraft) { openNewTask(.draft(draft)) }
+
+    private func openNewTask(_ start: NewTaskModel.Start) {
+        guard newTask == nil, newTaskWindow?.newTask == nil else { return }
+        palette.close()
         closeMenu()
         closeViewMenus()
         page?.openMenu = nil
-        let isInTracker = navigator.selectedArea == .tracker
-        newTask = NewTaskModel(
-            .new(isInTracker ? tracker.newTaskFields(in: part) : TaskFields()), commands: tracker.commands,
-            unfinished: unfinishedTask)
+        newTask = makeNewTask(start)
+    }
+
+    func makeNewTask(_ start: NewTaskModel.Start) -> NewTaskModel {
+        NewTaskModel(start, commands: tracker.commands, unfinished: unfinishedTask)
     }
 
     func moveHighlight(_ direction: TaskSelectionModel.Direction) {
@@ -265,7 +294,9 @@ public final class TaskActionsModel {
 
     /// Escape: closes what is open last, then clears the selection, then goes back.
     private func leave() -> Bool {
-        if menu != nil || isOpeningMenu {
+        if palette.isOpen {
+            palette.goBack()
+        } else if menu != nil || isOpeningMenu {
             closeMenu()
         } else if filterMenu != nil || isShowingDisplayOptions {
             closeViewMenus()
@@ -291,9 +322,11 @@ public final class TaskActionsModel {
         guard let row, !selection.isSelected(row.task) else { return selection.target }
         return [row.task]
     }
+}
 
-    // MARK: Changes
+// MARK: Changes
 
+extension TaskActionsModel {
     /// Runs `change` after the ones before it, on what they left.
     func enqueue(_ change: @escaping @MainActor () async -> Void) {
         let last = lastChange

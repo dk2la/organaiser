@@ -35,6 +35,7 @@ extension ActivityEntry {
     /// The change in words, with the Task that the record belongs to.
     private func summary(of change: RecordChange) -> String? {
         if let text = relationSummary(of: change) ?? parentSummary(of: change) { return text }
+        if let text = sprintSummary(of: change) { return text }
         guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
             return change.summary
         }
@@ -61,7 +62,8 @@ extension ActivityEntry {
             if isToldByDuplicate(change) { return false }
             // A draft goes when its Task is created, and comes back when that is undone.
             if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
-            guard let projectID = record?.status?.projectID ?? record?.label?.projectID else { return true }
+            guard let projectID = record?.status?.projectID ?? record?.label?.projectID
+                    ?? record?.sprintPlan?.projectID ?? record?.sprintResult?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
         return shown.enumerated().sorted { lhs, rhs in
@@ -327,8 +329,8 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
-             .connectedAgent, .savedView, .taskDraft: false
+        case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
+             .comment, .relation, .connectedAgent, .savedView, .taskDraft: false
         }
     }
 
@@ -347,8 +349,8 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .label, .epic, .milestone, .taskKeyCounter, .activityEntry, .capture, .comment, .relation,
-             .connectedAgent, .savedView, .taskDraft:
+        case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
+             .comment, .relation, .connectedAgent, .savedView, .taskDraft:
             return self
         }
     }

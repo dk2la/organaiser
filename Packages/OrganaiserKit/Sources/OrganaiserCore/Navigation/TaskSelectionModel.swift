@@ -58,6 +58,7 @@ public final class TaskSelectionModel {
     public init() {}
 
     public var hasSelection: Bool { !selected.isEmpty }
+    public var selectedCount: Int { selected.count }
 
     public func isSelected(_ task: Task.ID) -> Bool {
         selected.contains(task)

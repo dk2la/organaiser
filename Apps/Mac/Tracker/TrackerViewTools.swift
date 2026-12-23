@@ -9,7 +9,7 @@ struct TrackerViewTools: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem {
             Button(AppAction.addFilter.title, systemImage: "line.3.horizontal.decrease") { actions.openFilterMenu() }
-                .help(AppAction.addFilter.help)
+                .help(AppAction.addFilter.tooltip)
                 .filterMenu(actions.filterMenu, at: .button) { actions.closeFilterMenu() }
                 .disabled(actions.tracker.search.isSearching)
         }
@@ -17,7 +17,7 @@ struct TrackerViewTools: ToolbarContent {
             Button(AppAction.displayOptions.title, systemImage: "slider.horizontal.3") {
                 actions.toggleDisplayOptions()
             }
-            .help(AppAction.displayOptions.help)
+            .help(AppAction.displayOptions.tooltip)
             .popover(isPresented: Binding {
                 actions.isShowingDisplayOptions
             } set: {
@@ -43,9 +43,4 @@ struct TrackerFilterBar: View {
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.medium)
     }
-}
-
-extension AppAction {
-    /// What the pointer over a button of the action tells: its name and keys.
-    var help: String { ([title] + (shortcuts.first.map { ["(\($0.keys))"] } ?? [])).joined(separator: " ") }
 }

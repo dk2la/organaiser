@@ -11,7 +11,11 @@ public actor InMemoryTrackerStore: TrackerStore {
     private var nextApplyError: (any Error)?
     private var subscribers: [UUID: AsyncStream<RemoteChanges>.Continuation] = [:]
 
-    public init(records: [TrackerRecord] = []) {
+    private let isSyncing: Bool
+
+    /// `isSyncing` makes it wait for the first `receiveRemote` before the app changes data by a rule.
+    public init(records: [TrackerRecord] = [], isSyncing: Bool = false) {
+        self.isSyncing = isSyncing
         self.records = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     }
 
@@ -36,6 +40,8 @@ public actor InMemoryTrackerStore: TrackerStore {
         subscribers[id] = continuation
         return stream
     }
+
+    public func canRunAutomaticRules() async -> Bool { !isSyncing || !provisional.awaitsFirstFetch }
 
     /// Simulates changes fetched from another device: stores them and reports them as remote changes.
     /// `isComplete` is false while more batches of the same fetch follow.

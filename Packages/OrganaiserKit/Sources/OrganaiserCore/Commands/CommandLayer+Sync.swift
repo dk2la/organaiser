@@ -40,7 +40,10 @@ extension CommandLayer {
             return
         }
         let writeBack = current.merge(remote: remote)
-        guard !remote.changes.isEmpty || !writeBack.isEmpty else { return }
+        // The end of a fetch can be all the app waits for (see `rollOverSprints`).
+        let isEndOfFetch = isFetching && remote.isComplete
+        isFetching = !remote.isComplete
+        guard !remote.changes.isEmpty || !writeBack.isEmpty || isEndOfFetch else { return }
         state = current
         defer { notifyUpdate() }
         guard !writeBack.isEmpty else { return }

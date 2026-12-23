@@ -77,7 +77,7 @@ struct FilterWording {
         case .text:
             return FilterValue(id: value, name: "“\(value)”")
         case .day, .options:
-            let found = (info.options + info.otherOptions).options(for: value)
+            let found = info.allOptions.options(for: value)
             if let option = found.first {
                 // A name can stand for several values, e.g. a Status in every Project.
                 return FilterValue(
