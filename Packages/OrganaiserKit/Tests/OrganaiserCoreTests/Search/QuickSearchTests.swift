@@ -67,6 +67,28 @@ struct QuickSearchTests {
         #expect(try await titles("call") == ["Call Ben", "Call Ann", "Call Cid"])
     }
 
+    @Test func ofEqualTasksTheOneChangedLastComesFirst() async throws {
+        let ann = try await bed.task("Call Ann")
+        try await bed.task("Call Ben")
+        try await bed.task("Call Cid")
+        bed.clock.advance(by: 60)
+        _ = try await bed.commands.execute(SetTaskPriority(task: ann, priority: .high), as: .user)
+        #expect(try await titles("call") == ["Call Ann", "Call Cid", "Call Ben"])
+
+        // A new place in the Manual order says nothing about the Task.
+        bed.clock.advance(by: 60)
+        _ = try await bed.commands.execute(ReorderTasks(["T-2"], to: .bottom), as: .user)
+        #expect(try await titles("call") == ["Call Ann", "Call Cid", "Call Ben"])
+    }
+
+    @Test func tasksChangedAtTheSameMomentAreInTheOrderOfTheirKeys() async throws {
+        let titles = (1...12).map { "Call \($0)" }
+        _ = try await bed.commands.execute(CreateTasks(titles.map { NewTask(title: $0) }), as: .user)
+        #expect(try await self.titles("call") == titles)
+        let found = try await bed.commands.execute(SearchTasks(text: "call"), as: .user)
+        #expect(found.map(\.task.title) == titles)
+    }
+
     @Test func everyWordMustFitInAnyOrder() async throws {
         try await bed.task("Buy milk", description: "at the market")
         try await bed.task("Buy bread")
@@ -97,8 +119,14 @@ struct QuickSearchTests {
                 statusID: Status.defaults[$0 % 3].id, createdAt: start.addingTimeInterval(Double($0)),
                 description: String(repeating: "Some text. ", count: 20)))
         }
+        let log = (0..<20_000).map { number in
+            let task = tasks[number % tasks.count]
+            return TrackerRecord.activityEntry(ActivityEntry(
+                id: UUID(), time: start.addingTimeInterval(Double(10_000 + number)), actor: .user,
+                commandName: "update_tasks", arguments: "{}", changes: [RecordChange(before: nil, after: task)]))
+        }
         let commands = CommandLayer(
-            store: InMemoryTrackerStore(records: Status.defaults.map(TrackerRecord.status) + tasks),
+            store: InMemoryTrackerStore(records: Status.defaults.map(TrackerRecord.status) + tasks + log),
             clock: bed.clock)
         _ = try await commands.execute(ListProjects(), as: .user)  // Loads the data.
         for text in ["t", "text", "t-499", "еуче"] {

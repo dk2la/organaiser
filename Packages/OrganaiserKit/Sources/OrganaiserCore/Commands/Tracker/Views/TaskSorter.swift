@@ -60,20 +60,3 @@ struct TaskSorter {
         }
     }
 }
-
-private extension TrackerState {
-    /// When each Task was last changed by a command, according to the Activity log. Moving it in the Manual order
-    /// says nothing about the Task, so it does not count.
-    func lastChangesOfTasks() -> [Task.ID: Date] {
-        var result: [Task.ID: Date] = [:]
-        // The log is sorted oldest first.
-        for entry in activityLog {
-            for change in entry.changes {
-                guard let task = change.after?.task else { continue }
-                if let before = change.before?.task, before.reorderedOnly(to: task) { continue }
-                result[task.id] = entry.time
-            }
-        }
-        return result
-    }
-}

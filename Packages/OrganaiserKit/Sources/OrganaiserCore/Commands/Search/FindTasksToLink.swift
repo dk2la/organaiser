@@ -25,7 +25,7 @@ struct FindTasksToLink: Query {
                     !task.isInTrash && task.closedAt == nil
                         && (task.projectID.map(projects.contains) ?? projects.isEmpty)
                 }
-                .sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+                .sorted { $0.createdAt != $1.createdAt ? $0.createdAt > $1.createdAt : $0.key < $1.key }
         } else {
             let result = try QuickSearch(text: text, limit: Self.most + hidden.count).execute(in: &context)
             found = ([result.withKey].compactMap(\.self) + result.others).map(\.task)

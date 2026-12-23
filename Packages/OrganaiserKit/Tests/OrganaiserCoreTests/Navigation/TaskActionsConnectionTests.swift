@@ -39,6 +39,13 @@ struct TaskActionsConnectionTests {
         #expect(try await relations("T-3").isEmpty)
     }
 
+    @Test func tasksMadeAtTheSameMomentAreOfferedInTheOrderOfTheirKeys() async throws {
+        let titles = (1...12).map { "Task \($0)" }
+        _ = try await screen.bed.commands.execute(CreateTasks(titles.map { NewTask(title: $0) }), as: .user)
+        let offered = try await screen.bed.commands.execute(FindTasksToLink(text: "", tasks: []), as: .user)
+        #expect(offered.map(\.title) == titles)
+    }
+
     @Test(arguments: [("x", "blocks T-2"), ("r", "related to T-2"), ("m", "duplicate of T-2")] as [(Character, String)])
     func theSecondKeyDecidesTheKind(key: Character, relation: String) async throws {
         try await tasks("One", "Two")

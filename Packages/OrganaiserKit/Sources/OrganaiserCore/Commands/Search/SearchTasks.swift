@@ -8,7 +8,7 @@ public struct SearchTasks: Query {
         Search all Tasks (not those in Trash), including ones completed long ago that list_tasks \
         leaves out. Every word of the text must occur in the Task's title or description (ignoring case and \
         accents) or be one of its Task keys, current or earlier (e.g. T-3, any case). Tasks with a matching \
-        key come first, then the newest Tasks. Each result has the Task, its Status and its Project (if any).
+        key come first, then the Tasks changed last. Each result has the Task, its Status and its Project (if any).
         """
     public static let argumentDescriptions = [
         "text": "Words to find in the title or description, or a Task key such as ORG-12 (current or earlier)."
@@ -27,12 +27,12 @@ public struct SearchTasks: Query {
             throw .validation(field: "text", message: "Enter some text or a Task key to search for.")
         }
         let state = context.state
+        let recency = LastChangedFirst(state)
         return state.tasks.values
             .filter { !$0.isInTrash && $0.matches(every: words) }
             .sorted { lhs, rhs in
                 let lhsKey = lhs.hasKey(in: words), rhsKey = rhs.hasKey(in: words)
-                if lhsKey != rhsKey { return lhsKey }
-                return (lhs.createdAt, lhs.id.uuidString) > (rhs.createdAt, rhs.id.uuidString)
+                return lhsKey != rhsKey ? lhsKey : recency.isBefore(lhs, rhs)
             }
             .compactMap { task in
                 guard let status = state.status(of: task) else { return nil }
