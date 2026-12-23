@@ -118,4 +118,17 @@ struct ViewSprintTests {
         #expect(await groupings("ORG").contains("Sprint"))
         #expect(await !groupings("HOME").contains("Sprint"))
     }
+
+    @Test func aNamedSprintOfOneProjectIsGroupedByItsStatuses() async throws {
+        try await fill()
+        let second = try #require(
+            try await bed.commands.execute(ListSprints(projectKey: "ORG"), as: .user).sprints
+                .first { $0.sprint.number == 2 }).sprint
+        let one = try await bed.view(.board(.sprint(second.id.uuidString)))
+        #expect(one.groups.allSatisfy { $0.property == .status })
+        #expect(one.groups.flatMap(\.tasks).map(\.title) == ["Soon"])
+
+        // Two Projects have a next sprint.
+        #expect(try await bed.view(.board(.sprint("next"))).groups.allSatisfy { $0.property == .statusCategory })
+    }
 }

@@ -27,7 +27,7 @@ struct CommitLinkTests {
         await bed.gitHub.set(
             [try commit("aaaaaaaaaa", "Fixes WORK-1", in: bed)], on: nil, in: GitHubBed.repository)
         try await bed.poll()
-        #expect(await bed.gitHub.requestCount == 1)
+        #expect(await bed.gitHub.requestCount == 2)
         #expect(try await bed.links("WORK-1").isEmpty)
 
         // What was committed before does not count.
@@ -110,6 +110,46 @@ struct CommitLinkTests {
         #expect(try await bed.links("WORK-2").map(\.kind.known) == [.pullRequest])
     }
 
+    /// The commits of a branch stay open after a squash, and are no pull requests.
+    @Test func commitsDoNotCountInTheFilterForPullRequests() async throws {
+        let bed = try await bed()
+        await bed.gitHub.set(
+            [try commit("aaaaaaaaaa", "Fixes WORK-1", in: bed), try commit("bbbbbbbbbb", "Fixes WORK-2", in: bed)],
+            on: "login", in: GitHubBed.repository)
+        try await bed.poll()
+        try await bed.poll(try bed.pullRequest(1, branch: "work-1", state: .merged))
+        #expect(try await bed.links("WORK-1").count == 2)
+        let titles = { (condition: TaskCondition) in
+            let query = ViewQuery(filter: TaskFilter(conditions: [condition]), closed: .all)
+            return try await bed.commands.execute(ListTasks(query), as: .user).groups.flatMap(\.tasks).map(\.title)
+        }
+        #expect(try await titles(TaskCondition(.link, .includesAny, ["open"])).isEmpty)
+        #expect(try await titles(TaskCondition(.link, .includesAny, ["merged"])) == ["One"])
+        #expect(try await Set(titles(TaskCondition(.link, .hasNone))) == ["Two", "Three"])
+    }
+
+    /// GitHub may not know yet which pull request a commit came with. Its message says that there is one.
+    @Test func aCommitThatNamesItsPullRequestWaitsUntilGitHubKnowsIt() async throws {
+        let bed = try await bed()
+        await bed.gitHub.set(
+            [try commit("aaaaaaaaaa", "Typo (#7)\n\nFixes WORK-1", in: bed)], on: nil, in: GitHubBed.repository)
+        try await bed.poll()
+        #expect(try await bed.links("WORK-1").isEmpty)
+        await bed.gitHub.set(pullRequests: [7], ofCommit: "aaaaaaaaaa", in: GitHubBed.repository)
+        try await bed.poll(try bed.pullRequest(7, state: .merged, by: .other))
+        #expect(try await bed.links("WORK-1").map(\.isByCollaborator) == [false])
+        #expect(try await bed.status("WORK-1") == "Backlog")
+
+        // The number of something else holds it up only for a while.
+        await bed.gitHub.set(
+            [try commit("bbbbbbbbbb", "Fixes WORK-2, see (#99)", in: bed)], on: nil, in: GitHubBed.repository)
+        try await bed.poll()
+        #expect(try await bed.status("WORK-2") == "Backlog")
+        bed.clock.advance(by: 600)
+        try await bed.poll()
+        #expect(try await bed.status("WORK-2") == "Done")
+    }
+
     /// After a squash the commit itself never gets to the default branch.
     @Test func aCommitElsewhereHoldsNothingUpAndAnOpenPullRequestHoldsUpACommit() async throws {
         let bed = try await bed()
@@ -134,11 +174,11 @@ struct CommitLinkTests {
             await bed.gitHub.set([try commit("\(branch)1", "Work", in: bed)], on: branch, in: GitHubBed.repository)
         }
         try await bed.poll()
-        // Pull requests, the default branch, the list of branches and both branches.
-        #expect(await bed.gitHub.requestCount == 5)
+        // The repository, pull requests, the default branch, the list of branches and both branches.
+        #expect(await bed.gitHub.requestCount == 6)
         await bed.gitHub.set([try commit("a2", "Work", in: bed)], on: "a", in: GitHubBed.repository)
         try await bed.poll()
-        #expect(await bed.gitHub.requestCount == 9)
+        #expect(await bed.gitHub.requestCount == 11)
     }
 
     @Test func aTokenThatMayNotReadCommitsIsReported() async throws {
@@ -152,6 +192,9 @@ struct CommitLinkTests {
 
 /// Nothing but the branches can be read.
 private struct RefusingCommits: GitHubClient {
+    func repositoryID(
+        of repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<Int> { .changed(1, validator: nil) }
     func pullRequests(
         in repository: GitHubRepository, updatedSince date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubPullRequest]> { .unchanged }

@@ -36,7 +36,7 @@ public struct GitHubPollingSchedule: Hashable, Sendable {
         case .rateLimited(_, let retryAt):
             rateLimitedUntil = retryAt
             nextPoll = max(retryAt, now + wait)
-        case .missingToken, .tokenRejected, .insufficientAccess, .repositoryNotFound:
+        case .missingToken, .tokenRejected, .insufficientAccess, .repositoryNotFound, .repositoryReplaced:
             nextPoll = now + Self.longestInterval
         default:
             nextPoll = now + wait

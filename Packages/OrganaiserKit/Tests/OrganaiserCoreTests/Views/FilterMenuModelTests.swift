@@ -215,6 +215,21 @@ struct FilterMenuModelTests {
         #expect(options.conditions.map(\.text) == ["Priority is Urgent"])
     }
 
+    @Test func relationsCanBeAnyOrNone() async throws {
+        let (options, menu) = await open([TaskCondition(.relation, .includesAny, ["blocked"])])
+        let id = try #require(options.conditions.first).id
+        menu.open(.values(id))
+        #expect(names(menu) == ["Blocked", "Blocking", "Related", "Duplicate", "Has duplicates", "No Relation"])
+        menu.choose(try #require(menu.entries.last))
+        #expect(options.conditions.map(\.text) == ["Relation is not set"])
+
+        menu.open(.filterOperator(id))
+        await menu.type("is set")
+        menu.chooseHighlighted()
+        #expect(options.conditions.map(\.text) == ["Relation is set"])
+        #expect(options.settings.query.filter?.conditions?.map(\.operator) == [Choice(.hasAny)])
+    }
+
     @Test func aValueThatIsGoneCanBeTakenOut() async throws {
         let gone = UUID().uuidString
         _ = try await bed.project("Work", "WORK")

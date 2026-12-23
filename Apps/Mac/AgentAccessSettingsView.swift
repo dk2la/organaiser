@@ -35,10 +35,7 @@ struct AgentAccessSettingsView: View {
                         .font(TextRole.code.font)
                         .lineLimit(2)
                     Spacer()
-                    Button("Copy") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(access.claudeCodeCommand, forType: .string)
-                    }
+                    Button("Copy") { Clipboard.copy(access.claudeCodeCommand) }
                 }
             } header: {
                 SectionHeader("Connect Claude Code")

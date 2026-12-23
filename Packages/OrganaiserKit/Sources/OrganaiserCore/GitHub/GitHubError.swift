@@ -11,6 +11,8 @@ public enum GitHubError: Error, Hashable, Sendable, LocalizedError {
     case insufficientAccess(permissions: String?, message: String?)
     /// No such repository, or a private one the token cannot see: GitHub does not say which.
     case repositoryNotFound(GitHubRepository)
+    /// Another repository has the name now than the one that was connected.
+    case repositoryReplaced(GitHubRepository)
     /// No such pull request or issue, or it was deleted, or the token cannot see it.
     case itemNotFound(GitHubRepository, number: Int)
     /// Too many requests; GitHub must not be asked again before `retryAt`.
@@ -35,6 +37,9 @@ public enum GitHubError: Error, Hashable, Sendable, LocalizedError {
             "The GitHub token does not have enough access" + Self.explanation(message)
         case .repositoryNotFound(let repository):
             "GitHub has no repository \(repository), or the token has no access to it."
+        case .repositoryReplaced(let repository):
+            "The name \(repository) belongs to another repository on GitHub now, so it is no longer read. If you want "
+                + "that one, disconnect it and connect it again. If yours has a new name, connect that instead."
         case .itemNotFound(let repository, let number):
             "GitHub has no #\(number) in \(repository), or the token has no access to it."
         case .rateLimited:

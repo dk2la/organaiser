@@ -23,12 +23,14 @@ struct GitHubCommitReading: Hashable, Sendable {
 
     /// The first line of the message.
     var title: String { commit.message.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" }
+    /// Whether the title has a number like those GitHub adds on a merge.
+    var namesPullRequest: Bool { title.contains(/#\d/) }
 }
 
 /// What the Status rules need to know beyond the list of pull requests.
 struct GitHubWork: Sendable {
     var commits: [GitHubCommitReading] = []
-    /// Whether open pull requests are ready for merge, by GitHub's id, for those that were asked about.
+    /// Whether open pull requests are ready for merge, by GitHub's id, for those that were asked about just now.
     var isReady: [String: Bool] = [:]
     var readAt = Date.distantPast
 }
@@ -38,12 +40,14 @@ struct GitHubWorkRequest: Sendable {
     let repository: GitHubRepository
     /// Since when commits count; nil when they are not linked.
     var commitsSince: Date?
-    /// Open pull requests by number, with GitHub's id, to ask whether they are ready for merge.
-    var pullRequests: [Int: String] = [:]
+    /// The numbers of open pull requests, by GitHub's id, to ask whether they are ready for merge.
+    var pullRequests: [String: Int] = [:]
 }
 
 /// Reads what the list of pull requests does not say: commits, where linking them is switched on, and whether a pull
 /// request is ready for merge, where a rule asks for that. Without either it makes no request.
+///
+/// Pull requests take turns, so that every one is asked about however many wait.
 ///
 /// It keeps the commits it read, like `GitHubReader` its pull requests, so that a Task that arrives later is linked
 /// too.
@@ -52,9 +56,25 @@ actor GitHubWorkReader {
     static let period: TimeInterval = 30 * 24 * 60 * 60
     /// The most requests of a kind in one round; the rest follows in the next ones.
     static let mostRequests = 20
+    /// How long "unchanged" is believed of a pull request: that may be the answer although its checks ended.
+    static let longestTrust: TimeInterval = 10 * 60
+    /// How long GitHub gets to know the pull request that the message of a commit names.
+    static let longestDelay: TimeInterval = 10 * 60
+
+    /// What GitHub said last about a pull request.
+    private struct Readiness {
+        var askedAt = Date.distantPast
+        /// When it last gave the whole answer.
+        var answeredAt = Date.distantPast
+        /// nil while GitHub works it out.
+        var isReady: Bool?
+        var validator: GitHubValidator?
+    }
 
     private struct Repository {
         var schedule = GitHubPollingSchedule()
+        /// By GitHub's id of the pull request.
+        var readiness: [String: Readiness] = [:]
         var defaultValidator: GitHubValidator?
         var branchValidator: GitHubValidator?
         /// The commit each branch was read up to.
@@ -77,18 +97,26 @@ actor GitHubWorkReader {
         self.clock = clock
     }
 
-    /// Reads what is due. `isRelevant` says whether more has to be known about a commit: only then GitHub is asked
-    /// which pull requests it came with, and only then it is returned.
+    /// Reads what is due, those that waited longest first, as long as `hasRoom` says so. `isRelevant`
+    /// says whether more has to be known about a commit: only then GitHub is asked which pull requests it came with,
+    /// and only then it is returned.
     func read(
-        _ requests: [GitHubWorkRequest], isAsked: Bool, isRelevant: @escaping @Sendable (GitHubCommitReading) -> Bool
+        _ requests: [GitHubWorkRequest], isAsked: Bool, hasRoom: @escaping @Sendable () async -> Bool = { true },
+        isRelevant: @escaping @Sendable (GitHubCommitReading) -> Bool
     ) async -> GitHubWork {
         while let running { _ = await running.value }
-        let reading = _Concurrency.Task { await self.readNow(requests, isAsked: isAsked, isRelevant: isRelevant) }
+        let byTurn = requests.sorted { nextPoll(of: $0) < nextPoll(of: $1) }
+        let reading = _Concurrency.Task {
+            await self.readNow(byTurn, isAsked: isAsked, hasRoom: hasRoom, isRelevant: isRelevant)
+        }
         running = reading
         let work = await withTaskCancellationHandler { await reading.value } onCancel: { reading.cancel() }
         running = nil
         return work
     }
+
+    /// Forgets what was read under the name: another repository has it now.
+    func forget(_ name: GitHubRepository) { repositories[name.identity] = nil }
 
     /// Why reading it failed last; nil when it worked.
     func problem(of name: GitHubRepository) -> (error: any Error, nextTry: Date?)? {
@@ -101,8 +129,13 @@ actor GitHubWorkReader {
         for identity in repositories.keys { repositories[identity]?.schedule.pollSoon() }
     }
 
+    private func nextPoll(of request: GitHubWorkRequest) -> Date {
+        repositories[request.repository.identity]?.schedule.nextPoll ?? .distantPast
+    }
+
     private func readNow(
-        _ requests: [GitHubWorkRequest], isAsked: Bool, isRelevant: @Sendable (GitHubCommitReading) -> Bool
+        _ requests: [GitHubWorkRequest], isAsked: Bool, hasRoom: @Sendable () async -> Bool,
+        isRelevant: @Sendable (GitHubCommitReading) -> Bool
     ) async -> GitHubWork {
         var work = GitHubWork(readAt: clock.now)
         for request in requests {
@@ -113,16 +146,14 @@ actor GitHubWorkReader {
             }
             var known = repositories[identity] ?? Repository()
             if isAsked { known.schedule.pollSoon() }
-            if known.schedule.isDue(at: clock.now) {
+            let isDue = known.schedule.isDue(at: clock.now)
+            if isDue, await hasRoom() {
                 do {
                     if let since = request.commitsSince {
                         try await readCommits(of: request.repository, since: since, into: &known)
                         try await lookUp(in: request.repository, isRelevant: isRelevant, known: &known)
                     }
-                    for (number, itemID) in request.pullRequests.sorted(by: { $0.key > $1.key })
-                        .prefix(Self.mostRequests) {
-                        work.isReady[itemID] = try await isReady(number, in: request.repository)
-                    }
+                    try await readReadiness(of: request, into: &known, work: &work)
                     known.schedule.pollSucceeded(at: clock.now)
                     known.error = nil
                 } catch is CancellationError {
@@ -140,19 +171,45 @@ actor GitHubWorkReader {
         return work
     }
 
-    /// nil while GitHub works it out. The answer to a conditional request may be "unchanged" although the checks ended
-    /// meanwhile, so it always asks anew.
-    private func isReady(_ number: Int, in name: GitHubRepository) async throws -> Bool? {
-        guard case .changed(let pullRequest, _) = try await client.pullRequest(number, in: name, validator: nil),
-              let state = pullRequest.mergeState, state != .unknown else { return nil }
-        return state.isReadyForMerge
+    /// Asks about the pull requests that waited longest.
+    private func readReadiness(
+        of request: GitHubWorkRequest, into known: inout Repository, work: inout GitHubWork
+    ) async throws {
+        let waiting = Set(request.pullRequests.keys)
+        known.readiness = known.readiness.filter { waiting.contains($0.key) }
+        let turns = request.pullRequests.map { itemID, number in
+            (number: number, itemID: itemID, askedAt: known.readiness[itemID]?.askedAt ?? .distantPast)
+        }.sorted { ($0.askedAt, -$0.number) < ($1.askedAt, -$1.number) }
+        for turn in turns.prefix(Self.mostRequests) {
+            var readiness = known.readiness[turn.itemID] ?? Readiness()
+            readiness.askedAt = clock.now
+            known.readiness[turn.itemID] = readiness
+            let isTrusted = clock.now.timeIntervalSince(readiness.answeredAt) < Self.longestTrust
+            let answer: GitHubAnswer<GitHubPullRequest>
+            do {
+                answer = try await client.pullRequest(
+                    turn.number, in: request.repository, validator: isTrusted ? readiness.validator : nil)
+            } catch GitHubError.itemNotFound {
+                continue
+            }
+            if case .changed(let pullRequest, let validator) = answer {
+                // Another repository may have had the name when it was linked.
+                guard String(pullRequest.id) == turn.itemID else { continue }
+                let state = pullRequest.mergeState.flatMap { $0 == .unknown ? nil : $0 }
+                readiness.isReady = state?.isReadyForMerge
+                readiness.validator = state == nil ? nil : validator
+                readiness.answeredAt = clock.now
+                known.readiness[turn.itemID] = readiness
+            }
+            work.isReady[turn.itemID] = readiness.isReady
+        }
     }
 
     // MARK: Commits
 
     private func readCommits(of name: GitHubRepository, since: Date, into known: inout Repository) async throws {
         if known.commitsSince != since {
-            known = Repository(schedule: known.schedule)
+            known = Repository(schedule: known.schedule, readiness: known.readiness)
             known.commitsSince = since
         }
         let earliest = max(since, clock.now - Self.period)
@@ -211,30 +268,24 @@ actor GitHubWorkReader {
             .sorted { $0.commit.committedAt > $1.commit.committedAt }
         for reading in open.prefix(Self.mostRequests) {
             let found = try await client.pullRequests(with: reading.commit.sha, in: name)
+            // Right after a merge GitHub may not know it yet. Without it the commit would count as a collaborator's.
+            if found.isEmpty, reading.isOnDefaultBranch, reading.namesPullRequest,
+               clock.now.timeIntervalSince(reading.reachedDefaultAt ?? reading.pushedAt) < Self.longestDelay {
+                continue
+            }
             known.commits[reading.commit.sha]?.pullRequests = found.map {
                 GitHubCommitReading.PullRequest(
-                    itemID: String($0.id), isByCollaborator: $0.authorAssociation.isCollaborator,
+                    itemID: String($0.id), isByCollaborator: $0.isByCollaborator,
                     mergedAt: $0.mergedAt)
             }
         }
     }
 }
 
-extension GitHubReader {
-    /// Reads what the Status rules need. Call it after `read`: a repository that could not be read then is left out.
-    func readWork(for state: TrackerState, isAsked: Bool) async -> GitHubWork {
-        var requests: [GitHubWorkRequest] = []
-        for request in state.gitHubWorkRequests where problem(of: request.repository) == nil {
-            requests.append(request)
-        }
-        return await work.read(requests, isAsked: isAsked) { state.isRelevant($0) }
-    }
-}
-
 extension TrackerState {
-    /// What to read of the connected repositories for the Status rules.
-    var gitHubWorkRequests: [GitHubWorkRequest] {
-        let connected = connectedRepositories(of: nil)
+    /// What to read of the connected repositories for the Status rules. `ids` are GitHub's, by
+    /// `GitHubRepository.identity`: a connection to a repository that lost its name asks for nothing.
+    func gitHubWorkRequests(ids: [String: Int]) -> [GitHubWorkRequest] {
         let waiting = gitHubLinks.values.filter { link in
             guard link.kind.known == .pullRequest, link.isByCollaborator, !isRemoved(link),
                   [.open, .reviewRequested, .readyForMerge].contains(link.state.known),
@@ -243,13 +294,14 @@ extension TrackerState {
             return status(after: .readyForMerge, on: link.targetBranch, in: task.projectID) != nil
         }
         let byRepository = Dictionary(grouping: waiting) { $0.repository.lowercased() }
-        return repositoriesToRead.map { name in
-            let same = connected.filter { $0.gitHubRepository?.identity == name.identity }
-            let numbers = (byRepository[name.identity] ?? []).compactMap { link in
-                link.number.map { ($0, link.itemID) }
+        return gitHubTargets.map { target in
+            let connections = target.connections(to: ids[target.name.identity])
+            let names = Set(connections.map { $0.repository.lowercased() })
+            let numbers = names.sorted().flatMap { byRepository[$0] ?? [] }.compactMap { link in
+                link.number.map { (link.itemID, $0) }
             }
             return GitHubWorkRequest(
-                repository: name, commitsSince: same.compactMap(\.commitsSince).min(),
+                repository: target.name, commitsSince: connections.compactMap(\.commitsSince).min(),
                 pullRequests: Dictionary(numbers) { first, _ in first })
         }
     }

@@ -11,17 +11,21 @@ enum StatusChoice: Hashable, Sendable {
 /// Creating and changing one Task: the rules all commands share.
 extension CommandContext {
     /// Creates a Task in a Project (nil: without one) and a Status (nil: Backlog), with the next Task key.
-    /// A subtask takes what is not given from its parent, for which `parent` counts before the one in `properties`.
+    /// A subtask takes what is neither given nor cleared from its parent, for which `parent` counts before the one in
+    /// `properties`.
     mutating func createTask(
-        title: String, status: StatusChoice?, note: Note.ID?, properties: TaskFields, parent: Task? = nil
+        title: String, status: StatusChoice?, note: Note.ID?, properties: TaskFields,
+        clearing: Set<ClearableTaskField> = [], parent: Task? = nil
     ) throws(CommandError) -> Task {
         let title = try Self.validTitle(title)
         var properties = properties
-        let given = try properties.parent.map { reference throws(CommandError) in
+        let parentReference = try clearing.value(of: .parent, given: properties.parent, current: nil)
+        let given = try parentReference.map { reference throws(CommandError) in
             try state.task(referencedBy: reference)
         }
-        if let parent = parent ?? given { properties.inherit(from: parent, in: state) }
-        let project = try properties.projectKey.map { key throws(CommandError) in
+        if let parent = parent ?? given { properties.inherit(from: parent, clearing: clearing, in: state) }
+        let projectKey = try clearing.value(of: .projectKey, given: properties.projectKey, current: nil)
+        let project = try projectKey.map { key throws(CommandError) in
             try state.requireProject(withKey: key)
         }
         let status = if let status {
@@ -40,11 +44,11 @@ extension CommandContext {
             noteID: source?.id
         )
         task.enter(status, at: now)
-        try properties.applyProperties(to: &task, in: state)
-        if properties.sprint == nil, let parent = parent ?? given {
+        try properties.applyProperties(to: &task, clearing: clearing, in: state)
+        if properties.sprint == nil, !clearing.contains(.sprint), let parent = parent ?? given {
             properties.sprint = sprint(sharedBy: parent, withNew: task)?.uuidString
         }
-        try setSprint(of: &task, to: properties.sprint)
+        try setSprint(of: &task, to: properties.sprint, clearing: clearing)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         task = state.add(task)
         return task
@@ -74,8 +78,19 @@ extension CommandContext {
         _ id: Task.ID, title: String? = nil, fields: TaskFields = TaskFields(),
         clearing: Set<ClearableTaskField> = [], settled: Set<Task.ID> = []
     ) throws(CommandError) -> Task {
+        let old = try state.task(referencedBy: id.uuidString)
+        let task = try changeTaskAlone(id, title: title, fields: fields, clearing: clearing)
+        if fields.parent != nil { try state.checkParent(of: id) }
+        if task.projectID != old.projectID { moveSubtasks(of: task, from: old.projectID, besides: settled) }
+        return task
+    }
+
+    /// Changes a Task without what follows for others: whoever calls it checks its parent (`checkParent(of:)`) and
+    /// moves its subtasks along (`moveSubtasks(of:from:besides:)`) once all changes are made.
+    mutating func changeTaskAlone(
+        _ id: Task.ID, title: String?, fields: TaskFields, clearing: Set<ClearableTaskField>
+    ) throws(CommandError) -> Task {
         var task = try state.task(referencedBy: id.uuidString)
-        let oldProject = task.projectID
         if let title { task.title = try Self.validTitle(title) }
         let projectKey = try clearing.value(of: .projectKey, given: fields.projectKey, current: nil)
         if let projectKey {
@@ -88,12 +103,11 @@ extension CommandContext {
         try setSprint(of: &task, to: fields.sprint, clearing: clearing)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         state.tasks[task.id] = task
-        if task.projectID != oldProject { moveSubtasks(of: task, from: oldProject, besides: settled) }
         return task
     }
 
     /// Moves the subtasks of `task` at every depth that are in the Project it left to its new one, in Manual order.
-    private mutating func moveSubtasks(of task: Task, from old: Project.ID?, besides settled: Set<Task.ID>) {
+    mutating func moveSubtasks(of task: Task, from old: Project.ID?, besides settled: Set<Task.ID>) {
         let project = task.projectID.flatMap { state.projects[$0] }
         let subtasks = TaskTree(state).allSubtasks(of: task.id, besides: settled)
             .compactMap { state.tasks[$0] }.filter { $0.projectID == old }

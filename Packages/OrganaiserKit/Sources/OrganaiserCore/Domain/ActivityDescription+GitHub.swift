@@ -28,6 +28,7 @@ extension RecordChange {
         guard let before = before?.repository, let after = after?.repository else {
             return "\(after == nil ? "Disconnected" : "Connected") the repository \(name)"
         }
+        if onlyNotesRepositoryID { return "Read the repository \(name) for the first time" }
         let isOn = after.commitsSince != nil
         return (before.commitsSince != nil) != isOn
             ? "Switched \(isOn ? "on" : "off") linking the commits of \(name)" : "Changed the repository \(name)"

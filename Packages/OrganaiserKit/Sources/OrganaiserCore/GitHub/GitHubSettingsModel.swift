@@ -38,7 +38,7 @@ public final class GitHubSettingsModel {
     }
 
     /// Whether this app reads GitHub and so needs the token: the Mac app does.
-    public var readsGitHub: Bool { commands.gitHub != nil }
+    var readsGitHub: Bool { commands.gitHub != nil }
 
     /// Whether the token is missing although something is connected, or GitHub refuses it.
     public var needsToken: Bool {
@@ -61,9 +61,8 @@ public final class GitHubSettingsModel {
     public func refresh() async {
         guard let repositories = try? await commands.execute(ListRepositories(), as: .user) else { return }
         let own = repositories.filter { $0.projectID == project }
-        let status = await commands.gitHub?.status(of: own.compactMap(\.gitHubRepository)) ?? []
-        let byName = Dictionary(status.map { ($0.repository, $0) }) { first, _ in first }
-        rows = own.map { Row(repository: $0, status: byName[$0.repository]) }
+        let status = await commands.gitHub?.status(of: own)
+        rows = own.enumerated().map { Row(repository: $1, status: status?[$0]) }
     }
 
     // MARK: Changing
@@ -133,7 +132,7 @@ public final class GitHubSettingsModel {
         isReading = true
         defer { isReading = false }
         do {
-            while try await commands.execute(RefreshGitHub(), as: .user).hasMore {}
+            try await commands.refreshGitHub(RefreshGitHub(), as: .user)
             try await commands.applyStatusRules()
             await commands.followGitHubIssues(as: .user)
         } catch {

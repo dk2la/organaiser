@@ -92,7 +92,7 @@ extension TrackerRecordID.Kind {
         case .repository:
             CloudKitRecordMapper.Schema(recordType: "ConnectedRepository", fields: [
                 .string("id"), .string("projectID"), .string("repository"), .date("connectedAt"),
-                .date("commitsSince"), .date("issuesSince"), .bool("includesOlderIssues")
+                .date("commitsSince"), .date("issuesSince"), .bool("includesOlderIssues"), .int("gitHubID")
             ])
         case .statusRule:
             CloudKitRecordMapper.Schema(recordType: "StatusRule", fields: [

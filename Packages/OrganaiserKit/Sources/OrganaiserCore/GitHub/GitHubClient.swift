@@ -7,6 +7,12 @@ import Foundation
 /// answer costs nothing of the rate limit. Pass nil to read again regardless, which is also needed
 /// when asking for older items than last time.
 public protocol GitHubClient: Sendable {
+    /// GitHub's id of the repository that has this name now. It stays when the repository is renamed, and then the
+    /// old name still leads to it, until somebody else gives that name to another repository.
+    func repositoryID(
+        of repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<Int>
+
     /// Pull requests in any state updated at or after `date` (all of them for nil), the latest update
     /// first. Their `mergeState` is nil.
     func pullRequests(
