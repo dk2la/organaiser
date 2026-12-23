@@ -18,6 +18,24 @@ struct SyncFile: Codable {
     /// Whether the file of the builds that did not sync was brought in. Saved together with its records,
     /// so that Tasks deleted later do not come back.
     private(set) var hasImportedLocalFile = false
+    /// The record types and fields every record here was read with. When this version knows more, it has to
+    /// fetch everything again (see `SyncFile+Refetch`).
+    var knownFields = CloudKitRecordMapper.knownFields
+    /// What changed on this device while that is outstanding.
+    var edits: [TrackerRecordID: Edit] = [:]
+    /// Names of the records the engine brought since the app started. Not saved: a restart fetches everything anew.
+    var delivered: Set<String> = []
+
+    /// A record that was changed on this device while records may lack fields.
+    struct Edit: Codable {
+        /// The record before the change, with the server's values once they are known; nil for a new record.
+        var base: TrackerRecord?
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case records, systemFields, engineState, provisional, refused, unreadable, hasImportedLocalFile
+        case knownFields, edits
+    }
 
     init() {}
 
@@ -32,6 +50,10 @@ struct SyncFile: Codable {
         refused = try container.decodeIfPresent(Set<String>.self, forKey: .refused) ?? []
         unreadable = try container.decodeIfPresent(Set<TrackerRecordID>.self, forKey: .unreadable) ?? []
         hasImportedLocalFile = try container.decodeIfPresent(Bool.self, forKey: .hasImportedLocalFile) ?? false
+        // This version stores records without the fields only a newer one knows.
+        knownFields = (try container.decodeIfPresent(Set<String>.self, forKey: .knownFields) ?? Self.oldestFields)
+            .intersection(CloudKitRecordMapper.knownFields)
+        edits = needsRefetch ? try container.decodeIfPresent([TrackerRecordID: Edit].self, forKey: .edits) ?? [:] : [:]
     }
 
     func record(for recordID: CKRecord.ID) -> TrackerRecord? {
@@ -46,6 +68,7 @@ struct SyncFile: Codable {
         for change in changes {
             switch change {
             case .save(let record):
+                noteEdit(of: record.id)
                 records[record.id] = record
                 provisional.saved(record.id)
                 if !isHeld(record.id) { pending.append(.saveRecord(CloudKitRecordMapper.recordID(for: record.id))) }
@@ -54,6 +77,7 @@ struct SyncFile: Codable {
                 records[record.id] = record
                 provisional.add(record.id)
             case .delete(let id):
+                noteEdit(of: id)
                 records[id] = nil
                 if !isHeld(id) { pending.append(.deleteRecord(CloudKitRecordMapper.recordID(for: id))) }
             }
@@ -81,7 +105,9 @@ struct SyncFile: Codable {
 
     /// Stores a record from the server and returns the copy that was kept.
     /// `hasPendingSave`: a local edit is waiting to be sent, so it is newer than what the server has.
+    /// Such an edit keeps the server's values in the fields this device did not know when it stored the record.
     mutating func receive(_ ckRecord: CKRecord, hasPendingSave: Bool) throws -> TrackerRecord {
+        if needsRefetch { delivered.insert(ckRecord.recordID.recordName) }
         let server: TrackerRecord
         do {
             server = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
@@ -94,8 +120,9 @@ struct SyncFile: Codable {
         }
         unreadable.remove(server.id)
         systemFields[ckRecord.recordID.recordName] = Self.systemFields(of: ckRecord)
-        let localWins = hasPendingSave && !provisional.contains(server.id)
-        let kept = Self.resolve(local: localWins ? records[server.id] : nil, server: server)
+        let localWins = (hasPendingSave || edits[server.id] != nil) && !provisional.contains(server.id)
+        let local = localWins ? try records[server.id].map { try complete($0, with: server) } : nil
+        let kept = Self.resolve(local: local, server: server)
         records[server.id] = kept
         provisional.serverHas(server.id)
         return kept
@@ -104,6 +131,8 @@ struct SyncFile: Codable {
     /// Returns the id of the removed record.
     mutating func receiveDeletion(of recordID: CKRecord.ID) -> TrackerRecordID? {
         guard let id = CloudKitRecordMapper.trackerRecordID(for: recordID) else { return nil }
+        if needsRefetch { delivered.insert(recordID.recordName) }
+        edits[id] = nil
         records[id] = nil
         systemFields[recordID.recordName] = nil
         unreadable.remove(id)
@@ -112,10 +141,12 @@ struct SyncFile: Codable {
     }
 
     /// Whether a Task in an unknown Status means that the Status was deleted.
-    var hasEveryStatus: Bool { !unreadable.contains { $0.kind == .status } }
+    var hasEverything: Bool { !needsRefetch && !unreadable.contains { $0.kind == .status } }
 
     /// Settles the provisional records once everything the server has was fetched.
+    /// Not before a refetch: a Status without its Project counts for the wrong set.
     mutating func finishFetch() -> (dropped: [TrackerRecordID], pending: [CKSyncEngine.PendingRecordZoneChange]) {
+        guard !needsRefetch else { return ([], []) }
         let onServer = Set(records.keys.filter {
             systemFields[CloudKitRecordMapper.recordID(for: $0).recordName] != nil
         }).union(unreadable)
@@ -149,6 +180,8 @@ struct SyncFile: Codable {
         provisional = ProvisionalRecords()
         refused = []
         unreadable = []
+        knownFields = CloudKitRecordMapper.knownFields
+        edits = [:]
     }
 
     // MARK: Uploads

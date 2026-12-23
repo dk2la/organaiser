@@ -135,7 +135,7 @@ extension Status {
 
 extension Status {
     /// The id of the copy of the Status `original` in the set of a Project: the same on every device.
-    static func copyID(of original: Status.ID, in projectID: Project.ID) -> Status.ID {
+    public static func copyID(of original: Status.ID, in projectID: Project.ID) -> Status.ID {
         UUID(derivedFrom: [projectID, original])
     }
 

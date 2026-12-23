@@ -18,6 +18,9 @@ import os
 /// While there are unsettled provisional records (a new device) nothing is sent until everything the
 /// server has was fetched once.
 ///
+/// The same when an update of the app knows more fields than the version that stored the records: then
+/// everything is fetched again first (`SyncFile+Refetch`).
+///
 /// The first start imports the file of builds that did not sync (`SyncFileOnDisk`), so its records are there
 /// at once, also without an iCloud account.
 ///
@@ -39,6 +42,8 @@ public actor CloudKitTrackerStore: TrackerStore {
     /// Whether fetching the Tracker zone failed since `fetchEverything` started.
     var zoneFetchFailed = false
     private var isFetchingFirst = false
+    private var isRefetching = false
+    private var isRefetchScheduled = false
     private var problems: [ProblemSource: SyncProblem] = [:]
     private var problemSubscribers: [UUID: AsyncStream<SyncProblem?>.Continuation] = [:]
 
@@ -103,7 +108,7 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     // MARK: First fetch
 
-    /// On a new device: finds out what the server has, so that uploads can start.
+    /// On a new device and after some updates: finds out what the server has, so that uploads can start.
     /// Not awaited by callers: the engine must not be asked to fetch from inside its own callbacks.
     func startFirstFetch() {
         guard let engine, !isFetchingFirst else { return }
@@ -112,7 +117,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             let isFetched = await fetchEverything(engine: engine)
             isFetchingFirst = false
             guard isFetched else { return }
-            if (try? loadedData())?.provisional.awaitsFetch == true {
+            if (try? loadedData())?.holdsUploads == true {
                 // What arrived made the command layer add provisional records: Statuses of Projects.
                 startFirstFetch()
             } else {
@@ -123,9 +128,9 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     /// Returns whether this device now has everything the server has.
     private func fetchEverything(engine: CKSyncEngine) async -> Bool {
-        if (try? loadedData())?.provisional.awaitsFetch == true {
+        if (try? loadedData())?.holdsUploads == true {
             // Without an account nothing is known about the server, so provisional records stay provisional.
-            let status = try? await CKContainer(identifier: containerIdentifier).accountStatus()
+            let status = try? await container.accountStatus()
             guard status == .available else { return false }
         }
         zoneFetchFailed = false
@@ -134,18 +139,84 @@ public actor CloudKitTrackerStore: TrackerStore {
         } catch {
             logError("Could not fetch", error)
             if let problem = SyncProblem(fetchError: error) { setProblem(problem, for: .fetch) }
+            scheduleRefetch(after: error)
             return false
         }
         let unfetched = engine.state.zoneIDsWithUnfetchedServerChanges
-        guard !zoneFetchFailed, !unfetched.contains(CloudKitRecordMapper.zoneID) else { return false }
+        guard !zoneFetchFailed, !unfetched.contains(CloudKitRecordMapper.zoneID) else {
+            scheduleRefetch()
+            return false
+        }
+        if (try? loadedData())?.needsRefetch == true { return await refetch(engine: engine) }
         finishFetch(engine: engine)
         return true
+    }
+
+    /// Reads all records again after an update that knows more fields. It does not go through the engine:
+    /// the engine refetches only without its state, which also holds the changes it has yet to send and the
+    /// account they belong to. Returns whether this device now has everything the server has.
+    private func refetch(engine: CKSyncEngine) async -> Bool {
+        guard !isRefetching else { return false }
+        isRefetching = true
+        defer { isRefetching = false }
+        let fetched: [CKRecord]
+        do {
+            fetched = try await allServerRecords()
+        } catch {
+            logError("Could not fetch everything again", error)
+            if let problem = SyncProblem(fetchError: error) { setProblem(problem, for: .fetch) }
+            scheduleRefetch(after: error)
+            return false
+        }
+        // Signing out meanwhile removed the data the records belong to.
+        guard var updated = try? loadedData(), updated.needsRefetch else { return false }
+        let queued = engine.state.pendingRecordZoneChanges.map { UploadBatch.recordID(of: $0).recordName }
+        let outcome = updated.finishRefetch(fetched, queued: Set(queued))
+        saveLogging(updated)
+        for (recordID, error) in outcome.skipped { logError("Skipped \(recordID.recordName)", error) }
+        if !outcome.skipped.isEmpty { setProblem(.unreadableRecord, for: .unreadableRecord) }
+        setProblem(nil, for: .fetch)
+        engine.state.add(pendingRecordZoneChanges: outcome.pending)
+        report(RemoteChanges(outcome.changes, isComplete: updated.hasEverything))
+        return true
+    }
+
+    /// Every record in the Tracker zone; none when there is no zone.
+    private func allServerRecords() async throws -> [CKRecord] {
+        var records: [CKRecord.ID: CKRecord] = [:]
+        var token: CKServerChangeToken?
+        var moreComing = true
+        while moreComing {
+            do {
+                let page = try await container.privateCloudDatabase.recordZoneChanges(
+                    inZoneWith: CloudKitRecordMapper.zoneID, since: token)
+                for (id, result) in page.modificationResultsByID { records[id] = try result.get().record }
+                for deletion in page.deletions { records[deletion.recordID] = nil }
+                token = page.changeToken
+                moreComing = page.moreComing
+            } catch let error as CKError where error.code == .zoneNotFound {
+                return []
+            }
+        }
+        return Array(records.values)
+    }
+
+    /// Tries again later: the engine repeats only its own requests.
+    private func scheduleRefetch(after error: (any Error)? = nil) {
+        guard (try? loadedData())?.needsRefetch == true, !isRefetchScheduled else { return }
+        isRefetchScheduled = true
+        let delay = max(60, (error as? CKError)?.retryAfterSeconds ?? 0)
+        _Concurrency.Task {
+            try? await _Concurrency.Task.sleep(for: .seconds(delay))
+            isRefetchScheduled = false
+            if (try? loadedData())?.needsRefetch == true { startFirstFetch() }
+        }
     }
 
     /// This device has everything the server has: settles the provisional records and tells the command layer.
     func finishFetch(engine: CKSyncEngine) {
         setProblem(nil, for: .fetch)
-        guard var updated = try? loadedData() else { return }
+        guard var updated = try? loadedData(), !updated.needsRefetch else { return }
         var dropped: [TrackerRecordID] = []
         if updated.provisional.awaitsFetch {
             let settled = updated.finishFetch()
@@ -153,7 +224,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             saveLogging(updated)
             engine.state.add(pendingRecordZoneChanges: settled.pending)
         }
-        report(RemoteChanges(dropped.map { .delete($0) }, isComplete: updated.hasEveryStatus))
+        report(RemoteChanges(dropped.map { .delete($0) }, isComplete: updated.hasEverything))
     }
 
     func sendNow(engine: CKSyncEngine) async {
@@ -219,10 +290,11 @@ public actor CloudKitTrackerStore: TrackerStore {
 
     // MARK: Engine
 
+    private var container: CKContainer { CKContainer(identifier: containerIdentifier) }
+
     private func start() throws {
         guard engine == nil else { return }
         let stored = try loadedData()
-        let container = CKContainer(identifier: containerIdentifier)
         let configuration = CKSyncEngine.Configuration(
             database: container.privateCloudDatabase,
             stateSerialization: stored.engineState,
@@ -235,7 +307,7 @@ public actor CloudKitTrackerStore: TrackerStore {
             engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: CloudKitRecordMapper.zoneID))])
         }
         engine.state.add(pendingRecordZoneChanges: stored.changesToQueueAtLaunch)
-        if stored.provisional.awaitsFetch { startFirstFetch() }
+        if stored.holdsUploads { startFirstFetch() }
     }
 
     /// Reports a part of what is on the server; `finishFetch` reports when it is complete.
