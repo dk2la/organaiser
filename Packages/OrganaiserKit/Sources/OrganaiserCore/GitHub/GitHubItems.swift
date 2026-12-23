@@ -11,6 +11,48 @@ public struct GitHubRepository: Hashable, Codable, Sendable, CustomStringConvert
     }
 
     public var description: String { "\(owner)/\(name)" }
+
+    /// Reads `owner/name` or an address of the repository, e.g. `https://github.com/owner/name/pulls`; nil when it is
+    /// neither.
+    public init?(_ text: String) {
+        var text = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        for start in ["https://", "http://", "ssh://", "git@", "www."] where text.lowercased().hasPrefix(start) {
+            text = text.dropFirst(start.count)
+        }
+        let isAddress = ["github.com/", "github.com:"].contains { text.lowercased().hasPrefix($0) }
+        if isAddress { text = text.dropFirst("github.com/".count) }
+        let parts = text.prefix { $0 != "?" && $0 != "#" }.split(separator: "/")
+        guard parts.count == 2 || isAddress && parts.count > 2 else { return nil }
+        let name = parts[1].hasSuffix(".git") ? parts[1].dropLast(4) : parts[1]
+        guard parts[0].wholeMatch(of: /[A-Za-z0-9](?:[A-Za-z0-9_-]{0,98})/) != nil,
+              name.wholeMatch(of: /[A-Za-z0-9._-]{1,100}/) != nil, name != ".", name != ".." else { return nil }
+        self.init(owner: String(parts[0]), name: String(name))
+    }
+
+    /// The same for every spelling: GitHub ignores the case of both parts.
+    var identity: String { description.lowercased() }
+}
+
+/// What someone is to the repository they wrote in.
+public enum GitHubAuthorAssociation: Hashable, Sendable {
+    case owner
+    case member
+    case collaborator
+    /// Anyone else: in a public repository everybody can open pull requests and issues.
+    case other
+
+    /// Reads GitHub's `author_association`. Anything unknown is `other`.
+    init(_ name: String?) {
+        self = switch name {
+        case "OWNER": .owner
+        case "MEMBER": .member
+        case "COLLABORATOR": .collaborator
+        default: .other
+        }
+    }
+
+    /// Whether what they write may change a Task.
+    public var isCollaborator: Bool { self != .other }
 }
 
 /// A pull request as GitHub has it now.
@@ -41,12 +83,16 @@ public struct GitHubPullRequest: Hashable, Sendable, Identifiable {
     public var createdAt: Date
     public var updatedAt: Date
     public var mergedAt: Date?
+    /// When it was closed or merged; nil while it is open.
+    public var closedAt: Date?
+    public var authorAssociation: GitHubAuthorAssociation
 
     public init(
         id: Int, number: Int, title: String, body: String = "", address: URL,
         branch: String, targetBranch: String, state: State = .open, isDraft: Bool = false,
         isReviewRequested: Bool = false, mergeState: GitHubMergeState? = nil,
-        createdAt: Date, updatedAt: Date, mergedAt: Date? = nil
+        createdAt: Date, updatedAt: Date, mergedAt: Date? = nil, closedAt: Date? = nil,
+        authorAssociation: GitHubAuthorAssociation = .other
     ) {
         self.id = id
         self.number = number
@@ -62,6 +108,8 @@ public struct GitHubPullRequest: Hashable, Sendable, Identifiable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.mergedAt = mergedAt
+        self.closedAt = closedAt
+        self.authorAssociation = authorAssociation
     }
 }
 
@@ -105,6 +153,17 @@ public struct GitHubCommit: Hashable, Sendable, Identifiable {
     }
 }
 
+/// A branch and the commit it is at.
+public struct GitHubBranch: Hashable, Sendable {
+    public var name: String
+    public var sha: String
+
+    public init(name: String, sha: String) {
+        self.name = name
+        self.sha = sha
+    }
+}
+
 /// An issue as GitHub has it now. Never a pull request, although GitHub lists those as issues too.
 public struct GitHubIssue: Hashable, Sendable, Identifiable {
     public enum State: Hashable, Sendable {
@@ -130,11 +189,12 @@ public struct GitHubIssue: Hashable, Sendable, Identifiable {
     public var commentCount: Int
     public var createdAt: Date
     public var updatedAt: Date
+    public var authorAssociation: GitHubAuthorAssociation
 
     public init(
         id: Int, number: Int, title: String, body: String = "", address: URL, state: State = .open,
         labels: [GitHubLabel] = [], subIssueCount: Int = 0, commentCount: Int = 0,
-        createdAt: Date, updatedAt: Date
+        createdAt: Date, updatedAt: Date, authorAssociation: GitHubAuthorAssociation = .other
     ) {
         self.id = id
         self.number = number
@@ -147,6 +207,7 @@ public struct GitHubIssue: Hashable, Sendable, Identifiable {
         self.commentCount = commentCount
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.authorAssociation = authorAssociation
     }
 }
 

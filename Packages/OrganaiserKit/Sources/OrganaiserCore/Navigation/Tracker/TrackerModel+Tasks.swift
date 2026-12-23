@@ -4,12 +4,16 @@ import Foundation
 extension TrackerModel {
     // MARK: Creating a Task
 
-    /// Whether the group can take a new Task. Groups of closed Tasks and those of a sprint that is over do not: nobody
-    /// writes down a finished Task.
-    public func canCreateTask(in group: TaskGroup) -> Bool {
-        result.flatMap { group.newTaskFields(projects: projects, today: $0.today) } != nil
-            && result?.category(of: group)?.isClosed != true && result?.sprint(of: group)?.phase != .past
-            && !isShowingPastSprint
+    /// Whether the group can take a new Task. Groups of closed Tasks and of a sprint that is over do not: nobody writes
+    /// down a finished Task.
+    public func canCreateTask(in group: TaskGroup) -> Bool { canCreateTask(in: GroupPart(group)) }
+
+    public func canCreateTask(in part: GroupPart) -> Bool {
+        guard !isShowingPastSprint, let result,
+              part.newTaskFields(projects: projects, today: result.today) != nil else { return false }
+        return ![part.group, part.subgroup].compactMap(\.self).contains {
+            result.category(of: $0)?.isClosed == true || result.sprint(of: $0)?.phase == .past
+        }
     }
 
     /// The column of a board that shows one at a time, if a new Task can start in it: pass it to
@@ -19,36 +23,31 @@ extension TrackerModel {
         return canCreateTask(in: column) ? column : nil
     }
 
-    /// What a new Task gets from the open view, and from the group whose `+` was used: the values the dialog for it
-    /// starts with (`NewTaskModel`).
     public func newTaskFields(in group: TaskGroup? = nil) -> TaskFields {
+        newTaskFields(in: group.map { GroupPart($0) })
+    }
+
+    /// What a new Task gets from the open view, and from the group or the part of it whose `+` was used: the values
+    /// the dialog for it starts with (`NewTaskModel`).
+    public func newTaskFields(in part: GroupPart?) -> TaskFields {
         let today = result?.today
         var fields = TaskFields()
-        if let group, let today { fields = group.newTaskFields(projects: projects, today: today) ?? fields }
+        if let part, let today { fields = part.newTaskFields(projects: projects, today: today) ?? fields }
         switch view {
-        case .project(let id):
-            fields.projectKey = projects.first { $0.id == id }?.key
+        case .project(let id): fields.projectKey = projects.first { $0.id == id }?.key
         case .sprint(let number, let project):
             fields.projectKey = projects.first { $0.id == project }?.key
-            if group?.property != .sprint, !isShowingPastSprint {
+            let isGroupedBySprint = [part?.group, part?.subgroup].contains { $0?.property == .sprint }
+            if !isGroupedBySprint, !isShowingPastSprint {
                 fields.sprint = Sprint.id(number, of: project).uuidString
             }
-        case .today where group == nil:
-            fields.plannedDate = today
-        case .saved:
-            // What the group gives counts more than the filter.
-            let wanted = options.settings.query.filter?.newTaskFields(projects: projects) ?? TaskFields()
-            fields.projectKey = fields.projectKey ?? wanted.projectKey
-            fields.priority = fields.priority ?? wanted.priority
-            fields.agent = fields.agent ?? wanted.agent
-            if fields.epic == nil, fields.milestone == nil {
-                (fields.epic, fields.milestone) = (wanted.epic, wanted.milestone)
-            }
-            fields.sprint = fields.sprint ?? wanted.sprint
-            fields.addLabels = fields.addLabels.map { $0 + (wanted.addLabels ?? []) } ?? wanted.addLabels
-        case .today, .allTasks, .withoutProject:
-            break
+        case .today where part == nil: fields.plannedDate = today
+        case .today, .allTasks, .withoutProject, .saved: break
         }
+        // What the view and the group give counts more than the filter.
+        var wanted = options.settings.query.filter?.newTaskFields(projects: projects) ?? TaskFields()
+        if fields.epic != nil || fields.milestone != nil { (wanted.epic, wanted.milestone) = (nil, nil) }
+        fields = fields.merging(wanted)
         fields.projectKey = fields.projectKey ?? owner(of: fields)?.key
         return fields
     }
@@ -70,13 +69,18 @@ extension TrackerModel {
 
     /// Whether a dropped Task can get the group's value.
     public func acceptsDrop(on group: TaskGroup) -> Bool {
-        group.values(projects: projects) != nil
+        acceptsDrop(on: GroupPart(group))
     }
+
+    public func acceptsDrop(on part: GroupPart) -> Bool { part.values(projects: projects) != nil }
 
     /// Gives the Tasks the value of the group they were dropped on, as one change. A group of a Status category
     /// stands for the first Status each Task's own set has there.
-    public func drop(_ tasks: [Task.ID], on group: TaskGroup) async {
-        guard !tasks.isEmpty, let values = group.values(projects: projects) else { return }
+    public func drop(_ tasks: [Task.ID], on group: TaskGroup) async { await drop(tasks, on: GroupPart(group)) }
+
+    /// Dropped where a column and a swimlane meet, the Tasks get the values of both.
+    public func drop(_ tasks: [Task.ID], on part: GroupPart) async {
+        guard !tasks.isEmpty, let values = part.values(projects: projects) else { return }
         await run(UpdateTasks(tasks.map {
             TaskUpdate(task: $0.uuidString, fields: values.fields, clear: values.clear)
         }))

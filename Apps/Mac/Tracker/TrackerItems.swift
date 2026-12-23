@@ -8,6 +8,7 @@ struct TrackerItemContext {
     let actions: TaskActionsModel
     let result: ViewResult
     let days: RelativeDays
+    private let items: TaskItemSource
 
     var tracker: TrackerModel { actions.tracker }
 
@@ -15,23 +16,25 @@ struct TrackerItemContext {
         self.actions = actions
         self.result = result
         days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
+        items = TaskItemSource(
+            result, settings: actions.tracker.options.settings, projects: actions.tracker.projects, on: days)
     }
 
     func content(of task: OrganaiserCore.Task) -> TaskItemContent {
-        TaskItemContent(task: task, status: result.status(of: task), in: result.statuses, on: days)
+        items.content(of: task)
     }
 
-    func rows(of group: TaskGroup) -> [TrackerItemRow] {
-        group.tasks.map { TrackerItemRow(id: .init(group: group.id, task: $0.id), task: $0) }
+    func rows(of part: GroupPart) -> [TrackerItemRow] {
+        part.tasks.map { TrackerItemRow(id: .init(group: part.id, task: $0.id), task: $0) }
     }
 
     func header(of group: TaskGroup) -> TrackerGroupHeaderContent {
         TrackerGroupHeaderContent(group, in: result, on: days)
     }
 
-    /// What the `+` of a group does; nil when the group takes no new Task.
-    func addAction(for group: TaskGroup) -> (() -> Void)? {
-        tracker.canCreateTask(in: group) ? { actions.startNewTask(in: group) } : nil
+    /// What the `+` of a group or of a part of one does; nil when it takes no new Task.
+    func addAction(for part: GroupPart) -> (() -> Void)? {
+        tracker.canCreateTask(in: part) ? { actions.startNewTask(in: part) } : nil
     }
 }
 
@@ -117,13 +120,14 @@ private extension Set<KeyCombination.Modifier> {
     }
 }
 
-/// The note under a group of closed Tasks about those closed too long ago to show.
+/// The note under a group about its Tasks closed too long ago to show.
 struct OlderTasksNote: View {
     let group: TaskGroup
-    let result: ViewResult
+    let context: TrackerItemContext
 
     var body: some View {
-        if let note = olderTasksNote(group, of: result) {
+        let closed = context.tracker.options.closedTasksShown
+        if let note = olderTasksNote(group, of: context.result, closed: closed) {
             Text(note)
                 .font(TextRole.callout.font)
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
@@ -132,17 +136,17 @@ struct OlderTasksNote: View {
 }
 
 extension View {
-    /// Lets dragged Tasks be dropped on this part of `group`; a group that takes none does not light up.
-    func dropsTasks(on group: TaskGroup, of tracker: TrackerModel, target: Binding<TaskGroup.ID?>) -> some View {
+    /// Lets dragged Tasks be dropped here to get into `part`; one that takes none does not light up.
+    func dropsTasks(on part: GroupPart, of tracker: TrackerModel, target: Binding<GroupPart.ID?>) -> some View {
         dropDestination(for: String.self) { items, _ in
             let tasks = items.compactMap(UUID.init(uuidString:))
-            guard !tasks.isEmpty, tracker.acceptsDrop(on: group) else { return false }
-            _Concurrency.Task { await tracker.drop(tasks, on: group) }
+            guard !tasks.isEmpty, tracker.acceptsDrop(on: part) else { return false }
+            _Concurrency.Task { await tracker.drop(tasks, on: part) }
             return true
         } isTargeted: { isTargeted in
-            if isTargeted, tracker.acceptsDrop(on: group) {
-                target.wrappedValue = group.id
-            } else if target.wrappedValue == group.id {
+            if isTargeted, tracker.acceptsDrop(on: part) {
+                target.wrappedValue = part.id
+            } else if target.wrappedValue == part.id {
                 target.wrappedValue = nil
             }
         }
@@ -163,6 +167,9 @@ struct TrackerEmptyView: View {
         } description: {
             Text(content.message)
         } actions: {
+            if tracker.options.hasFilter {
+                Button("Remove Filters") { tracker.options.clearFilter() }
+            }
             Button(AppAction.newTask.title) { actions.startNewTask() }
         }
         .frame(maxHeight: .infinity)

@@ -19,6 +19,8 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case agent
     /// What Relations make of a Task, `RelationRole`s.
     case relation
+    /// The states of its pull requests, `GitHubLink.State`s.
+    case link
     /// The Task it is a subtask of.
     case parent
     case created
@@ -93,6 +95,7 @@ extension TaskProperty {
                 own: { task, _ in task.agent.map { [$0] } ?? [] },
                 all: { context in context.state.agentNames.map { PropertyOption(id: $0, name: $0) } }))
         case .relation: .relation
+        case .link: .link
         case .parent: .parent
         case .created:
             TaskPropertyDefinition(

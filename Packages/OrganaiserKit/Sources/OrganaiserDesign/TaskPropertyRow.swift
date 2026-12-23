@@ -19,6 +19,7 @@ public struct TaskPropertyIconView: View {
             case .status(let mark): StatusIcon(mark)
             case .priority(let glyph): PriorityIcon(glyph)
             case .labels(let colors): LabelDots(colors)
+            case .progress(let share): ProgressRing(share: share, color: color)
             case .symbol(let name):
                 Image(systemName: name)
                     .font(TrackerMetrics.current.valueFont.font)
@@ -27,6 +28,25 @@ public struct TaskPropertyIconView: View {
             }
         }
         .frame(minWidth: size, minHeight: size, maxHeight: size)
+    }
+}
+
+private struct ProgressRing: View {
+    let share: Double
+    let color: ColorRole
+    @ScaledMetric(relativeTo: .body) private var size = TrackerMetrics.current.iconSize * 0.8
+
+    var body: some View {
+        let style = StrokeStyle(lineWidth: size / 6, lineCap: .round)
+        ZStack {
+            Circle().inset(by: size / 12).stroke(ColorRole.trackerPriorityUnfilled.color, style: style)
+            Circle().inset(by: size / 12)
+                .trim(from: 0, to: share)
+                .stroke((share < 1 ? color : .trackerStatusCompleted).color, style: style)
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 

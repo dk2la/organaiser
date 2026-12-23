@@ -146,41 +146,50 @@ public enum ViewLayout: String, Hashable, Codable, Sendable, CaseIterable {
 }
 
 /// Something rows and cards show about a Task besides its title, which each view can switch on and off: the Task
-/// key, or a property that has a value to show.
+/// key, how much of its subtasks is done, or a property that has a value to show.
 public struct VisibleProperty: RawRepresentable, CaseIterable, Hashable, Sendable, Identifiable {
     /// The Task key. It is not a property to filter by (`text` finds it).
-    public static let taskKey = VisibleProperty(property: nil)
+    public static let taskKey = VisibleProperty(property: nil, rawValue: "taskKey")
+    /// How much of its subtasks is done.
+    public static let subtasks = VisibleProperty(property: nil, rawValue: "subtasks")
 
-    /// nil for the Task key.
+    /// nil for what is not a property to filter by.
     public let property: TaskProperty?
+    /// Stored in Saved views: never change it.
+    public let rawValue: String
 
-    private init(property: TaskProperty?) {
+    private init(property: TaskProperty?, rawValue: String) {
         self.property = property
+        self.rawValue = rawValue
     }
 
     /// nil for a property that rows never show.
     public init?(_ property: TaskProperty) {
         guard property.definition.visibility != .never else { return nil }
-        self.init(property: property)
+        self.init(property: property, rawValue: property.rawValue)
     }
 
-    /// Stored in Saved views: never change it.
     public init?(rawValue: String) {
-        if rawValue == Self.taskKey.rawValue {
-            self = .taskKey
+        if let own = [Self.taskKey, .subtasks].first(where: { $0.rawValue == rawValue }) {
+            self = own
         } else {
             guard let property = TaskProperty(rawValue: rawValue) else { return nil }
             self.init(property)
         }
     }
 
-    public var rawValue: String { property?.rawValue ?? "taskKey" }
     public var id: String { rawValue }
-    public var name: String { property?.definition.name ?? "Task key" }
+    public var name: String {
+        switch property {
+        case .relation: "Blocked"  // Of the Relations only this one shows.
+        case let property?: property.definition.name
+        case nil: self == .subtasks ? "Subtasks" : "Task key"
+        }
+    }
 
     var isShownByDefault: Bool { property.map { $0.definition.visibility == .shown } ?? true }
 
     public static var allCases: [VisibleProperty] {
-        [.taskKey] + TaskProperty.allCases.compactMap { VisibleProperty($0) }
+        [.taskKey] + TaskProperty.allCases.compactMap { VisibleProperty($0) } + [.subtasks]
     }
 }
