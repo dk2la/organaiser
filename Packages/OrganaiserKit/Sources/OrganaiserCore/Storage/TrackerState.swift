@@ -104,10 +104,13 @@ public struct TrackerState: Sendable, Equatable {
             .map { RecordChange(before: before[$0], after: after[$0]) }
     }
 
-    /// The Tasks that records of `changes` belong to and that did not change themselves; nil when there are none.
+    /// The Tasks that records of `changes` belong to, and the parents that Tasks got or lost, that did not change
+    /// themselves; nil when there are none.
     func relatedTasks(of changes: [RecordChange]) -> [RelatedTask]? {
         let records = changes.compactMap { $0.after ?? $0.before }
-        let owners = Set(records.flatMap(\.taskIDs)).subtracting(records.compactMap { $0.task?.id })
+        let parents = changes.map { [$0.before?.task?.parentID, $0.after?.task?.parentID] }
+            .filter { $0[0] != $0[1] }.flatMap { $0.compactMap(\.self) }
+        let owners = Set(records.flatMap(\.taskIDs) + parents).subtracting(records.compactMap { $0.task?.id })
         let related = owners.compactMap { tasks[$0] }.map { RelatedTask(id: $0.id, key: $0.key) }
         return related.isEmpty ? nil : related.sorted { $0.id.uuidString < $1.id.uuidString }
     }

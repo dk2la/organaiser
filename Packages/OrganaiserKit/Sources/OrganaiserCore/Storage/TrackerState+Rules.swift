@@ -41,7 +41,28 @@ extension TrackerState {
             return "Task \(task.key) would be in “\(status?.name ?? "")”, which is a Status of \(owner), "
                 + "and each Project has its own Statuses now."
         }
-        return repeatedLabelProblem ?? mutualBlockProblem
+        return repeatedLabelProblem ?? mutualBlockProblem ?? loopProblem
+    }
+
+    /// A Task below itself.
+    private var loopProblem: String? {
+        subtaskLoops.flatMap(\.self).min { ($0.key.prefix, $0.key.number) < ($1.key.prefix, $1.key.number) }
+            .map { "\($0.key) would be a subtask of itself." }
+    }
+
+    /// Why this data leaves a subtask without its parent, or nil. One without it in `earlier` does not count, nor does
+    /// a Task that comes back as a whole.
+    func missingParentProblem(since earlier: TrackerState) -> String? {
+        let orphaned = tasks.values.filter { task in
+            guard let parent = task.parentID, tasks[parent] == nil, let before = earlier.tasks[task.id]
+            else { return false }
+            return before.parentID != parent || earlier.tasks[parent] != nil
+        }
+        guard let task = orphaned.min(by: { ($0.key.prefix, $0.key.number) < ($1.key.prefix, $1.key.number) })
+        else { return nil }
+        return task.parentID.map { earlier.tasks[$0] != nil } ?? false
+            ? "the Task has subtasks, such as \(task.key)."
+            : "the parent of \(task.key) was deleted permanently."
     }
 
     /// Two Tasks that block each other.

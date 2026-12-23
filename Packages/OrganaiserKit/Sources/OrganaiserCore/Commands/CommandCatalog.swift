@@ -20,6 +20,7 @@ public enum CommandCatalog {
         ListTasks.self,
         CreateProject.self,
         RenameProject.self,
+        SetProjectSettings.self,
         ListProjects.self,
         GetProject.self,
         CreateNote.self,

@@ -31,9 +31,13 @@ public struct AddRelation: Command {
         guard kind != .duplicateOf || others.count < 2 else {
             throw .validation(field: "others", message: "A Task is a duplicate of one other Task: give only one.")
         }
+        var wereOpen = Set([task.id].filter(context.state.isOpen))
         try context.forEachTask(in: others) { context, other throws(CommandError) in
+            if context.state.isOpen(other.id) { wereOpen.insert(other.id) }
             try context.add(kind.relation(of: task.id, with: other.id))
         }
+        // One that is a duplicate now is closed, and its parent and subtasks may close with it.
+        context.closeRelatives(of: wereOpen, keeping: [])
         return context.state.relations(of: task.id)
     }
 }

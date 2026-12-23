@@ -1,0 +1,102 @@
+import Foundation
+import OrganaiserCore
+import Testing
+
+/// Views by parent, and what they say about subtasks.
+struct SubtaskViewTests {
+    /// ORG-1 “Trip” has ORG-2 “Flights” and ORG-3 “Hotel”, ORG-3 has WORK-1 “Compare”; ORG-4 “Milk” stands alone.
+    private func tracker() async throws -> SubtaskBed {
+        let bed = try await SubtaskBed()
+        try await bed.create(
+            .tree("Trip", in: "ORG", .tree("Flights"), .tree("Hotel", .tree("Compare", in: "WORK"))),
+            .tree("Milk", in: "ORG"))
+        return bed
+    }
+
+    private func view(_ bed: SubtaskBed, _ query: ViewQuery) async throws -> ViewResult {
+        try await bed.commands.execute(ListTasks(query), as: .user)
+    }
+
+    private func titles(_ bed: SubtaskBed, _ condition: TaskCondition) async throws -> [String] {
+        try await view(bed, ViewQuery(filter: TaskFilter(conditions: [condition]))).groups
+            .flatMap(\.tasks).map(\.title).sorted()
+    }
+
+    @Test func tasksAreFilteredByParent() async throws {
+        let bed = try await tracker()
+        let trip = try await bed.details("ORG-1").task.id.uuidString
+
+        #expect(try await titles(bed, TaskCondition(.parent, .isOneOf, ["org-1"])) == ["Flights", "Hotel"])
+        #expect(try await titles(bed, TaskCondition(.parent, .isOneOf, [trip, "ORG-3"]))
+            == ["Compare", "Flights", "Hotel"])
+        #expect(try await titles(bed, TaskCondition(.parent, .isNot, ["ORG-1"])) == ["Compare", "Milk", "Trip"])
+        #expect(try await titles(bed, TaskCondition(.parent, .hasNone)) == ["Milk", "Trip"])
+        #expect(try await titles(bed, TaskCondition(.parent, .hasAny)) == ["Compare", "Flights", "Hotel"])
+        // A Task without subtasks is a parent of nothing; one that does not exist is a mistake.
+        #expect(try await titles(bed, TaskCondition(.parent, .isOneOf, ["ORG-4"])).isEmpty)
+        await #expect(throws: CommandError.validation(
+            field: "filter", message: "There is no Parent “ORG-9”. Give a Task key or a Task id.")) {
+            try await titles(bed, TaskCondition(.parent, .isOneOf, ["ORG-9"]))
+        }
+    }
+
+    @Test func anEarlierKeyOfTheParentStillFindsItsSubtasks() async throws {
+        let bed = try await tracker()
+        try await bed.run(MoveTaskToProject(task: "ORG-3", projectKey: "WORK"))
+
+        #expect(try await titles(bed, TaskCondition(.parent, .isOneOf, ["ORG-3"])) == ["Compare"])
+    }
+
+    @Test func groupsByParentAreInManualOrderAndNameAParentThatIsHidden() async throws {
+        let bed = try await tracker()
+        try await bed.run(ReorderTasks(["ORG-3"], before: "ORG-1"))
+        let open = ViewQuery(
+            filter: TaskFilter(conditions: [TaskCondition(.text, .includesNone, ["Hotel"])]), grouping: .parent,
+            showsEmptyGroups: true)
+
+        #expect(try await view(bed, ViewQuery(grouping: .parent)).outline
+            == ["Hotel: Compare", "Trip: Hotel, Flights", "No parent: Trip, Milk"])
+        let result = try await view(bed, open)
+
+        #expect(result.outline == ["Hotel: Compare", "Trip: Flights", "No parent: Trip, Milk"])
+        #expect(result.parent(of: result.groups[0])?.key.description == "ORG-3")
+        #expect(result.parent(of: result.groups[2]) == nil)
+        let compare = try #require(result.groups[0].tasks.first)
+        #expect(result.parent(of: compare)?.title == "Hotel")
+    }
+
+    @Test func aViewHasTheProgressOfItsTasksAlsoWhenTheirSubtasksAreHidden() async throws {
+        let bed = try await tracker()
+        try await bed.close("ORG-2")
+
+        let result = try await view(bed, ViewQuery(
+            filter: TaskFilter(conditions: [TaskCondition(.parent, .hasNone)]), closed: .hidden))
+
+        let tasks = result.groups.flatMap(\.tasks)
+        #expect(tasks.map { result.progress(of: $0) } == [TaskProgress(completed: 1, total: 2), nil])
+    }
+
+    @Test func aParentInTrashIsNoParent() async throws {
+        let bed = try await tracker()
+        let two = try await bed.details("ORG-2").task.id
+        try await bed.run(DeleteTask(task: "ORG-1"))
+        try await bed.run(RestoreFromTrash(item: two))
+
+        let result = try await view(bed, ViewQuery(grouping: .parent))
+
+        #expect(result.outline == ["No parent: Flights, Milk"])
+        #expect(result.groups[0].tasks[0].parentID == nil)
+    }
+
+    @Test func theFilterMenuOffersTheParentsOfTasksInTheView() async throws {
+        let bed = try await tracker()
+
+        let all = try await bed.commands.execute(ListTaskProperties(), as: .user)[.parent]
+        let work = try await bed.commands.execute(ListTaskProperties(within: .project("WORK")), as: .user)[.parent]
+
+        #expect(all?.options.map(\.name) == ["Trip", "Hotel"])
+        #expect(all?.options.map(\.detail) == ["ORG-1", "ORG-3"])
+        #expect(all?.operators == [.isOneOf, .isNot, .hasNone, .hasAny])
+        #expect(work?.options.map(\.name) == ["Hotel"])
+    }
+}

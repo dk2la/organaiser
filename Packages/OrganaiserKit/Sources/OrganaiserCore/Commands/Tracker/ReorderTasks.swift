@@ -73,14 +73,16 @@ public struct ReorderTasks: Command, Hashable {
             }
         }
         let clearing = Set(clear ?? [])
+        let wereOpen = moved.filter(context.state.isOpen)
         for (index, reference) in tasks.enumerated() {
             let task = try context.state.task(referencedBy: reference)
             do throws(CommandError) {
-                _ = try context.changeTask(task.id, fields: set ?? TaskFields(), clearing: clearing)
+                _ = try context.changeTask(task.id, fields: set ?? TaskFields(), clearing: clearing, settled: moved)
             } catch {
                 throw .item(path: "tasks[\(index)]", name: task.key.description, error: error)
             }
         }
+        if set?.changesStatus ?? false { context.closeRelatives(of: wereOpen, keeping: moved) }
         let position = try position(of: moved, in: context.state)
         context.state.place(moved, at: position, now: context.now)
         return moved.compactMap { context.state.tasks[$0] }.sorted { ManualOrder(of: $0) < ManualOrder(of: $1) }

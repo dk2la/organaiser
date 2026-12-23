@@ -23,6 +23,10 @@ public struct CreateTask: Command, Hashable {
         "statusID": """
             The id of the Status to put the Task in, one of its Project's own (from list_statuses with its projectKey) \
             or, without a Project, one of those for Tasks without a Project; omit for Backlog.
+            """,
+        "parent": """
+            The Task key or id of the Task to make this one a subtask of; it takes the Project and the priority of its \
+            parent unless they are given. Omit when it is no subtask.
             """
     ]
 
@@ -40,10 +44,13 @@ public struct CreateTask: Command, Hashable {
     public var note: Note.ID?
     /// The Status to put the Task in; nil for Backlog.
     public var statusID: Status.ID?
+    /// The Task key or id of the Task it is a subtask of; nil for none.
+    public var parent: String?
 
     public init(
         title: String, projectKey: String? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
-        priority: Priority? = nil, labels: [String]? = nil, note: Note.ID? = nil, statusID: Status.ID? = nil
+        priority: Priority? = nil, labels: [String]? = nil, note: Note.ID? = nil, statusID: Status.ID? = nil,
+        parent: String? = nil
     ) {
         self.title = title
         self.projectKey = projectKey
@@ -53,13 +60,15 @@ public struct CreateTask: Command, Hashable {
         self.labels = labels
         self.note = note
         self.statusID = statusID
+        self.parent = parent
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
         try context.createTask(
-            title: title, projectKey: projectKey, status: statusID.map(StatusChoice.id), note: note,
+            title: title, status: statusID.map(StatusChoice.id), note: note,
             properties: TaskFields(
-                priority: priority, deadline: deadline, plannedDate: plannedDate, labels: labels))
+                projectKey: projectKey, priority: priority, deadline: deadline, plannedDate: plannedDate,
+                labels: labels, parent: parent))
     }
 }
 

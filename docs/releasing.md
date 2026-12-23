@@ -80,6 +80,8 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `Task.labelIDs`, `Label.projectID` | Create a label of a Project and set it on a Task |
 | `Label.mergedInto` | Create a label with the same name on two devices while both are offline, then connect them |
 | `Task.agent` | Give a Task an Agent |
+| `Task.parentID`, `Task.deletedWithTask` | Create a subtask, and move its parent to the Trash |
+| `Project.closesParents`, `Project.closesSubtasks` | Create or change any Project |
 | `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `ConnectedAgent` (all fields) | Connect an Agent to the Mac app |
