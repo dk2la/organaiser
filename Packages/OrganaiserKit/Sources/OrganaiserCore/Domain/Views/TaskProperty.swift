@@ -11,6 +11,7 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case priority
     case deadline
     case plannedDate
+    case agent
     case created
     case completed
     /// Why an open Task is in the Today list, a `TodayGroup`; not set for other Tasks. It follows from the Deadline,
@@ -71,6 +72,10 @@ extension TaskProperty {
         case .plannedDate:
             TaskPropertyDefinition(
                 name: "Planned date", nameOfNone: "No Planned date", values: .day { task, _ in task.plannedDate })
+        case .agent:
+            TaskPropertyDefinition(name: "Agent", nameOfNone: "No Agent", takesAnyValue: true, values: .options(
+                own: { task, _ in task.agent.map { [$0] } ?? [] },
+                all: { context in context.state.agentNames.map { PropertyOption(id: $0, name: $0) } }))
         case .created:
             TaskPropertyDefinition(
                 name: "Created", isGroupable: false, visibility: .hidden,
@@ -122,6 +127,9 @@ struct TaskPropertyDefinition {
     var nameOfNone: String?
     var isGroupable = true
     var visibility = Visibility.shown
+    /// Whether a value need not be one of the options: names that anyone can type. One that no Task has finds
+    /// nothing, instead of being a mistake.
+    var takesAnyValue = false
     var values: Values
 
     /// The operators that make sense for the property.

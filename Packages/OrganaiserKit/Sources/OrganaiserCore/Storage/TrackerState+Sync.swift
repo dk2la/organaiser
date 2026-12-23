@@ -102,6 +102,8 @@ extension TrackerState {
             comments[comment.id] = comment
         case .capture(let capture):
             captures[capture.id] = capture
+        case .connectedAgent(let agent):
+            connectedAgents[agent.id] = agent
         case .taskKeyCounter(let counter):
             // Counters only go up: a stale counter from another device must not hand out a number twice.
             if let local = taskKeyCounters[counter.prefix], local.lastNumber > counter.lastNumber {
@@ -125,6 +127,7 @@ extension TrackerState {
         case .comment: comments = comments.filter { $0.key.uuidString != id.name }
         case .taskKeyCounter: taskKeyCounters[id.name] = nil
         case .activityEntry: activityLog.removeAll { $0.id.uuidString == id.name }
+        case .connectedAgent: connectedAgents = connectedAgents.filter { $0.key.uuidString != id.name }
         case .capture: captures = captures.filter { $0.key.uuidString != id.name }
         }
     }

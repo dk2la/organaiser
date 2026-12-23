@@ -26,7 +26,12 @@ public enum OrganaiserMCPServer {
     ) async throws -> Server {
         let server = Server(
             info: Implementation(name: "organaiser", version: version, title: "Organaiser"),
-            instructions: instructions)
+            instructions: instructions,
+            admissionCheck: { context in
+                // Runs when an Agent connects. Failing to remember it is no reason to refuse it.
+                guard let name = context.clientInfo?.name else { return }
+                try? await commands.noteConnectedAgent(named: name)
+            })
         for command in catalog {
             let tool = try CommandTool(command)
             await server.addTool(tool.definition) { arguments, context in

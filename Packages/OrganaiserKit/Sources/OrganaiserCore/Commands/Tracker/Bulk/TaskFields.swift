@@ -23,7 +23,11 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         "description": "Free-form context for the Task; an empty string removes it.",
         "priority": "How much the Task matters.",
         "deadline": "The day by which the Task must be done, as YYYY-MM-DD.",
-        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD."
+        "plannedDate": "The day the user intends to work on the Task, as YYYY-MM-DD.",
+        "agent": """
+            The name of the Agent the Task is for, e.g. yours as you gave it when connecting; an empty string \
+            removes it.
+            """
     ]
 
     /// The Project key of the Task's Project (any case).
@@ -36,10 +40,13 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
     public var priority: Priority?
     public var deadline: Day?
     public var plannedDate: Day?
+    /// The name of the Agent the Task is for; an empty one removes it.
+    public var agent: String?
 
     public init(
         projectKey: String? = nil, status: String? = nil, category: StatusCategory? = nil,
-        description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil
+        description: String? = nil, priority: Priority? = nil, deadline: Day? = nil, plannedDate: Day? = nil,
+        agent: String? = nil
     ) {
         self.projectKey = projectKey
         self.status = status
@@ -48,6 +55,7 @@ public struct TaskFields: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.priority = priority
         self.deadline = deadline
         self.plannedDate = plannedDate
+        self.agent = agent
     }
 }
 
@@ -59,6 +67,7 @@ public enum ClearableTaskField: String, Hashable, Codable, Sendable, CaseIterabl
     case priority
     case deadline
     case plannedDate
+    case agent
 }
 
 extension TaskFields {
@@ -72,6 +81,8 @@ extension TaskFields {
             of: .deadline, given: Self.valid(deadline, "deadline"), current: task.deadline)
         task.plannedDate = try clearing.value(
             of: .plannedDate, given: Self.valid(plannedDate, "plannedDate"), current: task.plannedDate)
+        task.agent = try clearing.value(of: .agent, given: agent, current: task.agent)
+            .flatMap(TrackerState.validAgentName)
     }
 
     /// Whether the fields ask for a Status.

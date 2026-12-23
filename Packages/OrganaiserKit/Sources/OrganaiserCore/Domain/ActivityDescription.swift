@@ -311,7 +311,7 @@ extension TrackerRecord {
         case .note(let note): "Note “\(note.title)”"
         case .capture(let capture): capture.readableName
         case .comment(let comment): "Comment “\(comment.excerpt)”"
-        case .taskKeyCounter, .activityEntry: nil
+        case .taskKeyCounter, .activityEntry, .connectedAgent: nil
         }
     }
 }
@@ -323,7 +323,7 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture, .comment: false
+        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .connectedAgent: false
         }
     }
 
@@ -341,7 +341,7 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture, .comment:
+        case .status, .taskKeyCounter, .activityEntry, .capture, .comment, .connectedAgent:
             return self
         }
     }

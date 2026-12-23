@@ -33,6 +33,7 @@ extension CommandContext {
         )
         task.enter(status, at: now)
         try properties.applyProperties(to: &task)
+        task.agent = task.agent.map { state.agentName($0, for: task.id) }
         task = state.add(task)
         return task
     }
@@ -65,6 +66,7 @@ extension CommandContext {
         }
         if let choice = try fields.statusChoice() { try move(&task, to: choice) }
         try fields.applyProperties(to: &task, clearing: clearing)
+        task.agent = task.agent.map { state.agentName($0, for: task.id) }
         state.tasks[task.id] = task
         return task
     }

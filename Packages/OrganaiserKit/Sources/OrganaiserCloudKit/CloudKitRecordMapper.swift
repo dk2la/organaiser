@@ -72,7 +72,7 @@ enum CloudKitRecordMapper {
                 .date("doneAt"), .date("canceledAt"), .string("projectID"), .string("description"),
                 .string("priority"), .string("deadline"), .string("plannedDate"), .json("aliases"), .json("checklist"),
                 .json("eventLinks"), .date("deletedAt"), .bool("deletedWithProject"), .string("noteID"),
-                .string("manualOrder")
+                .string("manualOrder"), .string("agent")
             ])
         case .project:
             Schema(recordType: "Project", fields: [
@@ -101,6 +101,8 @@ enum CloudKitRecordMapper {
                 .string("id"), .string("transcript"), .date("createdAt"), .json("status"), .json("proposals"),
                 .json("rejectedCalls"), .string("noteID")
             ])
+        case .connectedAgent:
+            Schema(recordType: "ConnectedAgent", fields: [.string("id"), .string("name"), .date("connectedAt")])
         }
     }
 
@@ -122,6 +124,7 @@ enum CloudKitRecordMapper {
         case .taskKeyCounter(let value): return try encoder.encode(value)
         case .activityEntry(let value): return try encoder.encode(value)
         case .capture(let value): return try encoder.encode(value)
+        case .connectedAgent(let value): return try encoder.encode(value)
         }
     }
 
@@ -136,6 +139,7 @@ enum CloudKitRecordMapper {
         case .taskKeyCounter: return .taskKeyCounter(try decoder.decode(TaskKeyCounter.self, from: data))
         case .activityEntry: return .activityEntry(try decoder.decode(ActivityEntry.self, from: data))
         case .capture: return .capture(try decoder.decode(Capture.self, from: data))
+        case .connectedAgent: return .connectedAgent(try decoder.decode(ConnectedAgent.self, from: data))
         }
     }
 

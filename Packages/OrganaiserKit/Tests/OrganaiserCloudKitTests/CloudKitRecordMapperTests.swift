@@ -14,7 +14,7 @@ struct CloudKitRecordMapperTests {
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30),
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)],
-        manualOrder: "SSm3kD1Q0T9wZ")
+        manualOrder: "SSm3kD1Q0T9wZ", agent: "Claude")
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
@@ -54,6 +54,7 @@ struct CloudKitRecordMapperTests {
             editedAt: created.addingTimeInterval(60))),
         .comment(Comment(id: UUID(), taskID: UUID(), text: "Thanks", actor: .user, createdAt: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
+        .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .activityEntry(ActivityEntry(
             id: UUID(), time: created, actor: .agent(name: "Claude"), commandName: "create_task",
             arguments: #"{"title":"Buy milk"}"#,

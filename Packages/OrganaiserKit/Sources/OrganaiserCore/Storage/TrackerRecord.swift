@@ -11,6 +11,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     /// A Capture or a Task generation from a Note, with its Proposals (synced like the rest; its queued
     /// audio stays on the recording device).
     case capture(Capture)
+    case connectedAgent(ConnectedAgent)
 
     public var id: TrackerRecordID {
         switch self {
@@ -22,6 +23,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
         case .taskKeyCounter(let counter): TrackerRecordID(kind: .taskKeyCounter, name: counter.prefix)
         case .activityEntry(let entry): TrackerRecordID(kind: .activityEntry, name: entry.id.uuidString)
         case .capture(let capture): TrackerRecordID(kind: .capture, name: capture.id.uuidString)
+        case .connectedAgent(let agent): TrackerRecordID(kind: .connectedAgent, name: agent.id.uuidString)
         }
     }
 }
@@ -53,6 +55,7 @@ public struct TrackerRecordID: Hashable, Codable, Sendable {
         case taskKeyCounter
         case activityEntry
         case capture
+        case connectedAgent
     }
 
     public var kind: Kind

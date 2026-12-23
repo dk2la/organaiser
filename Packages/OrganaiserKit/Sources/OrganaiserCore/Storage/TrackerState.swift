@@ -15,6 +15,8 @@ public struct TrackerState: Sendable, Equatable {
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
     /// Captures and Task generations from Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
+    /// The Agents that have connected. Kept out of the diff: that is no change by an Actor.
+    var connectedAgents: [ConnectedAgent.ID: ConnectedAgent] = [:]
     /// The Activity log, oldest first. Kept out of the diff: the command layer appends to it.
     public internal(set) var activityLog: [ActivityEntry] = []
 
@@ -32,6 +34,7 @@ public struct TrackerState: Sendable, Equatable {
             case .taskKeyCounter(let counter): taskKeyCounters[counter.prefix] = counter
             case .activityEntry(let entry): activityLog.append(entry)
             case .capture(let capture): captures[capture.id] = capture
+            case .connectedAgent(let agent): connectedAgents[agent.id] = agent
             }
         }
         activityLog.sort { $0.time < $1.time }
@@ -51,7 +54,7 @@ public struct TrackerState: Sendable, Equatable {
         return projects.values.first { $0.key.uppercased() == wanted }
     }
 
-    /// Every record except Activity log entries, keyed by ID: what commands change and undo restores.
+    /// Every record except Activity log entries and connected Agents, keyed by ID: what commands change and undo restores.
     var undoableRecords: [TrackerRecordID: TrackerRecord] {
         var result: [TrackerRecordID: TrackerRecord] = [:]
         for status in statuses.values { insert(.status(status), into: &result) }
@@ -65,7 +68,7 @@ public struct TrackerState: Sendable, Equatable {
     }
 
     /// Puts `record` in place of the record with `id`, or removes that record when `record` is nil.
-    /// Activity log entries are not handled here: only the command layer appends to the log.
+    /// Activity log entries and connected Agents are not handled here: only the command layer adds them.
     mutating func setRecord(_ record: TrackerRecord?, for id: TrackerRecordID) {
         switch id.kind {
         case .status: Self.set(&statuses, name: id.name, to: record?.status)
@@ -75,7 +78,7 @@ public struct TrackerState: Sendable, Equatable {
         case .comment: Self.set(&comments, name: id.name, to: record?.comment)
         case .taskKeyCounter: taskKeyCounters[id.name] = record?.taskKeyCounter
         case .capture: Self.set(&captures, name: id.name, to: record?.capture)
-        case .activityEntry: break
+        case .activityEntry, .connectedAgent: break
         }
     }
 
