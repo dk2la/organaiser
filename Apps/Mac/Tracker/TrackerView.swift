@@ -55,6 +55,7 @@ struct TrackerView: View {
             TrackerSearchResults(actions: actions)
         } else if let result = tracker.result {
             VStack(spacing: 0) {
+                OpenSprintHeader(tracker: tracker)
                 TrackerFilterBar(actions: actions)
                 MissingProjectsNotice(tracker: tracker)
                 if tracker.showsEmptyState {

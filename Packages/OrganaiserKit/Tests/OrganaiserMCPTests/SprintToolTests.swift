@@ -30,6 +30,9 @@ struct SprintToolTests {
         ]])
 
         #expect(try await call("list_sprints", ["projectKey": "work"]).contains(#""scope":2"#))
+        // The same numbers as the graph shows the user.
+        let next = try await call("get_sprint", ["projectKey": "WORK", "sprint": "next"])
+        #expect(next.contains(#""scope":2"#))
         let found = try await call("list_tasks", [
             "filter": ["conditions": [["property": "sprint", "operator": "is", "values": ["next"]]]],
             "grouping": "sprint"

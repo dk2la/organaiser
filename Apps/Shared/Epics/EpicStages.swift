@@ -49,7 +49,9 @@ struct EpicStages: View {
 
     /// The rows look like those of a view; which epic they are in needs no saying here.
     private var rows: TaskItemSource? {
-        model.tasks.map { TaskItemSource($0, settings: .tasksOfEpic, projects: [], on: .current()) }
+        guard let tasks = model.tasks, let epic = model.details?.epic else { return nil }
+        return TaskItemSource(
+            tasks, of: .epic(epic.id, project: epic.projectID), settings: .tasksOfEpic, projects: [], on: .current())
     }
 
     @ViewBuilder private var addMilestone: some View {
