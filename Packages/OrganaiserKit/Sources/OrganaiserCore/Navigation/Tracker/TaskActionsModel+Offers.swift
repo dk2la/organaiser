@@ -12,6 +12,7 @@ extension TaskActionsModel {
         if !isOnPage, targetCount(on: row) == 1 { groups.append(isPeeking ? [.openTask] : [.openTask, .peek]) }
         groups.append(properties(on: row).map(\.action))
         if !isOnPage, !search.isSearching { groups.append(ActionGroup.order.actions) }
+        groups.append([.copyBranchName])
         groups.append([.moveToTrash])
         return groups
     }
@@ -50,7 +51,8 @@ extension TaskActionsModel {
         case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
         // For Tasks: `taskActions(on:)` has them.
         case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-             .moveToProject, .setEpic, .moveToTrash, .moveUp, .moveDown, .moveToTop, .moveToBottom: false
+             .moveToProject, .setEpic, .copyBranchName, .moveToTrash, .moveUp, .moveDown, .moveToTop,
+             .moveToBottom: false
         // They make sense only as keys.
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false

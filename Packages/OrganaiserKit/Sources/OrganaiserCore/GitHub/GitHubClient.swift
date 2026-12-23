@@ -25,6 +25,15 @@ public protocol GitHubClient: Sendable {
         in repository: GitHubRepository, on branch: String?, since date: Date?, validator: GitHubValidator?
     ) async throws -> GitHubAnswer<[GitHubCommit]>
 
+    /// All branches with the commit each of them is at.
+    func branches(
+        in repository: GitHubRepository, validator: GitHubValidator?
+    ) async throws -> GitHubAnswer<[GitHubBranch]>
+
+    /// The pull requests a commit came with: the merged one once it is on the default branch, before that also open
+    /// ones. None for a commit that was pushed without one.
+    func pullRequests(with sha: String, in repository: GitHubRepository) async throws -> [GitHubPullRequest]
+
     /// Issues in any state updated at or after `date` (all of them for nil), the latest update first.
     /// An issue that is missing here was not necessarily deleted.
     func issues(

@@ -2,11 +2,11 @@
 public struct SetProjectSettings: Command {
     public static let name = "set_project_settings"
     public static let summary = """
-        Change the settings of a Project; those left out stay as they are. list_projects returns them. Two \
-        are about Tasks with subtasks, both off in a new Project: what closes by itself is part of the change that \
-        caused it, and undone with it; reopening a Task reopens nothing else. The others are about estimates, which \
-        are off in a new Project. The estimates of Tasks are points and stay as they are, whatever changes here: a \
-        value the scale does not offer still counts.
+        Change the settings of a Project; those left out stay as they are. list_projects returns them. Two are about \
+        Tasks with subtasks, both off in a new Project: what closes by itself is part of the change that caused it, \
+        and undone with it; reopening a Task reopens nothing else. startsWithBranchName is about GitHub. The others \
+        are about estimates, which are off in a new Project. The estimates of Tasks are points and stay as they are, \
+        whatever changes here: a value the scale does not offer still counts.
         """
     public static let argumentDescriptions = [
         "projectKey": "The Project key (any case), e.g. ORG.",
@@ -30,6 +30,9 @@ public struct SetProjectSettings: Command {
         "allowsZeroEstimates": "Whether an estimate can be 0, which is not the same as none; off by default.",
         "countsUnestimated": """
             Whether a Task without an estimate counts as 1 in sums and progress (default); otherwise it does not count.
+            """,
+        "startsWithBranchName": """
+            Whether a Task that is not started moves to Started when the user copies its branch name; off by default.
             """
     ]
 
@@ -42,11 +45,12 @@ public struct SetProjectSettings: Command {
     public var extendsEstimates: Bool?
     public var allowsZeroEstimates: Bool?
     public var countsUnestimated: Bool?
+    public var startsWithBranchName: Bool?
 
     public init(
         projectKey: String, closesParents: Bool? = nil, closesSubtasks: Bool? = nil, usesEstimates: Bool? = nil,
         estimateScale: EstimateScale? = nil, extendsEstimates: Bool? = nil, allowsZeroEstimates: Bool? = nil,
-        countsUnestimated: Bool? = nil
+        countsUnestimated: Bool? = nil, startsWithBranchName: Bool? = nil
     ) {
         self.projectKey = projectKey
         self.closesParents = closesParents
@@ -56,6 +60,7 @@ public struct SetProjectSettings: Command {
         self.extendsEstimates = extendsEstimates
         self.allowsZeroEstimates = allowsZeroEstimates
         self.countsUnestimated = countsUnestimated
+        self.startsWithBranchName = startsWithBranchName
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Project {
@@ -67,6 +72,7 @@ public struct SetProjectSettings: Command {
         project.extendsEstimates = extendsEstimates ?? project.extendsEstimates
         project.allowsZeroEstimates = allowsZeroEstimates ?? project.allowsZeroEstimates
         project.countsUnestimated = countsUnestimated ?? project.countsUnestimated
+        project.startsWithBranchName = startsWithBranchName ?? project.startsWithBranchName
         context.state.projects[project.id] = project
         return project
     }
