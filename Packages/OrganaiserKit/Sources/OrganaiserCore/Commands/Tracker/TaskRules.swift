@@ -19,7 +19,8 @@ extension CommandContext {
     ) throws(CommandError) -> Task {
         let title = try Self.validTitle(title)
         var properties = properties
-        let given = try clearing.value(of: .parent, given: properties.parent, current: nil).map { reference throws(CommandError) in
+        let parentReference = try clearing.value(of: .parent, given: properties.parent, current: nil)
+        let given = try parentReference.map { reference throws(CommandError) in
             try state.task(referencedBy: reference)
         }
         if let parent = parent ?? given { properties.inherit(from: parent, clearing: clearing, in: state) }

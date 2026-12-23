@@ -6,9 +6,10 @@ public struct UpdateTasks: Command, Hashable {
     public static let summary = """
         Change several Tasks in one step, each with its own values. Fields left out (or null) stay as they are; \
         list the fields to remove in clear. Every update means the Tasks as they are before the call, whatever the \
-        order; subtasks that move along with their parent do so afterwards. If one update is invalid nothing changes, and the error names it. The \
-        whole call is one Activity log entry, undone together. Returns the changed Tasks in the order given. \
-        Tasks that get another open Status go to the top of it in the Manual order.
+        order; subtasks that move along with their parent do so afterwards. If one update is \
+        invalid nothing changes, and the error names it. The whole call is one Activity log entry, undone together. \
+        Returns the changed Tasks in the order given. Tasks that get another open Status go to the top of it in the \
+        Manual order.
         """
     public static let argumentDescriptions = [
         "updates": "The changes, one per Task; at least one, and each Task only once."

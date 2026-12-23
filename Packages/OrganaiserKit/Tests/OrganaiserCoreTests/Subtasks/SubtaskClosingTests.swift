@@ -197,21 +197,21 @@ struct SubtaskClosingTests {
 
     /// Moving a Status to a closed category closes the Tasks in it, so what closes with them does too.
     @Test func aStatusThatBecomesCompletedClosesTheRelativesOfItsTasks() async throws {
-        let up = try await tree(parents: true)
-        let review = try await up.run(CreateStatus(name: "Review", category: .started, projectKey: "ORG"))
-        try await up.close("ORG-5")
-        try await up.close("ORG-3")
-        try await up.run(MoveTask(task: "ORG-4", statusID: review.id))
-        try await up.run(SetStatusCategory(statusID: review.id, category: .completed))
-        #expect(try await categories(up) == [.completed, .completed, .completed, .completed, .completed])
-        #expect(try await up.commands.statusName(of: "ORG-4") == "Review")
-        try await up.undo()
-        #expect(try await up.categories("ORG-1", "ORG-2", "ORG-4") == [.backlog, .backlog, .started])
+        let parents = try await tree(parents: true)
+        let review = try await parents.run(CreateStatus(name: "Review", category: .started, projectKey: "ORG"))
+        try await parents.close("ORG-5")
+        try await parents.close("ORG-3")
+        try await parents.run(MoveTask(task: "ORG-4", statusID: review.id))
+        try await parents.run(SetStatusCategory(statusID: review.id, category: .completed))
+        #expect(try await categories(parents) == [.completed, .completed, .completed, .completed, .completed])
+        #expect(try await parents.commands.statusName(of: "ORG-4") == "Review")
+        try await parents.undo()
+        #expect(try await parents.categories("ORG-1", "ORG-2", "ORG-4") == [.backlog, .backlog, .started])
 
-        let down = try await tree(subtasks: true)
-        let dropped = try await down.run(CreateStatus(name: "Dropped", category: .started, projectKey: "ORG"))
-        try await down.run(MoveTask(task: "ORG-2", statusID: dropped.id))
-        try await down.run(SetStatusCategory(statusID: dropped.id, category: .canceled))
-        #expect(try await categories(down) == [.backlog, .canceled, .canceled, .canceled, .backlog])
+        let subtasks = try await tree(subtasks: true)
+        let dropped = try await subtasks.run(CreateStatus(name: "Dropped", category: .started, projectKey: "ORG"))
+        try await subtasks.run(MoveTask(task: "ORG-2", statusID: dropped.id))
+        try await subtasks.run(SetStatusCategory(statusID: dropped.id, category: .canceled))
+        #expect(try await categories(subtasks) == [.backlog, .canceled, .canceled, .canceled, .backlog])
     }
 }

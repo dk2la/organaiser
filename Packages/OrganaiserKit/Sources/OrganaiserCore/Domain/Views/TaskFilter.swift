@@ -77,8 +77,8 @@ extension TaskCondition: ArgumentsDescribing {
             project, status, statusCategory, priority, epic, milestone, sprint, estimate, parent, agent and today \
             take is (one of the values), isNot (none of them) and, except the two Statuses, hasNone (not set) and \
             hasAny (set). deadline, plannedDate, created and completed take is, isNot, before and after (with one \
-            value) and, except created, hasNone and hasAny. text takes includesAny, includesAll and includesNone; label, \
-            relation and link (a Task can have several) take these, hasNone and hasAny.
+            value) and, except created, hasNone and hasAny. text takes includesAny, includesAll and includesNone; \
+            label, relation and link (a Task can have several) take these, hasNone and hasAny.
             """,
         "values": """
             What to compare with; omit for hasNone and hasAny. project: Project keys or ids. status: Status names \

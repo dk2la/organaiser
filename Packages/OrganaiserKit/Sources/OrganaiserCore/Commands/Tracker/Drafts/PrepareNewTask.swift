@@ -95,7 +95,8 @@ extension CommandContext {
     private func moved(_ task: NewTask, inheriting inherited: Project.ID?) -> NewTask {
         var task = task
         let parent = task.fields.parent.flatMap { try? state.task(referencedBy: $0) }
-        let home = task.isWithoutProject ? nil : task.fields.projectKey.flatMap(state.project(withKey:))?.id ?? parent?.projectID ?? inherited
+        let project = task.fields.projectKey.flatMap(state.project(withKey:))
+        let home = task.isWithoutProject ? nil : project?.id ?? parent?.projectID ?? inherited
         if let category = task.fields.category, task.fields.status == nil {
             task.fields.status = state.statuses(in: category, of: home).first?.id.uuidString
             task.fields.category = nil

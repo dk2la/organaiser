@@ -128,6 +128,6 @@ struct SubtaskViewTests {
         try await bed.create(NewTask(title: "Oat", fields: TaskFields(parent: "ORG-4")))
         #expect(try await view(bed, saved.settings.query).count == 1)
         try await bed.run(DeleteTask(task: "ORG-4"))
-        #expect(try await view(bed, saved.settings.query).count == 0)
+        #expect(try await view(bed, saved.settings.query).groups.allSatisfy(\.tasks.isEmpty))
     }
 }
