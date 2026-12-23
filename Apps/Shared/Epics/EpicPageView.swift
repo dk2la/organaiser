@@ -184,7 +184,8 @@ private struct EpicDescription: View {
                     .onKeyPress(.return) {
                         // Return is a new line here, not the end.
                         #if os(macOS)
-                        NSApp.sendAction(#selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil)
+                        NSApp.sendAction(
+                            #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)), to: nil, from: nil)
                         return .handled
                         #else
                         return .ignored

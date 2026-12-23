@@ -130,6 +130,7 @@ extension NewTaskModel {
         if property == .project || form?.parent != nil { await fit() }
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func set(_ property: EditableProperty, to choice: PropertyChoice) {
         switch choice {
         case .status(let status): content.fields.status = status.id.uuidString

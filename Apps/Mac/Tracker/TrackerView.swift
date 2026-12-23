@@ -66,7 +66,7 @@ struct TrackerView: View {
         tracker.place.layout == .board && !search.isSearching ? .surface : .background
     }
 
-    private var title: String { 
+    private var title: String {
         TrackerSidebarContent.view(tracker.view, projects: tracker.projects, epics: tracker.epics).title
     }
 

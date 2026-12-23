@@ -28,7 +28,7 @@ struct EpicViewTests {
 
     @Test func theTasksOfAnEpicOpenAsAViewAndNewOnesJoinIt() async throws {
         let epic = try await setUp()
-        await screen.open(.epic(epic.id, in: epic.projectID))
+        await screen.open(.epic(epic.id, project: epic.projectID))
         #expect(tracker.groups.flatMap(\.tasks).map(\.title) == ["One"])
         #expect(tracker.groups.first?.property == .status)
         let fields = tracker.newTaskFields()
@@ -45,7 +45,7 @@ struct EpicViewTests {
 
     @Test func deletingTheOpenEpicGoesOnToItsProject() async throws {
         let epic = try await setUp()
-        await screen.open(.epic(epic.id, in: epic.projectID))
+        await screen.open(.epic(epic.id, project: epic.projectID))
         _ = try await screen.bed.commands.execute(DeleteEpic(epic: "Launch"), as: .agent(name: "Claude"))
         await tracker.refresh()
         #expect(tracker.view == .project(epic.projectID))
@@ -60,7 +60,7 @@ struct EpicViewTests {
         #expect(tracker.projectOfShownEpics(on: [.epics(epic.projectID)]) == epic.projectID)
         #expect(tracker.projectOfShownEpics(on: [.epic(epic.id), .task(UUID())]) == epic.projectID)
         #expect(tracker.projectOfShownEpics(on: [.epic(epic.id), .projectSettings(epic.projectID)]) == nil)
-        await screen.open(.epic(epic.id, in: epic.projectID))
+        await screen.open(.epic(epic.id, project: epic.projectID))
         #expect(tracker.projectOfShownEpics(on: []) == epic.projectID)
     }
 

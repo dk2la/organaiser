@@ -92,7 +92,7 @@ struct EpicsView: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets())
         }
-        .onMove { from, to in _Concurrency.Task { await model.move(epics, from: from, to: to) } }
+        .onMove { offsets, target in _Concurrency.Task { await model.move(epics, from: offsets, to: target) } }
     }
 
     @ViewBuilder

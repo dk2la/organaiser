@@ -104,7 +104,9 @@ extension TaskPageModel {
     }
 
     /// Gives a property a value, or removes it. Does nothing when the Task has that value.
-    public func set(_ property: EditableProperty, to choice: PropertyChoice) async {
+    public func set( // swiftlint:disable:this cyclomatic_complexity
+        _ property: EditableProperty, to choice: PropertyChoice
+    ) async {
         guard let task = details?.task else { return }
         switch (property, choice) {
         case (.status, .status(let status)) where status.id != task.statusID:

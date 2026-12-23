@@ -81,9 +81,9 @@ public final class EpicListModel {
     /// A row dragged within `shown` (`openEpics` or `closedEpics`), as `onMove` of a list reports it.
     public func move(_ shown: [EpicDetails], from offsets: IndexSet, to offset: Int) async {
         guard let from = offsets.first, shown.indices.contains(from) else { return }
-        let to = offset > from ? offset - 1 : offset
-        guard to != from, shown.indices.contains(to) else { return }
-        await move(shown[from].id, toPlaceOf: shown[to].id)
+        let target = offset > from ? offset - 1 : offset
+        guard target != from, shown.indices.contains(target) else { return }
+        await move(shown[from].id, toPlaceOf: shown[target].id)
     }
 
     /// Deletes the epic with its milestones. Its Tasks stay.
