@@ -28,7 +28,7 @@ extension ViewOptionsModel {
     public var groupings: [DisplayOption<TaskGrouping>] {
         let current = settings.effectiveGrouping
         let none: [DisplayOption<TaskGrouping>] = layout == .board ? [] : [Self.none(isSelected: current == nil)]
-        return none + Self.options(TaskGrouping.allCases, current: current, name: \.name)
+        return none + Self.options(offeredGroupings, current: current, name: \.name)
     }
 
     /// Choosing "None" also ends the second grouping, as does a property that says the same as the second one.
@@ -47,7 +47,7 @@ extension ViewOptionsModel {
     public var subgroupings: [DisplayOption<TaskGrouping>] {
         guard let first = settings.effectiveGrouping else { return [] }
         let current = settings.query.subgrouping
-        let fitting = TaskGrouping.allCases.filter { first.known?.canBeDivided(by: $0) ?? true }
+        let fitting = offeredGroupings.filter { first.known?.canBeDivided(by: $0) ?? true }
         return [Self.none(isSelected: current == nil)] + Self.options(fitting, current: current, name: \.name)
     }
 
@@ -100,9 +100,15 @@ extension ViewOptionsModel {
     // MARK: Inside
 
     private func isUsed(_ visible: VisibleProperty) -> Bool {
-        guard let property = visible.property else { return true }
-        return properties?[property]?.isUsed ?? (property.definition.isUsed == nil)
+        visible.property.map(isUsed) ?? true
     }
+
+    /// Whether a Project of the view uses the property, for one that Projects switch on.
+    private func isUsed(_ property: TaskProperty) -> Bool {
+        properties?[property]?.isUsed ?? (property.definition.isUsed == nil)
+    }
+
+    private var offeredGroupings: [TaskGrouping] { TaskGrouping.allCases.filter { isUsed($0.property) } }
 
     private static func none<Value>(isSelected: Bool) -> DisplayOption<Value> {
         DisplayOption(value: nil, name: "None", isSelected: isSelected)
