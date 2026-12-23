@@ -25,7 +25,7 @@ public struct SaveDraft: Command {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case draft, title, note
+        case draft, title, note, subtasks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -33,7 +33,8 @@ public struct SaveDraft: Command {
         draft = try container.decodeIfPresent(TaskDraft.ID.self, forKey: .draft)
         task = NewTask(
             title: try container.decodeIfPresent(String.self, forKey: .title) ?? "",
-            note: try container.decodeIfPresent(Note.ID.self, forKey: .note), fields: try TaskFields(from: decoder))
+            note: try container.decodeIfPresent(Note.ID.self, forKey: .note), fields: try TaskFields(from: decoder),
+            subtasks: try container.decodeIfPresent([NewTask].self, forKey: .subtasks))
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -64,8 +65,8 @@ public struct ListDrafts: Query {
     public static let name = "list_drafts"
     public static let summary = """
         List the drafts: Tasks written down but not created, the one changed last first. task holds the fields as \
-        create_tasks takes them, with ids for Status and labels; dropped names fields left out because their Project, \
-        Status, label or Note is in Trash or gone.
+        create_tasks takes them, with ids for Status, labels and parent; dropped names fields left out, in whole or in \
+        part, because what they refer to is in Trash or gone, or a later version of the app wrote them.
         """
 
     public init() {}
@@ -97,7 +98,7 @@ public struct DeleteDraft: Command {
     }
 }
 
-/// Creates the Task of a draft and removes the draft, as one change.
+/// Creates the Task of a draft with its subtasks and removes the draft, as one change.
 public struct CreateTaskFromDraft: Command {
     public static let name = "create_task_from_draft"
     public static let summary = """
@@ -125,7 +126,9 @@ public struct CreateTaskFromDraft: Command {
             context.savedDraft(try context.state.requireDraft(draft)).task
         }
         let created = try context.createTask(new)
+        var subtasks: [Task] = []
+        try context.createTasks(new.subtasks ?? [], at: "subtasks", below: created, adding: &subtasks)
         context.state.taskDrafts[draft] = nil
-        return created
+        return context.state.tasks[created.id] ?? created
     }
 }

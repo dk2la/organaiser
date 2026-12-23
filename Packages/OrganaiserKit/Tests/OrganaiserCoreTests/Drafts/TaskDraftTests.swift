@@ -205,6 +205,41 @@ struct TaskDraftTests {
         #expect(try await commands.labels(of: "T-1") == ["Bug"])
     }
 
+    @Test func subtasksComeWithTheDraftAndLoseOnlyWhatIsGone() async throws {
+        _ = try await commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
+        try await commands.label("Old", in: "WORK")
+        let draft = try #require(try await save(NewTask(
+            title: "Trip", fields: TaskFields(projectKey: "WORK"), subtasks: [
+                NewTask(title: "Book", fields: TaskFields(labels: ["Old"]), subtasks: [NewTask(title: "Pay")]),
+                NewTask(title: "Pack", fields: TaskFields(projectKey: "WORK"))
+            ])))
+        #expect(draft.dropped.isEmpty)
+        _ = try await commands.execute(ChangeProjectKey(projectKey: "WORK", newKey: "JOB"), as: .user)
+        try await commands.execute(DeleteLabel(label: "Old", projectKey: "JOB"), as: .user)
+        #expect(try await drafts().first?.dropped == ["subtasks"])
+
+        let trip = try await create(draft.id)
+        let all = try await commands.execute(ListTasks(), as: .user).groups.flatMap(\.tasks)
+        #expect(Set(all.map(\.title)) == ["Trip", "Book", "Pay", "Pack"])
+        #expect(all.allSatisfy { $0.projectID == trip.projectID })
+        let book = try #require(all.first { $0.title == "Book" })
+        #expect(book.parentID == trip.id)
+        #expect(all.first { $0.title == "Pay" }?.parentID == book.id)
+
+        try await commands.execute(UndoLastChange(), as: .user)
+        #expect(try await drafts().map(\.id) == [draft.id])
+        #expect(try await commands.execute(ListTasks(), as: .user).groups.flatMap(\.tasks).isEmpty)
+    }
+
+    @Test func aParentThatIsGoneDoesNotBlockItsSubtask() async throws {
+        _ = try await commands.execute(CreateTask(title: "Trip"), as: .user)
+        let draft = try #require(try await save(NewTask(title: "Book", fields: TaskFields(parent: "T-1"))))
+        #expect(draft.dropped.isEmpty)
+        try await commands.execute(DeleteTask(task: "T-1"), as: .user)
+        #expect(try await drafts().first?.dropped == ["parent"])
+        #expect(try await create(draft.id).parentID == nil)
+    }
+
     // MARK: Undo and the Activity log
 
     @Test func undoLastChangeBringsADeletedDraftBackButDoesNotTakeASavedOneAway() async throws {
@@ -249,6 +284,7 @@ struct TaskDraftTests {
 
         var task = try #require(try await commands.execute(ListDrafts(), as: .user).first).task
         #expect(task == NewTask(title: "Later", fields: TaskFields(agent: "Claude")))
+        #expect(try await commands.execute(ListDrafts(), as: .user).first?.dropped == ["mood", "priority"])
         task.title = "Now"
         task.fields.agent = nil
         _ = try await commands.execute(SaveDraft(task, draft: id), as: .user)

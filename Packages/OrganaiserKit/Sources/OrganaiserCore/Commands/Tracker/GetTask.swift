@@ -3,7 +3,9 @@ public struct GetTask: Query {
     public static let name = "get_task"
     public static let summary = """
         Get one Task by its Task key (e.g. T-3), any earlier key it had before it moved (an alias), \
-        or its id, with its Status, its labels, the Note it was generated from, its Relations to other Tasks \
+        or its id, with its Status, its labels, its parent and its subtasks (not \
+        those of its subtasks; progress counts the completed ones, without the canceled), the Note it was generated \
+        from, its Relations to other Tasks \
         (add_relation explains the kinds; isBlocked says whether an open Task blocks it) and its timeline: \
         the latest Comments and changes, oldest first. A key and its aliases return the same Task. omitted counts \
         what the timeline leaves out, and isShortened marks a Comment that is cut; list_task_timeline and \
@@ -23,20 +25,30 @@ public struct GetTask: Query {
         let task = try context.state.task(referencedBy: task)
         guard let status = context.state.status(of: task) else { throw .notFound("The Task’s Status") }
         let note = task.noteID.flatMap { context.state.notes[$0] }.flatMap { $0.isInTrash ? nil : $0 }
+        let subtasks = context.state.subtasks(of: task.id)
         return TaskDetails(
-            task: context.state.withVisibleLabels(task), status: status, labels: context.state.labels(of: task),
-            note: note, relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
+            task: context.state.withVisibleReferences(task), status: status, labels: context.state.labels(of: task),
+            parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
+            subtasks: subtasks.compactMap(context.state.summary(of:)),
+            progress: context.state.progress(of: subtasks), note: note,
+            relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
             timeline: context.state.timeline(of: task.id, in: context.timeZone).recent())
     }
 }
 
 /// A Task and the records around it, as `GetTask` returns them: all an Agent needs to work on it, in one call.
-/// What else belongs to a Task (subtasks, links) is one more property here.
+/// What else belongs to a Task (such as links) is one more property here.
 public struct TaskDetails: Hashable, Codable, Sendable {
     public var task: Task
     public var status: Status
     /// The Task's labels, by name.
     public var labels: [TaskLabel]
+    /// The Task this one is a subtask of; nil for none, or while that one is in Trash or not here.
+    public var parent: TaskSummary?
+    /// The direct subtasks that are not in Trash, in Manual order.
+    public var subtasks: [TaskSummary]
+    /// How many of the subtasks are done; nil when there are none, or all are canceled.
+    public var progress: TaskProgress?
     /// The Note the Task was generated from; nil when it has none, or the Note is gone or in Trash.
     public var note: Note?
     /// The Relations to Tasks that are not in Trash, by kind.
@@ -45,4 +57,21 @@ public struct TaskDetails: Hashable, Codable, Sendable {
     public var isBlocked: Bool
     /// The latest Comments and changes. `ListTaskTimeline` has all of them.
     public var timeline: TaskTimeline
+
+    public init(
+        task: Task, status: Status, labels: [TaskLabel] = [], parent: TaskSummary? = nil,
+        subtasks: [TaskSummary] = [], progress: TaskProgress? = nil, note: Note? = nil,
+        relations: [TaskRelation] = [], isBlocked: Bool = false, timeline: TaskTimeline = TaskTimeline()
+    ) {
+        self.task = task
+        self.status = status
+        self.labels = labels
+        self.parent = parent
+        self.subtasks = subtasks
+        self.progress = progress
+        self.note = note
+        self.relations = relations
+        self.isBlocked = isBlocked
+        self.timeline = timeline
+    }
 }

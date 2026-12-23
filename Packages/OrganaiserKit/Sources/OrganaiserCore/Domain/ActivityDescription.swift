@@ -5,7 +5,7 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + shownChanges.compactMap(summary(of:))
+            ?? movedStatusSummary + recordSummaries
             + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
@@ -20,9 +20,21 @@ extension ActivityEntry {
 }
 
 extension ActivityEntry {
+    private var recordSummaries: [String] {
+        let along = subtasksAlong
+        let told = along.values.reduce(into: Set<Task.ID>()) { $0.formUnion($1) }
+        return shownChanges.compactMap { change in
+            let task = (change.after ?? change.before)?.task?.id
+            if let task, told.contains(task) { return nil }
+            guard let text = summary(of: change) else { return nil }
+            guard let count = task.flatMap({ along[$0]?.count }) else { return text }
+            return "\(text) with \(count) subtask\(count == 1 ? "" : "s")"
+        }
+    }
+
     /// The change in words, with the Task that the record belongs to.
     private func summary(of change: RecordChange) -> String? {
-        if let text = relationSummary(of: change) { return text }
+        if let text = relationSummary(of: change) ?? parentSummary(of: change) { return text }
         guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
             return change.summary
         }
@@ -136,13 +148,18 @@ extension ActivityEntry {
 extension RecordChange {
     var isStatusChange: Bool { (after ?? before)?.id.kind == .status }
 
+    /// Whether the record went to Trash or came back, and nothing else changed.
+    var isOnlyTrashChange: Bool {
+        guard let before, let after else { return false }
+        return before.isInTrash != after.isInTrash && before.withoutTrashFields == after.withoutTrashFields
+    }
+
     /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the record; nil for bookkeeping records
     /// and for Statuses that only changed place because another Status was added, moved or deleted.
     var summary: String? {
         switch (before, after) {
         case (nil, let after?): after.readableName.map { "Created \($0)" }
-        case (let before?, let after?) where before.isInTrash != after.isInTrash
-            && before.withoutTrashFields == after.withoutTrashFields:
+        case (_?, let after?) where isOnlyTrashChange:
             after.readableName.map { after.isInTrash ? "Moved \($0) to Trash" : "Restored \($0) from Trash" }
         case (let before?, nil) where before.isInTrash:
             before.readableName.map { "Deleted \($0) permanently" }
@@ -163,6 +180,9 @@ extension RecordChange {
             before.rekeyedSummary(to: after)
         case (.project(let before)?, .project(let after)?) where before.key != after.key:
             "Changed the key of Project \(before.key) “\(after.name)” to \(after.key)"
+        case (.project(let before)?, .project(let after)?) where before.withSettings(of: after) == after
+            && before != after:
+            "Changed the settings of Project \(after.key) “\(after.name)”"
         case (.task(let before)?, .task(let after)?) where before.checklistChangeSummary(to: after) != nil:
             before.checklistChangeSummary(to: after)
         case (.task(let before)?, .task(let after)?) where before.relinkedOnly(to: after):
@@ -290,6 +310,15 @@ extension Task {
     }
 }
 
+private extension Project {
+    func withSettings(of other: Project) -> Project {
+        var result = self
+        result.closesParents = other.closesParents
+        result.closesSubtasks = other.closesSubtasks
+        return result
+    }
+}
+
 private extension ChecklistItem {
     var readableName: String { "Checklist item “\(title)”" }
 }
@@ -356,6 +385,7 @@ private extension TrackerRecord {
         case .task(var task):
             task.deletedAt = nil
             task.deletedWithProject = nil
+            task.deletedWithTask = nil
             return .task(task)
         case .note(var note):
             note.deletedAt = nil

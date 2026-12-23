@@ -28,6 +28,14 @@ _Avoid_: ticket, todo, event-task
 Human-readable identifier of a Task: Project key plus number (ORG-12); Tasks without a Project share the prefix T. An old key stays valid as an alias after the Task moves.
 _Avoid_: ID, task number, ticket
 
+**Subtask**:
+A Task that is part of another one, its parent. It is a full Task with its own Status, Deadline and Task key, can be in another Project than its parent, and can have subtasks of its own. It goes to Trash and comes back with its parent.
+_Avoid_: child task, sub-issue, Checklist item (that is a step without a Status)
+
+**Progress**:
+How much of a Task's subtasks is done: the completed ones out of all that are not canceled. Only its direct subtasks count.
+_Avoid_: completion, percentage
+
 **Status**:
 The board column a Task is in (e.g. To Do, In Progress). Each Project has its own Statuses, and so do Tasks without a Project.
 _Avoid_: stage, phase, column (as a model term)
@@ -57,8 +65,8 @@ The initial Status of a Project: Tasks not yet taken into work. New Tasks land h
 _Avoid_: Inbox
 
 **Checklist item**:
-An entry of a simple checklist inside a Task: no Status and no Task key; can be promoted to a separate Task.
-_Avoid_: subtask
+An entry of a simple checklist inside a Task: no Status and no Task key; can be promoted to a Subtask.
+_Avoid_: step, to-do item
 
 **Deadline**:
 The day by which a Task must be done.
@@ -121,8 +129,8 @@ A chronological list of all changes with their Actor, used to review and undo th
 _Avoid_: history, audit, changelog
 
 **Trash**:
-Where deleted Tasks, Notes and Projects go before permanent deletion; they can be restored from it. Deleting a Project moves its Tasks and Notes to Trash with it, and restoring the Project brings them back. A Project in Trash keeps its Project key, and Task keys of Tasks in Trash (or deleted permanently) are never reused.
+Where deleted Tasks, Notes and Projects go before permanent deletion; they can be restored from it. Deleting a Task moves its subtasks to Trash with it, and restoring it brings back those that went with it. Deleting a Project moves its Tasks and Notes to Trash with it, and restoring the Project brings them back. A Project in Trash keeps its Project key, and Task keys of Tasks in Trash (or deleted permanently) are never reused.
 _Avoid_: archive, bin
 
 **Trash entry**:
-One item listed in Trash: a Task, a Note or a Project (the Tasks and Notes that went to Trash with a Project are counted on its entry, not listed on their own).
+One item listed in Trash: a Task, a Note or a Project (the Tasks and Notes that went to Trash with a Project, and the subtasks that went with a Task, are counted on its entry, not listed on their own).

@@ -16,78 +16,65 @@ public struct TaskDraft: Identifiable, Hashable, Codable, Sendable {
         self.updatedAt = updatedAt
     }
 
-    /// What a list calls it: the title, else the beginning of the description.
-    var name: String {
-        let title = content.task.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard title.isEmpty else { return title }
-        let text = (content.task.fields.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let line = String(text.prefix { !$0.isNewline })
-        return line.count > 40 ? line.prefix(40) + "…" : line
-    }
+    /// What a list calls it: the title, else the beginning of the description or of the first subtask with a text.
+    var name: String { content.task.firstText ?? "" }
 }
 
 /// The fields of a draft: one JSON object with those of `NewTask`, so a field a Task gets later needs nothing here.
 /// What this version cannot read, because a later one wrote it, is kept for that version.
 public struct TaskDraftContent: Hashable, Codable, Sendable {
-    /// The Project, which may be in Trash or gone. A draft holds the id because a Project key can change; the
-    /// `projectKey` of `task` is set only when it named no Project.
-    var projectID: Project.ID?
-    public internal(set) var task: NewTask
+    /// Refers to everything by id, also to the Project in `projectKey`, because names and keys can change. What the
+    /// user wrote stands there instead when it named nothing.
+    var task: NewTask
     /// Fields and values of a later version, by JSON name.
-    private var unknown: [String: JSONValue] = [:]
+    private(set) var unknown: [String: JSONValue] = [:]
 
-    private static let projectField = "projectID"
-
-    init(projectID: Project.ID? = nil, task: NewTask) {
-        self.projectID = projectID
+    init(task: NewTask) {
         self.task = task
     }
 
     public init(from decoder: any Decoder) throws {
-        var fields = try [String: JSONValue](from: decoder).filter { $0.value != .null }
-        if case .string(let text) = fields[Self.projectField], let id = UUID(uuidString: text) {
-            projectID = id
-            fields[Self.projectField] = nil
-        }
-        (task, unknown) = NewTask.reading(fields)
+        (task, unknown) = NewTask.reading(try [String: JSONValue](from: decoder).compactMapValues(\.withoutNulls))
     }
 
     public func encode(to encoder: any Encoder) throws {
-        var fields = unknown.merging(task.jsonFields) { $1 }
-        if let projectID { fields[Self.projectField] = .string(projectID.uuidString) }
-        try fields.encode(to: encoder)
+        try unknown.merging(task.jsonFields) { $1 }.encode(to: encoder)
     }
 
     /// Whether there is no text to keep. Properties alone do not make a draft.
-    var isEmpty: Bool {
-        [task.title, task.fields.description ?? ""].allSatisfy {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-    }
+    var isEmpty: Bool { task.firstText == nil }
 
     /// This content with what `old`, which it replaces, holds for a later version, unless it has a value of its own.
     func keepingUnknownFields(of old: TaskDraftContent) -> TaskDraftContent {
         var result = self
         let own = task.jsonFields
-        result.unknown = old.unknown.filter { name, _ in
-            own[name] == nil && !(name == Self.projectField && projectID != nil)
-        }
+        result.unknown = old.unknown.filter { own[$0.key] == nil }
         return result
     }
 }
 
 extension NewTask {
+    /// The title, else the beginning of the description or of the first subtask with a text; nil without any text.
+    fileprivate var firstText: String? {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard title.isEmpty else { return title }
+        let text = (fields.description ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return subtasks?.lazy.compactMap(\.firstText).first }
+        let line = String(text.prefix { !$0.isNewline })
+        return line.count > 40 ? line.prefix(40) + "…" : line
+    }
+
     /// The fields that are set, by JSON name.
     var jsonFields: [String: JSONValue] {
         guard let data = try? JSONEncoder().encode(self) else { return [:] }
         return (try? JSONDecoder().decode([String: JSONValue].self, from: data)) ?? [:]
     }
 
-    /// The Task with exactly these fields; nil when it does not take all of them.
+    /// The Task with exactly these fields; nil when it does not take all of them, at any depth.
     init?(jsonFields: [String: JSONValue]) {
         guard let data = try? JSONEncoder().encode(jsonFields),
               let task = try? JSONDecoder().decode(NewTask.self, from: data),
-              task.jsonFields.count == jsonFields.count else { return nil }
+              task.jsonFields == jsonFields else { return nil }
         self = task
     }
 
@@ -108,5 +95,17 @@ extension NewTask {
             }
         }
         return (task, rest)
+    }
+}
+
+private extension JSONValue {
+    /// The value without the nulls in its objects, which mean the same as no field; nil for null itself.
+    var withoutNulls: JSONValue? {
+        switch self {
+        case .null: nil
+        case .array(let items): .array(items.map { $0.withoutNulls ?? .null })
+        case .object(let fields): .object(fields.compactMapValues(\.withoutNulls))
+        case .bool, .integer, .number, .string: self
+        }
     }
 }

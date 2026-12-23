@@ -10,18 +10,20 @@ enum StatusChoice: Hashable, Sendable {
 
 /// Creating and changing one Task: the rules all commands share.
 extension CommandContext {
-    mutating func createTask(_ task: NewTask) throws(CommandError) -> Task {
-        try createTask(
-            title: task.title, projectKey: task.fields.projectKey, status: try task.fields.statusChoice(),
-            note: task.note, properties: task.fields)
-    }
-
     /// Creates a Task in a Project (nil: without one) and a Status (nil: Backlog), with the next Task key.
+    /// A subtask takes what is not given from its parent, for which `parent` counts before the one in `properties`.
     mutating func createTask(
-        title: String, projectKey: String?, status: StatusChoice?, note: Note.ID?, properties: TaskFields
+        title: String, status: StatusChoice?, note: Note.ID?, properties: TaskFields, parent: Task? = nil
     ) throws(CommandError) -> Task {
         let title = try Self.validTitle(title)
-        let project = try projectKey.map { key throws(CommandError) in try state.requireProject(withKey: key) }
+        var properties = properties
+        let given = try properties.parent.map { reference throws(CommandError) in
+            try state.task(referencedBy: reference)
+        }
+        if let parent = parent ?? given { properties.inherit(from: parent, in: state) }
+        let project = try properties.projectKey.map { key throws(CommandError) in
+            try state.requireProject(withKey: key)
+        }
         let status = if let status {
             try state.status(status, forTaskIn: project?.id)
         } else {
@@ -50,19 +52,26 @@ extension CommandContext {
         clearing: Set<ClearableTaskField> = []
     ) throws(CommandError) -> Task {
         let current = try state.task(referencedBy: reference)
+        let wasOpen = state.isOpen(current.id)
         let task = try changeTask(current.id, title: title, fields: fields, clearing: clearing)
         guard fields.changesStatus, task.statusID != current.statusID else { return task }
+        if wasOpen { closeRelatives(of: [task.id], keeping: [task.id]) }
         state.placeAtTopOfGroup([task.id], now: now)
         return state.tasks[task.id] ?? task
     }
 
     /// Changes a Task and leaves its place in the Manual order alone. It moves to its new Project
     /// first, so a Status is one of that Project's; without a Status it takes the counterpart of its current one there.
+    /// Its subtasks from the same Project move with it, but for `settled`, which the command moves itself with
+    /// what is below them.
+    ///
+    /// When it can close the Task, call `closeRelatives` after all changes.
     mutating func changeTask(
         _ id: Task.ID, title: String? = nil, fields: TaskFields = TaskFields(),
-        clearing: Set<ClearableTaskField> = []
+        clearing: Set<ClearableTaskField> = [], settled: Set<Task.ID> = []
     ) throws(CommandError) -> Task {
         var task = try state.task(referencedBy: id.uuidString)
+        let oldProject = task.projectID
         if let title { task.title = try Self.validTitle(title) }
         let projectKey = try clearing.value(of: .projectKey, given: fields.projectKey, current: nil)
         if let projectKey {
@@ -74,7 +83,19 @@ extension CommandContext {
         try fields.applyProperties(to: &task, clearing: clearing, in: state)
         task.agent = task.agent.map { state.agentName($0, for: task.id) }
         state.tasks[task.id] = task
+        if task.projectID != oldProject { moveSubtasks(of: task, from: oldProject, besides: settled) }
         return task
+    }
+
+    /// Moves the subtasks of `task` at every depth that are in the Project it left to its new one, in Manual order.
+    private mutating func moveSubtasks(of task: Task, from old: Project.ID?, besides settled: Set<Task.ID>) {
+        let project = task.projectID.flatMap { state.projects[$0] }
+        let subtasks = TaskTree(state).allSubtasks(of: task.id, besides: settled)
+            .compactMap { state.tasks[$0] }.filter { $0.projectID == old }
+        for var subtask in subtasks.sorted(by: { ManualOrder(of: $0) < ManualOrder(of: $1) }) {
+            move(&subtask, to: project)
+            state.tasks[subtask.id] = subtask
+        }
     }
 
     /// Moves `task` to another Status of its set. It is not stored yet. One that was marked as a duplicate is none

@@ -59,6 +59,7 @@ public struct UndoChange: Command {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }
         if let problem = context.state.missingLabelProblem(since: earlier)
+            ?? context.state.missingParentProblem(since: earlier)
             ?? Self.lostTask(from: earlier, to: context.state, undoing: entry) {
             throw .cannotUndo("This change can no longer be undone: \(problem)")
         }

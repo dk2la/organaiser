@@ -1,11 +1,12 @@
 import Foundation
 
-/// Deletes an item in Trash permanently. Deleting a Project permanently also deletes its Tasks and Notes.
-/// Task keys of deleted Tasks are still never reused.
+/// Deletes an item in Trash permanently, a Task with the subtasks that went to Trash with it. Deleting a
+/// Project permanently also deletes its Tasks and Notes. Task keys of deleted Tasks are still never reused.
 public struct DeleteFromTrash: Command {
     public static let name = "delete_from_trash"
     public static let summary = """
-        Permanently delete a Task, Note or Project that is in Trash. A Project takes its Tasks and Notes with it. \
+        Permanently delete a Task, Note or Project that is in Trash. A Task takes the subtasks that went to Trash with \
+        it along, and a Project its Tasks and Notes. \
         Only items already in Trash can be deleted permanently; use delete_task, delete_note or delete_project first.
         """
     public static let argumentDescriptions = ["item": "The id of the item in Trash, as list_trash returns it."]
@@ -37,18 +38,21 @@ public struct EmptyTrash: Command {
     public func execute(in context: inout CommandContext) throws(CommandError) -> Int {
         let entries = context.state.trashEntries
         for entry in entries { context.state.deletePermanently(entry) }
+        // A Project took a Task of its own that had taken subtasks of other Projects along: they are listed now.
+        for entry in context.state.trashEntries { context.state.deletePermanently(entry) }
         return entries.count
     }
 }
 
 extension TrackerState {
-    /// Removes the item for good, a Task with its Comments and Relations; a Project with all its Tasks, Notes,
-    /// Statuses and labels.
+    /// Removes the item for good: a Task with its Comments, its Relations and the subtasks that went to Trash with it;
+    /// a Project with all its Tasks, Notes, Statuses and labels.
     mutating func deletePermanently(_ entry: TrashEntry) {
         switch entry.kind {
         case .task:
-            tasks[entry.id] = nil
-            removeRecords(about: [entry.id])
+            let deleted = Set(tasksInTrash(with: entry.id).map(\.id) + [entry.id])
+            for id in deleted { tasks[id] = nil }
+            removeRecords(about: deleted)
         case .note: notes[entry.id] = nil
         case .project:
             let deleted = Set(tasks.values.filter { $0.projectID == entry.id }.map(\.id))

@@ -15,12 +15,29 @@ public struct ViewResult: Hashable, Codable, Sendable {
     public var labels: [TaskLabel]
     /// The Tasks shown that an open Task blocks.
     public var blockedTaskIDs: Set<Task.ID>
+    /// The Tasks that Tasks of the view are subtasks of, also those the view does not show; in no particular order.
+    public var parents: [TaskSummary]
+    /// How much of its subtasks is done, by the id of the Task. Tasks without subtasks that count are not in it.
+    var progress: [String: TaskProgress]
 
     /// The Projects the filter asks for that are in Trash or no longer exist: the view cannot show their Tasks.
     public var missingProjects: [MissingProject] = []
 
     /// Whether to mark `task` as blocked.
     public func isBlocked(_ task: Task) -> Bool { blockedTaskIDs.contains(task.id) }
+
+    /// The Task that `task` is a subtask of; nil for none.
+    public func parent(of task: Task) -> TaskSummary? {
+        task.parentID.flatMap { id in parents.first { $0.id == id } }
+    }
+
+    /// The Task that the Tasks of `group` are subtasks of; nil when they are not grouped by parent, or have none.
+    public func parent(of group: TaskGroup) -> TaskSummary? {
+        group.property == .parent ? parents.first { $0.id.uuidString == group.value } : nil
+    }
+
+    /// How much of the subtasks of `task` is done, whether the view shows them or not; nil when it has none that count.
+    public func progress(of task: Task) -> TaskProgress? { progress[task.id.uuidString] }
 
     public func status(of task: Task) -> Status? {
         statuses.first { $0.id == task.statusID }

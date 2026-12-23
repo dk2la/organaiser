@@ -2,7 +2,8 @@ import Foundation
 
 /// Moves a Task to another Status (a board column). Moving it into the category Completed or Canceled records
 /// the time (`Task.doneAt`, `Task.canceledAt`); moving it out clears that. The Task goes to the top of its new
-/// Status; `ReorderTasks` moves it to a given place there.
+/// Status; `ReorderTasks` moves it to a given place there. Its parent and its subtasks can close with it (see
+/// `Project.closesParents`).
 public struct MoveTask: Command {
     public static let name = "move_task"
     public static let summary = """
@@ -40,9 +41,11 @@ public struct MoveTask: Command {
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
         var task = try context.state.task(referencedBy: task)
         let status = task.statusID
+        let wasOpen = context.state.isOpen(task.id)
         try context.move(&task, to: try choice())
         guard task.statusID != status else { return task }
         context.state.tasks[task.id] = task
+        if wasOpen { context.closeRelatives(of: [task.id], keeping: [task.id]) }
         context.state.placeAtTopOfGroup([task.id], now: context.now)
         return context.state.tasks[task.id] ?? task
     }

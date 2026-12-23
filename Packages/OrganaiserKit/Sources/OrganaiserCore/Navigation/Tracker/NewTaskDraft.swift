@@ -45,6 +45,7 @@ extension TaskGroup {
         // Added to the others: a Task can be in several groups of labels.
         case .label: TaskFields(addLabels: [value])
         case .agent: TaskFields(agent: value)
+        case .parent: TaskFields(parent: value)
         case .relation, .created, .completed, .today, .text, nil: nil
         }
     }
@@ -58,6 +59,7 @@ extension TaskGroup {
         case .plannedDate: .plannedDate
         case .label: .labels
         case .agent: .agent
+        case .parent: .parent
         case .status, .statusCategory, .relation, .created, .completed, .today, .text, nil: nil
         }
     }

@@ -15,6 +15,8 @@ public enum TaskProperty: String, Hashable, Codable, Sendable, CaseIterable {
     case agent
     /// What Relations make of a Task, `RelationRole`s.
     case relation
+    /// The Task it is a subtask of.
+    case parent
     case created
     case completed
     /// Why an open Task is in the Today list, a `TodayGroup`; not set for other Tasks. It follows from the Deadline,
@@ -83,6 +85,7 @@ extension TaskProperty {
                 own: { task, _ in task.agent.map { [$0] } ?? [] },
                 all: { context in context.state.agentNames.map { PropertyOption(id: $0, name: $0) } }))
         case .relation: .relation
+        case .parent: .parent
         case .created:
             TaskPropertyDefinition(
                 name: "Created", isGroupable: false, visibility: .hidden,
@@ -128,6 +131,13 @@ struct TaskPropertyDefinition {
         case text((Task, String) -> Bool)
     }
 
+    struct LookUp {
+        /// What to give, for a value that is not found.
+        var hint: String
+        /// The id of the value, or nil.
+        var find: (String, ViewContext) -> String?
+    }
+
     /// The name in messages.
     var name: String
     /// The name of the group of Tasks without a value; nil when every Task has one.
@@ -137,6 +147,8 @@ struct TaskPropertyDefinition {
     /// Whether a value need not be one of the options: names that anyone can type. One that no Task has finds
     /// nothing, instead of being a mistake.
     var takesAnyValue = false
+    /// Finds a value that is not one of the options, because these are only the ones worth offering.
+    var lookUp: LookUp?
     var values: Values
 
     /// The operators that make sense for the property.

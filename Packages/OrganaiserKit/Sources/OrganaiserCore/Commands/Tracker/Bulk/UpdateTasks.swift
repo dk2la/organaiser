@@ -26,6 +26,10 @@ public struct UpdateTasks: Command, Hashable {
         var updated: [Task.ID] = []
         var inNewGroup: Set<Task.ID> = []
         var indexes: [Task.ID: Int] = [:]
+        var wereOpen: Set<Task.ID> = [], withOwnStatus: Set<Task.ID> = []
+        let withOwnProject = Set(updates.filter(\.changesProject).compactMap { update in
+            try? context.state.task(referencedBy: update.task).id
+        })
         for (index, update) in updates.enumerated() {
             var name = update.task
             do throws(CommandError) {
@@ -35,14 +39,18 @@ public struct UpdateTasks: Command, Hashable {
                     throw .validation(
                         field: "task", message: "updates[\(earlier)] already changes this Task; give each Task once.")
                 }
+                if context.state.isOpen(task.id) { wereOpen.insert(task.id) }
+                if update.fields.changesStatus { withOwnStatus.insert(task.id) }
                 let changed = try context.changeTask(
-                    task.id, title: update.title, fields: update.fields, clearing: Set(update.clear ?? []))
+                    task.id, title: update.title, fields: update.fields, clearing: Set(update.clear ?? []),
+                    settled: withOwnProject)
                 updated.append(task.id)
                 if update.fields.changesStatus, changed.statusID != task.statusID { inNewGroup.insert(task.id) }
             } catch {
                 throw .item(path: "updates[\(index)]", name: name, error: error)
             }
         }
+        context.closeRelatives(of: wereOpen, keeping: withOwnStatus)
         context.state.placeAtTopOfGroup(inNewGroup, now: context.now)
         return updated.compactMap { context.state.tasks[$0] }
     }
@@ -72,6 +80,8 @@ public struct TaskUpdate: Hashable, Codable, Sendable, ArgumentsDescribing {
         self.fields = fields
         self.clear = clear
     }
+
+    fileprivate var changesProject: Bool { fields.projectKey != nil || clear?.contains(.projectKey) ?? false }
 
     private enum CodingKeys: String, CodingKey {
         case task, title, clear

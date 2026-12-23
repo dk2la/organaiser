@@ -31,6 +31,7 @@ public enum CommandCatalog {
         DeleteDraft.self,
         CreateProject.self,
         RenameProject.self,
+        SetProjectSettings.self,
         ListProjects.self,
         GetProject.self,
         CreateNote.self,

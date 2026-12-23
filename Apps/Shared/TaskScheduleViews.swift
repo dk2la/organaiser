@@ -53,7 +53,9 @@ struct TaskEventsSection: View {
             await model.loadEvents()
         }
         .sheet(isPresented: $isScheduling) {
-            ScheduleTaskView(model: model)
+            ScheduleTaskView(title: model.details?.task.title ?? "", calendars: model.calendars) {
+                await model.schedule(calendarID: $0, start: $1, end: $2)
+            }
         }
     }
 }
@@ -88,7 +90,13 @@ private struct LinkedEventRow: View {
 
 /// Asks for a calendar and a time, then creates an Event for the Task (`ScheduleTask`).
 struct ScheduleTaskView: View {
-    let model: TaskDetailModel
+    /// The Task's title, which the Event gets.
+    let title: String
+    let calendars: [CalendarInfo]
+    /// Why there is no calendar to choose, if so.
+    var message: String?
+    /// Creates the Event in this calendar from start to end. Returns the error message, or nil when it did.
+    let schedule: (CalendarInfo.ID, Date, Date) async -> String?
     @State private var calendarID = ""
     @State private var start = newEventStart(on: Date())
     @State private var end = newEventStart(on: Date()).addingTimeInterval(3600)
@@ -99,10 +107,10 @@ struct ScheduleTaskView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Text(model.details?.task.title ?? "")
+                Text(title)
                     .font(TextRole.headline.font)
                 Picker("Calendar", selection: $calendarID) {
-                    ForEach(model.calendars.writableByTitle) { calendar in
+                    ForEach(calendars.writableByTitle) { calendar in
                         Label {
                             Text(calendar.title)
                         } icon: {
@@ -116,7 +124,7 @@ struct ScheduleTaskView: View {
                         end = end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
                     }
                 DatePicker("Ends", selection: $end, in: start...)
-                if let errorMessage {
+                if let errorMessage = errorMessage ?? message {
                     Text(errorMessage).foregroundStyle(ColorRole.danger.color)
                 }
             }
@@ -132,7 +140,7 @@ struct ScheduleTaskView: View {
                         isWorking = true
                         _Concurrency.Task {
                             defer { isWorking = false }
-                            errorMessage = await model.schedule(calendarID: calendarID, start: start, end: end)
+                            errorMessage = await schedule(calendarID, start, end)
                             if errorMessage == nil { dismiss() }
                         }
                     }
@@ -144,7 +152,7 @@ struct ScheduleTaskView: View {
         .frame(minWidth: 380, minHeight: 300)
         #endif
         .onAppear {
-            if calendarID.isEmpty { calendarID = model.calendars.writableByTitle.first?.id ?? "" }
+            if calendarID.isEmpty { calendarID = calendars.writableByTitle.first?.id ?? "" }
         }
     }
 }

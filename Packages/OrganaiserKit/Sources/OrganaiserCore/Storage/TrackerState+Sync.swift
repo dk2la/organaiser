@@ -18,7 +18,7 @@ extension TrackerState {
         // While more changes follow, a free key may turn out to be taken by a record that is not here yet.
         if remote.isComplete || remote.changes.isEmpty {
             repaired += repairProjectKeys() + repairTaskKeys() + mergeLabelsWithTheSameName()
-                + renameSavedViewsWithTheSameName()
+                + renameSavedViewsWithTheSameName() + openSubtaskLoops()
         }
         if remote.isComplete {
             repaired += moveTasksOutOfUnknownStatuses()
