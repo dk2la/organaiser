@@ -177,7 +177,9 @@ extension CloudKitTrackerStore: CKSyncEngineDelegate {
         let batchSize = sent.savedRecords.count + sent.failedRecordSaves.count
             + sent.deletedRecordIDs.count + sent.failedRecordDeletes.count
         let outcome = updated.uploadFailed(failures, batchSize: batchSize)
-        if let limit = outcome.batchLimit { batchLimit = min(batchLimit, limit) }
+        batchLimit = UploadBatch.limit(
+            after: batchLimit, rejected: outcome.batchLimit,
+            hasSent: !(sent.savedRecords.isEmpty && sent.deletedRecordIDs.isEmpty))
 
         saveLogging(updated)
         if outcome.needsZone {

@@ -106,7 +106,7 @@ extension TrackerRecordID.Kind {
                 .string("id"), .date("time"), .json("actor"), .string("commandName"),
                 .string("arguments"), .json("changes"), .json("eventChanges"),
                 .json("relatedTasks")
-            ])
+            ], largeValues: "content")
         case .capture:
             CloudKitRecordMapper.Schema(recordType: "Capture", fields: [
                 .string("id"), .string("transcript"), .date("createdAt"), .json("status"), .json("proposals"),

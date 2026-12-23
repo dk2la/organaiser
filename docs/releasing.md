@@ -88,6 +88,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `SprintPlan` (all fields), `Task.sprintID` | Switch sprints on for a Project, for example with the tool `set_up_sprints`, and put a Task in the current sprint |
 | `SprintResult` (all fields) | Switch sprints off again on another day than the sprint started, while a Task is in it: that ends the sprint |
 | `Comment.editedAt`, `ActivityEntry.relatedTasks` | Write a Comment on a Task and edit it |
+| `ActivityEntry.content` | Change many Tasks with long descriptions in one step, for example with the tool `update_tasks`, so that the entry is larger than 100 KB. The field is an asset |
 | `Relation` (all fields; `previousStatusID` is set only on a duplicate) | Mark a Task as a duplicate of another with `add_relation` |
 | `SavedView` (all fields) | Create a Saved view with an icon other than the default |
 | `TaskDraft` (all fields) | Save a draft of a new Task, e.g. with `save_draft` |
