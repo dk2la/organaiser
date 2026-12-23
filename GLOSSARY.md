@@ -108,6 +108,18 @@ _Avoid_: My Issues, agenda
 A link between two Tasks that both of them show: one blocks the other (which is then blocked by it), they are related, or one is a duplicate of the other. A Task has at most one original it is a duplicate of.
 _Avoid_: link (that is an Event or a pull request), dependency, reference
 
+**Connected repository**:
+A repository on GitHub that a Project is connected to. The Mac app reads its pull requests and links them to the Tasks they name.
+_Avoid_: integration, repo, remote
+
+**Pull request link**:
+Shows on a Task a pull request that names it by its Task key, with the state it has on GitHub. It is made automatically; one the user or an Agent removed stays removed.
+_Avoid_: attachment, Relation (that is between two Tasks)
+
+**Magic word**:
+A word before a Task key in the title or description of a pull request that says what merging means for the Task, e.g. "Fixes ORG-12" or "Part of ORG-12". "Skip" and "ignore" prevent the link.
+_Avoid_: keyword, command
+
 **Blocked**:
 Said of an open Task while at least one Task that blocks it is open too. It is worked out from the Relations, never set; a blocker that is closed or in Trash does not count.
 _Avoid_: on hold, stuck

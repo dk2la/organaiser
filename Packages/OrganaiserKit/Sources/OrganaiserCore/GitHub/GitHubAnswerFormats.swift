@@ -31,6 +31,8 @@ struct PullRequestAnswer: GitHubListItem {
     let createdAt: Date
     let updatedAt: Date
     let mergedAt: Date?
+    let closedAt: Date?
+    let authorAssociation: String?
 
     enum CodingKeys: String, CodingKey {
         case id, number, title, body, state, draft, head, base
@@ -41,6 +43,8 @@ struct PullRequestAnswer: GitHubListItem {
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case mergedAt = "merged_at"
+        case closedAt = "closed_at"
+        case authorAssociation = "author_association"
     }
 
     var date: Date { updatedAt }
@@ -52,7 +56,8 @@ struct PullRequestAnswer: GitHubListItem {
             state: mergedAt != nil ? .merged : state == "open" ? .open : .closed, isDraft: draft ?? false,
             isReviewRequested: requestedReviewers?.isEmpty == false || requestedTeams?.isEmpty == false,
             mergeState: mergeableState.map { GitHubMergeState(rawValue: $0) ?? .unknown },
-            createdAt: createdAt, updatedAt: updatedAt, mergedAt: mergedAt)
+            createdAt: createdAt, updatedAt: updatedAt, mergedAt: mergedAt, closedAt: closedAt,
+            authorAssociation: GitHubAuthorAssociation(authorAssociation))
     }
 }
 
@@ -125,6 +130,7 @@ struct IssueAnswer: GitHubListItem {
     let pullRequest: PullRequest?
     let createdAt: Date
     let updatedAt: Date
+    let authorAssociation: String?
 
     enum CodingKeys: String, CodingKey {
         case id, number, title, body, state, labels, comments
@@ -134,6 +140,7 @@ struct IssueAnswer: GitHubListItem {
         case pullRequest = "pull_request"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case authorAssociation = "author_association"
     }
 
     var date: Date { updatedAt }
@@ -145,7 +152,8 @@ struct IssueAnswer: GitHubListItem {
             id: id, number: number, title: title, body: body ?? "", address: htmlUrl, state: issueState,
             labels: labels.compactMap { label in label.name.map { GitHubLabel(name: $0, color: label.color) } },
             subIssueCount: subIssuesSummary?.total ?? 0, commentCount: comments ?? 0,
-            createdAt: createdAt, updatedAt: updatedAt)
+            createdAt: createdAt, updatedAt: updatedAt,
+            authorAssociation: GitHubAuthorAssociation(authorAssociation))
     }
 
     private var issueState: GitHubIssue.State {

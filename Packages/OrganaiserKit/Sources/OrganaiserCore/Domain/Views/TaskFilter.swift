@@ -68,7 +68,7 @@ extension TaskCondition: ArgumentsDescribing {
             take is (one of the values), isNot (none of them) and, except the two Statuses, hasNone (not set) and \
             hasAny (set). deadline, plannedDate, created and completed take is, isNot, before and after (with one \
             value) and, except created, hasNone and hasAny. text and relation take includesAny, includesAll and \
-            includesNone; label (a Task can have several) takes these, hasNone and hasAny.
+            includesNone; label and link (a Task can have several) take these, hasNone and hasAny.
             """,
         "values": """
             What to compare with; omit for hasNone and hasAny. project: Project keys or ids. status: Status names \
@@ -83,6 +83,8 @@ extension TaskCondition: ArgumentsDescribing {
             agent: the names of Agents, in any case. \
             relation: blocked (by an open Task), blocking (an open Task), related, duplicate or duplicated (others are \
             duplicates of it). \
+            link: the states of its pull requests: draft, open, reviewRequested, readyForMerge (these two are open \
+            too), merged or closed. \
             today (why an open Task needs attention today; the first that fits): overdue, dueToday, planned (for today \
             or earlier) or started. \
             Days: YYYY-MM-DD, or today, yesterday, tomorrow, thisWeek, lastWeek, nextWeek, thisMonth, lastMonth or \

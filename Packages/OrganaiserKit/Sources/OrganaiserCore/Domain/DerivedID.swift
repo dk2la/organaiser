@@ -15,6 +15,12 @@ extension UUID {
         self = digest.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
     }
 
+    /// An id worked out from text, to be a part of another one. It must never change either.
+    init(derivedFrom text: String) {
+        let digest = Array(SHA256.hash(data: Data(text.utf8)).prefix(16))
+        self = digest.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+    }
+
     /// Whether `init(derivedFrom:)` made the id.
     var isDerived: Bool { uuid.6 >> 4 == 8 }
 }

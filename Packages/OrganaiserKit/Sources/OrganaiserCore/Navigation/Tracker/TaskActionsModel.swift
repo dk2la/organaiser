@@ -58,6 +58,9 @@ public final class TaskActionsModel {
     /// The dialog for a new Task over other apps. While it is open there is none here.
     @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
+    /// Puts a text on the clipboard; the app sets it.
+    @ObservationIgnored public var copy: @MainActor (String) -> Void = { _ in }
+
     /// Whether a property menu was asked for and is not there yet: what is typed meanwhile was meant for it.
     @ObservationIgnored var isOpeningMenu = false
     @ObservationIgnored var matcher = ShortcutMatcher()
@@ -206,6 +209,7 @@ public final class TaskActionsModel {
             if let row { selection.highlight(row.task, in: row.group) }
             isPeeking = !isPeeking && selection.highlight != nil
         case .moveToTrash: moveToTrash(on: row)
+        case .copyBranchName: copyBranchName(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
         default: return false
         }

@@ -27,6 +27,7 @@ private extension AppAction {
         case .selectAll: "checkmark.circle"
         case .openTask: "arrow.up.left.and.arrow.down.right"
         case .peek: "eye"
+        case .copyBranchName: "arrow.triangle.branch"
         case .moveToTrash: "trash"
         case .moveUp: "arrow.up"
         case .moveDown: "arrow.down"

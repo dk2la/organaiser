@@ -94,6 +94,10 @@ struct CloudKitRecordMapperTests {
         .comment(Comment(id: UUID(), taskID: UUID(), text: "Thanks", actor: .user, createdAt: created)),
         .relation(Relation(.duplicate, from: UUID(), to: UUID(), previousStatusID: UUID())),
         .relation(Relation(.blocks, from: UUID(), to: UUID())),
+        .gitHubLink(gitHubLink),
+        .gitHubLinkRemoval(GitHubLinkRemoval(id: UUID(), taskID: UUID(), removedAt: created)),
+        .repository(ConnectedRepository(
+            GitHubRepository(owner: "dk2la", name: "organaiser"), to: UUID(), at: created)),
         .taskKeyCounter(TaskKeyCounter(prefix: "ORG", lastNumber: 41)),
         .connectedAgent(ConnectedAgent(id: UUID(), name: "Claude", connectedAt: created)),
         .savedView(SavedView(
@@ -143,6 +147,37 @@ struct CloudKitRecordMapperTests {
             noteID: UUID())),
         .capture(Capture(id: UUID(), transcript: "", createdAt: created, status: .queued))
     ]
+
+    /// Every field is set.
+    static let gitHubLink: GitHubLink = {
+        let json = """
+            {"id":"\(UUID())","taskID":"\(UUID())","kind":"pullRequest","itemID":"1012",
+            "repository":"dk2la/organaiser","number":12,"title":"Login",
+            "address":"https://github.com/dk2la/organaiser/pull/12","branch":"org-1","targetBranch":"develop",
+            "mention":"closing","isByCollaborator":true,"state":"merged","updatedAt":7,"draftedAt":1,"openedAt":2,
+            "reviewRequestedAt":3,"readyForMergeAt":4,"mergedAt":5,"closedAt":6,"appliedState":"open","appliedAt":8}
+            """
+        // The JSON is complete.
+        // swiftlint:disable:next force_try
+        return try! JSONDecoder().decode(GitHubLink.self, from: Data(json.utf8))
+    }()
+
+    @Test func aGitHubLinkIsAReadableCloudKitRecordThatKeepsWhatALaterVersionStored() throws {
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .gitHubLink(Self.gitHubLink))
+        #expect(ckRecord.allKeys().count == 22)
+        #expect(ckRecord["address"] as? String == "https://github.com/dk2la/organaiser/pull/12")
+        for (field, value) in ["kind": "commit", "state": "queued", "mention": "blocking", "appliedState": "queued"] {
+            ckRecord[field] = value
+        }
+
+        let read = try CloudKitRecordMapper.trackerRecord(from: ckRecord)
+        try CloudKitRecordMapper.write(read, into: ckRecord)
+
+        #expect(ckRecord["kind"] as? String == "commit")
+        #expect(ckRecord["state"] as? String == "queued")
+        #expect(ckRecord["mention"] as? String == "blocking")
+        #expect(ckRecord["appliedState"] as? String == "queued")
+    }
 
     @Test func everyKindOfRecordSurvivesTheRoundTrip() throws {
         for record in Self.samples {

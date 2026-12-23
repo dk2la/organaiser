@@ -34,7 +34,9 @@ extension ActivityEntry {
 
     /// The change in words, with the Task that the record belongs to.
     private func summary(of change: RecordChange) -> String? {
-        if let text = relationSummary(of: change) ?? parentSummary(of: change) { return text }
+        if let text = relationSummary(of: change) ?? gitHubSummary(of: change) ?? parentSummary(of: change) {
+            return text
+        }
         if let text = sprintSummary(of: change) { return text }
         guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
             return change.summary
@@ -63,7 +65,8 @@ extension ActivityEntry {
             // A draft goes when its Task is created, and comes back when that is undone.
             if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
             guard let projectID = record?.status?.projectID ?? record?.label?.projectID
-                    ?? record?.sprintPlan?.projectID ?? record?.sprintResult?.projectID else { return true }
+                    ?? record?.sprintPlan?.projectID ?? record?.sprintResult?.projectID
+                    ?? record?.repository?.projectID else { return true }
             return !addedOrRemoved.contains(projectID)
         }
         return shown.enumerated().sorted { lhs, rhs in
@@ -330,7 +333,8 @@ private extension TrackerRecord {
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
         case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
-             .comment, .relation, .connectedAgent, .savedView, .taskDraft: false
+             .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .repository, .connectedAgent, .savedView,
+             .taskDraft: false
         }
     }
 
@@ -350,7 +354,7 @@ private extension TrackerRecord {
             project.deletedAt = nil
             return .project(project)
         case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
-             .comment, .relation, .connectedAgent, .savedView, .taskDraft:
+             .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .repository, .connectedAgent, .savedView, .taskDraft:
             return self
         }
     }

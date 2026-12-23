@@ -21,6 +21,10 @@ public protocol Command: Codable, Sendable, ArgumentsDescribing {
     /// The schema itself is derived from the command's fields (`ArgumentSchema.arguments(of:)`).
     static var argumentDescriptions: [String: String] { get }
 
+    /// The rule whose work the command does, whoever asked for it: its changes are then recorded as automatic. nil for
+    /// every command that does what its Actor wants.
+    static var automaticRule: AutomaticRule? { get }
+
     /// `async` so calendar commands can await the calendar boundary; Tracker commands may stay synchronous.
     func execute(in context: inout CommandContext) async throws(CommandError) -> Output
 }
@@ -68,6 +72,7 @@ public struct CommandContext: Sendable {
 extension Command {
     public static var summary: String { "" }
     public static var argumentDescriptions: [String: String] { [:] }
+    public static var automaticRule: AutomaticRule? { nil }
 }
 
 /// A command with slow work, such as an LLM call or transcribing audio, that must not hold up other
@@ -89,6 +94,10 @@ public struct PreparationContext: Sendable {
     public let actor: Actor
     /// The Capture pipeline (LLM, speech recognition, queued audio); nil when the app has none.
     let capture: CapturePipeline?
+    /// Reads GitHub; nil on a device that does not.
+    let gitHub: GitHubReader?
+    /// Whether the app may change data by a rule now (see `TrackerStore`).
+    let canRunAutomaticRules: Bool
 
     /// The Capture pipeline, or an error saying Capture is not set up.
     func requireCapture() throws(CommandError) -> CapturePipeline {

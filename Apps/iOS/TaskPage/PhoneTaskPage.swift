@@ -64,6 +64,10 @@ struct PhoneTaskPage: View {
                     .padding(.top, Spacing.large)
                 PhoneTaskChecklist(model: model, focus: $focus)
                     .padding(.top, TaskPageMetrics.sectionSpacing)
+                if !model.pullRequests.isEmpty {
+                    TaskPagePullRequests(links: model.pullRequests, remove: model.removePullRequest)
+                        .padding(.top, TaskPageMetrics.sectionSpacing)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Spacing.xLarge)
@@ -90,6 +94,9 @@ struct PhoneTaskPage: View {
             Section(model.earlierKeys.map { "Earlier keys: \($0)" } ?? "") {
                 Button("Copy Task Key", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = model.details?.task.key.description
+                }
+                Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
+                    if let task = model.details?.task { Clipboard.copy(task.branchName) }
                 }
             }
             Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {
