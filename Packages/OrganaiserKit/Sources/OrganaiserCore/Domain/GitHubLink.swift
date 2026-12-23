@@ -86,20 +86,12 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
 
     /// The pull request as GitHub has it, linked to `task` for the first time.
     init(_ pullRequest: GitHubPullRequestReading, task: Task.ID, mention: Mention) {
-        id = Self.id(of: .pullRequest, itemID: pullRequest.itemID, task: task)
-        taskID = task
-        kind = Choice(.pullRequest)
-        itemID = pullRequest.itemID
-        repository = pullRequest.repository.description
-        number = pullRequest.number
-        title = pullRequest.title
-        address = pullRequest.address
-        branch = pullRequest.branch
-        targetBranch = pullRequest.targetBranch
-        self.mention = Choice(mention)
-        isByCollaborator = pullRequest.isByCollaborator
-        state = Choice(pullRequest.state)
-        updatedAt = pullRequest.updatedAt
+        self.init(
+            id: Self.id(of: .pullRequest, itemID: pullRequest.itemID, task: task), taskID: task, kind: .pullRequest,
+            itemID: pullRequest.itemID, repository: pullRequest.repository.description, title: pullRequest.title,
+            address: pullRequest.address, mention: mention, isByCollaborator: pullRequest.isByCollaborator,
+            state: pullRequest.state, updatedAt: pullRequest.updatedAt)
+        takeDetails(of: pullRequest)
         // Only the times GitHub tells are known of what it was before.
         openedAt = pullRequest.isDraft ? nil : pullRequest.createdAt
         enter(pullRequest.state, of: pullRequest, first: true)
@@ -124,6 +116,16 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
 
     /// Follows the pull request as GitHub has it now.
     mutating func follow(_ pullRequest: GitHubPullRequestReading) {
+        takeDetails(of: pullRequest)
+        guard state.known != pullRequest.state else { return }
+        // The list of pull requests does not say that one is ready for merge.
+        if state.known == .readyForMerge, [.open, .reviewRequested].contains(pullRequest.state) { return }
+        state = Choice(pullRequest.state)
+        enter(pullRequest.state, of: pullRequest, first: false)
+    }
+
+    /// Takes over all that GitHub tells about it but its state: a new field that can change there belongs here.
+    private mutating func takeDetails(of pullRequest: GitHubPullRequestReading) {
         repository = pullRequest.repository.description
         number = pullRequest.number
         title = pullRequest.title
@@ -132,11 +134,6 @@ public struct GitHubLink: Identifiable, Hashable, Codable, Sendable {
         targetBranch = pullRequest.targetBranch
         isByCollaborator = pullRequest.isByCollaborator
         updatedAt = pullRequest.updatedAt
-        guard state.known != pullRequest.state else { return }
-        // The list of pull requests does not say that one is ready for merge.
-        if state.known == .readyForMerge, [.open, .reviewRequested].contains(pullRequest.state) { return }
-        state = Choice(pullRequest.state)
-        enter(pullRequest.state, of: pullRequest, first: false)
     }
 
     /// Notes when it entered the state. Another Mac may have done so already; then the state does not change here.
