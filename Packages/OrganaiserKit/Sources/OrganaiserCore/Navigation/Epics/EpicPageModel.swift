@@ -124,15 +124,18 @@ public final class EpicPageModel: CommandRunning {
     public func saveTexts() async {
         await saveName()
         await saveDescription()
+        await addMilestone()
     }
 
-    /// The change that saves the unsaved texts, for when the app quits; nil when there is none.
-    public var unsavedChange: EditEpic? {
+    /// The commands that save the unsaved texts, for when the app quits.
+    public var unsavedCommands: [any Command] {
         let new = name.text.trimmed
         let name = name.hasChanges && !new.isEmpty ? new : nil
         let description = description.hasChanges ? description.text : nil
-        return name == nil && description == nil
-            ? nil : EditEpic(epic: reference, name: name, description: description)
+        let hasTexts = name != nil || description != nil
+        let texts = hasTexts ? [EditEpic(epic: reference, name: name, description: description)] : []
+        let milestones = newMilestone.trimmed.isEmpty ? [] : [CreateMilestone(epic: reference, name: newMilestone)]
+        return texts + milestones
     }
 
     /// An epic without a start day gets today when it goes In Progress.

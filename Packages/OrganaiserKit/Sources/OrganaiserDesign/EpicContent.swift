@@ -49,8 +49,9 @@ public struct EpicRow: View {
     private let content: EpicRowContent
     private let state: TrackerItemState
     private let metrics = TrackerMetrics.current
-    @ScaledMetric(relativeTo: .body) private var iconSize = TrackerMetrics.current.iconSize
+    #if os(macOS)
     @ScaledMetric(relativeTo: .callout) private var progressWidth: CGFloat = 66
+    #endif
 
     public init(_ content: EpicRowContent, state: TrackerItemState = []) {
         self.content = content
@@ -58,30 +59,36 @@ public struct EpicRow: View {
     }
 
     public var body: some View {
-        HStack(spacing: metrics.iconSpacing) {
-            StatusIcon(content.state)
-            Text(content.name)
-                .font(metrics.titleFont.font)
-                .foregroundStyle(ColorRole.text.color)
-                .lineLimit(1)
-            Spacer(minLength: Spacing.medium)
-            if let priority = content.priority { PriorityIcon(priority) }
-            if let target = content.target { TaskValueLabel(target) }
-            // The column stays when it is empty, so the values of the rows line up.
-            HStack(spacing: Spacing.small) {
-                if let progress = content.progress {
-                    TaskPropertyIconView(.progress(progress.fraction))
-                    Text(progress.short)
-                        .font(metrics.valueFont.font)
-                        .monospacedDigit()
-                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                        .fixedSize()
+        Group {
+            #if os(macOS)
+            HStack(spacing: metrics.iconSpacing) {
+                StatusIcon(content.state)
+                name.lineLimit(1)
+                Spacer(minLength: Spacing.medium)
+                priorityAndTarget
+                // The column stays when it is empty, so the values of the rows line up.
+                HStack(spacing: Spacing.small) { progress }
+                    .frame(minWidth: progressWidth, alignment: .leading)
+            }
+            #else
+            // The values below the name, as in the row of a Task.
+            HStack(alignment: .firstTextBaseline, spacing: metrics.iconSpacing) {
+                StatusIcon(content.state).alignmentGuide(.firstTextBaseline) { $0[.bottom] - $0.height * 0.14 }
+                VStack(alignment: .leading, spacing: Spacing.xSmall) {
+                    name.lineLimit(2)
+                    if content.priority != nil || content.target != nil || content.progress != nil {
+                        WrappingLayout(spacing: metrics.iconSpacing, lineSpacing: Spacing.xSmall) {
+                            priorityAndTarget
+                            if content.progress != nil { HStack(spacing: Spacing.small) { progress } }
+                        }
+                    }
                 }
             }
-            .frame(minWidth: progressWidth, alignment: .leading)
+            .padding(.vertical, Spacing.medium)
+            #endif
         }
         .padding(.horizontal, metrics.horizontalPadding)
-        .frame(maxWidth: .infinity, minHeight: metrics.rowMinHeight)
+        .frame(maxWidth: .infinity, minHeight: metrics.rowMinHeight, alignment: .leading)
         .background {
             if let fill = TrackerItemStyle(state).fill {
                 RoundedRectangle(cornerRadius: Radius.control).fill(fill.color)
@@ -90,5 +97,27 @@ public struct EpicRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(content.sentence)
+    }
+
+    private var name: some View {
+        Text(content.name)
+            .font(metrics.titleFont.font)
+            .foregroundStyle(ColorRole.text.color)
+    }
+
+    @ViewBuilder private var priorityAndTarget: some View {
+        if let priority = content.priority { PriorityIcon(priority) }
+        if let target = content.target { TaskValueLabel(target) }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if let progress = content.progress {
+            TaskPropertyIconView(.progress(progress.fraction))
+            Text(progress.short)
+                .font(metrics.valueFont.font)
+                .monospacedDigit()
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                .fixedSize()
+        }
     }
 }

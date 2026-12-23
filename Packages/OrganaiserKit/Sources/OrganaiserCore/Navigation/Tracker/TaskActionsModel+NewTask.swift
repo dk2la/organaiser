@@ -26,7 +26,7 @@ extension TaskActionsModel {
 
     private func newTaskFields(in part: GroupPart?) -> TaskFields {
         guard navigator.selectedArea == .tracker else { return TaskFields() }
-        if part == nil, case .epic(let id)? = navigator.path.last { return tracker.newTaskFields(inEpic: id) }
+        if case .epic(let id)? = navigator.path.last { return tracker.newTaskFields(inEpic: id) }
         return tracker.showsViewList ? TaskFields() : tracker.newTaskFields(in: part)
     }
 
