@@ -8,7 +8,7 @@ import Observation
 /// of its own.
 @MainActor
 @Observable
-public final class ProjectSettingsModel {
+public final class ProjectSettingsModel: CommandRunning {
     public let commands: CommandLayer
     /// The Project is kept by id, so it stays open when its Project key changes.
     public let projectID: Project.ID
@@ -18,8 +18,8 @@ public final class ProjectSettingsModel {
     /// Whether the Project no longer exists or is in Trash.
     public private(set) var isGone = false
     /// The name and the Project key as they stand in their fields.
-    public var name = ""
-    public var key = ""
+    public var name = TextDraft()
+    public var key = TextDraft()
     /// The last command error, shown until the next change or until the user closes it.
     public var errorMessage: String?
 
@@ -33,9 +33,8 @@ public final class ProjectSettingsModel {
             let new = try await commands.execute(ListProjects(), as: .user).first { $0.id == projectID }
             isGone = new == nil
             guard new != project else { return }
-            // A field the user is typing in keeps its text.
-            if name == project?.name ?? "" { name = new?.name ?? "" }
-            if key == project?.key ?? "" { key = new?.key ?? "" }
+            name.receive(new?.name ?? "")
+            key.receive(new?.key ?? "")
             project = new
         } catch {
             errorMessage = error.localizedDescription
@@ -44,31 +43,29 @@ public final class ProjectSettingsModel {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()  // Whatever changed before the subscription.
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     /// Saves the name when its field is left. An empty one is taken back.
     public func saveName() async {
-        guard let project, name != project.name else { return }
-        let new = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !new.isEmpty, new != project.name {
-            guard await run(RenameProject(projectKey: project.key, name: new)) else { return }
-        }
-        name = self.project?.name ?? ""
+        guard let project, name.hasChanges else { return }
+        let new = name.text.trimmed
+        guard !new.isEmpty, new != name.stored else { return name.takeStored() }
+        let before = name.stored
+        name.saving(new)
+        await run(RenameProject(projectKey: project.key, name: new)) { name.savingFailed(stored: before) }
     }
 
     /// Whether the key field holds something else than the Project key.
     public var canChangeKey: Bool {
-        let typed = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let typed = key.text.trimmed.uppercased()
         return project != nil && !typed.isEmpty && typed != project?.key
     }
 
     /// Gives the Project the key in the field; its Tasks get new keys and keep the old ones as aliases.
     public func changeKey() async {
         guard canChangeKey, let project else { return }
-        if await run(ChangeProjectKey(projectKey: project.key, newKey: key)), let new = self.project?.key { key = new }
+        if await run(ChangeProjectKey(projectKey: project.key, newKey: key.text)) { key.takeStored() }
     }
 
     /// Changes one or more settings of the Project.
@@ -89,15 +86,6 @@ public final class ProjectSettingsModel {
     /// succeeded.
     @discardableResult
     public func run(_ command: some Command) async -> Bool {
-        var succeeded = false
-        do {
-            _ = try await commands.execute(command, as: .user)
-            errorMessage = nil
-            succeeded = true
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-        await refresh()
-        return succeeded
+        await output(of: command) != nil
     }
 }

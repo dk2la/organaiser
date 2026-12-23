@@ -6,7 +6,7 @@ import Observation
 /// its milestones.
 @MainActor
 @Observable
-public final class EpicPageModel {
+public final class EpicPageModel: CommandRunning {
     public enum State: Hashable, Sendable {
         case loading
         case shown
@@ -93,9 +93,7 @@ public final class EpicPageModel {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()  // Whatever changed before the subscription.
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     // MARK: The epic
@@ -217,22 +215,5 @@ public final class EpicPageModel {
 
     private func place(of milestone: Milestone.ID) -> Int? {
         details?.milestones.firstIndex { $0.id == milestone }
-    }
-
-    /// Runs `command` as the user, shows its error if it fails, and loads the epic again. Returns whether it succeeded.
-    /// - Parameter failed: runs before the epic is loaded, so that a refused text counts as a change again.
-    @discardableResult
-    private func run(_ command: some Command, failed: () -> Void = {}) async -> Bool {
-        var succeeded = false
-        do {
-            _ = try await commands.execute(command, as: .user)
-            errorMessage = nil
-            succeeded = true
-        } catch {
-            errorMessage = error.localizedDescription
-            failed()
-        }
-        await refresh()
-        return succeeded
     }
 }

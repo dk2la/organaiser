@@ -18,22 +18,22 @@ struct ProjectSettingsModelTests {
     @Test func itShowsTheProjectWithItsNameAndKeyToEdit() async throws {
         let model = try await open()
         #expect(model.project?.name == "Organaiser")
-        #expect(model.name == "Organaiser")
-        #expect(model.key == "ORG")
+        #expect(model.name.text == "Organaiser")
+        #expect(model.key.text == "ORG")
         #expect(!model.isGone)
     }
 
     @Test func aNewNameIsSavedAndAnEmptyOneIsTakenBack() async throws {
         let model = try await open()
-        model.name = " Organaiser 2 "
+        model.name.text = " Organaiser 2 "
         await model.saveName()
         #expect(model.project?.name == "Organaiser 2")
-        #expect(model.name == "Organaiser 2")
+        #expect(model.name.text == "Organaiser 2")
 
-        model.name = "  "
+        model.name.text = "  "
         await model.saveName()
         #expect(model.project?.name == "Organaiser 2")
-        #expect(model.name == "Organaiser 2")
+        #expect(model.name.text == "Organaiser 2")
         #expect(model.errorMessage == nil)
     }
 
@@ -46,11 +46,11 @@ struct ProjectSettingsModelTests {
     @Test func aNewKeyIsOnlyTakenWhenAskedForAndTheScreenStaysWithTheProject() async throws {
         let model = try await open()
         #expect(!model.canChangeKey)
-        model.key = "ogr"
+        model.key.text = "ogr"
         #expect(model.canChangeKey)
         await model.changeKey()
         #expect(model.project?.key == "OGR")
-        #expect(model.key == "OGR")
+        #expect(model.key.text == "OGR")
         #expect(!model.canChangeKey)
 
         // Later settings go to the Project under its new key.
@@ -61,20 +61,20 @@ struct ProjectSettingsModelTests {
     @Test func aKeyInUseIsRefusedWithAMessageAndStaysInTheField() async throws {
         let model = try await open()
         _ = try await commands.execute(CreateProject(name: "Work", key: "WORK"), as: .user)
-        model.key = "work"
+        model.key.text = "work"
         await model.changeKey()
         #expect(model.project?.key == "ORG")
-        #expect(model.key == "work")
+        #expect(model.key.text == "work")
         #expect(model.errorMessage?.contains("WORK") == true)
     }
 
     @Test func whatIsBeingTypedSurvivesAChangeFromElsewhere() async throws {
         let model = try await open()
-        model.name = "Half a na"
+        model.name.text = "Half a na"
         _ = try await commands.execute(ChangeProjectKey(projectKey: "ORG", newKey: "OGR"), as: .user)
         await model.refresh()
-        #expect(model.name == "Half a na")
-        #expect(model.key == "OGR")
+        #expect(model.name.text == "Half a na")
+        #expect(model.key.text == "OGR")
     }
 
     @Test func estimatesAreSwitchedOnAndTheirScaleIsChosen() async throws {

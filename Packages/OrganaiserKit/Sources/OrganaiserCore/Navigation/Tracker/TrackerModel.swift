@@ -8,7 +8,7 @@ import Observation
 /// goes through the command layer.
 @MainActor
 @Observable
-public final class TrackerModel {
+public final class TrackerModel: CommandRunning {
     public let commands: CommandLayer
     /// Where the user is in the app; it opens the Tasks.
     public let navigator: AppNavigator
@@ -224,10 +224,6 @@ public final class TrackerModel {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func followUpdates() async {
-        let updates = await commands.updates()
-        await refresh()  // Whatever changed before the subscription.
-        for await _ in updates {
-            await refresh()
-        }
+        await commands.follow { await refresh() }
     }
 }

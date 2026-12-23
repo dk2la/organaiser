@@ -74,14 +74,14 @@ private struct ProjectGeneralSection: View {
 
     var body: some View {
         Section {
-            TextField("Name", text: $model.name)
+            TextField("Name", text: $model.name.text)
                 .focused($isNaming)
                 .onSubmit(saveName)
                 .onChange(of: isNaming) { if !isNaming { saveName() } }
                 .onDisappear(perform: saveName)
             LabeledContent {
                 HStack {
-                    TextField("Project key", text: $model.key)
+                    TextField("Project key", text: $model.key.text)
                         .labelsHidden()
                         .monospaced()
                         .autocorrectionDisabled()

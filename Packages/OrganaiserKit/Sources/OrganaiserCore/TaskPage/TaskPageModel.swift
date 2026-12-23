@@ -107,9 +107,7 @@ public final class TaskPageModel {
 
     /// Shows the Task and keeps it up to date until the calling task is canceled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     /// Takes over what is stored now.
@@ -169,7 +167,7 @@ public final class TaskPageModel {
             errorMessage = nil
             return output
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.message(forOne: true)
             return nil
         }
     }
@@ -241,7 +239,7 @@ public final class TaskPageModel {
 
     /// The description to save; nil when there is nothing to save.
     private var newDescription: String? {
-        let text = description.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = description.text.trimmed
         return text == description.stored ? nil : text
     }
 

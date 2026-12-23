@@ -5,7 +5,7 @@ import Observation
 /// ones. Mac and iPhone show the same model.
 @MainActor
 @Observable
-public final class LabelListModel {
+public final class LabelListModel: CommandRunning {
     /// The labels of one Project, or the shared ones.
     public struct Group: Hashable, Sendable, Identifiable {
         /// nil for the shared labels.
@@ -28,7 +28,7 @@ public final class LabelListModel {
     /// Why the last change was not made, in user-facing English.
     public var errorMessage: String?
 
-    @ObservationIgnored private let commands: CommandLayer
+    @ObservationIgnored let commands: CommandLayer
 
     /// - Parameter projectID: the Project the user comes from, for which a new label is made.
     public init(commands: CommandLayer, projectID: Project.ID? = nil) {
@@ -38,9 +38,7 @@ public final class LabelListModel {
 
     /// Shows the labels and keeps them up to date until the calling task is canceled.
     public func follow() async {
-        let updates = await commands.updates()
-        await refresh()
-        for await _ in updates { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     public func refresh() async {
@@ -63,7 +61,7 @@ public final class LabelListModel {
 
     // MARK: Changing
 
-    public var canAdd: Bool { !newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public var canAdd: Bool { !newName.trimmed.isEmpty }
 
     /// Makes the label in `newName`, in a color that few others have, and empties the field for the next one.
     public func add() async {
@@ -73,50 +71,44 @@ public final class LabelListModel {
         let color = LabelColor.leastUsed(in: labels.filter { label in
             project == nil || label.projectID == nil || label.projectID == project?.id
         })
-        if await run(CreateLabel(name: newName, color: color, projectKey: project?.key)) { newName = "" }
+        if await change(CreateLabel(name: newName, color: color, projectKey: project?.key)) { newName = "" }
     }
 
     /// Returns whether the label has that name now; an empty one changes nothing.
     @discardableResult
     public func rename(_ label: TaskLabel, to name: String) async -> Bool {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         guard !name.isEmpty, name != label.name else { return false }
-        return await run(EditLabel(label: label.id.uuidString, name: name))
+        return await change(EditLabel(label: label.id.uuidString, name: name))
     }
 
     public func recolor(_ label: TaskLabel, _ color: LabelColor) async {
         guard color != label.color else { return }
-        await run(EditLabel(label: label.id.uuidString, color: color))
+        await change(EditLabel(label: label.id.uuidString, color: color))
     }
 
     /// Makes the label one of `project`, or with nil a shared one.
     public func move(_ label: TaskLabel, to project: Project?) async {
         guard label.projectID != project?.id else { return }
-        await run(EditLabel(
+        await change(EditLabel(
             label: label.id.uuidString, newProjectKey: project?.key, makesShared: project == nil ? true : nil))
     }
 
     /// Deletes the label and takes it off its Tasks. `undoDelete()` brings both back.
     public func delete(_ label: TaskLabel) async {
-        if await run(DeleteLabel(label: label.id.uuidString)) { deleted = label }
+        if await change(DeleteLabel(label: label.id.uuidString)) { deleted = label }
     }
 
     public func undoDelete() async {
         guard deleted != nil else { return }
-        await run(UndoLastChange())
+        await change(UndoLastChange())
     }
 
     @discardableResult
-    private func run(_ command: some Command) async -> Bool {
-        do {
-            _ = try await commands.execute(command, as: .user)
-            // Undo takes back the last change, so only the deletion that was the last one can be undone here.
-            (deleted, errorMessage) = (nil, nil)
-            await refresh()
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
+    private func change(_ command: some Command) async -> Bool {
+        guard await run(command) else { return false }
+        // Undo takes back the last change, so only the deletion that was the last one can be undone here.
+        deleted = nil
+        return true
     }
 }

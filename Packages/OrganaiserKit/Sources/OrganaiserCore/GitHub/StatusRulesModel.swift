@@ -36,9 +36,7 @@ public final class StatusRulesModel {
 
     /// Shows the rules and keeps them up to date until the calling task is canceled.
     public func follow() async {
-        let changes = await commands.updates()
-        await refresh()
-        for await _ in changes { await refresh() }
+        await commands.follow { await refresh() }
     }
 
     public func refresh() async {
