@@ -7,7 +7,7 @@ import Observation
 /// without touching what the user is typing.
 @MainActor
 @Observable
-public final class TaskPageModel {
+public final class TaskPageModel: SavesTypedTexts {
     public enum State: Hashable, Sendable {
         case loading
         case shown
@@ -19,7 +19,7 @@ public final class TaskPageModel {
 
     /// The Task's id: stays valid when its Task key changes.
     public let taskID: Task.ID
-    let commands: CommandLayer
+    public let commands: CommandLayer
 
     public internal(set) var state: State = .loading
     /// The Task as stored, with its Status and the Note it came from; the last known one when it is in Trash.

@@ -122,12 +122,10 @@ private struct EpicTaskRow: View {
 /// description are edited in place.
 private struct MilestoneHeader: View {
     let details: MilestoneDetails
-    let model: EpicPageModel
+    @Bindable var model: EpicPageModel
     let focus: FocusState<EpicPageField?>.Binding
     let addTask: () -> Void
 
-    @State private var name = ""
-    @State private var description = ""
     @State private var isDescribing = false
     @State private var dayMenu: PropertyMenuModel?
     @State private var isDeleting = false
@@ -142,16 +140,9 @@ private struct MilestoneHeader: View {
             if isDescribing || milestone.description != nil { descriptionField }
         }
         .padding(.top, Spacing.medium)
-        .onAppear { (name, description) = (milestone.name, milestone.description ?? "") }
-        .onChange(of: milestone.name) { name = milestone.name }
-        .onChange(of: milestone.description) { description = milestone.description ?? "" }
         .onChange(of: focus.wrappedValue) { old, _ in
             if old == .milestone(milestone.id) { saveName() }
             if old == .milestoneDescription(milestone.id) { saveDescription() }
-        }
-        .onDisappear {  // The page closes while a field has the focus.
-            saveName()
-            saveDescription()
         }
         .confirmationDialog("Delete “\(milestone.name)”?", isPresented: $isDeleting) {
             Button("Delete Milestone", role: .destructive) {
@@ -165,14 +156,14 @@ private struct MilestoneHeader: View {
     private var header: some View {
         HStack(spacing: metrics.iconSpacing) {
             TaskPropertyIconView(.symbol("diamond"))
-            TextField("Name", text: $name)
+            TextField("Name", text: $model.milestoneNames[milestone.id])
                 .textFieldStyle(.plain)
                 .font(metrics.headerFont.font)
                 .foregroundStyle(ColorRole.text.color)
                 .focused(focus, equals: .milestone(milestone.id))
                 .onSubmit { focus.wrappedValue = nil }
                 .onKeyPress(.escape) {
-                    name = milestone.name
+                    model.milestoneNames.takeStored(milestone.id)
                     focus.wrappedValue = nil
                     return .handled
                 }
@@ -251,23 +242,23 @@ private struct MilestoneHeader: View {
     }
 
     private var descriptionField: some View {
-        TextField("Add description…", text: $description, axis: .vertical)
+        TextField("Add description…", text: $model.milestoneDescriptions[milestone.id], axis: .vertical)
             .textFieldStyle(.plain)
             .font(TextRole.callout.font)
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
             .focused(focus, equals: .milestoneDescription(milestone.id))
             .onSubmit { focus.wrappedValue = nil }
-            .endsOnReturn($description) { focus.wrappedValue = nil }
+            .endsOnReturn($model.milestoneDescriptions[milestone.id]) { focus.wrappedValue = nil }
             .padding(.horizontal, metrics.horizontalPadding)
             .padding(.vertical, Spacing.small)
     }
 
     private func saveName() {
-        _Concurrency.Task { name = await model.rename(milestone.id, to: name) }
+        _Concurrency.Task { await model.saveName(of: milestone.id) }
     }
 
     private func saveDescription() {
         isDescribing = false
-        _Concurrency.Task { await model.setDescription(description, of: milestone.id) }
+        _Concurrency.Task { await model.saveDescription(of: milestone.id) }
     }
 }
