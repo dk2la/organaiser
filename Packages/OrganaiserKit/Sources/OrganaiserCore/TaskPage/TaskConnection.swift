@@ -81,13 +81,15 @@ extension PropertyMenuModel {
         hasParent: Bool = false, commands: CommandLayer
     ) -> PropertyMenuModel {
         let removal = Entry(choice: .task(nil), name: "Remove from Parent")
-        return PropertyMenuModel(
+        let menu = PropertyMenuModel(
             prompt: connection.action.title, entries: connection == .parent && hasParent ? [removal] : [],
             lookup: { text in
                 let query = FindTasksToLink(text: text, tasks: tasks, excluded: excluded)
                 let found = (try? await commands.execute(query, as: .user)) ?? []
                 return found.map { Entry(choice: .task($0), name: $0.title, detail: $0.key.description) }
             })
+        menu.findsTasks = true
+        return menu
     }
 
     /// The kinds of Relations, for whoever does not know their keys.

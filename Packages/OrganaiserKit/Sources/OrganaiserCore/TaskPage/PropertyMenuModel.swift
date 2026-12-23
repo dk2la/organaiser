@@ -83,6 +83,8 @@ public final class PropertyMenuModel {
     public internal(set) var prompt: String
     /// Whether the entries are days, so that the menu can also offer a calendar.
     public let isDate: Bool
+    /// Whether it finds Tasks, whose titles need more room than values.
+    public internal(set) var findsTasks = false
     /// What the user typed.
     public var text = "" {
         didSet { if text != oldValue { textChanged() } }

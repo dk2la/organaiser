@@ -14,6 +14,7 @@ public struct PropertyMenu: View {
     private let onChoose: (PropertyChoice) -> Void
 
     private static let width: CGFloat = 256
+    private static let widthForTasks: CGFloat = 400
     private static let baseRowHeight = max(TrackerMetrics.current.minimumTarget, 28)
     private static let mostRows = 10
 
@@ -39,7 +40,7 @@ public struct PropertyMenu: View {
                 calendar
             }
         }
-        .frame(width: Self.width)
+        .frame(width: model.findsTasks ? Self.widthForTasks : Self.width)
         .defaultFocus($isFieldFocused, true)
         // As the menu appears its window may not take the focus yet.
         .task { isFieldFocused = true }
