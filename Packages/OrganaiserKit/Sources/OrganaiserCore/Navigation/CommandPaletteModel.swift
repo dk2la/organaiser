@@ -14,6 +14,8 @@ public final class CommandPaletteModel {
         case action(AppAction)
         case task(TaskSearchResult)
         case view(TrackerViewID)
+        /// The page of an epic.
+        case epic(Epic.ID)
         /// A value of the property that is being set.
         case value(PropertyChoice)
     }
@@ -28,6 +30,8 @@ public final class CommandPaletteModel {
         public var keys: String?
         /// Whether the Tasks have this value now.
         public var isCurrent = false
+        /// Whether the sprint that the entry opens runs now or is still to come.
+        public var sprintPhase: SprintPhase?
 
         public var action: AppAction? { if case .action(let action) = target { action } else { nil } }
     }
@@ -219,12 +223,24 @@ public final class CommandPaletteModel {
         }
     }
 
-    /// The Projects and the views. Today is an action, with its keys.
+    /// The Projects, the epics that are not over and the views. Today is an action, with its keys.
     private var places: [Section] {
         [
             Section(id: "projects", title: "Projects", entries: tracker.projects.map {
                 Entry(
                     id: "project:\($0.id)", target: .view(.project($0.id)), title: $0.name, detail: $0.key)
+            }),
+            Section(id: "epics", title: "Epics", entries: tracker.epics.filter { !$0.state.isClosed }.map { epic in
+                Entry(
+                    id: "epic:\(epic.id)", target: .epic(epic.id), title: epic.name,
+                    detail: tracker.projects.first { $0.id == epic.projectID }?.key)
+            }),
+            Section(id: "sprints", title: "Sprints", entries: tracker.projects.flatMap { project in
+                tracker.sprints(of: project.id).map {
+                    Entry(
+                        id: "sprint:\($0.id)", target: .view(.sprint($0.number, project: project.id)), title: $0.name,
+                        detail: "\(project.name), \($0.dates(in: tracker.commands.locale))", sprintPhase: $0.phase)
+                }
             }),
             Section(id: "views", title: "Views", entries: [
                 Entry(id: "view:all", target: .view(.allTasks), title: "All Tasks"),
@@ -296,6 +312,10 @@ public final class CommandPaletteModel {
             close()
             tracker.open(view)
             tracker.navigator.show(.tracker)
+        case .epic(let id):
+            close()
+            tracker.navigator.show(.tracker)
+            tracker.navigator.open(.epic(id))
         case .value(let choice):
             guard let step else { return }
             if !step.content.keepsOpen(after: choice) { close() }  // A Task can have several labels.

@@ -44,17 +44,26 @@ public enum AppAction: Hashable, Sendable {
     /// Change the selected Tasks, or the highlighted one.
     case changeStatus
     case setPriority
+    case setEstimate
     case setLabels
     case setAgent
     case setDeadline
     case setPlannedDate
     case moveToProject
     case setEpic
+    case setSprint
     case moveToTrash
     /// Copies the name of a git branch for the Task (`Task.branchName`).
     case copyBranchName
-    /// The new-Task dialog: add a subtask, create the Task.
+    /// Link the Tasks to another one (`TaskConnection`).
+    case setParent
+    case setBlockedBy
+    case setBlocks
+    case setRelated
+    case setDuplicateOf
+    /// Add a subtask to the Task, or in the dialog to the new one.
     case addSubtask
+    /// The new-Task dialog: create the Task.
     case createTask
     /// Change the place in the manual order.
     case moveUp
@@ -87,8 +96,9 @@ public enum AppAction: Hashable, Sendable {
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
-            .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-            .moveToProject, .setEpic, .moveToTrash, .copyBranchName, .addSubtask, .createTask,
+            .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
+            .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
+            .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
             .search,
             .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
@@ -127,14 +137,21 @@ public enum AppAction: Hashable, Sendable {
         case .peek: "Peek"
         case .changeStatus: "Change Status…"
         case .setPriority: "Set Priority…"
+        case .setEstimate: "Set Estimate…"
         case .setLabels: "Set Labels…"
         case .setAgent: "Set Agent…"
         case .setDeadline: "Set Deadline…"
         case .setPlannedDate: "Set Planned Date…"
         case .moveToProject: "Move to Project…"
         case .setEpic: "Set Epic…"
+        case .setSprint: "Set Sprint…"
         case .moveToTrash: "Move to Trash"
         case .copyBranchName: "Copy Branch Name"
+        case .setParent: "Set Parent Task…"
+        case .setBlockedBy: "Mark as Blocked by…"
+        case .setBlocks: "Mark as Blocking…"
+        case .setRelated: "Mark as Related to…"
+        case .setDuplicateOf: "Mark as Duplicate of…"
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
         case .moveUp: "Move Up"
@@ -191,15 +208,22 @@ public enum AppAction: Hashable, Sendable {
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
+        case .setEstimate: return [.property("e", [.shift])]
         case .setLabels: return [.property("l")]
         case .setAgent: return [.property("a")]
         case .setDeadline: return [.property("d", [.shift])]
         case .setPlannedDate: return [.property("d")]
         case .moveToProject: return [.property("m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
+        case .setSprint: return [.property("c", [.shift])]
         case .moveToTrash: return [.tracker(.delete, [.command])]
         case .copyBranchName: return [.tracker(".", [.shift, .command])]
-        case .addSubtask: return [.on([.dialog], "o", [.shift, .command])]
+        case .setParent: return [.tracker("p", [.shift, .command])]
+        case .setBlockedBy: return [.tracker("m", then: "b")]
+        case .setBlocks: return [.tracker("m", then: "x")]
+        case .setRelated: return [.tracker("m", then: "r")]
+        case .setDuplicateOf: return [.tracker("m", then: "m")]
+        case .addSubtask: return [.property("o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]
         case .moveUp: return [.overview(.upArrow, [.option])]
         case .moveDown: return [.overview(.downArrow, [.option])]
@@ -294,6 +318,11 @@ extension ActionShortcut {
         _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
     ) -> ActionShortcut {
         on([.list, .board, .openTask], key, modifiers)
+    }
+
+    /// Two keys, one after the other.
+    fileprivate static func tracker(_ first: KeyCombination.Key, then second: KeyCombination.Key) -> ActionShortcut {
+        ActionShortcut(KeySequence(KeyCombination(first), KeyCombination(second)), in: [.list, .board, .openTask])
     }
 
     /// Everywhere a property of a Task can be set, the dialog for a new Task included.

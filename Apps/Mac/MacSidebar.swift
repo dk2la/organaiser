@@ -44,8 +44,22 @@ struct MacSidebar: View {
                 ForEach(tracker.projects) { project in
                     view(.project(project.id))
                         .contextMenu {
+                            Button("Epics") { showEpics(of: project) }
                             Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
                         }
+                    ForEach(tracker.sprints(of: project.id)) { sprint in
+                        view(.sprint(sprint.number, project: project.id), as: .sprint(sprint, in: .current))
+                            .padding(.leading, Spacing.large)
+                            .help(sprint.dates(in: .current))
+                            .accessibilityHint(project.name)
+                    }
+                    if tracker.hasEpics(project.id) {
+                        SidebarButton(content: .epics, isSelected: projectOfShownEpics == project.id) {
+                            showEpics(of: project)
+                        }
+                        .padding(.leading, Spacing.large)
+                        .accessibilityLabel("Epics of \(project.name)")
+                    }
                 }
             }
             .padding(.horizontal, Spacing.mediumPlus)
@@ -74,14 +88,25 @@ struct MacSidebar: View {
         }
     }
 
-    private func view(_ view: TrackerViewID) -> some View {
+    private func view(_ view: TrackerViewID, as content: TrackerSidebarContent? = nil) -> some View {
         SidebarButton(
-            content: .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
-            isSelected: navigator.selectedArea == .tracker && tracker.view == view && !showsDrafts
+            content: content ?? .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
+            isSelected: navigator.selectedArea == .tracker && tracker.view == view && projectOfShownEpics == nil
+                && !showsDrafts
         ) {
             tracker.open(view)
             navigator.show(.tracker)
         }
+    }
+
+    /// The Project whose epics are open instead of its Tasks.
+    private var projectOfShownEpics: Project.ID? {
+        navigator.selectedArea == .tracker ? tracker.projectOfShownEpics(on: navigator.path) : nil
+    }
+
+    private func showEpics(of project: Project) {
+        tracker.open(.project(project.id))  // Going back leads to the Project.
+        showProjects(.epics(project.id))
     }
 
     private func showProjects(_ route: AppRoute) {

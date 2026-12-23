@@ -6,6 +6,10 @@ public enum TrackerViewID: Hashable, Sendable {
     case withoutProject
     /// Kept by id, so the view stays open when the Project key changes.
     case project(Project.ID)
+    /// The Tasks of an epic. With its Project, so that they are grouped by the Statuses of that one.
+    case epic(Epic.ID, project: Project.ID)
+    /// The Tasks of a sprint by its number, which also names one that is over.
+    case sprint(Int, project: Project.ID)
     case saved(SavedView.ID)
 
     /// What the view always filters by; the user cannot remove it. The filter of a Saved view is the user's own.
@@ -15,12 +19,18 @@ public enum TrackerViewID: Hashable, Sendable {
         case .allTasks, .saved: nil
         case .withoutProject: .project(nil)
         case .project(let id): .project(id.uuidString)
+        case .epic(let id, let project): .every(of: [.project(project.uuidString), .epic(id.uuidString)])
+        case .sprint(let number, let project):
+            .every(of: [.project(project.uuidString), .sprint(Sprint.id(number, of: project).uuidString)])
         }
     }
 
     /// What the view looks like before the user changes anything: a list, grouped by Status, except for Today.
     /// (A Saved view has settings of its own.)
     var settings: ViewSettings {
+        if case .epic = self { return .tasksOfEpic }
+        // A sprint shows all that was done in it, however long ago.
+        if case .sprint = self { return ViewSettings(query: ViewQuery(grouping: .status, closed: .all)) }
         guard self == .today else { return ViewSettings(query: ViewQuery(grouping: .status)) }
         var query = ViewQuery.today()
         query.filter = nil

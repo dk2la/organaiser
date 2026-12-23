@@ -10,24 +10,10 @@ struct PhoneTaskChecklist: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let progress = model.details?.task.checklistProgress {
-                HStack(spacing: Spacing.medium) {
-                    Text("Checklist")
-                        .font(TrackerMetrics.current.headerFont.font)
-                        .foregroundStyle(ColorRole.text.color)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(progress.description)
-                        .font(TrackerMetrics.current.keyFont.font)
-                        .monospacedDigit()
-                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                }
+                TaskPageSectionTitle("Checklist", detail: progress.description)
             }
             ForEach(model.checklist) { PhoneChecklistRow(item: $0, model: model, focus: focus) }
             newItem
-            if let promoted = model.promotedTask {
-                Text("Now a Task of its own: \(promoted.key.description)")
-                    .font(TextRole.callout.font)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-            }
         }
     }
 
@@ -65,7 +51,7 @@ private struct PhoneChecklistRow: View {
     static let tickWidth: CGFloat = 26
 
     private var style: ChecklistItemStyle { ChecklistItemStyle(isDone: item.isDone) }
-    private var isEditing: Bool { focus.wrappedValue == .item(item.id) }
+    private var showsStruckText: Bool { style.isStruckThrough && focus.wrappedValue != .item(item.id) }
 
     var body: some View {
         HStack(spacing: Self.spacing) {
@@ -95,13 +81,13 @@ private struct PhoneChecklistRow: View {
         return TextField("Checklist item", text: title, axis: .vertical)
             .endsOnReturn(title) { focus.wrappedValue = .newItem }
             .font(TextRole.body.font)
-            .foregroundStyle(style.textColor.color)
+            // A field cannot strike its text through: while a done item is not edited, a text stands in for it. The
+            // field stays, clear, and takes the taps.
+            .foregroundStyle(showsStruckText ? AnyShapeStyle(.clear) : AnyShapeStyle(style.textColor.color))
             .submitLabel(.next)
             .focused(focus, equals: .item(item.id))
-            // A text field cannot strike its text through, so a done item shows a text over it.
-            .opacity(style.isStruckThrough && !isEditing ? 0 : 1)
             .overlay(alignment: .leading) {
-                if style.isStruckThrough && !isEditing {
+                if showsStruckText {
                     Text(model.text(of: item.id))
                         .font(TextRole.body.font)
                         .strikethrough()
@@ -114,7 +100,7 @@ private struct PhoneChecklistRow: View {
     }
 
     @ViewBuilder private var actions: some View {
-        Button("Promote to Task", systemImage: "arrow.up.forward.square") {
+        Button("Promote to Subtask", systemImage: "arrow.up.forward.square") {
             _Concurrency.Task { await model.promoteItem(item.id) }
         }
         Button("Move Up", systemImage: "arrow.up") {

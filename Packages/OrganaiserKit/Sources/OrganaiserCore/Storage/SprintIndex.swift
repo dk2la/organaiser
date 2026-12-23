@@ -156,6 +156,13 @@ struct SprintIndex {
         task.projectID.flatMap { timelines[$0] }.flatMap { $0.isOn ? $0.settings : nil }
     }
 
+    /// The current and the upcoming sprints that Tasks of the Project can be planned for; none while it does not use
+    /// sprints.
+    func plannable(in project: Project.ID) -> [Sprint] {
+        guard let timeline = timelines[project], timeline.isOn else { return [] }
+        return timeline.shown(with: []).filter { $0.phase != .past }
+    }
+
     /// The sprints that Tasks are in now.
     func used(by tasks: some Sequence<Task>) -> Set<Sprint.ID> {
         timelines.isEmpty ? [] : Set(tasks.lazy.compactMap { sprint(of: $0)?.id })
@@ -180,6 +187,23 @@ struct SprintIndex {
             case .left: return nil
             case .rolledOver: continue
             }
+        }
+        return nil
+    }
+
+    /// The sprint that this earlier version of a Task was in at `time`: the same as `entry(of:)`, but only sprints that
+    /// were over by then took it to another one, and one in which this version was not finished yet, or was, counts as
+    /// it did then. (Undo can change the result of a sprint that is over.)
+    func sprintID(of task: Task, at time: Date) -> Sprint.ID? {
+        guard let id = task.sprintID, let place = places[id], place.project == task.projectID,
+              let entries = timelines[place.project]?.entries else { return nil }
+        for entry in entries[place.index...] {
+            guard entry.endsAt <= time, let outcome = outcomes[entry.sprint.id]?[task.id] else {
+                return entry.sprint.id
+            }
+            let wasClosed = outcome == .completed || outcome == .canceled
+            if let closedAt = task.closedAt, wasClosed || closedAt < entry.countsUntil { return entry.sprint.id }
+            if outcome == .left { return nil }
         }
         return nil
     }

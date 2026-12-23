@@ -1,0 +1,94 @@
+import OrganaiserCore
+import SwiftUI
+
+extension StatusMark {
+    /// The state of an epic, in the shapes of the Status categories.
+    public init(epic state: EpicState) {
+        let category: StatusCategory = switch state {
+        case .backlog: .backlog
+        case .planned: .unstarted
+        case .inProgress: .started
+        case .completed: .completed
+        case .canceled: .canceled
+        }
+        self.init(category)
+        name = state.name
+    }
+}
+
+/// What a row of a Project's epics shows: only what is set, without captions. Plain data.
+public struct EpicRowContent: Hashable, Sendable {
+    public var name: String
+    public var state: StatusMark
+    /// nil without a priority.
+    public var priority: PriorityGlyph?
+    /// nil while no Task of the epic counts.
+    public var progress: ProgressContent?
+    /// The target day, colored like a Deadline.
+    public var target: TaskValue?
+
+    public init(_ details: EpicDetails, on days: RelativeDays) {
+        let epic = details.epic
+        name = epic.name
+        state = StatusMark(epic: epic.state)
+        priority = epic.priority.map { PriorityGlyph($0) }
+        progress = details.progress.map(ProgressContent.init)
+        target = .deadline(epic.targetDay, isClosed: epic.state.isClosed, on: days)
+        if let day = epic.targetDay { target?.spoken = "target day \(days.spoken(day))" }
+    }
+
+    /// The whole row as the one sentence VoiceOver reads.
+    public var sentence: String {
+        [name, state.name, priority?.name.lowercased(), progress?.spoken, target?.spoken]
+            .compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// An epic in the list of a Project's epics.
+public struct EpicRow: View {
+    private let content: EpicRowContent
+    private let state: TrackerItemState
+    private let metrics = TrackerMetrics.current
+    @ScaledMetric(relativeTo: .body) private var iconSize = TrackerMetrics.current.iconSize
+    @ScaledMetric(relativeTo: .callout) private var progressWidth: CGFloat = 66
+
+    public init(_ content: EpicRowContent, state: TrackerItemState = []) {
+        self.content = content
+        self.state = state
+    }
+
+    public var body: some View {
+        HStack(spacing: metrics.iconSpacing) {
+            StatusIcon(content.state)
+            Text(content.name)
+                .font(metrics.titleFont.font)
+                .foregroundStyle(ColorRole.text.color)
+                .lineLimit(1)
+            Spacer(minLength: Spacing.medium)
+            if let priority = content.priority { PriorityIcon(priority) }
+            if let target = content.target { TaskValueLabel(target) }
+            // The column stays when it is empty, so the values of the rows line up.
+            HStack(spacing: Spacing.small) {
+                if let progress = content.progress {
+                    TaskPropertyIconView(.progress(progress.fraction))
+                    Text(progress.short)
+                        .font(metrics.valueFont.font)
+                        .monospacedDigit()
+                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                        .fixedSize()
+                }
+            }
+            .frame(minWidth: progressWidth, alignment: .leading)
+        }
+        .padding(.horizontal, metrics.horizontalPadding)
+        .frame(maxWidth: .infinity, minHeight: metrics.rowMinHeight)
+        .background {
+            if let fill = TrackerItemStyle(state).fill {
+                RoundedRectangle(cornerRadius: Radius.control).fill(fill.color)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(content.sentence)
+    }
+}

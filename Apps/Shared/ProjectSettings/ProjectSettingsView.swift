@@ -48,8 +48,11 @@ struct ProjectSettingsView: View {
     private func sections(of project: Project) -> some View {
         ProjectGeneralSection(project: project, model: model)
         ProjectStatusSection(project: project, model: model)
+        ProjectLabelSection(project: project, model: model)
+        ProjectSubtaskSection(project: project, model: model)
         ProjectEstimateSection(project: project, model: model)
         #if os(macOS)
+        ProjectSprintSection(project: project, model: model)  // The iPhone does not set up sprints.
         ProjectGitHubSection(project: project, model: model)  // Set up on the Mac only, which reads GitHub.
         #endif
         ProjectTrashSection(project: project, model: model, close: close)

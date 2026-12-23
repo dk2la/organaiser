@@ -28,12 +28,16 @@ public struct PrepareNewTask: Query {
         } else {
             try state.backlog(of: project?.id)
         }
+        // Creating it tells which sprint it gets, whichever way: by name, as "current", or from its parent.
+        let created = try? scratch.createTask(NewTask(title: "-", fields: task.fields))
         return NewTaskForm(
             task: task, dropped: dropped, project: project, parent: parent.flatMap(state.summary(of:)),
             status: status, milestone: task.fields.milestone.flatMap(state.milestoneSummary),
+            sprint: created.flatMap { scratch.sprints().sprint(of: $0) },
             projects: state.orderedProjects, statuses: statuses, labels: state.labels(forTasksIn: project?.id),
             agents: state.agentNames,
-            epics: project.map { state.epics(of: $0.id).map(EpicSummary.init) } ?? [])
+            epics: project.map { state.epics(of: $0.id).map(EpicSummary.init) } ?? [],
+            sprints: project.map { scratch.sprints().plannable(in: $0.id) } ?? [])
     }
 }
 
@@ -51,6 +55,8 @@ public struct NewTaskForm: Hashable, Sendable {
     public var status: Status
     /// The one the Task gets, which belongs to its epic.
     public var milestone: MilestoneSummary?
+    /// The one the Task gets, also from its parent.
+    public var sprint: Sprint?
 
     // MARK: To choose from
 
@@ -60,6 +66,8 @@ public struct NewTaskForm: Hashable, Sendable {
     public var agents: [String]
     /// Those of the Project, closed ones too.
     public var epics: [EpicSummary]
+    /// The current and the upcoming ones of the Project.
+    public var sprints: [Sprint]
 }
 
 extension TrackerState {

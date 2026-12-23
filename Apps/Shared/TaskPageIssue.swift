@@ -14,11 +14,7 @@ struct TaskPageIssue: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("GitHub issue")
-                .font(metrics.headerFont.font)
-                .foregroundStyle(ColorRole.text.color)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, Spacing.small)
+            TaskPageSectionTitle("GitHub issue")
             Button(action: open) { row }
                 .buttonStyle(TrackerButtonStyle())
                 .help("This Task follows \(issue.address.absoluteString)")

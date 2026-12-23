@@ -10,6 +10,7 @@ struct TrackerView: View {
     @Bindable private var search: TaskSearchModel
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
+    @State private var isShowingLabels = false
     @FocusState private var isSearchFocused: Bool
 
     init(actions: TaskActionsModel) {
@@ -26,6 +27,7 @@ struct TrackerView: View {
             .peeks(with: actions)
             .showsTrackerMessages(of: actions)
             .navigationTitle(title)
+            .navigationSubtitle(subtitle)
             .searchable(text: $search.text, prompt: "Search Tasks or keys")
             .searchFocused($isSearchFocused)
             .onSubmit(of: .search) {
@@ -37,6 +39,9 @@ struct TrackerView: View {
             .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
                 StatusEditorView(commands: tracker.commands, projectID: nil)
+            }
+            .sheet(isPresented: $isShowingLabels) {
+                LabelEditorView(commands: tracker.commands, projectID: project?.id)
             }
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.searchTasks) {
@@ -50,6 +55,7 @@ struct TrackerView: View {
             TrackerSearchResults(actions: actions)
         } else if let result = tracker.result {
             VStack(spacing: 0) {
+                OpenSprintHeader(tracker: tracker)
                 TrackerFilterBar(actions: actions)
                 MissingProjectsNotice(tracker: tracker)
                 if tracker.showsEmptyState {
@@ -71,13 +77,23 @@ struct TrackerView: View {
     }
 
     private var title: String {
-        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+        TrackerSidebarContent.view(
+            tracker.view, projects: tracker.projects, epics: tracker.epics, savedViews: tracker.savedViews
+        ).title
     }
 
-    /// The Project whose view is open.
+    /// Whose sprint is open, and its days.
+    private var subtitle: String {
+        guard case .sprint = tracker.view else { return "" }
+        return [project?.name, tracker.openSprint?.dates(in: .current)].compactMap(\.self).joined(separator: ", ")
+    }
+
+    /// The Project whose view, or one of whose sprints, is open.
     private var project: Project? {
-        guard case .project(let id) = tracker.view else { return nil }
-        return tracker.projects.first { $0.id == id }
+        switch tracker.view {
+        case .project(let id), .sprint(_, let id): tracker.projects.first { $0.id == id }
+        default: nil
+        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -104,11 +120,17 @@ struct TrackerView: View {
                 // Today, All Tasks and Saved views have no Statuses of their own.
                 if let project {
                     Divider()
+                    Button("Epics") { navigator.open(.epics(project.id)) }
                     Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                } else if case .epic(let id, _) = tracker.view {
+                    Divider()
+                    Button("Epic Page") { navigator.open(.epic(id)) }
                 } else if tracker.view == .withoutProject {
                     Divider()
                     Button("Edit Statuses…") { isShowingStatuses = true }
                 }
+                Divider()
+                Button("Edit Labels…") { isShowingLabels = true }
             }
             .menuIndicator(.hidden)
         }

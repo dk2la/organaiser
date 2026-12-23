@@ -17,7 +17,8 @@ struct TrackerItemContext {
         self.result = result
         days = RelativeDays(today: result.today, timeZone: .current, locale: .current)
         items = TaskItemSource(
-            result, settings: actions.tracker.options.settings, projects: actions.tracker.projects, on: days)
+            result, of: actions.tracker.view, settings: actions.tracker.options.settings,
+            projects: actions.tracker.projects, on: days)
     }
 
     func content(of task: OrganaiserCore.Task) -> TaskItemContent {
@@ -141,7 +142,8 @@ struct TrackerEmptyView: View {
     var body: some View {
         let tracker = actions.tracker
         let content = TrackerEmptyContent(
-            view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: hiddenClosedCount)
+            view: tracker.view, sprint: tracker.sprintPhase, hasFilter: tracker.options.hasFilter,
+            hiddenClosedCount: hiddenClosedCount)
         ContentUnavailableView {
             Label(content.title, systemImage: content.systemImage)
         } description: {
@@ -150,7 +152,9 @@ struct TrackerEmptyView: View {
             if tracker.options.hasFilter {
                 Button("Remove Filters") { tracker.options.clearFilter() }
             }
-            Button(AppAction.newTask.title) { actions.startNewTask() }
+            if content.offersNewTask {
+                Button(AppAction.newTask.title) { actions.startNewTask() }
+            }
         }
         .frame(maxHeight: .infinity)
     }

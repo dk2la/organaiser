@@ -43,6 +43,13 @@ public struct RelativeDays: Hashable, Sendable {
         }
     }
 
+    /// When something happened, as short as possible: the time today, e.g. "2:05 PM", otherwise the day (`short`).
+    public func moment(_ time: Date) -> String {
+        let day = Day(containing: time, in: timeZone)
+        guard day == today else { return short(day) }
+        return time.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: timeZone))
+    }
+
     /// `day` for VoiceOver, in the middle of a sentence: "today", "yesterday", "Friday, December 18".
     public func spoken(_ day: Day) -> String {
         nearby(day)?.lowercased() ?? formatted(day) { style in

@@ -22,6 +22,10 @@ public final class TrackerModel {
     public var showsViewList = false
     /// Every Project, for the sidebar.
     public private(set) var projects: [Project] = []
+    /// The epics of all Projects, closed ones too. The sidebar shows epics only for a Project that has one.
+    public private(set) var epics: [EpicSummary] = []
+    /// The current and the upcoming sprints of all Projects that use them, by Project and number.
+    public private(set) var sprints: [Sprint] = []
     /// The Saved views, the pinned ones first (see TrackerModel+SavedViews.swift).
     public internal(set) var savedViews: [SavedView] = []
     /// What the user changed in Saved views and has not saved.
@@ -65,12 +69,17 @@ public final class TrackerModel {
 
     /// Opens a view, with the options and at the scroll position it was left in. Closes the open Task and the search.
     public func open(_ view: TrackerViewID) {
+        show(view)
+        navigator.closeScreens(over: .tracker)
+        search.text = ""
+    }
+
+    /// Shows a view below whatever is open over it.
+    func show(_ view: TrackerViewID) {
         let options = optionsOfViews[view] ?? newOptions(of: view)
         optionsOfViews[view] = options
         self.view = view
         self.options = options
-        navigator.closeScreens(over: .tracker)
-        search.text = ""
     }
 
     /// Shows the same Tasks as a board instead of a list, or the other way round.
@@ -173,6 +182,7 @@ public final class TrackerModel {
             if case .project(let id) = view, !projects.contains(where: { $0.id == id }) {
                 open(.today)  // The Project is gone, perhaps deleted on another device.
             }
+            try await refreshEpics()
             let savedView = savedView
             take(try await commands.execute(ListSavedViews(), as: .user))
             if case .saved(let id) = view, !savedViews.contains(where: { $0.id == id }) {
@@ -187,11 +197,24 @@ public final class TrackerModel {
             if place.layout == .board, shownColumn(of: place) == nil {
                 shownColumns[place.view] = result.columnToStartWith
             }
-            let count = try await commands.execute(ListTasks(.today()), as: .user).count
-            if count != todayCount { todayCount = count }
+            let today = try await commands.execute(ListTasks(.today()), as: .user)
+            if today.count != todayCount { todayCount = today.count }
+            // Today looks at every Project, so it knows the sprints of all.
+            let sprints = (today.sprints ?? []).filter { $0.phase != .past }
+            if sprints != self.sprints { self.sprints = sprints }
+            if leaveProjectWithoutSprints() { await refresh() }
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func refreshEpics() async throws(CommandError) {
+        let epics = try await commands.execute(ListEpics(), as: .user).map { EpicSummary($0.epic) }
+        if case .epic(let id, let project) = view, !epics.contains(where: { $0.id == id }) {
+            // The epic is gone: on to its Project, where its Tasks are, unless that is gone too.
+            open(projects.contains { $0.id == project } ? .project(project) : .today)
+        }
+        if epics != self.epics { self.epics = epics }
     }
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.

@@ -6,12 +6,18 @@ import SwiftUI
 struct PhoneTrackerView: View {
     let actions: TaskActionsModel
     @State private var showsProjectSettings = false
+    @State private var showsLabels = false
 
     private var tracker: TrackerModel { actions.tracker }
 
     var body: some View {
         PhoneTrackerSearch(actions: actions) {
-            if let result = tracker.result { shown(result) }
+            if let result = tracker.result {
+                // An inset, so that the list still reaches the navigation bar and moves its search field away.
+                shown(result)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .safeAreaInset(edge: .top, spacing: 0) { OpenSprintHeader(tracker: tracker) }
+            }
             // Without a result yet nothing shows: loading takes a moment, and a spinner would only flicker.
         }
         .background(ColorRole.background.color)
@@ -31,6 +37,9 @@ struct PhoneTrackerView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .sheet(isPresented: $showsLabels) {
+            LabelEditorView(commands: tracker.commands, projectID: project?.id)
+        }
         .sheet(isPresented: $showsProjectSettings) {
             if let project {
                 NavigationStack {
@@ -63,13 +72,16 @@ struct PhoneTrackerView: View {
 
     private func emptyState(_ result: ViewResult) -> some View {
         let content = TrackerEmptyContent(
-            view: tracker.view, hasFilter: tracker.options.hasFilter, hiddenClosedCount: result.hiddenClosedCount)
+            view: tracker.view, sprint: tracker.sprintPhase, hasFilter: tracker.options.hasFilter,
+            hiddenClosedCount: result.hiddenClosedCount)
         return ContentUnavailableView {
             Label(content.title, systemImage: content.systemImage)
         } description: {
             Text(content.message)
         } actions: {
-            Button(AppAction.newTask.title) { actions.startNewTask() }
+            if content.offersNewTask {
+                Button(AppAction.newTask.title) { actions.startNewTask() }
+            }
         }
     }
 
@@ -93,6 +105,7 @@ struct PhoneTrackerView: View {
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
+                Button("Edit Labels…", systemImage: "tag") { showsLabels = true }
             }
         }
     }

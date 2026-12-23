@@ -63,6 +63,7 @@ struct Demo {
             notifications: InMemoryNotificationScheduler(),
             notificationTime: InMemoryNotificationTimeStore(isEnabled: false),
             unfinishedTask: InMemoryUnfinishedTaskStore(),
+            commentDrafts: InMemoryCommentDraftStore(),
             unsavedViews: InMemoryUnsavedViewStore(),
             gitHub: gitHub)
     }

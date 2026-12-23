@@ -18,7 +18,10 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .status(let status): .status(StatusMark(status, in: statuses))
         case .category(let category): .status(StatusMark(category))
         case .priority(let priority): .priority(PriorityGlyph(priority))
+        case .estimate(nil): .symbol("xmark")
+        case .estimate: TaskPropertyIcon(.estimate)
         case .label(let label, _): .labels([label.color])
+        case .newLabel(let label): .labels([label.color])
         case .agent(nil): .symbol("xmark")
         case .agent: TaskPropertyIcon(.agent)
         case .project(nil): .symbol("tray")
@@ -26,10 +29,17 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .epic(nil): .symbol("xmark")
         case .epic: TaskPropertyIcon(.epic)
         case .milestone: .symbol("diamond")
+        case .sprint(nil): .symbol("xmark")
+        case .sprint(let sprint?): .symbol(sprint.phase.systemImage)
         case .day(nil): .symbol("xmark")
         case .day: .symbol("calendar")
         case .property(let property): TaskPropertyIcon(property)
         case .schedule: .symbol("clock")
+        case .subtask, .connection(.parent): .symbol("arrow.turn.down.right")
+        case .relations: .symbol(TaskRelation.Kind.related.systemImage)
+        case .connection(let connection): .symbol((connection.relation ?? .related).systemImage)
+        case .task(nil): .symbol("xmark")
+        case .task(let task?): .status(StatusMark(task.status, in: statuses))
         }
     }
 
@@ -38,10 +48,12 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         self = switch property {
         case .status: .status(StatusMark(.unstarted))
         case .priority: .priority(.noPriority)
+        case .estimate: .symbol("triangle")
         case .labels: .symbol("tag")
         case .agent: .symbol("sparkles")
         case .project: .symbol("folder")
         case .epic: .symbol("square.stack.3d.up")
+        case .sprint: .symbol(SprintPhase.current.systemImage)
         case .plannedDate: .symbol("sun.max")
         case .deadline: .symbol("calendar")
         }
@@ -80,6 +92,9 @@ public struct TaskPropertyContent: Hashable, Sendable {
             guard let priority = values.priority else { return nil }
             icon = .priority(PriorityGlyph(priority))
             text = priority.name
+        case .estimate:
+            guard let estimate = values.estimate else { return nil }
+            text = estimate.inWords
         case .labels:
             guard let first = values.labels.first else { return nil }
             icon = .labels(values.labels.map(\.color))
@@ -95,6 +110,11 @@ public struct TaskPropertyContent: Hashable, Sendable {
             guard let epic = values.epic else { return nil }
             text = ([epic.name] + (values.milestone.map { [$0.name] } ?? [])).joined(separator: " › ")
             value = values.milestone.map { "\(epic.name), milestone \($0.name)" }
+        case .sprint:
+            guard let sprint = values.sprint else { return nil }
+            icon = .symbol(sprint.phase.systemImage)
+            text = sprint.name
+            value = "\(sprint.name), \(sprint.dates(in: days.locale))"
         case .plannedDate:
             guard let day = values.plannedDate else { return nil }
             text = days.short(day)

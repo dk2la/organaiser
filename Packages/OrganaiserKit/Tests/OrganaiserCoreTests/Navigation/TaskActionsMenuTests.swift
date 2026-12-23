@@ -76,13 +76,31 @@ struct TaskActionsMenuTests {
 
     @Test func whatNothingCanBeSetToOpensNoMenuAndSaysWhy() async throws {
         try await tasks("One")
-        let offered = actions.properties(for: try screen.row("One").task)
-        #expect(!offered.contains(.labels) && !offered.contains(.epic))
-        for key: PressedKey in [.us("l"), .us("a"), .us("p", [.shift])] {
-            actions.notice = nil
-            await screen.press(.us(.downArrow), key)
-            #expect(actions.menu == nil)
-            #expect(actions.notice != nil)
-        }
+        #expect(!actions.properties(for: try screen.row("One").task).contains(.epic))
+        await screen.press(.us(.downArrow), .us("p", [.shift]))
+        #expect(actions.menu == nil)
+        #expect(actions.notice != nil)
+    }
+
+    @Test func aNewLabelIsMadeForTheSelectedTasksInTheirMenu() async throws {
+        _ = try await screen.bed.project("Work", "WORK")
+        try await screen.bed.task("One", in: "WORK")
+        try await screen.bed.task("Two", in: "WORK")
+        await screen.open(.allTasks)
+        try screen.select("One", "Two")
+        await screen.press(.us("l"))
+        actions.menu?.content.text = "Bug"
+        try await screen.choose("Create “Bug”")
+        #expect(current() == ["Bug"])
+        for key in ["WORK-1", "WORK-2"] { #expect(try await screen.bed.commands.labels(of: key) == ["Bug"]) }
+        #expect(try await screen.bed.commands.execute(ListLabels(), as: .user).first?.projectID != nil)
+    }
+
+    @Test func anAgentIsSetByTypingItsName() async throws {
+        try await tasks("One")
+        await screen.press(.us(.downArrow), .us("a"))
+        actions.menu?.content.text = "Codex"
+        try await screen.choose("Codex")
+        #expect(try await screen.bed.commands.execute(GetTask(task: "T-1"), as: .user).task.agent == "Codex")
     }
 }

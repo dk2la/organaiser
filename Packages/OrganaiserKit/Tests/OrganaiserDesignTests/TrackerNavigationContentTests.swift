@@ -113,6 +113,8 @@ struct TrackerNavigationContentTests {
 
     @Test func anEmptyViewSaysWhy() {
         #expect(TrackerEmptyContent(view: .today).title == "Nothing for today")
+        #expect(TrackerEmptyContent(view: .allTasks).offersNewTask)
+        #expect(!TrackerEmptyContent(view: .allTasks, sprint: .past).offersNewTask)
         #expect(TrackerEmptyContent(view: .today, hasFilter: true).title == "No matching Tasks")
         #expect(TrackerEmptyContent(view: .allTasks, hiddenClosedCount: 1).message
             == "1 Task was closed a while ago and is not shown.")
@@ -120,5 +122,8 @@ struct TrackerNavigationContentTests {
             == "12 Tasks were closed a while ago and are not shown.")
         #expect(TrackerEmptyContent(view: .allTasks, hasFilter: true, hiddenClosedCount: 12).message
             == "12 Tasks pass the filter. They are closed and not shown.")
+        let sprint = TrackerViewID.sprint(2, project: UUID())
+        #expect(TrackerEmptyContent(view: sprint, sprint: .upcoming).systemImage == SprintPhase.upcoming.systemImage)
+        #expect(TrackerEmptyContent(view: sprint).systemImage == SprintPhase.current.systemImage)
     }
 }

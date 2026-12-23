@@ -23,14 +23,33 @@ extension Day {
         return result
     }
 
-    /// The date as menus show it: "Fri, Dec 25", or "Fri, Jan 1, 2027" when the year is not this one.
-    func name(today: Day) -> String {
-        let date = "\(Self.weekdayNames[daysAfterMonday]), \(Self.monthNames[month - 1]) \(day)"
-        return year == today.year ? date : "\(date), \(year)"
+    /// The date as menus show it: "Fri, Dec 25", or "Fri, Jan 1, 2027" when the year is not this one. The order is the
+    /// one of `locale`: "Fri 25 Dec" in the United Kingdom.
+    func name(today: Day, in locale: Locale) -> String {
+        formatted(in: locale) { style in
+            let style = style.weekday(.abbreviated).month(.abbreviated).day()
+            return year == today.year ? style : style.year()
+        }
     }
 
-    private static let weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-    private static let monthNames = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-    ]
+    /// The days from this one to `last`: "Dec 14 – 27", or "Dec 28 – Jan 10" over the end of a month. In a locale that
+    /// writes the day first, "14 – 27 Dec".
+    func name(through last: Day, in locale: Locale) -> String {
+        // Over the end of a year the system would add both years.
+        guard year == last.year else { return "\(monthAndDay(in: locale)) – \(last.monthAndDay(in: locale))" }
+        let style = Date.IntervalFormatStyle(locale: locale, calendar: locale.calendar, timeZone: .gmt)
+            .month(.abbreviated).day()
+        return (start(in: .gmt)..<last.start(in: .gmt)).formatted(style)
+            .replacing("\u{2009}", with: " ")  // The thin spaces around the dash, which not every locale has.
+    }
+
+    /// "Dec 14" or "14 Dec".
+    public func monthAndDay(in locale: Locale) -> String {
+        formatted(in: locale) { $0.month(.abbreviated).day() }
+    }
+
+    private func formatted(in locale: Locale, _ fields: (Date.FormatStyle) -> Date.FormatStyle) -> String {
+        let style = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, timeZone: .gmt)
+        return start(in: .gmt).formatted(fields(style))
+    }
 }

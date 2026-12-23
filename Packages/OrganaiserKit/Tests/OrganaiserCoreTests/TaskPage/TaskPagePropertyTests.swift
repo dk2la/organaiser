@@ -10,13 +10,13 @@ struct TaskPagePropertyTests {
     @Test func onlySetPropertiesAreListed() async throws {
         let page = try await TaskPageTestbed()
         #expect(page.model.setProperties == [.status])
-        #expect(page.model.addableProperties == [.priority, .project, .plannedDate, .deadline])
+        #expect(page.model.addableProperties == [.priority, .labels, .agent, .project, .plannedDate, .deadline])
 
         await page.model.set(.deadline, to: .day(friday))
         await page.model.set(.priority, to: .priority(.high))
 
         #expect(page.model.setProperties == [.status, .priority, .deadline])
-        #expect(page.model.addableProperties == [.project, .plannedDate])
+        #expect(page.model.addableProperties == [.labels, .agent, .project, .plannedDate])
     }
 
     @Test func eachPropertyIsSavedAtOnceWithItsOwnCommand() async throws {
@@ -93,7 +93,10 @@ struct TaskPagePropertyTests {
         let page = try await TaskPageTestbed()
         page.model.openMenu = .add
         let menu = try #require(page.model.menuContent)
-        #expect(menu.entries.map(\.name) == ["Priority", "Project", "Planned date", "Deadline", "Schedule…"])
+        #expect(menu.entries.map(\.name) == [
+            "Priority", "Labels", "Agent", "Project", "Planned date", "Deadline", "Subtask", "Relation…",
+            "Parent Task…", "Schedule…"
+        ])
 
         menu.text = "dead"
         await page.model.choose(try #require(await menu.chooseHighlighted()))
@@ -120,7 +123,6 @@ struct TaskPagePropertyTests {
 
     @Test func labelsAreSetInOneMenuThatStaysOpen() async throws {
         let bed = try await TaskPageTestbed()
-        #expect(!bed.model.addableProperties.contains(.labels))
         let bug = try await bed.commands.label("Bug")
         let idea = try await bed.commands.label("Idea")
         await bed.model.refresh()
@@ -141,6 +143,21 @@ struct TaskPagePropertyTests {
         #expect(bed.model.setProperties.contains(.labels))
         bed.model.openMenu = nil
         #expect(!bed.model.setProperties.contains(.labels))
+    }
+
+    @Test func aLabelIsMadeInTheMenuAndPutOnTheTask() async throws {
+        let bed = try await TaskPageTestbed(projectKey: "ORG")
+        bed.model.openMenu = .property(.labels)
+        let menu = try #require(bed.model.menuContent)
+        menu.text = "Bug"
+        let choice = try #require(await menu.chooseHighlighted())
+        #expect(menu.keepsOpen(after: choice))
+        await bed.model.choose(choice)
+
+        #expect(bed.model.details?.labels.map(\.name) == ["Bug"])
+        #expect(bed.model.details?.labels.first?.projectID == bed.model.project?.id)
+        #expect(bed.model.openMenu == .property(.labels))
+        #expect(menu.entries.filter(\.isCurrent).map(\.name) == ["Bug"])
     }
 
     @Test func anAgentIsSetAndRemoved() async throws {

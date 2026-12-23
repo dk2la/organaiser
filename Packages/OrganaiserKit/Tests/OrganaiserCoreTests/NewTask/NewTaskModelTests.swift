@@ -59,8 +59,8 @@ struct NewTaskModelTests {
 
     @Test func whatNobodyUsesIsNotShown() async throws {
         let model = await bed.open()
-        #expect(model.properties == [.status, .priority, .plannedDate, .deadline])
-        #expect(!model.press(PressedKey(keyCode: 37, character: "l"), isEditingText: false))
+        #expect(model.properties == [.status, .priority, .labels, .plannedDate, .deadline])
+        #expect(!model.press(PressedKey(keyCode: 0, character: "a"), isEditingText: false))
     }
 
     @Test func aChosenValueCanBeRemoved() async throws {
@@ -265,6 +265,9 @@ struct NewTaskModelTests {
         _ = try await bed.project("Work", "WORK")
         try await bed.commands.label("Bug")
         try await bed.commands.epic("Launch", in: "WORK")
+        _ = try await bed.commands.execute(
+            SetProjectSettings(projectKey: "WORK", usesEstimates: true, estimateScale: .linear), as: .user)
+        try await bed.commands.weeklySprints(in: "WORK")
         let model = await bed.open(.new(TaskFields(projectKey: "WORK", agent: "Claude")))
         #expect(Set(model.properties + [.project]) == Set(EditableProperty.allCases))
         for property in EditableProperty.allCases {

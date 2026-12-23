@@ -1,3 +1,5 @@
+import Foundation
+
 /// Reads a date in words, as typed into a date menu: the days the text can mean, best first.
 public struct ReadDate: Query {
     public static let name = "read_date"
@@ -22,15 +24,15 @@ public struct ReadDate: Query {
     public func execute(in context: inout CommandContext) throws(CommandError) -> [DateMatch] {
         let today = Day(containing: context.now, in: context.timeZone)
         return DateReader(today: today).days(in: text).map { day in
-            DateMatch(day: day, label: Self.label(for: day, today: today))
+            DateMatch(day: day, label: Self.label(for: day, today: today, in: context.locale))
         }
     }
 
     /// "Today", "Tomorrow", "Fri, Dec 25", or "Fri, Jan 1, 2027" when the year is not this one.
-    private static func label(for day: Day, today: Day) -> String {
+    private static func label(for day: Day, today: Day, in locale: Locale) -> String {
         if day == today { return "Today" }
         if day == today.adding(days: 1) { return "Tomorrow" }
-        return day.name(today: today)
+        return day.name(today: today, in: locale)
     }
 }
 

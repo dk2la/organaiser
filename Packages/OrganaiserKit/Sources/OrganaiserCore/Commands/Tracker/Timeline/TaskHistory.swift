@@ -3,8 +3,9 @@ import Foundation
 extension TrackerState {
     /// Everything that happened to a Task, oldest first. Items of the same moment are ordered by id, so every
     /// device shows them alike.
-    func timeline(of task: Task.ID, in timeZone: TimeZone, now: Date) -> TaskTimeline {
-        let changes = TaskHistory(state: self, taskID: task, timeZone: timeZone, now: now).items()
+    func timeline(of task: Task.ID, in timeZone: TimeZone, locale: Locale, now: Date) -> TaskTimeline {
+        let changes = TaskHistory(state: self, taskID: task, timeZone: timeZone, locale: locale, now: now)
+            .items()
         let items = (comments(on: task).map(TimelineItem.init) + changes).sorted {
             ($0.time, $0.id.uuidString) < ($1.time, $1.id.uuidString)
         }
@@ -57,6 +58,7 @@ struct TaskHistory {
     let state: TrackerState
     let taskID: Task.ID
     let timeZone: TimeZone
+    let locale: Locale
     let now: Date
 
     /// Latest first.
@@ -89,7 +91,7 @@ struct TaskHistory {
                     namesBefore: before, namesAfter: after, isUndo: entry.isUndo,
                     key: { entry.key(of: $0) ?? state.tasks[$0]?.key },
                     sprint: { sprints.name(of: $0, at: entry.time) },
-                    today: Day(containing: entry.time, in: timeZone))
+                    today: Day(containing: entry.time, in: timeZone), locale: locale)
                 parts.insert(contentsOf: words.parts(from: change.before?.task, to: change.after?.task), at: 0)
             default:
                 if let part = partBesideTask(for: change, in: entry) { parts.append(part) }

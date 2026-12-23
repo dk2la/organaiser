@@ -77,6 +77,8 @@ struct PhoneTaskActions: View {
             if section.contains(.moveToTrash) { copyKey }
             if section.contains(.moveUp) || section.contains(.moveDown) {
                 Menu("Reorder", systemImage: "arrow.up.arrow.down") { buttons(section) }
+            } else if section.first?.group == .connections {
+                Menu(ActionGroup.connections.title, systemImage: "arrow.turn.down.right") { buttons(section) }
             } else {
                 Section { buttons(section) }
             }
