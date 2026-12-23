@@ -55,9 +55,10 @@ extension TaskActionsModel {
              .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }
         case .selectAll: isShowingView && selection.groups.contains { !$0.tasks.isEmpty }
         // For Tasks: `taskActions(on:)` has them.
-        case .openTask, .peek, .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
-             .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash, .moveUp, .moveDown, .moveToTop,
-             .moveToBottom, .addSubtask, .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: false
+        case .openTask, .peek, .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline,
+             .setPlannedDate, .moveToProject, .setEpic, .setSprint, .copyBranchName, .moveToTrash, .moveUp,
+             .moveDown, .moveToTop, .moveToBottom, .addSubtask, .setParent, .setBlockedBy, .setBlocks, .setRelated,
+             .setDuplicateOf: false
         // They make sense only as keys.
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false

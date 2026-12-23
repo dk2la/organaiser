@@ -31,7 +31,7 @@ struct PhoneTracker: View {
             switch appRoute {
             case .task(let id): self = .task(id)
             case .drafts: self = .drafts
-            case .projects, .projectSettings, .note: return nil
+            case .projects, .projectSettings, .epics, .epic, .note: return nil
             }
         }
     }

@@ -67,7 +67,7 @@ extension NewTaskModel {
 
     /// The properties of the row below the text, in order. The Project stands above the title.
     static let row: [EditableProperty] = [
-        .status, .priority, .labels, .epic, .sprint, .plannedDate, .deadline, .agent
+        .status, .priority, .estimate, .labels, .epic, .sprint, .plannedDate, .deadline, .agent
     ]
 
     /// The properties to show: those the Project uses, and any that has a value.
@@ -79,6 +79,7 @@ extension NewTaskModel {
     /// Whether the Project uses the property: there is something to set it to. A label can be made in its menu.
     private static func isUsed(_ property: EditableProperty, in form: NewTaskForm) -> Bool {
         switch property {
+        case .estimate: form.project?.estimateSettings?.values.isEmpty == false
         case .agent: !form.agents.isEmpty
         case .epic: form.epics.contains { !$0.state.isClosed }
         case .sprint: !form.sprints.isEmpty
@@ -94,6 +95,7 @@ extension NewTaskModel {
         let status = form.statuses.first { $0.id.uuidString == fields.status }
         return TaskPropertyValues(
             status: status ?? form.status, priority: fields.priority,
+            estimate: fields.estimate.flatMap { form.project?.estimateSettings?.value(of: $0) },
             labels: form.labels.filter { labels.contains($0.id.uuidString) }, agent: fields.agent,
             project: form.projects.first { $0.id.uuidString == fields.projectKey },
             epic: form.epics.first { $0.id.uuidString == fields.epic },
@@ -101,11 +103,13 @@ extension NewTaskModel {
             sprint: form.sprint, plannedDate: fields.plannedDate, deadline: fields.deadline)
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     func menu(_ property: EditableProperty) -> PropertyMenuModel? {
         guard let form, let values else { return nil }
         return switch property {
         case .status: .status(form.statuses, current: values.status)
         case .priority: .priority(current: values.priority)
+        case .estimate: .estimate(form.project?.estimateSettings?.values ?? [], current: values.estimate)
         case .labels: .labels(form.labels, current: values.labels, project: values.project)
         case .agent: .agent(form.agents, current: values.agent)
         case .project: .project(form.projects, current: values.project)
@@ -148,6 +152,7 @@ extension NewTaskModel {
         switch choice {
         case .status(let status): content.fields.status = status.id.uuidString
         case .priority(let priority): content.fields.priority = priority
+        case .estimate(let value): content.fields.estimate = value?.points
         case .label(let label, let isOn):
             let others = (content.fields.labels ?? []).filter { $0 != label.id.uuidString }
             let labels = isOn ? others + [label.id.uuidString] : others

@@ -22,6 +22,8 @@ public final class TrackerModel {
     public var showsViewList = false
     /// Every Project, for the sidebar.
     public private(set) var projects: [Project] = []
+    /// The epics of all Projects, closed ones too. The sidebar shows epics only for a Project that has one.
+    public private(set) var epics: [EpicSummary] = []
     /// The current and the upcoming sprints of all Projects that use them, by Project and number.
     public private(set) var sprints: [Sprint] = []
     /// The Saved views, the pinned ones first (see TrackerModel+SavedViews.swift).
@@ -185,6 +187,7 @@ public final class TrackerModel {
             if case .project(let id) = view, !projects.contains(where: { $0.id == id }) {
                 open(.today)  // The Project is gone, perhaps deleted on another device.
             }
+            try await refreshEpics()
             let savedView = savedView
             take(try await commands.execute(ListSavedViews(), as: .user))
             if case .saved(let id) = view, !savedViews.contains(where: { $0.id == id }) {
@@ -208,6 +211,15 @@ public final class TrackerModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func refreshEpics() async throws(CommandError) {
+        let epics = try await commands.execute(ListEpics(), as: .user).map { EpicSummary($0.epic) }
+        if case .epic(let id, let project) = view, !epics.contains(where: { $0.id == id }) {
+            // The epic is gone: on to its Project, where its Tasks are, unless that is gone too.
+            open(projects.contains { $0.id == project } ? .project(project) : .today)
+        }
+        if epics != self.epics { self.epics = epics }
     }
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.

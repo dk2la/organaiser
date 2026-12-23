@@ -30,6 +30,11 @@ public struct TaskFilter: Hashable, Codable, Sendable {
         return TaskFilter(conditions: result.conditions ?? [], groups: result.groups ?? [])
     }
 
+    /// The Tasks of one epic, by its id or name.
+    public static func epic(_ epic: String) -> TaskFilter {
+        TaskFilter(conditions: [TaskCondition(.epic, .isOneOf, [epic])])
+    }
+
     /// The Tasks of one sprint, by its id or name.
     public static func sprint(_ sprint: String) -> TaskFilter {
         TaskFilter(conditions: [TaskCondition(.sprint, .isOneOf, [sprint])])

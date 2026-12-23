@@ -44,6 +44,7 @@ public enum AppAction: Hashable, Sendable {
     /// Change the selected Tasks, or the highlighted one.
     case changeStatus
     case setPriority
+    case setEstimate
     case setLabels
     case setAgent
     case setDeadline
@@ -95,7 +96,7 @@ public enum AppAction: Hashable, Sendable {
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
-            .changeStatus, .setPriority, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
+            .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
             .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
             .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
@@ -136,6 +137,7 @@ public enum AppAction: Hashable, Sendable {
         case .peek: "Peek"
         case .changeStatus: "Change Status…"
         case .setPriority: "Set Priority…"
+        case .setEstimate: "Set Estimate…"
         case .setLabels: "Set Labels…"
         case .setAgent: "Set Agent…"
         case .setDeadline: "Set Deadline…"
@@ -206,6 +208,7 @@ public enum AppAction: Hashable, Sendable {
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
+        case .setEstimate: return [.property("e", [.shift])]
         case .setLabels: return [.property("l")]
         case .setAgent: return [.property("a")]
         case .setDeadline: return [.property("d", [.shift])]

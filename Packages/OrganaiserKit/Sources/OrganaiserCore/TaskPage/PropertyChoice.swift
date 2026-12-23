@@ -4,6 +4,7 @@ public enum PropertyChoice: Hashable, Sendable {
     /// For Tasks of several Projects, whose Statuses differ: each gets the first of its own in the category.
     case category(StatusCategory)
     case priority(Priority?)
+    case estimate(EstimateValue?)
     /// Puts the label on the Task or takes it off. The menu stays open for more.
     case label(TaskLabel, isOn: Bool)
     /// Makes the label and puts it on the Task. The menu stays open here too.

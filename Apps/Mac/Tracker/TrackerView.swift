@@ -76,7 +76,9 @@ struct TrackerView: View {
     }
 
     private var title: String {
-        TrackerSidebarContent.view(tracker.view, projects: tracker.projects, savedViews: tracker.savedViews).title
+        TrackerSidebarContent.view(
+            tracker.view, projects: tracker.projects, epics: tracker.epics, savedViews: tracker.savedViews
+        ).title
     }
 
     /// Whose sprint is open, and its days.
@@ -117,7 +119,11 @@ struct TrackerView: View {
                 // Today, All Tasks and Saved views have no Statuses of their own.
                 if let project {
                     Divider()
+                    Button("Epics") { navigator.open(.epics(project.id)) }
                     Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+                } else if case .epic(let id, _) = tracker.view {
+                    Divider()
+                    Button("Epic Page") { navigator.open(.epic(id)) }
                 } else if tracker.view == .withoutProject {
                     Divider()
                     Button("Edit Statuses…") { isShowingStatuses = true }

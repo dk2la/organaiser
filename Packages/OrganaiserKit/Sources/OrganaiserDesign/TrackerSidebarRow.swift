@@ -51,7 +51,8 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     /// A view of the Tracker as the sidebar and the title of its screen name it.
     /// - Parameter todayCount: the only count shown; a day without Tasks shows none.
     public static func view(
-        _ view: TrackerViewID, projects: [Project], savedViews: [SavedView] = [], todayCount: Int? = nil
+        _ view: TrackerViewID, projects: [Project], epics: [EpicSummary] = [], savedViews: [SavedView] = [],
+        todayCount: Int? = nil
     ) -> TrackerSidebarContent {
         switch view {
         case .today: .today(count: todayCount == 0 ? nil : todayCount)
@@ -60,6 +61,8 @@ public struct TrackerSidebarContent: Hashable, Sendable {
         case .project(let id):
             projects.first { $0.id == id }.map { .project($0) }
                 ?? TrackerSidebarContent(title: "Project", systemImage: "folder")
+        case .epic(let id, _):
+            TrackerSidebarContent(title: epics.first { $0.id == id }?.name ?? "Epic", systemImage: Self.epicImage)
         case .sprint(let number, _):
             TrackerSidebarContent(title: Sprint.name(number), systemImage: SprintPhase.current.systemImage)
         case .saved(let id):
@@ -67,6 +70,11 @@ public struct TrackerSidebarContent: Hashable, Sendable {
                 ?? TrackerSidebarContent(title: "Saved view", systemImage: SavedViewIcon.view.systemImage)
         }
     }
+
+    static let epicImage = "square.stack.3d.up"
+
+    /// The epics of a Project, below it.
+    public static let epics = TrackerSidebarContent(title: "Epics", systemImage: epicImage)
 
     /// A sprint below its Project, with the day it ends or starts.
     public static func sprint(_ sprint: Sprint, in locale: Locale) -> TrackerSidebarContent {
