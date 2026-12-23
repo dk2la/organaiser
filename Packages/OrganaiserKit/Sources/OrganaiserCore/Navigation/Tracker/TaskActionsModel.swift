@@ -13,7 +13,7 @@ public final class TaskActionsModel {
 
     /// A property menu open over the list or board.
     public struct OpenMenu {
-        let property: EditableProperty
+        let purpose: Purpose
         /// The Tasks it changes, as they were when it opened.
         let tasks: [Task]
         /// The row it opens next to.
@@ -65,6 +65,8 @@ public final class TaskActionsModel {
     /// The dialog for a new Task over other apps. While it is open there is none here.
     @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
+    /// Where this device keeps Comments that are written but not sent.
+    @ObservationIgnored public let commentDrafts: any CommentDraftStore
     /// Puts a text on the clipboard; the app sets it.
     @ObservationIgnored public var copy: @MainActor (String) -> Void = { _ in }
 
@@ -81,9 +83,13 @@ public final class TaskActionsModel {
     @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
 
-    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device; the default forgets it when
-    /// the app quits.
-    public init(tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore()) {
+    /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device, and `commentDrafts` unsent
+    /// Comments; the defaults forget them when the app quits.
+    public init(
+        tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore(),
+        commentDrafts: any CommentDraftStore = InMemoryCommentDraftStore()
+    ) {
+        self.commentDrafts = commentDrafts
         self.tracker = tracker
         self.unfinishedTask = unfinishedTask
     }
@@ -216,7 +222,7 @@ public final class TaskActionsModel {
         case .moveToTrash: moveToTrash(on: row)
         case .copyBranchName: copyBranchName(on: row)
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: move(action, on: row)
-        default: return false
+        default: return performOnConnections(action, row: row)
         }
         return true
     }

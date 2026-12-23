@@ -39,8 +39,22 @@ public final class TaskPageModel {
     public var newItem = ""
     /// What the user types in the Checklist items.
     var itemDrafts: [ChecklistItem.ID: TextDraft] = [:]
-    /// The Task a Checklist item was last promoted to, to confirm it.
-    public internal(set) var promotedTask: Task?
+    /// The title of the subtask being added.
+    public var newSubtask = ""
+    /// Whether the field for a new subtask was asked for.
+    public var isAddingSubtask = false
+    /// The Comments and changes that are loaded.
+    var timeline = TaskTimeline()
+    /// The folds of the timeline that the user has opened.
+    var unfoldedChanges: Set<TaskTimelineEntry.ID> = []
+    /// The Comment being written.
+    public var newComment = "" {
+        didSet { if newComment != oldValue { keepComments() } }
+    }
+    /// The Comments being edited, with what the user types.
+    var commentEdits: [Comment.ID: TextDraft] = [:] {
+        didSet { if commentEdits != oldValue { keepComments() } }
+    }
     /// The Events the Task was scheduled in; a deleted one has no `event` (a dead link).
     public internal(set) var linkedEvents: [LinkedEvent] = []
     public internal(set) var calendars: [CalendarInfo] = []
@@ -72,10 +86,18 @@ public final class TaskPageModel {
     @ObservationIgnored private var runningCommands = 0
     /// The Task's links when `linkedEvents` was loaded; nil before the first time.
     @ObservationIgnored var loadedEventLinks: [EventLink]?
+    @ObservationIgnored let commentDrafts: any CommentDraftStore
+    @ObservationIgnored var hasRestoredComments = false
+    /// The most items of the timeline to load, the latest ones.
+    @ObservationIgnored var timelineLimit = 500
 
-    public init(commands: CommandLayer, taskID: Task.ID) {
+    /// - Parameter commentDrafts: where this device keeps Comments that are written but not sent.
+    public init(
+        commands: CommandLayer, taskID: Task.ID, commentDrafts: any CommentDraftStore = InMemoryCommentDraftStore()
+    ) {
         self.commands = commands
         self.taskID = taskID
+        self.commentDrafts = commentDrafts
     }
 
     /// How commands refer to the Task.
@@ -106,12 +128,16 @@ public final class TaskPageModel {
             let epics = try await commands.epics(of: project)
             let sprints = try await commands.sprints(of: project)
             let milestones = try await commands.milestones(of: project)
+            // `details` has only the latest items, and long Comments shortened.
+            let timeline = try await commands.execute(
+                ListTaskTimeline(task: reference, limit: timelineLimit), as: .user)
             guard revision == self.revision else { return }
             (self.projects, self.statuses) = (projects, statuses)
             (self.labels, self.agents) = (labels, agents)
             (self.epics, self.milestones, self.sprints) = (epics, milestones, sprints)
             let isFirst = self.details == nil
             show(details)
+            receive(timeline)
             if isFirst { await findCaptureSource() }
             if loadedEventLinks != details.task.eventLinks ?? [] { await refreshEvents() }
         } catch {
@@ -194,13 +220,14 @@ public final class TaskPageModel {
         await saveDescription()
         for item in checklist { await saveItem(item.id) }
         await addItem()
+        await addSubtasks()
     }
 
     /// The commands that would save what the user has typed, for an app that quits and cannot wait for this model.
     public var unsavedCommands: [any Command] {
         let hasTexts = newTitle != nil || newDescription != nil
         let texts = hasTexts ? [EditTask(task: reference, title: newTitle, description: newDescription)] : []
-        return texts + unsavedItemCommands
+        return texts + unsavedItemCommands + (newSubtasksCommand.map { [$0] } ?? [])
     }
 
     /// The title to save; nil when there is nothing to save. A title is one line.

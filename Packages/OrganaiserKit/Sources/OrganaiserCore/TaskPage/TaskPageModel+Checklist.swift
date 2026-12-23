@@ -78,9 +78,9 @@ extension TaskPageModel {
         await run(RemoveChecklistItem(task: reference, item: item))
     }
 
-    /// Makes the item a Task of its own.
+    /// Makes the item a subtask.
     public func promoteItem(_ item: ChecklistItem.ID) async {
         await saveItem(item)
-        if let promoted = await run(PromoteChecklistItem(task: reference, item: item)) { promotedTask = promoted }
+        await run(PromoteChecklistItem(task: reference, item: item))
     }
 }

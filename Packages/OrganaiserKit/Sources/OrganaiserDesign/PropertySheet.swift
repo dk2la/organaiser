@@ -20,7 +20,7 @@ public struct PropertySheet: View {
         _model = State(initialValue: model)
         self.onChoose = onChoose
         // Close to what will be measured, so that the sheet hardly changes while it comes up.
-        let rows = CGFloat(max(model.entries.count, model.isDate ? 5 : 1)) * Self.baseRowHeight
+        let rows = CGFloat(max(model.entries.count, model.isDate ? 5 : model.findsTasks ? 7 : 1)) * Self.baseRowHeight
         let rest = Self.baseRowHeight * (model.offersSearch ? 2 : 1) + Spacing.xxLarge
         _height = State(initialValue: rows + rest + (model.isDate ? Self.calendarHeight : 0))
     }
@@ -67,7 +67,7 @@ public struct PropertySheet: View {
     }
 
     private var field: some View {
-        TextField(model.isDate ? "Type a day, such as next Friday" : "Search", text: $model.text)
+        TextField(model.searchPrompt, text: $model.text)
             .font(TextRole.body.font)
             .autocorrectionDisabled()
             .submitLabel(.done)
@@ -106,9 +106,12 @@ public struct PropertySheet: View {
         .accessibilityAddTraits(entry.isCurrent ? .isSelected : [])
     }
 
-    /// The Mac shows the shortcuts of properties here.
+    /// The Mac shows shortcuts here.
     private func detail(of entry: PropertyMenuModel.Entry) -> String? {
-        if case .property = entry.choice { nil } else { entry.detail }
+        switch entry.choice {
+        case .property, .subtask, .connection: nil
+        default: entry.detail
+        }
     }
 
     private var calendar: some View {

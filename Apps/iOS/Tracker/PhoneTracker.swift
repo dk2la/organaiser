@@ -3,7 +3,8 @@ import OrganaiserDesign
 import SwiftUI
 
 /// The iPhone's Tracker. It opens on Today; one step back is the list of every view and Project. A Task opens over
-/// either. Which view and which Task are open lives in the models; `TaskActionsModel` carries out every action.
+/// either, and its subtasks and related Tasks over it. Which view and which Task are open lives in the models;
+/// `TaskActionsModel` carries out every action.
 struct PhoneTracker: View {
     let actions: TaskActionsModel
 
@@ -24,6 +25,15 @@ struct PhoneTracker: View {
             case .drafts: .drafts
             }
         }
+
+        /// nil for a screen that the Tracker does not open.
+        init?(_ appRoute: AppRoute) {
+            switch appRoute {
+            case .task(let id): self = .task(id)
+            case .drafts: self = .drafts
+            case .projects, .projectSettings, .note: return nil
+            }
+        }
     }
 
     var body: some View {
@@ -35,7 +45,10 @@ struct PhoneTracker: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .view: PhoneTrackerView(actions: actions)
-                case .task(let id): PhoneTaskPage(commands: tracker.commands, taskID: id)
+                case .task(let id):
+                    PhoneTaskPage(commands: tracker.commands, taskID: id, commentDrafts: actions.commentDrafts) {
+                        tracker.navigator.open(task: $0)
+                    }
                 case .drafts:
                     DraftListView(commands: tracker.commands) { actions.open($0) }
                         .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
@@ -50,24 +63,16 @@ struct PhoneTracker: View {
         .onChange(of: actions.shownGroups) { actions.update() }
     }
 
-    /// Over the open view or the list of views: the screen the user went to last.
+    /// Over the open view or the list of views: the screens the user went to, one over the other.
     private var path: Binding<[Route]> {
         Binding {
-            (tracker.showsViewList ? [] : [.view]) + screenOnTop
+            (tracker.showsViewList ? [] : [.view]) + tracker.navigator.path(over: .tracker).compactMap(Route.init)
         } set: { path in
-            if path.last?.appRoute == nil { tracker.navigator.closeScreens(over: .tracker) }
+            tracker.navigator.setPath(path.compactMap(\.appRoute), over: .tracker)
             if !path.contains(.view), !tracker.showsViewList {
                 tracker.showsViewList = true
                 tracker.search.text = ""
             }
-        }
-    }
-
-    private var screenOnTop: [Route] {
-        switch tracker.navigator.path.last {
-        case .task(let id): [.task(id)]
-        case .drafts: [.drafts]
-        default: []
         }
     }
 

@@ -21,6 +21,7 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .estimate(nil): .symbol("xmark")
         case .estimate: TaskPropertyIcon(.estimate)
         case .label(let label, _): .labels([label.color])
+        case .newLabel(let label): .labels([label.color])
         case .agent(nil): .symbol("xmark")
         case .agent: TaskPropertyIcon(.agent)
         case .project(nil): .symbol("tray")
@@ -34,6 +35,11 @@ public enum TaskPropertyIcon: Hashable, Sendable {
         case .day: .symbol("calendar")
         case .property(let property): TaskPropertyIcon(property)
         case .schedule: .symbol("clock")
+        case .subtask, .connection(.parent): .symbol("arrow.turn.down.right")
+        case .relations: .symbol(TaskRelation.Kind.related.systemImage)
+        case .connection(let connection): .symbol((connection.relation ?? .related).systemImage)
+        case .task(nil): .symbol("xmark")
+        case .task(let task?): .status(StatusMark(task.status, in: statuses))
         }
     }
 

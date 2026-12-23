@@ -6,6 +6,7 @@ import SwiftUI
 struct PhoneTrackerView: View {
     let actions: TaskActionsModel
     @State private var showsProjectSettings = false
+    @State private var showsLabels = false
 
     private var tracker: TrackerModel { actions.tracker }
 
@@ -31,6 +32,9 @@ struct PhoneTrackerView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .sheet(isPresented: $showsLabels) {
+            LabelEditorView(commands: tracker.commands, projectID: project?.id)
+        }
         .sheet(isPresented: $showsProjectSettings) {
             if let project {
                 NavigationStack {
@@ -94,6 +98,7 @@ struct PhoneTrackerView: View {
                 if project != nil {
                     Button("Project Settings…", systemImage: "gearshape") { showsProjectSettings = true }
                 }
+                Button("Edit Labels…", systemImage: "tag") { showsLabels = true }
             }
         }
     }

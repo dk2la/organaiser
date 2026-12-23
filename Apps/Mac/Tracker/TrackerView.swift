@@ -10,6 +10,7 @@ struct TrackerView: View {
     @Bindable private var search: TaskSearchModel
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
+    @State private var isShowingLabels = false
     @FocusState private var isSearchFocused: Bool
 
     init(actions: TaskActionsModel) {
@@ -38,6 +39,9 @@ struct TrackerView: View {
             .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
                 StatusEditorView(commands: tracker.commands, projectID: nil)
+            }
+            .sheet(isPresented: $isShowingLabels) {
+                LabelEditorView(commands: tracker.commands, projectID: project?.id)
             }
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.searchTasks) {
@@ -124,6 +128,8 @@ struct TrackerView: View {
                     Divider()
                     Button("Edit Statuses…") { isShowingStatuses = true }
                 }
+                Divider()
+                Button("Edit Labels…") { isShowingLabels = true }
             }
             .menuIndicator(.hidden)
         }

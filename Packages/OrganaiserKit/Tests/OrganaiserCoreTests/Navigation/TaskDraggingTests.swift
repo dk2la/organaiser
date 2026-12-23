@@ -264,10 +264,11 @@ struct TaskDraggingTests {
 
     /// A property that a drop can set and that has no key yet fails here.
     @Test func whatADropSetsHasAKeyToo() {
-        let withKey = Set(EditableProperty.allCases.filter { !$0.action.shortcuts.isEmpty }.map(\.taskProperty))
+        var withKey = Set(EditableProperty.allCases.filter { !$0.action.shortcuts.isEmpty }.map(\.taskProperty))
+        if !AppAction.setParent.shortcuts.isEmpty { withKey.insert(.parent) }
         let groupable = TaskProperty.allCases.filter { $0.definition.isGroupable && $0 != .today }
-        // The Status menu sets a category too, and the epic menu a milestone. Parent comes with #104.
-        let known: Set<TaskProperty> = [.statusCategory, .milestone, .parent]
+        // The Status menu sets a category too, and the epic menu a milestone.
+        let known: Set<TaskProperty> = [.statusCategory, .milestone]
         #expect(groupable.filter { !withKey.contains($0) && !known.contains($0) } == [])
     }
 

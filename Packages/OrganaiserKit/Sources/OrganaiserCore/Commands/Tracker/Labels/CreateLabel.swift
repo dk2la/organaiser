@@ -3,7 +3,7 @@ public struct CreateLabel: Command {
     public static let name = "create_label"
     public static let summary = """
         Create a label to mark Tasks with. It is shared by all Tasks, or belongs to one Project and is only for its \
-        Tasks; that cannot be changed later. Names are unique among the shared labels and within each Project \
+        Tasks (edit_label moves it). Names are unique among the shared labels and within each Project \
         (case-insensitive).
         """
     public static let argumentDescriptions = [

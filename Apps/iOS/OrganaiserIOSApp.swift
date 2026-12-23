@@ -15,7 +15,8 @@ struct OrganaiserIOSApp: App {
         self.commands = commands
         let actions = TaskActionsModel(
             tracker: TrackerModel(commands: commands, unsavedViews: AppAdapters.current.unsavedViews),
-            unfinishedTask: AppAdapters.current.unfinishedTask)
+            unfinishedTask: AppAdapters.current.unfinishedTask,
+            commentDrafts: AppAdapters.current.commentDrafts)
         actions.copy = { Clipboard.copy($0) }
         _actions = State(initialValue: actions)
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)

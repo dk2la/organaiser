@@ -15,6 +15,8 @@ struct AppAdapters: Sendable {
     var notificationTime: any NotificationTimeStore
     /// The text left in the dialog for a new Task.
     var unfinishedTask: any UnfinishedTaskStore
+    /// Comments that are written but not sent.
+    var commentDrafts: any CommentDraftStore
     /// The changes to Saved views that are not saved.
     var unsavedViews: any UnsavedViewStore
     /// Reads the connected repositories, with the user's token from the Keychain. Only on the Mac: what it finds
@@ -56,6 +58,7 @@ struct AppAdapters: Sendable {
             notifications: UserNotificationScheduler(),
             notificationTime: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault),
             unfinishedTask: UserDefaultsUnfinishedTaskStore(),
+            commentDrafts: UserDefaultsCommentDraftStore(),
             unsavedViews: UserDefaultsUnsavedViewStore(),
             gitHub: liveGitHub)
     }
