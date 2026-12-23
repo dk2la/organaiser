@@ -3,17 +3,17 @@ import Foundation
 /// The Comments on the Task and the changes to it.
 extension TaskPageModel {
     /// The timeline as the page shows it. Empty while there is nothing to tell but that the user created the Task.
-    public var timelineEntries: [TimelineEntry] {
+    public var timelineEntries: [TaskTimelineEntry] {
         if timeline.omitted == 0, timeline.items.count == 1, let only = timeline.items.first,
            only.kind == .change, only.actor == .user { return [] }
-        return TimelineEntry.entries(of: timeline, unfolded: unfoldedChanges)
+        return TaskTimelineEntry.entries(of: timeline, unfolded: unfoldedChanges)
     }
 
     /// How many earlier items are not loaded.
     public var earlierItemCount: Int { timeline.omitted }
 
     /// Shows the changes that are folded up in this entry.
-    public func unfold(_ entry: TimelineEntry.ID) { unfoldedChanges.insert(entry) }
+    public func unfold(_ entry: TaskTimelineEntry.ID) { unfoldedChanges.insert(entry) }
 
     /// Loads more of what happened earlier.
     public func showEarlierItems() async {

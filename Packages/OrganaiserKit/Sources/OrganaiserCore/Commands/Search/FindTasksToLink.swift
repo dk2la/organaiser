@@ -1,7 +1,8 @@
 import Foundation
 
-/// The Tasks to choose from when a Task gets a parent or a Relation: with a text those that fit it, otherwise the
-/// newest open ones of the same Project. It is not in the catalog: Agents use `SearchTasks`.
+/// The Tasks to choose from when a Task gets a parent or a Relation: with a text those the
+/// command palette finds, otherwise the newest open ones of the same Project. It is not in the catalog: Agents use
+/// `SearchTasks`.
 struct FindTasksToLink: Query {
     static let name = "find_tasks_to_link"
 
@@ -15,6 +16,7 @@ struct FindTasksToLink: Query {
     private static let most = 20
 
     func execute(in context: inout CommandContext) throws(CommandError) -> [TaskSummary] {
+        let hidden = excluded.union(tasks)
         let found: [Task]
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let projects = Set(tasks.compactMap { context.state.tasks[$0]?.projectID })
@@ -25,9 +27,9 @@ struct FindTasksToLink: Query {
                 }
                 .sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
         } else {
-            found = try SearchTasks(text: text).execute(in: &context).map(\.task)
+            let result = try QuickSearch(text: text, limit: Self.most + hidden.count).execute(in: &context)
+            found = ([result.withKey].compactMap(\.self) + result.others).map(\.task)
         }
-        let hidden = excluded.union(tasks)
         let state = context.state
         return found.filter { !hidden.contains($0.id) }.prefix(Self.most).compactMap { state.summary(of: $0) }
     }

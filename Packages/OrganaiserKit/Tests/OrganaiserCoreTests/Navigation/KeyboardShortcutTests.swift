@@ -12,7 +12,8 @@ struct KeyboardShortcutTests {
         (AppAction.newTask, ["⌘N", "C"]),
         (.newNote, ["⇧⌘N"]),
         (.newEvent, ["⌥⌘N"]),
-        (.goToTaskKey, ["⌘K"]),
+        (.commandPalette, ["⌘K"]),
+        (.showShortcuts, ["?"]),
         (.changeStatus, ["S"]),
         (.setPriority, ["P"]),
         (.setLabels, ["L"]),
@@ -103,6 +104,19 @@ struct KeyboardShortcutTests {
         #expect(AppAction.changeStatus.menuKeys == nil)
         #expect(AppAction.moveUp.menuKeys == nil)
         #expect(AppAction.goToToday.menuKeys == nil)
+    }
+
+    @Test func aTooltipNamesTheActionAndItsMainKeys() {
+        #expect(AppAction.newTask.tooltip == "New Task (⌘N)")
+        #expect(AppAction.changeStatus.tooltip == "Change Status (S)")
+    }
+
+    @Test func theShortcutSheetListsEveryActionOnce() {
+        let listed = ActionGroup.allCases.flatMap(\.actions)
+        #expect(listed.count == AppAction.allCases.count)
+        #expect(Set(listed) == Set(AppAction.allCases))
+        #expect(ActionGroup.allCases.allSatisfy { !$0.actions.isEmpty })
+        #expect(ActionGroup.create.actions == [.newTask, .newNote, .newEvent])
     }
 
     @Test func shortcutsReadTheWayMacMenusShowThem() {

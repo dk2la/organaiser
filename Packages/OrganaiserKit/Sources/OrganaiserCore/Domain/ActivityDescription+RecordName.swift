@@ -13,7 +13,8 @@ extension TrackerRecord {
         case .comment(let comment): "Comment “\(comment.excerpt)”"
         case .savedView(let view): "Saved view “\(view.name)”"
         case .taskDraft(let draft): "draft “\(draft.name)”"
-        case .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
+        case .sprintResult(let result): Sprint.name(result.number)
+        case .sprintPlan, .taskKeyCounter, .activityEntry, .connectedAgent, .relation: nil
         }
     }
 }

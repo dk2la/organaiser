@@ -28,6 +28,11 @@ extension TaskPageModel {
     /// The values of the properties, set or not.
     public var values: TaskPropertyValues? { details.map { TaskPropertyValues($0, project: project) } }
 
+    /// Whether the menu of the property has anything to choose from or to remove.
+    func offers(_ property: EditableProperty) -> Bool {
+        hasChoices(for: property) || setProperties.contains(property)
+    }
+
     /// Without any epic there is nothing to set. Labels are made, and Agents named, in their menus.
     func hasChoices(for property: EditableProperty) -> Bool {
         switch property {
@@ -97,10 +102,7 @@ extension TaskPageModel {
             self.openMenu = nil
             await connect(connection, to: other?.id)
         case (.property, .newLabel(let new)):
-            let menu = menuContent
-            guard let label = await run(new.command) else { return }
-            menu?.add(label)
-            await set(.labels, to: .label(label, isOn: true))
+            await makeLabel(new, in: menuContent)
         case (.property(let property), .label):
             await set(property, to: choice)
         case (.property(let property), _):
@@ -109,6 +111,13 @@ extension TaskPageModel {
         case (.connection, _):
             self.openMenu = nil
         }
+    }
+
+    /// Makes the label and puts it on the Task. The menu stays open and lists it.
+    func makeLabel(_ new: NewLabel, in menu: PropertyMenuModel?) async {
+        guard let label = await run(new.command) else { return }
+        menu?.add(label)
+        await set(.labels, to: .label(label, isOn: true))
     }
 
     /// From "Add" and the kinds of Relations to what was chosen there.

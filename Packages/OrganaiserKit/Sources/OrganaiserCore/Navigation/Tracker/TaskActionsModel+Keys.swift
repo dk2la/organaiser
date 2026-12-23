@@ -33,8 +33,8 @@ extension TaskActionsModel {
         guard target == .screen, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
             // From one field of the page to that for a subtask.
-            guard target == .text, newTask == nil, activePage != nil, let keys = AppAction.addSubtask.menuKeys,
-                  key.combinations.contains(keys) else { return false }
+            guard target == .text, newTask == nil, activePage != nil, !hasOpenMenu,
+                  let keys = AppAction.addSubtask.menuKeys, key.combinations.contains(keys) else { return false }
             return isRepeat || perform(.addSubtask)
         }
         update()
@@ -56,10 +56,10 @@ extension TaskActionsModel {
         }
     }
 
-    private var hasOpenMenu: Bool { menu != nil || isOpeningMenu || activePage?.openMenu != nil }
+    private var hasOpenMenu: Bool { menu != nil || isOpeningMenu || palette.isOpen || activePage?.openMenu != nil }
 
-    /// A key that reaches the window while a menu is open was typed before the menu took over the keyboard. It must
-    /// not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar.
+    /// A key that reaches the window while a menu or the palette is open was typed before that took over the keyboard.
+    /// It must not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar.
     private func pressUnderMenu(_ key: PressedKey) -> Bool {
         if key.combinations.contains(KeyCombination(.escape)) { return perform(.clearSelection) }
         return !key.modifiers.contains(.command)

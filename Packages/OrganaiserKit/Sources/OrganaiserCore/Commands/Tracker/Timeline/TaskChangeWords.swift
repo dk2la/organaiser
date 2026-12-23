@@ -10,6 +10,8 @@ struct TaskChangeWords {
     let isUndo: Bool
     /// The Task key of another Task at that time, if it is known.
     let key: (Task.ID) -> TaskKey?
+    /// The name of the sprint the Task was in at that time.
+    let sprint: (Task) -> String?
     /// The day of the change.
     let today: Day
 
@@ -28,6 +30,7 @@ struct TaskChangeWords {
                   epic(after.epicID, \.epics, namesAfter, namesBefore)),
             value("milestone", epic(before.milestoneID, \.milestones, namesBefore, namesAfter),
                   epic(after.milestoneID, \.milestones, namesAfter, namesBefore)),
+            value("sprint", sprint(before), sprint(after)),
             estimate(before, after), value("Agent", before.agent, after.agent), parent(before, after),
             checklist(before, after), events(before, after)
         ].compactMap(\.self)
@@ -57,6 +60,7 @@ struct TaskChangeWords {
         result.epicID = other.epicID
         result.milestoneID = other.milestoneID
         result.estimate = other.estimate
+        result.sprintID = other.sprintID
         result.parentID = other.parentID
         result.checklist = other.checklist
         result.eventLinks = other.eventLinks

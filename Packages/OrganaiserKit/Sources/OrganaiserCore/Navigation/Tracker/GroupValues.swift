@@ -27,6 +27,7 @@ extension TaskGroup {
         case .agent: TaskFields(agent: value)
         case .epic: TaskFields(epic: value)
         case .milestone: TaskFields(milestone: value)
+        case .sprint: TaskFields(sprint: value)
         case .parent: TaskFields(parent: value)
         case .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }
@@ -43,6 +44,7 @@ extension TaskGroup {
         case .agent: .agent
         case .epic: .epic
         case .milestone: .milestone
+        case .sprint: .sprint
         case .parent: .parent
         case .status, .statusCategory, .estimate, .relation, .created, .completed, .today, .text, nil: nil
         }

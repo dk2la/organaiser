@@ -113,4 +113,36 @@ struct TaskActionsConnectionTests {
         await page.choose(.subtask)
         #expect(page.openMenu == nil && page.isAddingSubtask)
     }
+
+    // MARK: From the command palette
+
+    @Test func thePaletteLeadsToTheTasksToLinkTo() async throws {
+        try await tasks("One", "Two")
+        try screen.select("One")
+        await screen.openPalette(typing: "blocked")
+        try await screen.chooseEntry("Mark as Blocked by…")
+        #expect(!actions.palette.isOpen)
+        try await screen.choose("Two")
+        #expect(try await relations("T-1") == ["blocked by T-2"])
+    }
+
+    @Test(arguments: [false, true])
+    func thePaletteMakesALabel(isOnPage: Bool) async throws {
+        try await tasks("One")
+        try screen.select("One")
+        let page = TaskPageModel(commands: screen.bed.commands, taskID: try screen.row("One").task)
+        if isOnPage {
+            await page.refresh()
+            screen.navigator.selectedArea = .tracker
+            screen.navigator.open(task: page.taskID)
+            actions.page = page
+        }
+        await screen.openPalette()
+        try await screen.chooseEntry("Set Labels…")
+        await screen.type("Idea")
+        try await screen.chooseEntry("Create “Idea”")
+        #expect(actions.palette.isOpen)
+        #expect(try await details("T-1").labels.map(\.name) == ["Idea"])
+        #expect(screen.entries == ["Idea"])
+    }
 }

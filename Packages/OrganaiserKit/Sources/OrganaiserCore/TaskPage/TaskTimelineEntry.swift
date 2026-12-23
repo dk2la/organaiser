@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Every Comment stands out. The changes between two Comments fold up when there are many of them, so that they do
 /// not push the Comments apart: only the last ones show, and a click shows the rest.
-public enum TimelineEntry: Hashable, Sendable, Identifiable {
+public enum TaskTimelineEntry: Hashable, Sendable, Identifiable {
     case comment(TimelineItem)
     /// A change. The same one made several times in a row by the same Actor is one line, with the last time.
     case change(TimelineItem, count: Int)
@@ -23,9 +23,9 @@ public enum TimelineEntry: Hashable, Sendable, Identifiable {
     private static let changesAfterFold = 2
 
     /// - Parameter unfolded: the ids of the folds the user has opened.
-    static func entries(of timeline: TaskTimeline, unfolded: Set<UUID>) -> [TimelineEntry] {
-        var entries: [TimelineEntry] = []
-        var run: [TimelineEntry] = []
+    static func entries(of timeline: TaskTimeline, unfolded: Set<UUID>) -> [TaskTimelineEntry] {
+        var entries: [TaskTimelineEntry] = []
+        var run: [TaskTimelineEntry] = []
         // How the Task began stays in sight.
         var begins = timeline.omitted == 0
 

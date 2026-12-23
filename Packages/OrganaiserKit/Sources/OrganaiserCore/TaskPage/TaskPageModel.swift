@@ -44,7 +44,7 @@ public final class TaskPageModel {
     /// The Comments and changes that are loaded.
     var timeline = TaskTimeline()
     /// The folds of the timeline that the user has opened.
-    var unfoldedChanges: Set<TimelineEntry.ID> = []
+    var unfoldedChanges: Set<TaskTimelineEntry.ID> = []
     /// The Comment being written.
     public var newComment = "" {
         didSet { if newComment != oldValue { keepComments() } }

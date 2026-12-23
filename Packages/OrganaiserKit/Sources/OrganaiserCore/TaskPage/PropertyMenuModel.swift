@@ -237,12 +237,24 @@ public final class PropertyMenuModel {
     }
 
     private static func days(_ text: String, _ commands: CommandLayer) async -> [Entry] {
-        guard let found = try? await commands.execute(ReadDate(text: text), as: .user),
+        guard let found = await dates(in: text, commands),
               let today = try? await commands.execute(ReadDate(text: "today"), as: .user).first?.day else { return [] }
         return found.prefix(mostDays).map { match in
             let date = match.day.name(today: today)
             return Entry(choice: .day(match.day), name: match.label, detail: date == match.label ? nil : date)
         }
+    }
+}
+
+extension PropertyMenuModel {
+    /// Of a text typed with the Russian layout, what its keys type on a US keyboard counts only when the text itself
+    /// is no date: dates are read in Russian too.
+    private static func dates(in text: String, _ commands: CommandLayer) async -> [DateMatch]? {
+        var found: [DateMatch]?
+        for reading in TypedText.readings(of: text) where found?.isEmpty ?? true {
+            found = try? await commands.execute(ReadDate(text: reading), as: .user)
+        }
+        return found
     }
 }
 
