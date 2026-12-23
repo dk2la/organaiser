@@ -1,13 +1,14 @@
 import Foundation
 
 /// The board: one column per Status in order, each with its Tasks.
-/// The Done column shows only Tasks completed in the last `Board.recentlyDoneDays` days.
+/// Completed and Canceled columns show only Tasks closed in the last `Board.recentlyClosedDays` days.
 /// Optionally only the Tasks of one Project, or only untriaged Tasks (without a Project).
 public struct ListBoard: Query {
     public static let name = "list_board"
     public static let summary = """
-        List the board: every Status in order with its Tasks, oldest first. Done shows only recently completed \
-        Tasks. Optionally filter by one Project or by untriaged Tasks, not both.
+        List the board: every Status in order with its Tasks, oldest first. Completed and Canceled \
+        Statuses show only Tasks closed in the last 7 days. Optionally filter by one Project or by \
+        untriaged Tasks, not both.
         """
     public static let argumentDescriptions = [
         "projectKey": "Show only the Tasks of the Project with this Project key (any case), e.g. ORG.",
@@ -42,21 +43,21 @@ public struct ListBoard: Query {
             return true
         }
         let tasksByStatus = Dictionary(grouping: shown, by: \.statusID)
-        let doneSince = Board.recentlyDoneStart(now: context.now, timeZone: context.timeZone)
+        let closedSince = Board.recentlyClosedStart(now: context.now, timeZone: context.timeZone)
         let today = Day(containing: context.now, in: context.timeZone)
         return Board(today: today, columns: context.state.orderedStatuses.map { status in
             let tasks = tasksByStatus[status.id] ?? []
-            guard status.role == .done else {
+            guard status.category.isClosed else {
                 return BoardColumn(status: status, tasks: tasks.sorted {
                     ($0.createdAt, $0.key.number) < ($1.createdAt, $1.key.number)
                 })
             }
-            // A Task without a completion time (data from before it was recorded) counts as recent.
-            let recent = tasks.filter { ($0.doneAt ?? .distantFuture) >= doneSince }
+            // A Task without a closing time (data from before it was recorded) counts as recent.
+            let recent = tasks.filter { ($0.closedAt ?? .distantFuture) >= closedSince }
             return BoardColumn(
                 status: status,
                 tasks: recent.sorted {
-                    ($0.doneAt ?? .distantFuture, $0.key.number) > ($1.doneAt ?? .distantFuture, $1.key.number)
+                    ($0.closedAt ?? .distantFuture, $0.key.number) > ($1.closedAt ?? .distantFuture, $1.key.number)
                 },
                 olderTaskCount: tasks.count - recent.count
             )
@@ -65,34 +66,39 @@ public struct ListBoard: Query {
 }
 
 public struct Board: Hashable, Codable, Sendable {
-    /// How many days back the Done column reaches.
-    public static let recentlyDoneDays = 7
+    /// How many days back Completed and Canceled columns reach.
+    public static let recentlyClosedDays = 7
 
     /// The current day in the user's time zone, for Deadline marks.
     public var today: Day
     public var columns: [BoardColumn]
 
-    /// Whether `task` is overdue or its Deadline is soon (see `DeadlineMark`); Tasks in the Done Status
+    /// The Status new Tasks land in: the first Backlog one.
+    public var newTaskStatusID: Status.ID? {
+        columns.first { $0.status.category == .backlog }?.id
+    }
+
+    /// Whether `task` is overdue or its Deadline is soon (see `DeadlineMark`); closed Tasks
     /// are never marked.
     public func deadlineMark(for task: Task) -> DeadlineMark? {
         let status = columns.first { $0.status.id == task.statusID }?.status
-        return DeadlineMark.mark(deadline: task.deadline, today: today, isDone: status?.role == .done)
+        return DeadlineMark.mark(deadline: task.deadline, today: today, isClosed: status?.category.isClosed ?? false)
     }
 
-    /// The earliest completion time the Done column still shows: the same time of day 7 days ago.
-    static func recentlyDoneStart(now: Date, timeZone: TimeZone) -> Date {
+    /// The earliest closing time those columns still show: the same time of day 7 days ago.
+    static func recentlyClosedStart(now: Date, timeZone: TimeZone) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        return calendar.date(byAdding: .day, value: -recentlyDoneDays, to: now)
-            ?? now.addingTimeInterval(-Double(recentlyDoneDays) * 24 * 60 * 60)
+        return calendar.date(byAdding: .day, value: -recentlyClosedDays, to: now)
+            ?? now.addingTimeInterval(-Double(recentlyClosedDays) * 24 * 60 * 60)
     }
 }
 
 public struct BoardColumn: Hashable, Codable, Sendable, Identifiable {
     public var status: Status
-    /// The column's Tasks: oldest first, except in Done, where the most recently completed come first.
+    /// The column's Tasks: oldest first, except in Completed and Canceled, where the most recently closed come first.
     public var tasks: [Task]
-    /// Tasks in this Status that the board leaves out: in Done, those completed more than 7 days ago.
+    /// Tasks in this Status that the board leaves out: in Completed and Canceled, those closed more than 7 days ago.
     public var olderTaskCount: Int
 
     public init(status: Status, tasks: [Task], olderTaskCount: Int = 0) {

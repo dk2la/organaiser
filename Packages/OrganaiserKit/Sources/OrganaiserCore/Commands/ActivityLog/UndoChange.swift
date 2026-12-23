@@ -6,6 +6,7 @@ import Foundation
 /// Generic: it works for any command, because every entry carries the `before` and `after`
 /// value of each record it changed. It refuses when a record has changed since (or was
 /// already restored), so it never overwrites a later change.
+/// What the migration of older data changed does not count (see `TrackerState.migrate`).
 /// Task key counters are never rolled back: Task key numbers are never reused.
 /// It also refuses when restoring would break a Tracker rule (see `TrackerState.ruleViolation`).
 ///
@@ -35,11 +36,13 @@ public struct UndoChange: Command {
         let restorable = entry.changes.filter { change in
             (change.after ?? change.before)?.id.kind != .taskKeyCounter
         }
+        // Compared with what the migration makes of the logged values: what it did since is not a later change.
+        let expected = context.state.replacing(restorable, with: \.after).undoableRecords
         let current = context.state.undoableRecords
         for change in restorable {
             // A change always has a before or an after value.
             guard let id = (change.after ?? change.before)?.id else { continue }
-            guard current[id] == change.after else {
+            guard current[id] == expected[id] else {
                 throw .cannotUndo("This change can no longer be undone: \(id.readableKind) was changed afterwards.")
             }
         }
@@ -49,10 +52,7 @@ public struct UndoChange: Command {
         }
         // Only a problem the undo itself introduces counts; one that sync brought in already does not.
         let earlierViolation = context.state.ruleViolation
-        for change in restorable {
-            guard let id = (change.after ?? change.before)?.id else { continue }
-            context.state.setRecord(change.before, for: id)
-        }
+        context.state = context.state.replacing(restorable, with: \.before)
         // Checked before touching the calendar, which has no rollback.
         if let problem = context.state.ruleViolation, problem != earlierViolation {
             throw .cannotUndo("This change can no longer be undone: \(problem)")

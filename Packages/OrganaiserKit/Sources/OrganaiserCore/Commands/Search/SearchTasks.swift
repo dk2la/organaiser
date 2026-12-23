@@ -1,6 +1,6 @@
 import Foundation
 
-/// Finds any Task, including Tasks completed long ago that the board's Done column no longer shows,
+/// Finds any Task, including Tasks closed long ago that the board no longer shows,
 /// by text in its title or description or by any of its Task keys. Tasks in Trash are not found.
 public struct SearchTasks: Query {
     public static let name = "search_tasks"

@@ -48,7 +48,7 @@ struct TrashTaskTests {
     @Test func restoringATaskPutsItBackOnTheBoardWhereItWas() async throws {
         let commands = makeCommandLayer()
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        let toDo = Status.defaults[1]
+        let toDo = Status.toDo
         _ = try await commands.execute(MoveTask(task: "T-1", statusID: toDo.id), as: .user)
         _ = try await commands.execute(DeleteTask(task: "T-1"), as: .user)
 

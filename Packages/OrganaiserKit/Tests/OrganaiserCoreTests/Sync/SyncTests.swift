@@ -121,7 +121,7 @@ struct SyncTests {
         try await iPhone.waitForUpdate { await iPhone.store.receiveRemote(everything) }
 
         let board = try await iPhone.board()
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
+        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
         #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
         #expect(try await iPhone.commands.execute(CreateTask(title: "New"), as: .user).key.description == "T-1")
     }
@@ -139,10 +139,11 @@ struct SyncTests {
 
 /// One device: its own store and command layer.
 struct Device {
-    let store = InMemoryTrackerStore()
+    let store: InMemoryTrackerStore
     let commands: CommandLayer
 
-    init(now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+    init(records: [TrackerRecord] = [], now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+        store = InMemoryTrackerStore(records: records)
         commands = makeCommandLayer(store: store, now: now)
     }
 

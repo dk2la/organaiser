@@ -15,13 +15,13 @@ struct DeadlinePillTests {
         (30, .later)
     ])
     func stateAgainstToday(offset: Int, expected: DeadlineState) {
-        let state = DeadlineState(deadline: Fixtures.day(offset), today: Fixtures.today, isDone: false)
+        let state = DeadlineState(deadline: Fixtures.day(offset), today: Fixtures.today, isClosed: false)
 
         #expect(state == expected)
     }
 
     @Test func noDeadlineHasNoState() {
-        #expect(DeadlineState(deadline: nil, today: Fixtures.today, isDone: false) == nil)
+        #expect(DeadlineState(deadline: nil, today: Fixtures.today, isClosed: false) == nil)
     }
 
     @Test(arguments: [
@@ -32,18 +32,18 @@ struct DeadlinePillTests {
         (3, .neutral, "Deadline Thu, Dec 17")
     ])
     func pillAgainstToday(offset: Int, style: PillStyle, text: String) throws {
-        let pill = try #require(PillContent.deadline(Fixtures.day(offset), isDone: false, on: Fixtures.calendarDay))
+        let pill = try #require(PillContent.deadline(Fixtures.day(offset), isClosed: false, on: Fixtures.calendarDay))
 
         #expect(pill.style == style)
         #expect(pill.text == text)
     }
 
     @Test func noDeadlineShowsNoPill() {
-        #expect(PillContent.deadline(nil, isDone: false, on: Fixtures.calendarDay) == nil)
+        #expect(PillContent.deadline(nil, isClosed: false, on: Fixtures.calendarDay) == nil)
     }
 
     @Test func aDoneTaskPastItsDeadlineIsNotMarked() throws {
-        let pill = try #require(PillContent.deadline(Fixtures.day(-1), isDone: true, on: Fixtures.calendarDay))
+        let pill = try #require(PillContent.deadline(Fixtures.day(-1), isClosed: true, on: Fixtures.calendarDay))
 
         #expect(pill.style == .neutral)
         #expect(pill.text == "Deadline Sun, Dec 13")

@@ -29,7 +29,7 @@ struct CreateTaskTests {
     @Test func aTaskCreatedInDoneIsCompletedNow() async throws {
         let commands = makeCommandLayer()
         let statuses = try await commands.execute(ListStatuses(), as: .user)
-        let done = try #require(statuses.first { $0.role == .done })
+        let done = try #require(statuses.first { $0.category == .completed })
 
         let task = try await commands.execute(CreateTask(title: "Already done", statusID: done.id), as: .user)
 

@@ -10,15 +10,17 @@ struct CloudKitRecordMapperTests {
 
     static let task = Task(
         id: UUID(), key: TaskKey(prefix: "T", number: 12), title: "Buy milk",
-        statusID: Status.defaults[4].id, createdAt: created, doneAt: created.addingTimeInterval(60),
+        statusID: Status.defaults[3].id, createdAt: created, doneAt: created.addingTimeInterval(60),
         description: "Oat milk", priority: .high, deadline: Day(year: 2026, month: 12, day: 31),
         plannedDate: Day(year: 2026, month: 12, day: 30),
         checklist: [ChecklistItem(id: UUID(), title: "Find oat milk", isDone: true)])
 
     /// One fully filled record of every kind. A new kind of record must be added here.
     static let samples: [TrackerRecord] = [
-        .status(Status(id: UUID(), name: "Review", position: 3, role: .done)),
-        .status(Status(id: UUID(), name: "No role", position: 1)),
+        .status(Status(id: UUID(), name: "Review", position: 3, category: .started)),
+        .task(Task(
+            id: UUID(), key: TaskKey(prefix: "T", number: 8), title: "Dropped", statusID: Status.defaults[4].id,
+            createdAt: created, canceledAt: created.addingTimeInterval(60))),
         .task(task),
         .task(Task(
             id: UUID(), key: TaskKey(prefix: "ORG", number: 41), title: "Ship", statusID: Status.defaults[1].id,
@@ -91,7 +93,7 @@ struct CloudKitRecordMapperTests {
         #expect(ckRecord.recordType == "Task")
         #expect(ckRecord.recordID.zoneID.zoneName == "Tracker")
         #expect(ckRecord["title"] as? String == "Buy milk")
-        #expect(ckRecord["statusID"] as? String == Status.defaults[4].id.uuidString)
+        #expect(ckRecord["statusID"] as? String == Status.defaults[3].id.uuidString)
         #expect(ckRecord["createdAt"] as? Date == Self.created)
         #expect(ckRecord["doneAt"] as? Date == Self.created.addingTimeInterval(60))
         #expect(ckRecord["description"] as? String == "Oat milk")
@@ -123,16 +125,66 @@ struct CloudKitRecordMapperTests {
     }
 
     @Test func aClearedOptionalFieldIsRemovedFromTheRecord() throws {
-        let status = Status(id: UUID(), name: "Done", position: 4, role: .done)
-        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .status(status))
-        var plain = status
-        plain.role = nil
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .task(Self.task))
+        var reopened = Self.task
+        reopened.doneAt = nil
 
-        try CloudKitRecordMapper.write(.status(plain), into: ckRecord)
+        try CloudKitRecordMapper.write(.task(reopened), into: ckRecord)
 
-        #expect(ckRecord["role"] == nil)
-        #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .status(plain))
+        #expect(ckRecord["doneAt"] == nil)
+        #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .task(reopened))
     }
+}
+
+/// The Status `role` of earlier versions: read to find the category, never written.
+extension CloudKitRecordMapperTests {
+    @Test(arguments: [
+        (String?.some("backlog"), StatusCategory.backlog), ("done", .completed), (nil, .started)
+    ])
+    func aStatusWithoutACategoryGetsItFromItsRole(role: String?, category: StatusCategory) throws {
+        let ckRecord = oldStatusRecord(role: role)
+
+        let status = try #require(try CloudKitRecordMapper.trackerRecord(from: ckRecord).statusValue)
+
+        #expect(status.category == category)
+    }
+
+    @Test func savingAStatusLeavesTheOldRoleOnTheServerAsItWas() throws {
+        let ckRecord = oldStatusRecord(role: "done")
+        var status = try #require(try CloudKitRecordMapper.trackerRecord(from: ckRecord).statusValue)
+        status.name = "Shipped"
+        status.category = .started
+
+        try CloudKitRecordMapper.write(.status(status), into: ckRecord)
+
+        #expect(ckRecord["role"] as? String == "done")
+        #expect(ckRecord["category"] as? String == "started")
+        // The category wins over the role from now on.
+        #expect(try CloudKitRecordMapper.trackerRecord(from: ckRecord) == .status(status))
+    }
+
+    @Test func aSaveOnTopOfTheLastKnownServerRecordDoesNotTouchTheRole() throws {
+        // The adapter sends a record made from the system fields only, so it does not hold the old role.
+        let ckRecord = try CloudKitRecordMapper.makeCKRecord(for: .status(Status.defaults[3]))
+
+        #expect(!ckRecord.changedKeys().contains("role"))
+        #expect(ckRecord.changedKeys().contains("category"))
+    }
+
+    private func oldStatusRecord(role: String?) -> CKRecord {
+        let id = UUID()
+        let recordID = CKRecord.ID(recordName: "status.\(id.uuidString)", zoneID: CloudKitRecordMapper.zoneID)
+        let ckRecord = CKRecord(recordType: "Status", recordID: recordID)
+        ckRecord["id"] = id.uuidString
+        ckRecord["name"] = "Old"
+        ckRecord["position"] = 3
+        ckRecord["role"] = role
+        return ckRecord
+    }
+}
+
+private extension TrackerRecord {
+    var statusValue: Status? { if case .status(let status) = self { status } else { nil } }
 }
 
 extension CloudKitRecordMapperTests {

@@ -48,8 +48,10 @@ struct ProvisionalStatusTests {
         #expect(file.records[TrackerRecord.status(toDo).id] == .status(theirs))
     }
 
-    @Test func theFirstCompleteFetchDropsDefaultsTheServerDoesNotHave() throws {
+    @Test func theFirstCompleteFetchDropsDefaultsTheServerReplaced() throws {
         var file = newDevice
+        let next = Status(id: UUID(), name: "Next", position: 1, category: .unstarted)
+        _ = try file.receive(server(next), hasPendingSave: false)
         for status in Status.defaults where status.name != "To Do" {
             _ = try file.receive(server(status), hasPendingSave: false)
         }
@@ -60,8 +62,21 @@ struct ProvisionalStatusTests {
 
         #expect(settled.dropped == [TrackerRecord.status(toDo).id])
         #expect(settled.pending.isEmpty)
-        #expect(file.records.count == 4)
+        #expect(file.records.count == 5)
         #expect(!file.provisional.awaitsFetch)
+    }
+
+    @Test func aDefaultIsKeptAndUploadedWhenItsCategoryHasNoStatusOnTheServer() throws {
+        var file = newDevice
+        // A server that an earlier version filled: no Canceled.
+        for status in Status.defaults.dropLast() { _ = try file.receive(server(status), hasPendingSave: false) }
+
+        let settled = file.finishFetch()
+
+        #expect(settled.dropped.isEmpty)
+        #expect(settled.pending == [
+            .saveRecord(CloudKitRecordMapper.recordID(for: TrackerRecord.status(Status.defaults[4]).id))
+        ])
     }
 
     @Test func theDefaultsAreUploadedWhenTheServerHasNoStatuses() throws {

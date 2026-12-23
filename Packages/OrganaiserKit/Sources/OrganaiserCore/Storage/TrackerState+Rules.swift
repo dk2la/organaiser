@@ -27,6 +27,10 @@ extension TrackerState {
         if let task = mismatched.min(by: { $0.key.description < $1.key.description }) {
             return "Task \(task.key) no longer matches its Project key."
         }
+        let withoutStatus = tasks.values.filter { statuses[$0.statusID] == nil }
+        if let task = withoutStatus.min(by: { $0.key.description < $1.key.description }) {
+            return "Task \(task.key) would be in a Status that does not exist."
+        }
         return nil
     }
 }

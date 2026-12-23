@@ -47,17 +47,17 @@ struct DeadlineMarkTests {
         #expect(board.deadlineMark(for: task) == nil)
     }
 
-    @Test func aDoneTaskIsNeverMarked() async throws {
+    @Test(arguments: [Status.done, Status.canceled])
+    func aCompletedOrCanceledTaskIsNeverMarked(closed: Status) async throws {
         let commands = makeCommandLayer(now: day(0, hour: 10))
         _ = try await commands.execute(CreateTask(title: "File taxes"), as: .user)
         let lastWeek = Day(year: 2026, month: 12, day: 7)
         try await commands.execute(SetTaskDeadline(task: "T-1", deadline: lastWeek), as: .user)
-        let done = try #require(Status.defaults.first { $0.role == .done })
 
-        try await commands.execute(MoveTask(task: "T-1", statusID: done.id), as: .user)
+        try await commands.execute(MoveTask(task: "T-1", statusID: closed.id), as: .user)
 
         let board = try await commands.execute(ListBoard(), as: .user)
-        let task = try #require(board.columns.last?.tasks.first)
+        let task = try #require(board.column(closed.id)?.tasks.first)
         #expect(board.deadlineMark(for: task) == nil)
     }
 

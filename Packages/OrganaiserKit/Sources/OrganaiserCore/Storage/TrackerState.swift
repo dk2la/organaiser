@@ -31,19 +31,17 @@ public struct TrackerState: Sendable, Equatable {
         activityLog.sort { $0.time < $1.time }
     }
 
-    /// Statuses in board order. Backlog is first and Done last, also when sync brought together
-    /// positions from two devices.
+    /// Statuses in board order: by category, then by position.
     public var orderedStatuses: [Status] {
-        func rank(_ status: Status) -> Int {
-            switch status.role {
-            case .backlog: 0
-            case nil: 1
-            case .done: 2
-            }
+        statuses.values.sorted {
+            ($0.category, $0.position, $0.name, $0.id.uuidString)
+                < ($1.category, $1.position, $1.name, $1.id.uuidString)
         }
-        return statuses.values.sorted {
-            (rank($0), $0.position, $0.name, $0.id.uuidString) < (rank($1), $1.position, $1.name, $1.id.uuidString)
-        }
+    }
+
+    /// The Statuses of `category` in order; never empty.
+    func statuses(in category: StatusCategory) -> [Status] {
+        orderedStatuses.filter { $0.category == category }
     }
 
     /// Projects not in Trash, sorted by name, then key.
@@ -60,10 +58,8 @@ public struct TrackerState: Sendable, Equatable {
         return projects.values.first { $0.key.uppercased() == wanted }
     }
 
-    /// The Status with the Backlog role.
-    public var backlog: Status? {
-        statuses.values.first { $0.role == .backlog }
-    }
+    /// The first Backlog Status, where new Tasks land.
+    public var backlog: Status? { statuses(in: .backlog).first }
 
     /// Every record except Activity log entries, keyed by ID: what commands change and undo restores.
     var undoableRecords: [TrackerRecordID: TrackerRecord] {

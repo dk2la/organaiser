@@ -47,7 +47,7 @@ struct SearchTasksTests {
         let clock = FixedWallClock(now: Date(timeIntervalSince1970: 1_800_000_000))
         let commands = CommandLayer(store: InMemoryTrackerStore(), calendar: InMemoryCalendarStore(), clock: clock)
         _ = try await commands.execute(CreateTask(title: "Renew passport"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "T-1", statusID: Status.defaults[4].id), as: .user)
+        _ = try await commands.execute(MoveTask(task: "T-1", statusID: Status.done.id), as: .user)
         clock.advance(by: 30 * 24 * 60 * 60)
 
         let board = try await commands.execute(ListBoard(), as: .user)
@@ -59,7 +59,7 @@ struct SearchTasksTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship search", projectKey: "ORG"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "ORG-1", statusID: Status.defaults[2].id), as: .user)
+        _ = try await commands.execute(MoveTask(task: "ORG-1", statusID: Status.inProgress.id), as: .user)
         _ = try await commands.execute(CreateTask(title: "Ship snacks"), as: .user)
 
         let results = try await commands.execute(SearchTasks(text: "ship"), as: .user)
