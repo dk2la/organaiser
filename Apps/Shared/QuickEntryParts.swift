@@ -22,7 +22,7 @@ struct QuickEntryProblem: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
                 Text(problem).foregroundStyle(ColorRole.capture.color)
                 Spacer(minLength: 0)
-                if entry.isMicrophoneDenied, let url = CaptureView.microphoneSettingsURL {
+                if entry.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
                     Button(Self.settingsTitle) { openURL(url) }
                         .buttonStyle(ChipButtonStyle(height: Self.buttonHeight))
                 }
@@ -33,10 +33,14 @@ struct QuickEntryProblem: View {
         }
     }
 
+    /// Where the user turns microphone access back on.
     #if os(macOS)
+    private static let microphoneSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     private static let settingsTitle = "Open System Settings…"
     private static let buttonHeight: CGFloat = 26
     #else
+    private static let microphoneSettingsURL = URL(string: UIApplication.openSettingsURLString)
     private static let settingsTitle = "Open Settings"
     private static let buttonHeight = ChipButtonStyle.touchHeight
     #endif

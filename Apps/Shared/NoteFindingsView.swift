@@ -176,7 +176,7 @@ private struct NoteFindingProblem: View {
                     if let settings {
                         NavigationStack {
                             CaptureSettingsView(settings: settings)
-                                .navigationTitle("Capture")
+                                .navigationTitle(SettingsPage.voice.title)
                                 .toolbar { Button("Done") { self.settings = nil } }
                         }
                     }
@@ -187,4 +187,23 @@ private struct NoteFindingProblem: View {
     }
 
     private var tryAgainButton: some View { Button("Try Again", action: tryAgain) }
+}
+
+/// The tool calls that could not be used, so nothing is silently lost.
+private struct RejectedCallsView: View {
+    let calls: [RejectedToolCall]
+
+    var body: some View {
+        DisclosureGroup("Left out (\(calls.count))") {
+            ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
+                VStack(alignment: .leading, spacing: Spacing.tiny) {
+                    Text(call.reason)
+                    Text("\(call.name) \(call.arguments)")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(ColorRole.textSecondary.color)
+                        .lineLimit(2)
+                }
+            }
+        }
+    }
 }

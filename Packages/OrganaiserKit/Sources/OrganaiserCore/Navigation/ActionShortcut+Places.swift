@@ -50,7 +50,7 @@ extension ActionShortcut {
 
     /// On every screen but Notes and the Calendar, which create something else.
     static func whereNothingElseIsCreated(_ key: KeyCombination.Key) -> ActionShortcut {
-        on([.list, .board, .openTask, .trackerPage, .capture, .elsewhere], key)
+        on([.list, .board, .openTask, .trackerPage, .elsewhere], key)
     }
 
     /// Two keys, one after the other.

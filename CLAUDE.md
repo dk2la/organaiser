@@ -1,6 +1,6 @@
 # Working in this repo
 
-Organaiser: a personal organizer for macOS and iOS (Calendar, Tracker, Notes, voice Capture, Agent access over MCP). Vocabulary is in `GLOSSARY.md`, specs and plans in GitHub Issues, the release setup in `docs/releasing.md`.
+Organaiser: a personal organizer for macOS and iOS (Calendar, Tracker, Notes with dictation, Agent access over MCP). Vocabulary is in `GLOSSARY.md`, specs and plans in GitHub Issues, the release setup in `docs/releasing.md`.
 
 ## Language
 

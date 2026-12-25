@@ -40,6 +40,33 @@ extension QuickEntryModelTests {
         #expect(navigator.request == nil)
     }
 
+    /// The hotkey that works in every app: one press to start, one to finish.
+    @Test func theHotkeyListensAndPressedAgainSavesANote() async throws {
+        navigator.show(.calendar)
+        bed.transcriber.use(.hearing("Buy milk"))
+        entry.toggleDictation()
+        await entry.settle()
+        #expect(entry.isOpen && entry.isListening && entry.purpose == .note)
+        await recorder.send(Self.chunk)
+
+        entry.toggleDictation()
+        #expect(!entry.isOpen)
+        await settle()
+        #expect(try await notes().map(\.title) == ["Buy milk"])
+        #expect(actions.notice == "Dictation saved as a note")
+        #expect(navigator.selectedArea == .calendar && navigator.request == nil)
+    }
+
+    @Test func theHotkeyGoesOnInAPanelThatIsOpen() async throws {
+        actions.perform(.quickEntry)
+        entry.text = "Shopping"
+        bed.transcriber.use(FakeSpeechTranscriber(perChunk: [.partial("milk")]))
+        entry.toggleDictation()
+        await entry.settle()
+        await recorder.send(Self.chunk)
+        try await eventually { entry.text == "Shopping milk" }
+    }
+
     @Test func theDictateKeyEndsItAndLeavesTheWordsToEdit() async throws {
         await dictate(.hearing("Buy milk"))
         #expect(actions.press(.us("q", [.shift]), at: 0))
@@ -131,7 +158,7 @@ extension QuickEntryModelTests {
         entry.save()
         await settle()
         #expect(try await notes().isEmpty)
-        #expect(actions.notice == CaptureModel.nothingHeardMessage)
+        #expect(actions.notice == QuickEntryModel.nothingHeardMessage)
     }
 
     @Test func wordsHeardBeforeAFailureStay() async throws {
@@ -171,7 +198,7 @@ extension QuickEntryModelTests {
         let waiting = try #require(try await notes().first)
         #expect(waiting.title == "Shopping")
         #expect(waiting.body == "The text of this dictation follows. Its audio is on MacBook.")
-        #expect(try await bed.service.captures().isEmpty)  // It is not one of the Capture screen.
+        #expect(try await bed.service.captures().isEmpty)  // It names its Note.
 
         await bed.service.processQueue()
         #expect(try await notes().first?.body == waiting.body)  // Still offline.

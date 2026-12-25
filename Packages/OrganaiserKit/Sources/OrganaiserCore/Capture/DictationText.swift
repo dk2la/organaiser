@@ -17,13 +17,19 @@ enum DictationText {
     // MARK: Without a network
 
     private static let waitingStart = "The text of this dictation follows."
-    private static let waitingTitle = "Dictation"
+    /// The title of a dictation without words.
+    static let untitled = "Dictation"
 
     /// The text of a Note until its audio is transcribed: what was written before, and which device has the audio.
     static func waiting(after written: String, deviceName: String) -> String {
         let device = deviceName.isEmpty ? "the device it was recorded on" : deviceName
-        let title = written.trimmed.isEmpty ? waitingTitle : written.trimmed
+        let title = written.trimmed.isEmpty ? untitled : written.trimmed
         return "\(title)\n\(waitingStart) Its audio is on \(device)."
+    }
+
+    /// Whether the text says that the words are still to come.
+    static func isWaiting(_ text: String) -> Bool {
+        text.split(whereSeparator: \.isNewline).contains { $0.hasPrefix(waitingStart) }
     }
 
     /// The text of such a Note with the words where that line is, or at the end if the user removed it.
@@ -32,7 +38,7 @@ enum DictationText {
         guard var place = lines.firstIndex(where: { $0.hasPrefix(waitingStart) }) else {
             return joining(text, cleaned?.words ?? words, with: "\n")
         }
-        if place == 1, lines[0] == waitingTitle {
+        if place == 1, lines[0] == untitled {
             lines.removeFirst()
             place = 0
         }

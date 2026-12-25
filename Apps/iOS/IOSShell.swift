@@ -153,9 +153,9 @@ private struct MoreView: View {
             .listRowBackground(ColorRole.sheet.color)
             Section("Settings") {
                 NavigationLink {
-                    CaptureSettingsView(settings: captureSettings).navigationTitle("Capture")
+                    CaptureSettingsView(settings: captureSettings).navigationTitle(SettingsPage.voice.title)
                 } label: {
-                    Label("Capture", systemImage: "waveform")
+                    Label(SettingsPage.voice.title, systemImage: SettingsPage.voice.systemImage)
                 }
                 NavigationLink {
                     NotificationSettingsView(settings: notificationSettings).navigationTitle("Notifications")

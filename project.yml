@@ -24,7 +24,7 @@ settings:
 packages:
   OrganaiserKit:
     path: Packages/OrganaiserKit
-  # The global Capture hotkey and its recorder in Settings (Mac only, #31). Carbon hot keys:
+  # The hotkeys that work in every app and their recorder in Settings (Mac only, #31). Carbon hot keys:
   # no Accessibility permission needed.
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
@@ -71,7 +71,7 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         ENABLE_HARDENED_RUNTIME: YES
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you Capture by voice and sends the audio to your speech-to-text service to write down what you say."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you dictate and sends the audio to your speech-to-text service to write down what you say."
         # Hardened runtime denies calendar and microphone access without a prompt unless these entitlements are present.
         CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(ORGANAISER_CLOUDKIT_CONDITION)"
@@ -132,7 +132,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you Capture by voice and sends the audio to your speech-to-text service to write down what you say."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you dictate and sends the audio to your speech-to-text service to write down what you say."
       configs:
         # Production values of iCloud and push; the Release workflow passes the profile's UUID.
         Release:

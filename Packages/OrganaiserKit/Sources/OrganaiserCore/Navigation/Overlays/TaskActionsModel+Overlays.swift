@@ -1,5 +1,5 @@
 /// Whether `UndoLastChange` would undo something that was done on the Notes screen: the change of a Note, or what was
-/// added from the text of one.
+/// added from the text of one, which a Capture keeps.
 struct IsLastOwnChangeInNotes: Query {
     static let name = "is_last_own_change_in_notes"
 
@@ -8,8 +8,7 @@ struct IsLastOwnChangeInNotes: Query {
               let entry = context.state.activityLog.last(where: { $0.id == last }) else { return false }
         return entry.changes.contains { change in
             switch change.after ?? change.before {
-            case .note: true
-            case .capture(let capture): capture.noteID != nil
+            case .note, .capture: true
             default: false
             }
         }

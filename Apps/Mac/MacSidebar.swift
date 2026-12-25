@@ -226,7 +226,7 @@ private struct MoreMenu: View {
 
     var body: some View {
         Menu {
-            ForEach([Area.capture, .activityLog, .trash]) { area in
+            ForEach(Self.areas) { area in
                 Button(area.title) { navigator.showStart(of: area) }
             }
             Divider()
@@ -245,9 +245,10 @@ private struct MoreMenu: View {
     /// What of it is on the screen.
     private var shownTitle: String? {
         if case .settings? = navigator.path.last { return "Settings" }
-        let areas: [Area] = [.capture, .activityLog, .trash]
-        return areas.first { $0 == navigator.selectedArea }?.title
+        return Self.areas.first { $0 == navigator.selectedArea }?.title
     }
+
+    private static let areas: [Area] = [.activityLog, .trash]
 }
 
 /// One entry of the sidebar (`.nav`).

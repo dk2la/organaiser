@@ -1,5 +1,5 @@
 import Foundation
-import OrganaiserCore
+@testable import OrganaiserCore
 
 /// A Capture service over a fake LLM, in-memory stores and a fixed clock
 /// (Thursday 17 December 2026, 14:30 in Moscow): one device with its command layer and Capture pipeline.
@@ -57,9 +57,44 @@ struct CaptureTestbed {
             modelID: modelID, clock: clock)
     }
 
+    /// Keeps audio as a version from before dictated Notes did without a network: as a Capture that names no Note.
+    func queue(audio recorded: Data) async throws -> Capture {
+        let queued = Capture(id: UUID(), transcript: "", createdAt: clock.now, status: .queued)
+        try await audio.save(recorded, for: queued.id)
+        try await receive([.save(.capture(queued))])
+        return queued
+    }
+
+    /// Waits until the changes that come from another device are merged.
+    func receive(_ changes: [TrackerChange]) async throws {
+        _ = try await service.captures()  // The app is open.
+        let updates = await commands.updates()
+        await store.receiveRemote(changes)
+        for await _ in updates { break }
+    }
+
     /// The titles of all Tasks on the board.
     func taskTitles() async throws -> [String] {
         try await commands.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks).map(\.title)
+    }
+}
+
+/// What only Agents do, through the commands.
+extension CaptureService {
+    /// Keeps the transcript as a new Capture and makes its Proposals. A failed LLM call is thrown.
+    func capture(transcript: String) async throws(CaptureError) -> Capture {
+        let made = try await run(CaptureTranscript(transcript: transcript))
+        if case .failed(let reason) = made.status { throw .proposalsFailed(reason) }
+        return made
+    }
+
+    /// The Captures that name no Note, newest first.
+    func captures() async throws(CaptureError) -> [Capture] { try await run(ListCaptures()) }
+
+    func changeType(
+        of proposal: Proposal.ID, in capture: Capture.ID, to type: ProposalType
+    ) async throws(CaptureError) -> Capture {
+        try await run(ChangeProposalType(capture: capture, proposal: proposal, type: type))
     }
 }
 
@@ -69,6 +104,9 @@ extension LLMToolCall {
         let data = (try? JSONSerialization.data(withJSONObject: arguments, options: .sortedKeys)) ?? Data()
         return LLMToolCall(name: name, arguments: String(bytes: data, encoding: .utf8) ?? "{}")
     }
+
+    /// The cleaned text of a dictation that a title says all of.
+    static func writeDown(_ title: String) -> LLMToolCall { .call("write_down", ["title": title, "text": ""]) }
 
     /// A `create_task` call as the LLM would send it.
     static func createTask(title: String, projectKey: String? = nil) -> LLMToolCall {

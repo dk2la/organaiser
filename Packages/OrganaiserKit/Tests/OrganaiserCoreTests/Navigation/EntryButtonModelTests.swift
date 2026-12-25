@@ -165,7 +165,7 @@ struct EntryButtonModelTests {
         button.release()
         await settle()
         #expect(try await notes().isEmpty)
-        #expect(actions.notice == CaptureModel.nothingHeardMessage)
+        #expect(actions.notice == QuickEntryModel.nothingHeardMessage)
         #expect(store.load() == "Half a thought")
         button.tap()
         #expect(entry.text == "Half a thought")
