@@ -1,5 +1,5 @@
 /// The menu that `/` opens in an empty block, to choose what it becomes. What is typed after the `/` filters it, in
-/// English and in Russian.
+/// English and in Russian. On the iPhone a button opens it too, also for blocks that are written already.
 public struct BlockMenu: Hashable, Sendable {
     public struct Entry: Hashable, Sendable, Identifiable {
         public let name: String
@@ -11,6 +11,8 @@ public struct BlockMenu: Hashable, Sendable {
         let start: String?
 
         public var id: String { name }
+
+        public var isListItem: Bool { ["-", "1.", "[]"].contains(mark) }
     }
 
     public static let entries = [
@@ -73,7 +75,7 @@ extension MarkdownDocument {
         if entry.mark == "1.", index > 0, case .numbered(let number, let delimiter) = lines[index - 1].kind {
             start = "\(number + 1)\(delimiter) "
         }
-        if line.level > 0, ["-", "1.", "[]"].contains(entry.mark) {
+        if line.level > 0, entry.isListItem {
             start = String(string(line.start..<line.contentStart).prefix { $0 == " " || $0 == "\t" }) + start
         }
         return TextEdit(range, start, cursor: range.lowerBound + start.utf16.count)

@@ -42,7 +42,8 @@ public struct MarkdownEditor: Hashable, Sendable {
         let isSameLine = document.line(at: range.lowerBound) == document.line(at: selection.lowerBound)
         selection = range
         (openMarks, formats) = (nil, [])
-        if !isSameLine { openMenu = nil }
+        // One that was opened without a `/` closes with every movement.
+        if !isSameLine || document.menuQuery(at: range.lowerBound) == nil { openMenu = nil }
     }
 
     /// The user typed, or `edit` was made: opens, filters or closes the menu.
@@ -103,9 +104,49 @@ public struct MarkdownEditor: Hashable, Sendable {
         closedMenu = document.lines[document.line(at: selection.lowerBound)].start
     }
 
+    /// Opens the menu with all blocks for the lines of the selection, without a `/`. The block they are is
+    /// highlighted.
+    public mutating func openBlocks() {
+        guard let current = state.block else { return }
+        openMenu = BlockMenu(query: "", index: BlockMenu.entries.firstIndex(of: current) ?? 0)
+    }
+
     /// Makes the block what is highlighted, or the entry that was clicked.
     public func choose(_ entry: BlockMenu.Entry? = nil) -> TextEdit? {
         guard let entry = entry ?? menu.map({ $0.hits[$0.index] }) else { return nil }
-        return document.turning(at: selection.lowerBound, into: entry)
+        if selection.isEmpty, document.menuQuery(at: selection.lowerBound) != nil {
+            return document.turning(at: selection.lowerBound, into: entry)
+        }
+        // What the block is already it stays.
+        let unchanged = TextEdit(selection.lowerBound..<selection.lowerBound, "", selection: selection)
+        guard state.block != entry else { return unchanged }
+        return document.edit(for: .block(entry), at: selection) ?? unchanged
+    }
+
+    // MARK: What the buttons show
+
+    /// What the text at the cursor is, for the buttons that change it.
+    public struct State: Hashable, Sendable {
+        /// nil where there are no blocks to choose from: in the title of a Note and at a separator.
+        public var block: BlockMenu.Entry?
+        /// Whether what is selected, or typed next, is bold.
+        public var isBold = false
+        public var isItalic = false
+        public var isLink = false
+        /// Whether there can be formatted text here.
+        public var canFormat = false
+
+        public init() {}
+    }
+
+    public var state: State {
+        var state = State()
+        state.block = document.block(at: selection.lowerBound)
+        guard let block = state.block, block.start != nil else { return state }
+        state.canFormat = true
+        state.isBold = formats.contains(.bold) || document.isFormatted(selection, as: .bold)
+        state.isItalic = formats.contains(.italic) || document.isFormatted(selection, as: .italic)
+        state.isLink = document.link(at: selection) != nil
+        return state
     }
 }

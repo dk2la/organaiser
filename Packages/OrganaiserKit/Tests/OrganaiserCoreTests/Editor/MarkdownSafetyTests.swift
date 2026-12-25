@@ -101,7 +101,7 @@ struct MarkdownSafetyTests {
         .forwardDelete, .clear, .tab, .backTab, .bold, .italic, .link("https://x.y"), .link(""), .tick,
         .paste("p\n- q"),
         .paste("```\nr")
-    ]
+    ] + BlockMenu.entries.map(EditorKey.block)
 
     @Test(arguments: 0..<8)
     func aKeyChangesNothingFarFromTheCursor(part: Int) {
@@ -175,6 +175,13 @@ struct MarkdownSafetyTests {
         }
         for place in 0...spoken.string.utf16.count {
             #expect((0...document.units.count).contains(spoken.source(place)))
+        }
+        // Block by block nothing is left out or said twice.
+        let blocks = SpokenText.blocks(of: document)
+        #expect(zip(blocks, blocks.dropFirst()).allSatisfy { $0.lines.upperBound < $1.lines.lowerBound })
+        let inBlocks = Set(blocks.flatMap(\.lines))
+        for index in document.lines.indices where !inBlocks.contains(index) {
+            #expect(!document.showsAnything(in: document.lines[index].range))
         }
     }
 }
