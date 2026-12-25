@@ -95,37 +95,27 @@ struct NotePageView: View {
     }
 
     var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    NoteProperties(page: page, handlers: handlers)
-                    NoteMessages(page: page)
-                    if page.isLoaded { editor }
-                    NoteFindingsView(page: page, handlers: handlers)
-                        .id(Self.findingsID)
-                    Color.clear.containerRelativeFrame(.vertical) { height, _ in height * 0.3 }
+        GeometryReader { area in
+            ScrollViewReader { scroll in
+                ScrollView {
+                    content
+                        .frame(minHeight: area.size.height, alignment: .top)
+                        // A click beside or below the text starts writing.
+                        .contentShape(Rectangle())
+                        .onTapGesture { page.putCursorInText() }
                 }
-                .padding(.horizontal, NoteStyle.for(.current).horizontalPadding)
-                .padding(.top, Self.topPadding)
-                .frame(maxWidth: NoteStyle.textWidth)
-                .frame(maxWidth: .infinity)
-            }
-            .onChange(of: page.found.highlightedID) { old, row in
-                guard let row else { return }
-                // All of them when they appear, once they have their place.
-                if old == nil {
-                    DispatchQueue.main.async { scroll.scrollTo(Self.findingsID) }
-                } else {
-                    scroll.scrollTo(row)
+                .onChange(of: page.found.highlightedID) { old, row in
+                    guard let row else { return }
+                    // All of them when they appear, once they have their place.
+                    if old == nil {
+                        DispatchQueue.main.async { scroll.scrollTo(Self.findingsID) }
+                    } else {
+                        scroll.scrollTo(row)
+                    }
                 }
             }
         }
-        .background {
-            // Beside and below the text.
-            ColorRole.background.color
-                .onTapGesture { page.putCursorInText() }
-                .accessibilityHidden(true)
-        }
+        .background(ColorRole.background.color)
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
@@ -138,6 +128,21 @@ struct NotePageView: View {
         }
         #endif
         .task { await page.follow() }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NoteProperties(page: page, handlers: handlers)
+            NoteMessages(page: page)
+            if page.isLoaded { editor }
+            NoteFindingsView(page: page, handlers: handlers)
+                .id(Self.findingsID)
+            Color.clear.containerRelativeFrame(.vertical) { height, _ in height * 0.3 }
+        }
+        .padding(.horizontal, NoteStyle.for(.current).horizontalPadding)
+        .padding(.top, Self.topPadding)
+        .frame(maxWidth: NoteStyle.textWidth)
+        .frame(maxWidth: .infinity)
     }
 
     private var editor: some View {
