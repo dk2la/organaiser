@@ -68,6 +68,13 @@ extension TaskActionsModel {
         }
     }
 
+    /// Shows a Project in the Tracker, wherever the user is.
+    public func showProject(_ id: Project.ID) {
+        tracker.open(.project(id))
+        tracker.showsViewList = false
+        navigator.show(.tracker)
+    }
+
     // MARK: Messages
 
     /// Runs what the message in sight offers to undo. False when it offers nothing.

@@ -89,9 +89,11 @@ struct CaptureInNoteTests {
         }
         await bed.screen.open(rows[1])
         #expect(bed.actions.navigator.path == [.note(note)])
+        bed.actions.tracker.showsViewList = true  // Where the Tracker of the iPhone can have been left.
         await bed.screen.open(rows[2])
         #expect(bed.actions.navigator.selectedArea == .tracker)
         #expect(bed.actions.tracker.view == .project(project))
+        #expect(!bed.actions.tracker.showsViewList)
     }
 
     /// A row has the types that are looked for, and the one it was proposed as.

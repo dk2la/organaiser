@@ -288,7 +288,8 @@ struct NoteListView: View {
             if $0 == nil { model.close() }
         }) { open in
             PlainNotePage(
-                page: open.page, leaveText: { model.leaveText() }, delete: { moveToTrash(open.page.noteID) })
+                page: open.page, leaveText: { model.leaveText() }, openNote: { model.reveal($0) },
+                delete: { moveToTrash(open.page.noteID) })
                 // Another Note in its place starts anew.
                 .id(open)
                 // The list below gets no requests while a Note covers it.

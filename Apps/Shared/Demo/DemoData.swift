@@ -175,7 +175,8 @@ private struct DemoMaker {
                 title: "Measure the hall", projectKey: "HOME", plannedDate: today.adding(days: 1))),
             .createEvent(CreateEvent(
                 calendarID: nil, title: "Painter comes to look", start: visit, end: visit.addingTimeInterval(3_600))),
-            .createNote(CreateNote(title: "Questions for the painter", body: "How long does it dry?"))
+            .createNote(CreateNote(title: "Questions for the painter", body: "How long does it dry?")),
+            .createProject(CreateProject(name: "Hall", key: "HALL"))
         ]
         return Capture(
             id: UUID(),
