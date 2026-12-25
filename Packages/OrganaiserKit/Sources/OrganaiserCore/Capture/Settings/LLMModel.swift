@@ -12,7 +12,7 @@ public struct LLMModel: Identifiable, Equatable, Sendable {
         self.isFree = isFree
     }
 
-    /// Claude Haiku, the default model for Capture (ADR 0003).
+    /// Claude Haiku, the default model for Capture.
     public static let defaultID = "anthropic/claude-haiku-5.5"
 
     /// Offered before OpenRouter's model list has loaded, or when it cannot be loaded.

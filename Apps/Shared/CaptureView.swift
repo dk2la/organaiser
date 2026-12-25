@@ -7,7 +7,7 @@ import SwiftUI
 struct CaptureView: View {
     @State private var model: CaptureModel
     @Environment(\.scenePhase) private var scenePhase
-    private let launcher = CaptureLauncher.shared
+    private let launcher = Launcher.capture
 
     init(commands: CommandLayer) {
         self.init(model: AppDependencies.makeCaptureModel(commands: commands))

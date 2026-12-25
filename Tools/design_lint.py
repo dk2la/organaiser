@@ -1,4 +1,4 @@
-"""The design guard rail (ADR 0004): colors and fonts come from the design layer.
+"""The design guard rail: colors and fonts come from the design layer.
 
 Flags a raw Color(...), UIColor(...) or NSColor(...) initializer (no_raw_color) and a .system(size:) font
 (no_fixed_size_font) in Swift code outside Sources/OrganaiserDesign/. Comments and

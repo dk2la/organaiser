@@ -18,9 +18,4 @@ struct SelectableChipStyleTests {
         #expect(style.background == .chip)
         #expect(style.textColor == .text)
     }
-
-    @Test func statusChipsAreSelectableChipsOnTheSegmentTrack() {
-        #expect(StatusChipStyle(isSelected: true).chip == SelectableChipStyle(isSelected: true, track: .segment))
-        #expect(StatusChipStyle(isSelected: false).chip == SelectableChipStyle(isSelected: false, track: .segment))
-    }
 }

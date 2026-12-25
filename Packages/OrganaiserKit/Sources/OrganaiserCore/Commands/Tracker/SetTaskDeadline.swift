@@ -19,12 +19,7 @@ public struct SetTaskDeadline: Command, Hashable {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        var edited = try context.state.task(referencedBy: task)
-        if let deadline, !deadline.isValid {
-            throw .validation(field: "deadline", message: "\(deadline) is not a valid day.")
-        }
-        edited.deadline = deadline
-        context.state.tasks[edited.id] = edited
-        return edited
+        try context.updateTask(
+            task, fields: TaskFields(deadline: deadline), clearing: deadline == nil ? [.deadline] : [])
     }
 }

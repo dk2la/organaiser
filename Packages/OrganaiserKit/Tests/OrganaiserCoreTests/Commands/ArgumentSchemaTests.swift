@@ -26,7 +26,7 @@ struct ArgumentSchemaTests {
         let schema = try ArgumentSchema.arguments(of: ListActivityLog.self)
 
         #expect(schema == .object([
-            ArgumentProperty(name: "actor", schema: .oneOf(["user", "agent"]), isRequired: false,
+            ArgumentProperty(name: "actor", schema: .oneOf(["user", "agent", "automatic"]), isRequired: false,
                              description: "Only the changes of this kind of Actor; omit to list every change.")
         ]))
     }
@@ -43,6 +43,36 @@ struct ArgumentSchemaTests {
             ArgumentProperty(name: "nested", schema: .object([
                 ArgumentProperty(name: "weight", schema: .number, isRequired: true, description: nil)
             ]), isRequired: false, description: nil)
+        ]))
+    }
+
+    @Test func aTypeThatContainsItselfIsDefinedOnceAndReferredToInside() throws {
+        let schema = try ArgumentSchema.arguments(of: RecursiveArguments.self)
+
+        let group = ArgumentSchema.definition(name: "Group", .object([
+            ArgumentProperty(name: "name", schema: .string(), isRequired: true, description: "What it is called."),
+            ArgumentProperty(
+                name: "groups", schema: .array(items: .reference("Group")), isRequired: false,
+                description: "Groups inside this one.")
+        ]))
+        #expect(schema == .object([
+            ArgumentProperty(name: "first", schema: group, isRequired: true, description: nil),
+            ArgumentProperty(name: "others", schema: .array(items: group), isRequired: false, description: nil)
+        ]))
+        #expect(Array(schema.definitions.keys) == ["Group"])
+    }
+
+    @Test func aTypeThatNeedsItselfThroughAnotherTypeIsAlsoFinite() throws {
+        let schema = try ArgumentSchema.arguments(of: MutualArguments.self)
+
+        #expect(schema == .object([
+            ArgumentProperty(name: "folder", schema: .definition(name: "Folder", .object([
+                ArgumentProperty(name: "files", schema: .array(items: .object([
+                    ArgumentProperty(
+                        name: "folders", schema: .array(items: .reference("Folder")), isRequired: true,
+                        description: nil)
+                ])), isRequired: true, description: nil)
+            ])), isRequired: true, description: nil)
         ]))
     }
 
@@ -74,4 +104,20 @@ private struct SampleArguments: Decodable {
 private struct UndeclaredEnumArguments: Decodable {
     enum Color: String, Decodable { case red, green }
     var color: Color
+}
+
+private struct RecursiveArguments: Decodable {
+    struct Group: Decodable, ArgumentsDescribing {
+        static let argumentDescriptions = ["name": "What it is called.", "groups": "Groups inside this one."]
+        var name: String
+        var groups: [Group]?
+    }
+    var first: Group
+    var others: [Group]?
+}
+
+private struct MutualArguments: Decodable {
+    struct Folder: Decodable { var files: [File] }
+    struct File: Decodable { var folders: [Folder] }
+    var folder: Folder
 }

@@ -33,7 +33,7 @@ struct NoteTaskProposalTests {
             Issue.record("Expected an object schema")
             return
         }
-        #expect(arguments.map(\.name) == ["title", "deadline", "plannedDate"])
+        #expect(arguments.map(\.name) == ["title", "deadline", "plannedDate", "priority"])
     }
 
     @Test func confirmedTasksLinkBackToTheNoteAndTheNoteListsThem() async throws {

@@ -2,11 +2,18 @@ import Foundation
 
 /// Moves a Task into another Project, or out of its Project. The Task gets the next Task key of its
 /// new Project (or the shared `T` counter) and keeps every earlier key as an alias.
+/// Its Status becomes its counterpart in the new Project's set. Its subtasks from the same Project move along.
 public struct MoveTaskToProject: Command {
     public static let name = "move_task_to_project"
     public static let summary = """
         Move a Task into another Project, or out of any Project (omit projectKey). The Task gets a new Task key \
-        from its new Project's counter (e.g. ORG-3 becomes WORK-7); its old keys stay valid as aliases.
+        from its new Project's counter (e.g. ORG-3 becomes WORK-7); its old keys stay valid as aliases. \
+        Each Project has its own Statuses: the Task takes the Status with the same name and category there, \
+        otherwise the first one of the category. Labels of its old Project are swapped for labels with the same \
+        name (of the new Project, or shared), or removed when there are none. It leaves its epic, milestone and \
+        sprint. \
+        It keeps the points of its estimate, which show if the new Project uses estimates. \
+        Its subtasks from the same Project move along in the same way, at every depth.
         """
     public static let argumentDescriptions = [
         "task": "The Task: its Task key (or any earlier key), e.g. ORG-3, or its id.",
@@ -24,13 +31,7 @@ public struct MoveTaskToProject: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Task {
-        var task = try context.state.task(referencedBy: self.task)
-        let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
-        guard task.projectID != project?.id else { return task }
-
-        task.projectID = project?.id
-        task.rekey(to: context.state.nextTaskKey(prefix: project?.key ?? TaskKey.noProjectPrefix))
-        context.state.tasks[task.id] = task
-        return task
+        try context.updateTask(
+            task, fields: TaskFields(projectKey: projectKey), clearing: projectKey == nil ? [.projectKey] : [])
     }
 }

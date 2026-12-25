@@ -64,9 +64,7 @@ struct NoteView: View {
                 }
             }
         }
-        .sheet(item: $openedTask) { opened in
-            TaskDetailView(commands: commands, taskID: opened.id)
-        }
+        .opensTask($openedTask, commands: commands)
         .task {
             await tasksModel.load()
             await model.refresh()

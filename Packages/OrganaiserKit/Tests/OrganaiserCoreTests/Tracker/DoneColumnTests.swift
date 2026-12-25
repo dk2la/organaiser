@@ -4,7 +4,7 @@ import Testing
 
 /// The Done column shows only Tasks completed in the last 7 days; older ones stay in the data.
 struct DoneColumnTests {
-    static let done = Status.defaults[4].id
+    static let done = Status.done.id
     static let day: TimeInterval = 24 * 60 * 60
 
     @Test func aTaskCompletedSevenDaysAgoIsStillShown() async throws {
@@ -15,7 +15,7 @@ struct DoneColumnTests {
 
         clock.advance(by: 7 * Self.day)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Self.done)?.tasks.map(\.title) == ["Buy milk"])
     }
 
@@ -30,11 +30,11 @@ struct DoneColumnTests {
 
         clock.advance(by: 4 * Self.day + 1)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Self.done)?.tasks.map(\.title) == ["Recent"])
-        #expect(board.column(Self.done)?.olderTaskCount == 1)
+        #expect(board.column(Self.done)?.hiddenClosedCount == 1)
         // Still in the data: moving it back by key works.
-        let reopened = try await commands.execute(MoveTask(task: "T-1", statusID: Status.defaults[1].id), as: .user)
+        let reopened = try await commands.execute(MoveTask(task: "T-1", statusID: Status.toDo.id), as: .user)
         #expect(reopened.title == "Old")
     }
 
@@ -47,7 +47,7 @@ struct DoneColumnTests {
         clock.advance(by: 60)
         _ = try await commands.execute(MoveTask(task: "T-1", statusID: Self.done), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Self.done)?.tasks.map(\.title) == ["First", "Second"])
     }
 }

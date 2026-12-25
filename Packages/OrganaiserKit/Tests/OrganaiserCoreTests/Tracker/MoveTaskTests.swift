@@ -3,9 +3,9 @@ import OrganaiserCore
 import Testing
 
 struct MoveTaskTests {
-    static let toDo = Status.defaults[1].id
-    static let inProgress = Status.defaults[2].id
-    static let done = Status.defaults[4].id
+    static let toDo = Status.toDo.id
+    static let inProgress = Status.inProgress.id
+    static let done = Status.done.id
 
     @Test func aTaskMovesToAnotherStatus() async throws {
         let commands = makeCommandLayer()
@@ -13,9 +13,9 @@ struct MoveTaskTests {
 
         try await commands.execute(MoveTask(task: "T-1", statusID: Self.inProgress), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Self.inProgress)?.tasks.map(\.id) == [task.id])
-        #expect(board.column(Status.defaults[0].id)?.tasks.isEmpty == true)
+        #expect(board.column(Status.backlog.id)?.tasks.isEmpty == true)
     }
 
     @Test func movingIntoDoneRecordsTheCompletionTime() async throws {
@@ -25,7 +25,7 @@ struct MoveTaskTests {
         let moved = try await commands.execute(MoveTask(task: "t-1", statusID: Self.done), as: .user)
 
         #expect(moved.doneAt == Self.now)
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Self.done)?.tasks.first?.doneAt == Self.now)
     }
 
@@ -60,7 +60,7 @@ struct MoveTaskTests {
 
         try await commands.execute(UndoChange(entryID: move.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         let task = try #require(board.column(Self.inProgress)?.tasks.first)
         #expect(task.doneAt == nil)
         #expect(board.column(Self.done)?.tasks.isEmpty == true)
@@ -75,7 +75,7 @@ struct MoveTaskTests {
 
         try await commands.execute(UndoChange(entryID: move.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
         #expect(board.column(Self.done)?.tasks.first?.doneAt == Self.now)
     }
 
@@ -122,7 +122,7 @@ struct MoveTaskTests {
         _ = try await makeCommandLayer(store: store, now: Self.now)
             .execute(MoveTask(task: "T-1", statusID: Self.done), as: .user)
 
-        let board = try await makeCommandLayer(store: store, now: Self.now).execute(ListBoard(), as: .user)
+        let board = try await makeCommandLayer(store: store, now: Self.now).execute(ListTasks(.board()), as: .user)
 
         #expect(board.column(Self.done)?.tasks.first?.doneAt == Self.now)
     }
@@ -130,8 +130,8 @@ struct MoveTaskTests {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
 }
 
-extension Board {
-    func column(_ statusID: Status.ID) -> BoardColumn? {
-        columns.first { $0.status.id == statusID }
+extension ViewResult {
+    func column(_ statusID: Status.ID) -> TaskGroup? {
+        groups.first { status(of: $0)?.id == statusID }
     }
 }

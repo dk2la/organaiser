@@ -1,4 +1,4 @@
-/// A light or dark appearance. The apps follow the system appearance (ADR 0004).
+/// A light or dark appearance. The apps follow the system appearance.
 public enum Appearance: Sendable, CaseIterable {
     case light, dark
 }

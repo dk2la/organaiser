@@ -1,6 +1,6 @@
 import Foundation
 
-/// Keeps a transcript as a new Capture and makes its Proposals with one LLM call (ADR 0003). When the
+/// Keeps a transcript as a new Capture and makes its Proposals with one LLM call. When the
 /// LLM call fails, the Capture is still kept, with status `failed`, so it can be retried.
 public struct CaptureTranscript: PreparedCommand {
     public static let name = "capture_transcript"
@@ -25,7 +25,7 @@ public struct CaptureTranscript: PreparedCommand {
     }
 
     public func prepared(in context: PreparationContext) async throws(CommandError) -> Self {
-        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = transcript.trimmed
         guard !text.isEmpty else { throw .capture(.emptyTranscript) }
         let pipeline = try context.requireCapture()
         var capture = Capture(id: UUID(), transcript: text, createdAt: context.now)

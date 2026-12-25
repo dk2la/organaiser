@@ -5,7 +5,7 @@ import Observation
 /// latest Capture's Proposals come out as cards the user confirms or discards.
 /// Voice: `startRecording()` shows `liveTranscript` while the user speaks; `stopRecording()` waits
 /// for the last words and sends the final transcript into the same Proposal flow as typed text.
-/// Without a network the recording goes on and is queued on stop (ADR 0003); `captures` lists every
+/// Without a network the recording goes on and is queued on stop; `captures` lists every
 /// Capture with its status, and `observeChanges()` follows queued Captures processed in the background.
 @MainActor
 @Observable
@@ -107,6 +107,12 @@ public final class CaptureModel {
         } else {
             capture = latest.first
         }
+    }
+
+    /// Starts recording when `launcher` has a pending request, and takes the request.
+    public func startRecording(ifRequestedBy launcher: Launcher) async {
+        guard launcher.takePendingStart() else { return }
+        await startRecording()
     }
 
     /// Asks for the microphone, then records and transcribes until `stopRecording()`.

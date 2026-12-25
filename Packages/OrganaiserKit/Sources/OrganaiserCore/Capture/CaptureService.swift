@@ -48,7 +48,7 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
     }
 }
 
-/// The Capture screens' way into the Capture commands (ADR 0002, ADR 0003): every step runs as a command
+/// The Capture screens' way into the Capture commands: every step runs as a command
 /// as the user, so it is logged, undoable, synced and open to the Agent. The service adds what belongs to
 /// this device: queued audio (saved before its Capture, deleted once transcribed) and the user-facing
 /// errors of a failed step.
@@ -144,7 +144,7 @@ public actor CaptureService {
         }
     }
 
-    /// Deletes the queued audio once its transcript is kept (ADR 0003).
+    /// Deletes the queued audio once its transcript is kept.
     func deleteAudioIfTranscribed(_ capture: Capture) async {
         guard !capture.status.needsTranscription, let pipeline = try? pipeline else { return }
         try? await pipeline.audio.deleteAudio(for: capture.id)

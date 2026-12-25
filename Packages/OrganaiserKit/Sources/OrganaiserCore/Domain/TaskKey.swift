@@ -15,6 +15,13 @@ public struct TaskKey: Hashable, Codable, Sendable, CustomStringConvertible {
     public var description: String { "\(prefix)-\(number)" }
 }
 
+extension TaskKey: Comparable {
+    /// T-2 comes before T-10.
+    public static func < (lhs: TaskKey, rhs: TaskKey) -> Bool {
+        (lhs.prefix, lhs.number) < (rhs.prefix, rhs.number)
+    }
+}
+
 /// The last Task key number handed out for one prefix. Numbers are never reused,
 /// so the counter only goes up, even when Tasks are deleted or a creation is undone.
 public struct TaskKeyCounter: Hashable, Codable, Sendable {

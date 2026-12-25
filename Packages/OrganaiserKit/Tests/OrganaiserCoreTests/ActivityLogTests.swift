@@ -30,7 +30,7 @@ struct ActivityLogTests {
     @Test func queriesAreNotRecorded() async throws {
         let commands = makeCommandLayer()
 
-        _ = try await commands.execute(ListBoard(), as: .user)
+        _ = try await commands.execute(ListTasks(.board()), as: .user)
         _ = try await commands.execute(ListActivityLog(), as: .agent(name: nil))
 
         #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)

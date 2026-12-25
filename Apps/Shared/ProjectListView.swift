@@ -2,7 +2,7 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// All Projects, a form to create one, and a link to each Project's screen.
+/// All Projects, a form to create one, and a link to the settings of each.
 struct ProjectListView: View {
     @State private var model: ProjectListModel
 
@@ -38,15 +38,15 @@ struct ProjectListView: View {
                     Text("No Projects yet.").foregroundStyle(ColorRole.textSecondary.color)
                 }
                 ForEach(model.projects) { project in
+                    #if os(macOS)
+                    NavigationLink(value: AppRoute.projectSettings(project.id)) { row(for: project) }
+                    #else
                     NavigationLink {
-                        ProjectView(commands: model.commands, projectKey: project.key)
+                        PhoneProjectSettings(commands: model.commands, projectID: project.id)
                     } label: {
-                        HStack {
-                            Text(project.name)
-                            Spacer()
-                            TaskKeyLabel(project.key)
-                        }
+                        row(for: project)
                     }
+                    #endif
                 }
             } header: {
                 SectionHeader("Projects", trailing: model.projects.isEmpty ? nil : "\(model.projects.count)")
@@ -56,6 +56,14 @@ struct ProjectListView: View {
         .task {
             await model.refresh()
             await model.followUpdates()
+        }
+    }
+
+    private func row(for project: Project) -> some View {
+        HStack {
+            Text(project.name)
+            Spacer()
+            TaskKeyLabel(project.key)
         }
     }
 }

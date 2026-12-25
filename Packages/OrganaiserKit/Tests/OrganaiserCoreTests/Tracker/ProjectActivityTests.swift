@@ -4,16 +4,12 @@ import Testing
 
 /// Project commands in the Activity log, and undoing them.
 struct ProjectActivityTests {
-    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
-        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
-    }
-
     @Test func creatingAProjectIsLoggedWithItsActor() async throws {
         let commands = makeCommandLayer()
 
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .agent(name: "Claude"))
 
-        let entry = try await latestEntry(commands)
+        let entry = try await commands.lastEntry()
         #expect(entry.commandName == "create_project")
         #expect(entry.actor == .agent(name: "Claude"))
         #expect(entry.summary == "Created Project ORG “Organaiser”")
@@ -23,7 +19,7 @@ struct ProjectActivityTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(RenameProject(projectKey: "ORG", name: "Organizer"), as: .user)
-        let rename = try await latestEntry(commands)
+        let rename = try await commands.lastEntry()
         #expect(rename.commandName == "rename_project")
         #expect(rename.summary == "Changed Project ORG “Organizer”")
 
@@ -35,7 +31,7 @@ struct ProjectActivityTests {
     @Test func undoingTheCreationOfAnEmptyProjectRemovesIt() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
-        let created = try await latestEntry(commands)
+        let created = try await commands.lastEntry()
 
         try await commands.execute(UndoChange(entryID: created.id), as: .user)
 
@@ -46,7 +42,7 @@ struct ProjectActivityTests {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
         _ = try await commands.execute(CreateTask(title: "Sketch", projectKey: "ORG"), as: .user)
-        let created = try await latestEntry(commands)
+        let created = try await commands.lastEntry()
         #expect(created.summary == "Created Task ORG-1 “Sketch”")
 
         try await commands.execute(UndoChange(entryID: created.id), as: .user)
@@ -59,7 +55,7 @@ struct ProjectActivityTests {
     @Test func aProjectThatHasTasksCannotBeUncreated() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
-        let created = try await latestEntry(commands)
+        let created = try await commands.lastEntry()
         _ = try await commands.execute(CreateTask(title: "Sketch", projectKey: "ORG"), as: .user)
 
         let error = await #expect(throws: CommandError.self) {
@@ -76,9 +72,9 @@ struct ProjectActivityTests {
     @Test func redoingAProjectWhoseKeyIsTakenAgainIsRefused() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
-        let created = try await latestEntry(commands)
+        let created = try await commands.lastEntry()
         try await commands.execute(UndoChange(entryID: created.id), as: .user)
-        let undo = try await latestEntry(commands)
+        let undo = try await commands.lastEntry()
         _ = try await commands.execute(CreateProject(name: "Organic garden", key: "ORG"), as: .user)
 
         let error = await #expect(throws: CommandError.self) {
@@ -108,7 +104,7 @@ struct ProjectActivityTests {
         try await commands.execute(UndoChange(entryID: try #require(log.first).id), as: .user)
 
         #expect(try await commands.execute(ListProjects(), as: .user).isEmpty)
-        #expect(try await commands.execute(ListBoard(), as: .user).columns.allSatisfy { $0.tasks.isEmpty })
+        #expect(try await commands.execute(ListTasks(.board()), as: .user).groups.allSatisfy { $0.tasks.isEmpty })
     }
 
     @Test func anEmptyStarterTaskTitleIsAValidationErrorAndCreatesNothing() async throws {

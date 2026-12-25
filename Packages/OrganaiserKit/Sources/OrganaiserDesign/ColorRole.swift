@@ -1,6 +1,7 @@
-/// A semantic color: named by its role, not its value (ADR 0004). One role per color token of the
+/// A semantic color: named by its role, not its value. One role per color token of the
 /// signed-off prototype (`prototype/organizer-mvp.prototype.html`, "Design tokens"); the raw value is the
-/// token's name there. Each role has a light and a dark value in `ColorPalette`; views use `role.color`.
+/// token's name there. The Tracker's roles (`tracker-…`) are not in the prototype: it is no longer the
+/// reference for the Tracker. Each role has a light and a dark value in `ColorPalette`; views use `role.color`.
 ///
 /// Not roles: the accent (the system accent, `Color.accentColor` / `.tint`), calendar colors and
 /// Project colors (user data).
@@ -168,6 +169,48 @@ public enum ColorRole: String, CaseIterable, Sendable {
     /// IOS grouped list background.
     case groupedBackground = "color-grouped-background"
     case groupedCell = "color-grouped-cell"
+
+    // MARK: Tracker (rows, cards, group headers and the sidebar)
+
+    /// Task keys, counts and dates that need no attention.
+    case trackerTextSecondary = "tracker-text-secondary"
+    /// The thin border of a card.
+    case trackerBorder = "tracker-border"
+    /// A row or card under the pointer; drawn over its surface.
+    case trackerHover = "tracker-hover"
+    /// The row or card the keyboard acts on; drawn over its surface.
+    case trackerHighlight = "tracker-highlight"
+    /// The strip behind a group's name in a list.
+    case trackerGroupHeader = "tracker-group-header"
+    /// Status icons of Backlog, Unstarted and Canceled.
+    case trackerStatusIdle = "tracker-status-idle"
+    case trackerStatusStarted = "tracker-status-started"
+    case trackerStatusCompleted = "tracker-status-completed"
+    /// The filled bars of a priority icon, and the dashes of no priority.
+    case trackerPriority = "tracker-priority"
+    /// The bars of a priority icon that are not filled.
+    case trackerPriorityUnfilled = "tracker-priority-unfilled"
+    case trackerPriorityUrgent = "tracker-priority-urgent"
+    /// A Deadline that is today or has passed.
+    case trackerDateDue = "tracker-date-due"
+    /// A Deadline within a week.
+    case trackerDateSoon = "tracker-date-soon"
+    /// The mark of a Task that another one blocks.
+    case trackerBlocked = "tracker-blocked"
+    /// Behind the white symbols that a swiped row shows on the iPhone.
+    case trackerSwipeComplete = "tracker-swipe-complete"
+    case trackerSwipePlan = "tracker-swipe-plan"
+    case trackerSwipeTrash = "tracker-swipe-trash"
+    /// The dot of a label, by its `LabelColor`.
+    case trackerLabelGray = "tracker-label-gray"
+    case trackerLabelRed = "tracker-label-red"
+    case trackerLabelOrange = "tracker-label-orange"
+    case trackerLabelYellow = "tracker-label-yellow"
+    case trackerLabelGreen = "tracker-label-green"
+    case trackerLabelTeal = "tracker-label-teal"
+    case trackerLabelBlue = "tracker-label-blue"
+    case trackerLabelPurple = "tracker-label-purple"
+    case trackerLabelPink = "tracker-label-pink"
 }
 
 public extension ColorRole {

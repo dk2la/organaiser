@@ -1,7 +1,7 @@
 import OrganaiserDesign
 import Testing
 
-/// The one custom motion in the app (ADR 0004): the live transcript and the Proposal cards appearing.
+/// The one custom motion in the app: the live transcript and the Proposal cards appearing.
 struct CaptureMotionTests {
     @Test func reduceMotionTurnsTheMotionOff() {
         #expect(CaptureMotion.spec(reduceMotion: true) == nil)

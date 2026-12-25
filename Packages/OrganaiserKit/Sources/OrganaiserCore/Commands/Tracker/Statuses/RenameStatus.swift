@@ -1,11 +1,11 @@
 import Foundation
 
-/// Renames a Status. Backlog and Done can be renamed too; they keep their roles.
+/// Renames a Status. It keeps its category.
 public struct RenameStatus: Command {
     public static let name = "rename_status"
     public static let summary = """
-        Renames a Status (a board column). Any Status can be renamed, Backlog and Done included; \
-        they keep their roles. Status names are unique (case-insensitive).
+        Renames a Status (a board column). It keeps its place and its Status category. \
+        Status names are unique within the Statuses of one Project (case-insensitive).
         """
     public static let argumentDescriptions = [
         "statusID": "The id of the Status to rename (from list_statuses).",
@@ -21,8 +21,8 @@ public struct RenameStatus: Command {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Status {
-        var status = try context.state.status(withID: statusID)
-        status.name = try context.state.validatedStatusName(name, excluding: status.id)
+        var status = try context.state.statusToChange(withID: statusID)
+        status.name = try context.state.validatedStatusName(name, in: status.projectID, excluding: status.id)
         context.state.statuses[status.id] = status
         return status
     }

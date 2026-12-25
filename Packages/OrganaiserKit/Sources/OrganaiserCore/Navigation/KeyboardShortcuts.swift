@@ -1,51 +1,7 @@
-/// A key plus modifiers, as a Mac menu shows it (e.g. ⌥⌘N). UI-free: the apps turn it into
-/// a SwiftUI `KeyboardShortcut`. Every shortcut includes Command.
-public struct KeyCombination: Hashable, Sendable, CustomStringConvertible {
-    public enum Key: Hashable, Sendable {
-        case character(Character)
-        case leftArrow
-        case rightArrow
-        case `return`
-    }
-
-    /// Modifiers besides Command, which is always held.
-    public enum Modifier: Hashable, Sendable, CaseIterable {
-        case control
-        case option
-        case shift
-    }
-
-    public let key: Key
-    public let modifiers: Set<Modifier>
-
-    public init(_ key: Key, _ modifiers: Set<Modifier> = []) {
-        self.key = key
-        self.modifiers = modifiers
-    }
-
-    public init(_ character: Character, _ modifiers: Set<Modifier> = []) {
-        self.init(.character(Character(character.lowercased())), modifiers)
-    }
-
-    /// Mac order: ⌃⌥⇧⌘ then the key.
-    public var description: String {
-        var text = ""
-        if modifiers.contains(.control) { text += "⌃" }
-        if modifiers.contains(.option) { text += "⌥" }
-        if modifiers.contains(.shift) { text += "⇧" }
-        text += "⌘"
-        switch key {
-        case .character(let character): text += character.uppercased()
-        case .leftArrow: text += "←"
-        case .rightArrow: text += "→"
-        case .return: text += "↩"
-        }
-        return text
-    }
-}
-
-/// Everything the user can do from the Mac keyboard, with its one shortcut. This is the single
-/// list of the app's shortcuts: a test checks that no two clash and none takes a standard Mac one.
+/// Everything the user can do from the Mac keyboard, with its title and shortcuts. This is the single list of
+/// the app's shortcuts: menus, tooltips, the command palette and the shortcut sheet read it, and
+/// `ShortcutMatcher` finds the action for a pressed key. A test checks that no two clash where both apply
+/// and that none takes a standard Mac shortcut.
 public enum AppAction: Hashable, Sendable {
     /// Switch to an Area (View menu).
     case showArea(Area)
@@ -53,8 +9,12 @@ public enum AppAction: Hashable, Sendable {
     case newTask
     case newNote
     case newEvent
-    /// Open a Task by its Task key (Go menu); opens the Tracker.
-    case goToTaskKey
+    /// Find any action, Task, Project or view (Go menu), also a Task by its Task key.
+    case commandPalette
+    /// The sheet with every shortcut (Help menu).
+    case showShortcuts
+    /// Open the Tracker's Today list.
+    case goToToday
     /// Calendar navigation (Go menu), while the Calendar is shown.
     case showToday
     case showPrevious
@@ -65,32 +25,85 @@ public enum AppAction: Hashable, Sendable {
     /// Capture screen buttons.
     case makeProposals
     case toggleRecording
+    /// Move the highlight (see `TaskSelectionModel`).
+    case highlightPrevious
+    case highlightNext
+    case highlightPreviousColumn
+    case highlightNextColumn
+    /// Select Tasks.
+    case toggleSelection
+    case extendSelection
+    case extendSelectionUp
+    case extendSelectionDown
+    case selectAll
+    /// Clears the selection; without one, goes back.
+    case clearSelection
+    /// Read a Task: open it, or look at it without leaving the list.
+    case openTask
+    case peek
+    /// Change the selected Tasks, or the highlighted one.
+    case changeStatus
+    case setPriority
+    case setEstimate
+    case setLabels
+    case setAgent
+    case setDeadline
+    case setPlannedDate
+    case moveToProject
+    case setEpic
+    case setSprint
+    case moveToTrash
+    /// Copies the name of a git branch for the Task (`Task.branchName`).
+    case copyBranchName
+    /// Link the Tasks to another one (`TaskConnection`).
+    case setParent
+    case setBlockedBy
+    case setBlocks
+    case setRelated
+    case setDuplicateOf
+    /// Add a subtask to the Task, or in the dialog to the new one.
+    case addSubtask
+    /// The new-Task dialog: create the Task.
+    case createTask
+    /// Change the place in the manual order.
+    case moveUp
+    case moveDown
+    case moveToTop
+    case moveToBottom
+    /// The Tracker's screen: list or board, what it shows and how, and search.
+    case switchLayout
+    case addFilter
+    case displayOptions
+    case search
+    /// Saved views: save the open one, and change it or the one pointed at in the sidebar.
+    case saveView
+    case saveViewChanges
+    case resetView
+    case pinView
+    case editView
+    case duplicateView
+    case moveViewUp
+    case moveViewDown
+    case deleteView
+    /// Undo the user's last Tracker change (`UndoLastChange`).
+    case undo
 
     public static var allCases: [AppAction] {
         Area.allCases.map(AppAction.showArea) + [
-            .newTask, .newNote, .newEvent, .goToTaskKey,
+            .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
             .showToday, .showPrevious, .showNext,
-            .editNote, .saveNote, .makeProposals, .toggleRecording
+            .editNote, .saveNote, .makeProposals, .toggleRecording,
+            .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
+            .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
+            .clearSelection, .openTask, .peek,
+            .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
+            .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
+            .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask,
+            .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
+            .search,
+            .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
+            .deleteView, .undo
         ]
-    }
-
-    public var shortcut: KeyCombination {
-        switch self {
-        case .showArea(let area):
-            let number = (Area.allCases.firstIndex(of: area) ?? 0) + 1
-            return KeyCombination(Character(String(number)))
-        case .newTask: return KeyCombination("n")
-        case .newNote: return KeyCombination("n", [.shift])
-        case .newEvent: return KeyCombination("n", [.option])
-        case .goToTaskKey: return KeyCombination("k")
-        case .showToday: return KeyCombination("t")
-        case .showPrevious: return KeyCombination(.leftArrow)
-        case .showNext: return KeyCombination(.rightArrow)
-        case .editNote: return KeyCombination("e")
-        case .saveNote: return KeyCombination("s")
-        case .makeProposals: return KeyCombination(.return)
-        case .toggleRecording: return KeyCombination("r")
-        }
     }
 
     /// The menu item or button title.
@@ -100,7 +113,9 @@ public enum AppAction: Hashable, Sendable {
         case .newTask: "New Task"
         case .newNote: "New Note"
         case .newEvent: "New Event"
-        case .goToTaskKey: "Go to Task Key…"
+        case .commandPalette: "Command Palette…"
+        case .showShortcuts: "Keyboard Shortcuts"
+        case .goToToday: "Go to Today"
         case .showToday: "Today"
         case .showPrevious: "Previous"
         case .showNext: "Next"
@@ -108,6 +123,219 @@ public enum AppAction: Hashable, Sendable {
         case .saveNote: "Save"
         case .makeProposals: "Make Proposals"
         case .toggleRecording: "Record"
+        case .highlightPrevious: "Previous Task"
+        case .highlightNext: "Next Task"
+        case .highlightPreviousColumn: "Previous Column"
+        case .highlightNextColumn: "Next Column"
+        case .toggleSelection: "Select"
+        case .extendSelection: "Extend Selection"
+        case .extendSelectionUp: "Extend Selection Up"
+        case .extendSelectionDown: "Extend Selection Down"
+        case .selectAll: "Select All"
+        case .clearSelection: "Clear Selection or Go Back"
+        case .openTask: "Open"
+        case .peek: "Peek"
+        case .changeStatus: "Change Status…"
+        case .setPriority: "Set Priority…"
+        case .setEstimate: "Set Estimate…"
+        case .setLabels: "Set Labels…"
+        case .setAgent: "Set Agent…"
+        case .setDeadline: "Set Deadline…"
+        case .setPlannedDate: "Set Planned Date…"
+        case .moveToProject: "Move to Project…"
+        case .setEpic: "Set Epic…"
+        case .setSprint: "Set Sprint…"
+        case .moveToTrash: "Move to Trash"
+        case .copyBranchName: "Copy Branch Name"
+        case .setParent: "Set Parent Task…"
+        case .setBlockedBy: "Mark as Blocked by…"
+        case .setBlocks: "Mark as Blocking…"
+        case .setRelated: "Mark as Related to…"
+        case .setDuplicateOf: "Mark as Duplicate of…"
+        case .addSubtask: "Add Subtask"
+        case .createTask: "Create Task"
+        case .moveUp: "Move Up"
+        case .moveDown: "Move Down"
+        case .moveToTop: "Move to Top"
+        case .moveToBottom: "Move to Bottom"
+        case .switchLayout: "Switch Between List and Board"
+        case .addFilter: "Filter…"
+        case .displayOptions: "Display Options"
+        case .search: "Search"
+        case .saveView: "Save as View"
+        case .saveViewChanges: "Save Changes to View"
+        case .resetView: "Reset View"
+        case .pinView: "Pin to Sidebar"
+        case .editView: "Edit Name and Icon…"
+        case .duplicateView: "Duplicate View"
+        case .moveViewUp: "Move View Up"
+        case .moveViewDown: "Move View Down"
+        case .deleteView: "Delete View"
+        case .undo: "Undo"
         }
+    }
+
+    /// The ways to run the action from the keyboard, the main one first; none when it is only in menus and the palette.
+    public var shortcuts: [ActionShortcut] {
+        switch self {
+        case .showArea(let area):
+            let number = (Area.allCases.firstIndex(of: area) ?? 0) + 1
+            return [.anywhere(.character(Character(String(number))), [.command])]
+        case .newTask: return [.anywhere("n", [.command]), .trackerArea("c")]
+        case .newNote: return [.anywhere("n", [.shift, .command])]
+        case .newEvent: return [.anywhere("n", [.option, .command])]
+        case .commandPalette: return [.anywhere("k", [.command])]
+        case .showShortcuts: return [.outsideDialogs("?")]
+        case .goToToday: return [.outsideDialogs("g", then: "m")]
+        case .showToday: return [.on([.calendar], "t", [.command])]
+        case .showPrevious: return [.on([.calendar], .leftArrow, [.command])]
+        case .showNext: return [.on([.calendar], .rightArrow, [.command])]
+        case .editNote: return [.on([.notes], "e", [.command])]
+        case .saveNote: return [.on([.notes], "s", [.command])]
+        case .makeProposals: return [.on([.capture], .return, [.command])]
+        case .toggleRecording: return [.on([.capture], "r", [.command])]
+        case .highlightPrevious: return [.overview(.upArrow), .overview("k")]
+        case .highlightNext: return [.overview(.downArrow), .overview("j")]
+        case .highlightPreviousColumn: return [.on([.board], .leftArrow)]
+        case .highlightNextColumn: return [.on([.board], .rightArrow)]
+        case .toggleSelection: return [.overview("x")]
+        case .extendSelection: return [.overview("x", [.shift])]
+        case .extendSelectionUp: return [.overview(.upArrow, [.shift])]
+        case .extendSelectionDown: return [.overview(.downArrow, [.shift])]
+        case .selectAll: return [.overview("a", [.command])]
+        case .clearSelection: return [.tracker(.escape)]
+        case .openTask: return [.overview(.return)]
+        case .peek: return [.overview(.space)]
+        case .changeStatus: return [.property("s")]
+        case .setPriority: return [.property("p")]
+        case .setEstimate: return [.property("e", [.shift])]
+        case .setLabels: return [.property("l")]
+        case .setAgent: return [.property("a")]
+        case .setDeadline: return [.property("d", [.shift])]
+        case .setPlannedDate: return [.property("d")]
+        case .moveToProject: return [.property("m", [.shift, .command])]
+        case .setEpic: return [.property("p", [.shift])]
+        case .setSprint: return [.property("c", [.shift])]
+        case .moveToTrash: return [.tracker(.delete, [.command])]
+        case .copyBranchName: return [.tracker(".", [.shift, .command])]
+        case .setParent: return [.tracker("p", [.shift, .command])]
+        case .setBlockedBy: return [.tracker("m", then: "b")]
+        case .setBlocks: return [.tracker("m", then: "x")]
+        case .setRelated: return [.tracker("m", then: "r")]
+        case .setDuplicateOf: return [.tracker("m", then: "m")]
+        case .addSubtask: return [.property("o", [.shift, .command])]
+        case .createTask: return [.on([.dialog], .return, [.command])]
+        case .moveUp: return [.overview(.upArrow, [.option])]
+        case .moveDown: return [.overview(.downArrow, [.option])]
+        case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
+        case .moveToBottom: return [.overview(.downArrow, [.option, .shift])]
+        case .switchLayout: return [.overview("b", [.command])]
+        case .addFilter: return [.overview("f")]
+        case .displayOptions: return [.overview("v", [.shift])]
+        case .search: return [.trackerArea("/")]
+        case .saveView: return [.overview("v", [.option])]
+        case .pinView: return [.overview("f", [.option])]
+        case .saveViewChanges, .resetView, .editView, .duplicateView, .moveViewUp, .moveViewDown, .deleteView: return []
+        case .undo: return [.trackerArea("z", [.command])]
+        }
+    }
+}
+
+extension AppAction {
+    /// The keys of every shortcut as the user reads them, the main one first, e.g. `⌘N` and `C`.
+    public var readableKeys: [String] {
+        shortcuts.map(\.keys.description)
+    }
+
+    /// What a button for the action says when the pointer rests on it, e.g. "Change Status (S)".
+    public var tooltip: String {
+        ([name] + readableKeys.prefix(1).map { "(\($0))" }).joined(separator: " ")
+    }
+
+    /// The title without the dots of a menu item that asks for more.
+    public var name: String { title.hasSuffix("…") ? String(title.dropLast()) : title }
+
+    /// The keys for a menu item or a button: those with Command. A single key such as `S` is left to
+    /// `ShortcutMatcher`, which knows whether the user is typing.
+    public var menuKeys: KeyCombination? {
+        shortcuts.lazy.map(\.keys).first { $0.second == nil && $0.first.modifiers.contains(.command) }?.first
+    }
+}
+
+extension AppAction {
+    /// Whether its keys with Command belong to a menu item or a button, which runs it also while the user types.
+    /// The keys of the other actions reach them through `TaskActionsModel` alone: a menu that lists such an action
+    /// only shows them (`readableKeys`), or it would take `⌘⌫` and single letters from the text being typed.
+    public var hasMenuItem: Bool {
+        switch self {
+        case .showArea, .newTask, .newNote, .newEvent, .commandPalette, .showToday, .showPrevious, .showNext,
+             .editNote, .saveNote, .makeProposals, .toggleRecording, .switchLayout: true
+        default: false
+        }
+    }
+
+    /// Whether holding the key down runs it again and again. Anything else would happen many times by accident.
+    var repeatsWhileHeld: Bool {
+        switch self {
+        case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
+             .extendSelectionUp, .extendSelectionDown, .moveUp, .moveDown: true
+        default: false
+        }
+    }
+}
+
+extension ActionShortcut {
+    fileprivate static func on(
+        _ places: Set<ShortcutPlace>, _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        ActionShortcut(KeySequence(KeyCombination(key, modifiers)), in: places)
+    }
+
+    fileprivate static func anywhere(
+        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        on(Set(ShortcutPlace.allCases), key, modifiers)
+    }
+
+    /// Single keys and two-key shortcuts that work wherever the user is not typing.
+    fileprivate static func outsideDialogs(
+        _ first: KeyCombination.Key, then second: KeyCombination.Key? = nil
+    ) -> ActionShortcut {
+        ActionShortcut(
+            KeySequence(KeyCombination(first), second.map { KeyCombination($0) }),
+            in: Set(ShortcutPlace.allCases).subtracting([.dialog]))
+    }
+
+    /// On the list and the board.
+    fileprivate static func overview(
+        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        on([.list, .board], key, modifiers)
+    }
+
+    /// On the list, the board and an open Task.
+    fileprivate static func tracker(
+        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        on([.list, .board, .openTask], key, modifiers)
+    }
+
+    /// On every page of the Tracker, for what is about no particular Task.
+    fileprivate static func trackerArea(
+        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        on([.list, .board, .openTask, .trackerPage], key, modifiers)
+    }
+
+    /// Two keys, one after the other.
+    fileprivate static func tracker(_ first: KeyCombination.Key, then second: KeyCombination.Key) -> ActionShortcut {
+        ActionShortcut(KeySequence(KeyCombination(first), KeyCombination(second)), in: [.list, .board, .openTask])
+    }
+
+    /// Everywhere a property of a Task can be set, the dialog for a new Task included.
+    fileprivate static func property(
+        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
+    ) -> ActionShortcut {
+        on([.list, .board, .openTask, .dialog], key, modifiers)
     }
 }

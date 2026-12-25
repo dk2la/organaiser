@@ -11,8 +11,8 @@ struct TrashTaskTests {
         let deleted = try await commands.execute(DeleteTask(task: "t-1"), as: .user)
 
         #expect(deleted.key.description == "T-1")
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.flatMap(\.tasks).map(\.title) == ["Call mum"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.flatMap(\.tasks).map(\.title) == ["Call mum"])
         let trash = try await commands.execute(ListTrash(), as: .user)
         #expect(trash.map(\.title) == ["Buy milk"])
         #expect(trash.first?.kind == .task)
@@ -37,7 +37,7 @@ struct TrashTaskTests {
     @Test func aPlannedTaskInTrashIsNotPlannedAnyMore() async throws {
         let commands = makeCommandLayer()
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        let today = try await commands.execute(ListBoard(), as: .user).today
+        let today = try await commands.execute(ListTasks(.board()), as: .user).today
         _ = try await commands.execute(SetTaskPlannedDate(task: "T-1", plannedDate: today), as: .user)
 
         _ = try await commands.execute(DeleteTask(task: task.id.uuidString), as: .user)
@@ -48,15 +48,15 @@ struct TrashTaskTests {
     @Test func restoringATaskPutsItBackOnTheBoardWhereItWas() async throws {
         let commands = makeCommandLayer()
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        let toDo = Status.defaults[1]
+        let toDo = Status.toDo
         _ = try await commands.execute(MoveTask(task: "T-1", statusID: toDo.id), as: .user)
         _ = try await commands.execute(DeleteTask(task: "T-1"), as: .user)
 
         let restored = try await commands.execute(RestoreFromTrash(item: task.id), as: .user)
 
         #expect(restored.readableName == "Task T-1 “Buy milk”")
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first { $0.status.id == toDo.id }?.tasks.map(\.key.description) == ["T-1"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.column(toDo.id)?.tasks.map(\.key.description) == ["T-1"])
         #expect(try await commands.execute(ListTrash(), as: .user).isEmpty)
     }
 
@@ -114,7 +114,7 @@ struct TrashTaskTests {
 
         #expect(count == 2)
         #expect(try await commands.execute(ListTrash(), as: .user).isEmpty)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.flatMap(\.tasks).map(\.title) == ["Call mum"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.flatMap(\.tasks).map(\.title) == ["Call mum"])
     }
 }

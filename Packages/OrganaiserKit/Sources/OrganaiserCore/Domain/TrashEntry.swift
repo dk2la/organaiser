@@ -1,7 +1,8 @@
 import Foundation
 
 /// One item in Trash, as the Trash screen lists it: a Task, a Note or a Project.
-/// A Project's Tasks and Notes that went to Trash with it are not listed on their own: they come back with it.
+/// What went to Trash with it is not listed on its own, but comes back with it: the Tasks and Notes of a Project, the
+/// subtasks of a Task.
 public struct TrashEntry: Identifiable, Hashable, Codable, Sendable {
     /// What kind of item is in Trash.
     public enum Kind: String, Hashable, Codable, Sendable, CaseIterable {
@@ -30,7 +31,8 @@ public struct TrashEntry: Identifiable, Hashable, Codable, Sendable {
     public var projectKey: String?
     /// When the item was moved to Trash.
     public var deletedAt: Date
-    /// For a Project: how many of its Tasks are in Trash with it (they come back with it). 0 otherwise.
+    /// How many Tasks are in Trash with it and come back with it: those of a Project, or the subtasks of a Task at
+    /// every depth. 0 for a Note.
     public var taskCount: Int
     /// For a Project: how many of its Notes are in Trash with it (they come back with it). 0 otherwise.
     public var noteCount: Int

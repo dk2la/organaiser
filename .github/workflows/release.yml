@@ -3,7 +3,8 @@
 # 1. version: reads MARKETING_VERSION from project.yml. If the tag vX.Y.Z
 #    already exists, everything else is skipped; otherwise
 #    docs/release-notes/vX.Y.Z.md must exist.
-# 2. mac: archives the Mac app, signs it with Developer ID, notarizes and
+# 2. mac: archives the Mac app, signs it with Developer ID and its provisioning
+#    profile, checks its entitlements and that it stays running, notarizes and
 #    staples it, and uploads the zip as a workflow artifact.
 # 3. ios: archives the iPhone app, signs it for App Store Connect and uploads
 #    it to TestFlight (runs in parallel with mac).
@@ -11,19 +12,26 @@
 #    annotated tag vX.Y.Z and publishes the GitHub Release with the notes and
 #    the Mac zip.
 #
-# Secrets and variables are listed in docs/plan.md. A missing one fails the
+# A manual run (workflow_dispatch) is a dry run of the Mac build: it builds, signs
+# and checks the app and stops there. It takes no inputs, and everything that
+# leaves the runner (notarization, the artifact, TestFlight, the tag, the GitHub
+# Release) happens only when the event is a push.
+#
+# Secrets and variables are listed in docs/releasing.md. A missing one fails the
 # run before anything is built.
 name: Release
 
 on:
   push:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release
+  # A dry run must not take the place of a release that waits in the queue.
+  group: ${{ github.event_name == 'push' && 'release' || 'release-dry-run' }}
   cancel-in-progress: false
 
 jobs:
@@ -45,6 +53,11 @@ jobs:
           # One build number per run, shared by the Mac and iOS builds. It
           # increases with every run and every re-run attempt.
           echo "build=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Dry run of the Mac build of $version: nothing is tagged, uploaded or published"
+            exit 0
+          fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
             echo "release=false" >> "$GITHUB_OUTPUT"
             echo "::notice::v$version is already tagged; nothing to release. Bump MARKETING_VERSION on a release branch to ship."
@@ -61,13 +74,14 @@ jobs:
   mac:
     name: Mac release build
     needs: version
-    if: needs.version.outputs.release == 'true'
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
       BUILD: ${{ needs.version.outputs.build }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      DEVELOPER_ID_PROFILE_BASE64: ${{ secrets.DEVELOPER_ID_PROFILE_BASE64 }}
       DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
       DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
       APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
@@ -78,9 +92,10 @@ jobs:
         run: |
           missing=0
           for name in APPLE_TEAM_ID DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD \
+                      DEVELOPER_ID_PROFILE_BASE64 \
                       APP_STORE_CONNECT_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing repository secret or variable $name (see docs/plan.md)"
+              echo "::error::Missing repository secret or variable $name (see docs/releasing.md)"
               missing=1
             fi
           done
@@ -126,6 +141,28 @@ jobs:
           chmod 600 "$key_file"
           echo "ASC_KEY_FILE=$key_file" >> "$GITHUB_ENV"
 
+      - name: Install the provisioning profile
+        run: |
+          downloaded="$RUNNER_TEMP/developer-id.provisionprofile"
+          if ! printf '%s' "$DEVELOPER_ID_PROFILE_BASE64" | base64 --decode > "$downloaded"; then
+            echo "::error::DEVELOPER_ID_PROFILE_BASE64 is not valid base64 (see docs/releasing.md)"
+            exit 1
+          fi
+          certificates="$(security find-identity -v -p codesigning "$RUNNER_TEMP/release.keychain-db" |
+            sed -n "s/^ *[0-9]*) \([0-9A-F]*\) \"Developer ID Application: .*($APPLE_TEAM_ID)\"$/\1/p")"
+          # shellcheck disable=SC2086 # one argument per certificate
+          profile="$(python3 Tools/mac_signing.py profile "$downloaded" \
+            --team "$APPLE_TEAM_ID" --certificate $certificates)"
+          echo "::add-mask::$profile"
+          # The first folder is Xcode 16's and later, the second one that of earlier versions.
+          for folder in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                        "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+            mkdir -p "$folder"
+            cp "$downloaded" "$folder/$profile.provisionprofile"
+          done
+          rm "$downloaded"
+          echo "MAC_PROFILE=$profile" >> "$GITHUB_ENV"
+
       - name: Archive
         run: |
           ./run.sh generate
@@ -135,6 +172,7 @@ jobs:
             -archivePath "$RUNNER_TEMP/Organaiser.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
+            ORGANAISER_MAC_PROFILE="$MAC_PROFILE" \
             OTHER_CODE_SIGN_FLAGS=--timestamp \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD"
 
@@ -142,18 +180,40 @@ jobs:
         run: |
           cp Config/ExportOptions-mac.plist "$RUNNER_TEMP/ExportOptions.plist"
           plutil -replace teamID -string "$APPLE_TEAM_ID" "$RUNNER_TEMP/ExportOptions.plist"
+          plutil -replace 'provisioningProfiles.com\.dk2la\.organaiser' -string "$MAC_PROFILE" \
+            "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive -quiet \
             -archivePath "$RUNNER_TEMP/Organaiser.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
           app="$RUNNER_TEMP/export/Organaiser.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -dv "$app" 2>&1 | grep -q "Authority=Developer ID Application" || {
+          codesign -dvv "$app" 2>&1 | grep -q "Authority=Developer ID Application" || {
             echo "::error::The exported app is not signed with Developer ID"
             exit 1
           }
 
+      - name: Check the entitlements
+        run: python3 Tools/mac_signing.py app "$RUNNER_TEMP/export/Organaiser.app" --team "$APPLE_TEAM_ID"
+
+      # macOS kills an app at launch when its profile does not allow its entitlements, and
+      # notarization is not known to notice that.
+      - name: Check that the app stays running
+        run: python3 Tools/mac_signing.py start "$RUNNER_TEMP/export/Organaiser.app"
+
+      # Notarizing uploads the app to Apple, so a dry run only checks that the key is accepted.
+      - name: Check the App Store Connect key (dry run)
+        if: github.event_name != 'push'
+        run: |
+          if ! xcrun notarytool history --key "$ASC_KEY_FILE" --key-id "$APP_STORE_CONNECT_KEY_ID" \
+            --issuer "$APP_STORE_CONNECT_ISSUER_ID" >/dev/null; then
+            echo "::error::Apple's notary service does not accept the App Store Connect key"
+            exit 1
+          fi
+          echo "::notice::The Mac app is built, signed and checked. Nothing was tagged, uploaded or published."
+
       - name: Notarize and staple
+        if: github.event_name == 'push'
         run: |
           app="$RUNNER_TEMP/export/Organaiser.app"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
@@ -178,22 +238,27 @@ jobs:
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Organaiser-$VERSION.zip"
 
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
         with:
           name: mac-app
           path: ${{ runner.temp }}/Organaiser-${{ needs.version.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 7
 
-      - name: Remove the keychain and the key
+      - name: Remove the keychain, the profile and the key
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/developer-id.p12"
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/developer-id.provisionprofile"
+          if [ -n "${MAC_PROFILE:-}" ]; then
+            rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$MAC_PROFILE.provisionprofile" \
+              "$HOME/Library/MobileDevice/Provisioning Profiles/$MAC_PROFILE.provisionprofile"
+          fi
 
   ios:
     name: iOS release build and TestFlight upload
     needs: version
-    if: needs.version.outputs.release == 'true'
+    if: github.event_name == 'push' && needs.version.outputs.release == 'true'
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -212,7 +277,7 @@ jobs:
           for name in APPLE_TEAM_ID IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD \
                       APP_STORE_CONNECT_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID; do
             if [ -z "${!name}" ]; then
-              echo "::error::Missing repository secret or variable $name (see docs/plan.md)"
+              echo "::error::Missing repository secret or variable $name (see docs/releasing.md)"
               missing=1
             fi
           done
@@ -300,7 +365,7 @@ jobs:
   publish:
     name: Tag and publish the release
     needs: [version, mac, ios]
-    if: needs.version.outputs.release == 'true'
+    if: github.event_name == 'push' && needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

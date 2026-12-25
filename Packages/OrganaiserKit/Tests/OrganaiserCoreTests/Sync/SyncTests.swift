@@ -57,7 +57,7 @@ struct SyncTests {
         try await iPhone.waitForUpdate { await deliver(from: mac, to: iPhone) }
 
         for device in [mac, iPhone] {
-            let tasks = try await device.board().columns.flatMap(\.tasks)
+            let tasks = try await device.board().groups.flatMap(\.tasks)
             #expect(tasks.map(\.title) == ["Written on the Mac", "Written on the iPhone"])
             // The earlier Task keeps its key; the later one is renumbered.
             #expect(tasks.map(\.key.description) == ["T-1", "T-2"])
@@ -76,7 +76,7 @@ struct SyncTests {
         try await mac.waitForUpdate { await deliver(from: iPhone, to: mac) }
 
         let restarted = makeCommandLayer(store: mac.store)
-        let tasks = try await restarted.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        let tasks = try await restarted.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
         #expect(tasks.map(\.key.description) == ["T-1", "T-2"])
     }
 
@@ -107,7 +107,7 @@ struct SyncTests {
 
         let launched = makeCommandLayer(store: closedMac)
 
-        let tasks = try await launched.execute(ListBoard(), as: .user).columns.flatMap(\.tasks)
+        let tasks = try await launched.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks)
         #expect(tasks.map(\.key.description) == ["T-1", "T-2"])
         #expect(try await launched.execute(CreateTask(title: "Next"), as: .user).key.description == "T-3")
     }
@@ -121,8 +121,8 @@ struct SyncTests {
         try await iPhone.waitForUpdate { await iPhone.store.receiveRemote(everything) }
 
         let board = try await iPhone.board()
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "In Progress", "On Hold", "Done"])
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        #expect(board.groups.map(\.name) == ["Backlog", "To Do", "In Progress", "Done", "Canceled"])
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         #expect(try await iPhone.commands.execute(CreateTask(title: "New"), as: .user).key.description == "T-1")
     }
 
@@ -139,20 +139,21 @@ struct SyncTests {
 
 /// One device: its own store and command layer.
 struct Device {
-    let store = InMemoryTrackerStore()
+    let store: InMemoryTrackerStore
     let commands: CommandLayer
 
-    init(now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+    init(records: [TrackerRecord] = [], now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
+        store = InMemoryTrackerStore(records: records)
         commands = makeCommandLayer(store: store, now: now)
     }
 
-    func board() async throws -> Board {
-        try await commands.execute(ListBoard(), as: .user)
+    func board() async throws -> ViewResult {
+        try await commands.execute(ListTasks(.board()), as: .user)
     }
 
     /// Titles of all Tasks on the board, oldest first.
     func taskTitles() async throws -> [String] {
-        try await board().columns.flatMap(\.tasks).map(\.title)
+        try await board().groups.flatMap(\.tasks).map(\.title)
     }
 
     /// Runs `action` and waits until the command layer reports a change of its data.
@@ -164,8 +165,8 @@ struct Device {
     }
 }
 
-/// Hands every record of `source` to `target` as changes fetched from iCloud.
+/// Hands every record `source` may upload to `target` as changes fetched from iCloud.
 func deliver(from source: Device, to target: Device) async {
-    let records = (try? await source.store.load()) ?? []
+    let records = await source.store.recordsToUpload()
     await target.store.receiveRemote(records.map { .save($0) })
 }

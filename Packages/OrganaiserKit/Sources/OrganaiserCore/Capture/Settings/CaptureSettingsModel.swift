@@ -47,10 +47,10 @@ public final class CaptureSettingsModel {
 
     /// Stores a key; surrounding whitespace from pasting is dropped.
     public func saveKey(_ value: String, for key: CaptureSecret) throws {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = value.trimmed
         guard !trimmed.isEmpty else { throw CaptureSettingsError.emptyKey }
         try secrets.setSecret(trimmed, for: key)
-        masks[key] = Self.mask(trimmed)
+        masks[key] = trimmed.maskedSecret
     }
 
     /// Deletes a key from the store (and, through iCloud Keychain, from the other device).
@@ -82,12 +82,7 @@ public final class CaptureSettingsModel {
 
     private func reloadKeys() {
         for key in CaptureSecret.allCases {
-            masks[key] = (try? secrets.secret(for: key)).flatMap { $0 }.map(Self.mask)
+            masks[key] = (try? secrets.secret(for: key)).flatMap { $0 }.map(\.maskedSecret)
         }
-    }
-
-    private static func mask(_ value: String) -> String {
-        // Short keys would be mostly revealed by their last four characters.
-        value.count < 12 ? "••••" : "••••" + value.suffix(4)
     }
 }

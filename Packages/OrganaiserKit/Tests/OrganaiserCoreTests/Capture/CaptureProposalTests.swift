@@ -34,8 +34,8 @@ struct CaptureProposalTests {
         let log = try await capture.commands.execute(ListActivityLog(), as: .user)
         #expect(log.map(\.commandName) == ["confirm_proposal", "capture_transcript"])
         #expect(log.map(\.actor) == [.user, .user])
-        let board = try await capture.commands.execute(ListBoard(), as: .user)
-        let task = try #require(board.columns.flatMap(\.tasks).first)
+        let board = try await capture.commands.execute(ListTasks(.board()), as: .user)
+        let task = try #require(board.groups.flatMap(\.tasks).first)
         #expect(result.createdItems == [.task(id: task.id, key: task.key)])
         #expect(result.proposals.map(\.state) == [.pending, .confirmed])
         #expect(result.createdItems.map(\.label) == ["Task T-1"])
@@ -87,6 +87,7 @@ struct CaptureProposalTests {
         ])
         let confirmed = try await capture.service.confirm(made.proposals[0].id, in: made.id)
         #expect(confirmed.createdItems.map(\.label) == ["Task ORG-1"])
+        #expect(try await capture.commands.statusName(of: "ORG-1") == "Backlog")
         #expect(try await capture.commands.execute(ListProjects(), as: .user).map(\.key) == ["ORG"])
     }
 
@@ -112,7 +113,10 @@ struct CaptureProposalTests {
                 description: CreateTask.argumentDescriptions["deadline"]),
             ArgumentProperty(
                 name: "plannedDate", schema: .string(format: "date"), isRequired: false,
-                description: CreateTask.argumentDescriptions["plannedDate"])
+                description: CreateTask.argumentDescriptions["plannedDate"]),
+            ArgumentProperty(
+                name: "priority", schema: .oneOf(["low", "medium", "high", "urgent"]), isRequired: false,
+                description: CreateTask.argumentDescriptions["priority"])
         ]))
         #expect(request.instructions.contains("Thursday, 17 December 2026, 14:30"))
         #expect(request.instructions.contains("Europe/Moscow (UTC+03:00)"))

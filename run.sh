@@ -23,8 +23,8 @@ usage() {
 Usage: ./run.sh <subcommand> [<subcommand> ...]
 
 Checks (run before every pull request; CI runs them on ubuntu-latest):
-  lint         The design guard rail (checked against Tools/lint-fixtures first), then
-               SwiftLint in strict mode
+  lint         The design guard rail (checked against Tools/lint-fixtures first), the tests of
+               the release signing checks, then SwiftLint in strict mode
   actionlint   Lint the GitHub Actions workflows
   secrets      Scan the repository and its history for secrets (gitleaks)
   prechecks    lint + actionlint + secrets
@@ -83,7 +83,7 @@ sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)
 ' "$wanted"
 }
 
-# The design guard rail (ADR 0004): no raw Color(...), UIColor(...) or NSColor(...) initializer
+# The design guard rail: no raw Color(...), UIColor(...) or NSColor(...) initializer
 # (no_raw_color) and no .system(size:) font (no_fixed_size_font) in code outside
 # Sources/OrganaiserDesign/.
 # Tools/design_lint.py checks it, not a SwiftLint custom rule: CI's Linux SwiftLint has no
@@ -95,8 +95,15 @@ cmd_design_lint() {
     python3 Tools/design_lint.py lint .swiftlint.yml
 }
 
+# Tests of the checks the Release workflow runs on the signed Mac app, on made-up profiles and
+# apps. They run here because nothing else tests them before a release.
+cmd_signing_tests() {
+    python3 Tools/mac_signing_test.py
+}
+
 cmd_lint() {
     cmd_design_lint
+    cmd_signing_tests
     require swiftlint "brew install swiftlint"
     swiftlint lint --strict --quiet
 }

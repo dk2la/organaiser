@@ -1,38 +1,53 @@
 import Foundation
 
-/// The single entry point of the organizer (ADR 0002): takes a command and an Actor
+/// The single entry point of the organizer: takes a command and an Actor
 /// and returns the command's output or a `CommandError`.
 public actor CommandLayer {
     let store: any TrackerStore
     private let calendar: any CalendarStore
     /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
     public nonisolated let capturePipeline: CapturePipeline?
-    private let clock: any WallClock
+    /// Reads GitHub for `RefreshGitHub`; nil on a device that does not.
+    public nonisolated let gitHub: GitHubReader?
+    let clock: any WallClock
+    /// How the user writes dates.
+    public nonisolated var locale: Locale { clock.locale }
+    let ownChangeStore: any OwnChangeStore
+    /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
+    var ownChanges: [ActivityEntry.ID]
     /// The loaded Tracker data; `nil` until first use or after a failed save.
     var state: TrackerState?
     /// True while a command runs; commands run one at a time (see `execute`).
     private var isRunning = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// Whether a fetch has brought a part of what is on the server, and more follows.
+    var isFetching = false
     /// Merges remote changes from the store into `state` (see CommandLayer+Sync.swift).
     var remoteListener: _Concurrency.Task<Void, Never>?
     /// Remote changes that arrived while the data was loading; merged once it is loaded.
-    var remoteDuringLoad: [[TrackerChange]] = []
+    var remoteDuringLoad: [RemoteChanges] = []
     /// Subscribers of `updates()`.
     var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
     /// the apps pass the EventKit adapter. `capture` is what the Capture commands use to transcribe and
-    /// make Proposals; without it they fail with `CaptureError.notSetUp`.
+    /// make Proposals; without it they fail with `CaptureError.notSetUp`. `gitHub` is only for the
+    /// Mac. `ownChanges` remembers what `UndoLastChange` undoes; the default forgets it when the app quits.
     public init(
         store: any TrackerStore,
         calendar: any CalendarStore = InMemoryCalendarStore(),
         clock: any WallClock,
-        capture: CapturePipeline? = nil
+        capture: CapturePipeline? = nil,
+        gitHub: GitHubReader? = nil,
+        ownChanges: any OwnChangeStore = InMemoryOwnChangeStore()
     ) {
         self.store = store
         self.calendar = calendar
         self.clock = clock
         self.capturePipeline = capture
+        self.gitHub = gitHub
+        self.ownChangeStore = ownChanges
+        self.ownChanges = ownChanges.load()
     }
 
     deinit {
@@ -46,26 +61,33 @@ public actor CommandLayer {
         // second command from starting on the same state and overwriting the first one's changes.
         await startRunning()
         defer { finishRunning() }
-        let current = try await loadedState()
         let now = clock.now
+        let current = try await rolledOverState(at: now, saving: !(command is any Query))
         var context = CommandContext(
-            state: current, now: now, timeZone: clock.timeZone, actor: actor, calendar: calendar
-        )
-        let output = try await command.execute(in: &context)
+            state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday,
+            locale: clock.locale, actor: actor, calendar: calendar, ownChanges: ownChanges)
+        var output = try await output(of: command, in: &context)
+        // Undoing brings back what was, whatever follows from it otherwise.
+        if !(command is any Query), ![UndoChange.name, UndoLastChange.name].contains(C.name) {
+            context.joinSprints(since: current)
+        }
+        output = context.state.withVisibleValues(output, at: now)
         if command is any Query { return output }
 
         let changes = context.state.changes(since: current)
         guard !changes.isEmpty || !context.eventChanges.isEmpty else { return output }
 
         let entry = ActivityEntry(
-            id: UUID(),
+            id: context.entryID ?? UUID(),
             time: now,
-            actor: actor,
+            actor: C.automaticRule.map { .automatic(rule: $0) } ?? actor,
             commandName: C.name,
             arguments: Self.arguments(of: command),
             changes: changes,
-            eventChanges: context.eventChanges
+            eventChanges: context.eventChanges,
+            relatedTasks: context.state.relatedTasks(of: changes)
         )
+        let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:
         // apply this command's changes on top of them instead of replacing them. If the data was
         // dropped meanwhile (saving a sync repair failed), it stays dropped: the next command
@@ -76,18 +98,53 @@ public actor CommandLayer {
                 guard let id = (change.after ?? change.before)?.id else { continue }
                 updated.setRecord(change.after, for: id)
             }
-            updated.activityLog.append(entry)
+            updated.unsavedStatuses.subtract(unsavedStatuses.map(\.id))
+            updated.log.append(entry)
             // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
             state = updated
         }
         do {
-            try await store.apply(changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
+            try await store.apply(
+                unsavedStatuses.map { .saveProvisional(.status($0)) }
+                    + changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
+        } catch {
+            state = nil  // Reload from the store on the next command.
+            throw .storageFailed(error.localizedDescription)
+        }
+        remember(ownChanges: context.ownChanges + (entry.isOwnTrackerChange ? [entry.id] : []))
+        notifyUpdate()
+        return output
+    }
+
+    /// An Agent with this name connected: remembers it, to suggest it for Tasks. It is not a change in the
+    /// Activity log.
+    public func noteConnectedAgent(named name: String) async throws(CommandError) {
+        guard let name = TrackerState.validAgentName(name) else { return }
+        await startRunning()
+        defer { finishRunning() }
+        let known = try await loadedState().connectedAgents.values
+        guard !known.contains(where: { $0.name == name }) else { return }
+        let agent = ConnectedAgent(id: UUID(), name: name, connectedAt: clock.now)
+        state?.connectedAgents[agent.id] = agent
+        do {
+            try await store.apply([.save(.connectedAgent(agent))])
         } catch {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
         notifyUpdate()
-        return output
+    }
+
+    /// Runs the command. When it fails, only what it did to `ownChanges` counts (see `UndoLastChange`).
+    private func output<C: Command>(
+        of command: C, in context: inout CommandContext
+    ) async throws(CommandError) -> C.Output {
+        do {
+            return try await command.execute(in: &context)
+        } catch {
+            remember(ownChanges: context.ownChanges)
+            throw error
+        }
     }
 
     /// Runs the slow part of a `PreparedCommand` on the data as it is now; other commands are returned as is.
@@ -95,7 +152,7 @@ public actor CommandLayer {
         guard let preparing = command as? any PreparedCommand else { return command }
         let context = PreparationContext(
             state: try await loadedState(), now: clock.now, timeZone: clock.timeZone, actor: actor,
-            capture: capturePipeline)
+            capture: capturePipeline, gitHub: gitHub, canRunAutomaticRules: await store.canRunAutomaticRules())
         return try await Self.prepare(preparing, in: context) as? C ?? command
     }
 
@@ -105,7 +162,7 @@ public actor CommandLayer {
         try await command.prepared(in: context)
     }
 
-    private func startRunning() async {
+    func startRunning() async {
         guard isRunning else {
             isRunning = true
             return
@@ -113,7 +170,7 @@ public actor CommandLayer {
         await withCheckedContinuation { waiting.append($0) }
     }
 
-    private func finishRunning() {
+    func finishRunning() {
         if waiting.isEmpty {
             isRunning = false
         } else {
@@ -121,7 +178,7 @@ public actor CommandLayer {
         }
     }
 
-    private func loadedState() async throws(CommandError) -> TrackerState {
+    func loadedState() async throws(CommandError) -> TrackerState {
         if let state { return state }
         // Subscribe before loading so no remote change falls between the two.
         await listenToRemoteChanges()
@@ -139,15 +196,20 @@ public actor CommandLayer {
         // The merge is also setup, not a change by an Actor, so it has no Activity log entry:
         // a new organizer gets the default Statuses, and Task keys that met from two devices
         // while this one was closed are repaired (TrackerState+Sync.swift).
-        let setup = loaded.merge(remote: remoteDuringLoad.flatMap(\.self))
-        remoteDuringLoad = []
-        if !setup.isEmpty {
+        // Changes that arrive while the setup is saved are merged too, before anyone sees the data.
+        repeat {
+            let arrived = RemoteChanges(
+                remoteDuringLoad.flatMap(\.changes), isComplete: remoteDuringLoad.last?.isComplete ?? false)
+            if !remoteDuringLoad.isEmpty { isFetching = !arrived.isComplete }
+            remoteDuringLoad = []
+            let setup = loaded.merge(remote: arrived)
+            guard !setup.isEmpty else { continue }
             do {
-                try await store.apply(setup.map { .save($0) })
+                try await store.apply(setup)
             } catch {
                 throw .storageFailed(error.localizedDescription)
             }
-        }
+        } while !remoteDuringLoad.isEmpty
         if let state { return state }
         state = loaded
         return loaded
