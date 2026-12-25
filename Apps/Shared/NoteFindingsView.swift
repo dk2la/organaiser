@@ -3,18 +3,22 @@ import OrganaiserDesign
 import SwiftUI
 
 /// The Tasks and Events found in a Note, under its text (redesign prototype `.found`): one row each. A click adds the
-/// item, and opens it once it is added.
+/// item, and opens it once it is added. It also tells how far AI is with a dictation, which it looks through too.
 struct NoteFindingsView: View {
     let page: NotePageModel
     let handlers: NotePageView.Handlers
 
     private var found: NoteFindingsModel { page.found }
+    private var dictation: NoteDictationModel { page.dictation }
 
     var body: some View {
         if isShown {
             VStack(alignment: .leading, spacing: 0) {
-                if found.isFinding { looking } else if !found.rows.isEmpty { summary }
-                if let problem = found.problem { NoteFindingProblem(problem: problem, findAgain: handlers.find) }
+                if isWorking { working } else if !found.rows.isEmpty { summary }
+                if let problem = dictation.problem {
+                    NoteFindingProblem(problem: problem, isDictation: true, tryAgain: handlers.finishDictation)
+                }
+                if let problem { NoteFindingProblem(problem: problem, tryAgain: handlers.find) }
                 if tellsNothing { line(found.rows.isEmpty ? "Nothing to turn into Tasks yet" : "Nothing new to add") }
                 ForEach(found.rows) { row in
                     if row.id == found.editedID {
@@ -38,7 +42,16 @@ struct NoteFindingsView: View {
     }
 
     private var isShown: Bool {
-        found.isFinding || found.problem != nil || !found.rows.isEmpty || !found.leftOut.isEmpty || tellsNothing
+        isWorking || dictation.problem != nil || problem != nil || !found.rows.isEmpty || !found.leftOut.isEmpty
+            || tellsNothing
+    }
+
+    private var isWorking: Bool { found.isFinding || dictation.isCleaning }
+
+    /// Why nothing was found, unless the line about the dictation says the same.
+    private var problem: NoteFindingsModel.Problem? {
+        guard let problem = found.problem else { return nil }
+        return problem.message == dictation.reason ? nil : problem
     }
 
     /// The Notes screen of the Mac says it at the bottom of the window.
@@ -46,10 +59,11 @@ struct NoteFindingsView: View {
 
     // MARK: The line above the rows
 
-    private var looking: some View {
+    private var working: some View {
         HStack(spacing: Spacing.medium) {
             ProgressView().controlSize(.small)
-            Text("Looking for Tasks and Events…")
+            Text(dictation.isCleaning
+                ? "Cleaning up the text and looking for Tasks and Events…" : "Looking for Tasks and Events…")
         }
         .font(ControlFont.small)
         .foregroundStyle(ColorRole.textSecondary.color)
@@ -122,10 +136,13 @@ struct NoteFindingsView: View {
     #endif
 }
 
-/// Why nothing was found or added, on one line, with the way to fix it. The Note is as it was.
+/// Why nothing was found or added, or what is missing of a dictation, on one line, with the way to fix it. The Note is
+/// as it was.
 private struct NoteFindingProblem: View {
     let problem: NoteFindingsModel.Problem
-    let findAgain: () -> Void
+    /// A dictation is finished only when the user asks for it, also after the key is there.
+    var isDictation = false
+    let tryAgain: () -> Void
     #if os(macOS)
     @Environment(AppNavigator.self) private var navigator
     #else
@@ -136,7 +153,12 @@ private struct NoteFindingProblem: View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
             Text(problem.message)
                 .foregroundStyle(ColorRole.textSecondary.color)
-            fix.buttonStyle(LinkButtonStyle())
+            Group {
+                fix
+                if isDictation, problem.fix == .openSettings { tryAgainButton }
+            }
+            .buttonStyle(LinkButtonStyle())
+            .fixedSize()
         }
         .font(ControlFont.small)
         .padding(.bottom, Spacing.xSmall)
@@ -144,7 +166,7 @@ private struct NoteFindingProblem: View {
 
     @ViewBuilder private var fix: some View {
         switch problem.fix {
-        case .findAgain?: Button("Try Again", action: findAgain)
+        case .tryAgain?: tryAgainButton
         case .openSettings?:
             #if os(macOS)
             Button("Open Settings") { navigator.open(settings: .voice) }
@@ -163,4 +185,6 @@ private struct NoteFindingProblem: View {
         case nil: EmptyView()
         }
     }
+
+    private var tryAgainButton: some View { Button("Try Again", action: tryAgain) }
 }

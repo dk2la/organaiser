@@ -75,6 +75,7 @@ struct NoteListView: View {
                 leaveText: { model.leaveText() },
                 pickProject: { screen.pickProject(for: [id]) },
                 find: { screen.find(in: [id]) },
+                finishDictation: { screen.finishDictation() },
                 delete: { screen.moveToTrash([id]) },
                 addAll: { screen.addAll(page.found) },
                 open: { row in _Concurrency.Task { await screen.open(row) } },
