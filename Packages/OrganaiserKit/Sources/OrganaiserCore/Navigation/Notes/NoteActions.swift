@@ -22,7 +22,17 @@ public final class NoteActions: ScreenActions {
 
     public var itemsTitle: String { notes.markedCount > 0 ? countOfNotes(notes.markedCount) : "This note" }
 
-    public var itemActions: [AppAction] { notes.target.isEmpty ? [] : [.moveToProject, .findTasks, .moveToTrash] }
+    public var itemActions: [AppAction] {
+        guard !notes.target.isEmpty else { return [] }
+        return [.moveToProject, .findTasks] + dictationActions + [.moveToTrash]
+    }
+
+    /// For the open Note alone, if it was dictated.
+    private var dictationActions: [AppAction] {
+        guard notes.markedCount == 0, let dictation = notes.page?.dictation, dictation.transcript != nil
+        else { return [] }
+        return dictation.canCleanUp ? [.showTranscript, .cleanUpText] : [.showTranscript]
+    }
 
     public var screenActions: [AppAction] { [.addFilter] }
 
@@ -46,7 +56,8 @@ public final class NoteActions: ScreenActions {
         case .highlightNext: notes.moveHighlight(by: 1)
         case .openTask: notes.page?.putCursorInText()
         case .toggleSelection: notes.page.map { notes.toggleMark($0.noteID) }
-        case .clearSelection: if !notes.clearMarks() { notes.endSearch() }
+        case .clearSelection:
+            if notes.page?.dictation.hideTranscript() != true, !notes.clearMarks() { notes.endSearch() }
         case .search: notes.startSearch()
         case .addFilter: pickFilter()
         default: return false
@@ -59,6 +70,8 @@ public final class NoteActions: ScreenActions {
         case .moveToProject: pickProject()
         case .moveToTrash: moveToTrash()
         case .findTasks: find()
+        case .showTranscript: notes.page?.dictation.showTranscript()
+        case .cleanUpText: finishDictation()
         default: return false
         }
         return true
@@ -147,6 +160,12 @@ public final class NoteActions: ScreenActions {
         finding = _Concurrency.Task { [self] in
             if let message = await notes.find(in: ids) { actions.notice = message }
         }
+    }
+
+    /// Tries again what failed after the open Note was dictated.
+    public func finishDictation() {
+        // It takes a while, as the search does.
+        finding = _Concurrency.Task { [notes] in await notes.page?.finishDictation() }
     }
 
     // MARK: Choosing in the palette

@@ -23,13 +23,22 @@ public final class NoteFindingsModel {
     public enum Fix: Hashable, Sendable {
         /// The key for the LLM is missing or was refused.
         case openSettings
-        case findAgain
+        case tryAgain
     }
 
     /// Why nothing was found or added, in one line, and what the user can do about it.
     public struct Problem: Hashable, Sendable {
         public let message: String
         public let fix: Fix?
+
+        /// Whether a step failed because an API key is missing or was refused.
+        static func isAboutKey(_ reason: String) -> Bool {
+            let problems: [any Error] = [
+                CaptureLLMError.missingAPIKey, CaptureLLMError.http(status: 401, message: nil),
+                SpeechTranscriberError.missingAPIKey, SpeechTranscriberError.service(kind: "auth_error", message: nil)
+            ]
+            return problems.contains { $0.localizedDescription == reason }
+        }
     }
 
     /// What came of looking.
@@ -89,7 +98,8 @@ public final class NoteFindingsModel {
 
     /// The latest search takes the place of the ones before, but not of what was added or edited there.
     private func show(_ captures: [Capture], tasks: [Task]) {
-        let latest = captures.first { $0.status == .processed }
+        // The Tasks in a dictation may be found while cleaning up its text fails.
+        let latest = captures.first { $0.status == .processed || $0.isDictation && !$0.proposals.isEmpty }
         leftOut = latest?.rejectedCalls ?? []
         batches = [:]
         var rows: [Row] = []
@@ -155,13 +165,19 @@ public final class NoteFindingsModel {
         }
     }
 
-    /// A search that failed is done again rather than kept beside the new one, unless the text is another one now.
+    /// A search that failed is done again rather than kept beside the new one, unless the text is another one now. A
+    /// dictation is finished first, which looks for them too.
     private func search() async throws(CaptureError) -> Capture {
         let note = try? await commands.execute(GetNote(note: noteID), as: .user).note
-        if let last = try await service.proposals(inNote: noteID).first, case .failed = last.status,
-           last.transcript == note.map(CaptureTools.noteText) {
-            return try await service.retry(last.id)
+        guard let last = try await service.proposals(inNote: noteID).first else {
+            return try await service.findTasksAndEvents(inNote: noteID)
         }
+        let goesOn = switch last.status {
+        case .processed: false
+        case .failed: last.isDictation || last.transcript == note.map(CaptureTools.noteText)
+        case .queued, .transcriptionFailed, .transcribed: last.isDictation
+        }
+        if goesOn { return try await service.retry(last.id) }
         return try await service.findTasksAndEvents(inNote: noteID)
     }
 
@@ -169,9 +185,7 @@ public final class NoteFindingsModel {
         guard case .proposalsFailed(let reason) = error else {
             return Problem(message: error.localizedDescription, fix: nil)
         }
-        let keyProblems: [CaptureLLMError] = [.missingAPIKey, .http(status: 401, message: nil)]
-        let isAboutKey = keyProblems.contains { $0.localizedDescription == reason }
-        return Problem(message: reason, fix: isAboutKey ? .openSettings : .findAgain)
+        return Problem(message: reason, fix: Problem.isAboutKey(reason) ? .openSettings : .tryAgain)
     }
 
     // MARK: Moving through the rows

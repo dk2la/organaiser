@@ -203,7 +203,8 @@ public final class TaskActionsModel {
         update()
         // Another menu than that of the panel was used, e.g. with ⌘N.
         if ![.commandPalette, .clearSelection, .undo, .quickEntry, .dictate].contains(action) { closeOverlay() }
-        if row == nil, !palette.isOpen, let screen = shownScreen, screen.perform(action) { return true }
+        // Escape is for the panel over the screen.
+        if row == nil, overlay == nil, let screen = shownScreen, screen.perform(action) { return true }
         if row == nil, isInOtherArea, action.isForTrackerItems { return false }
         // The Calendar has its own; what it leaves alone is not for the Tracker behind it.
         if keyPlace == .calendar, overlay == nil, action == .undo || action == .clearSelection { return false }

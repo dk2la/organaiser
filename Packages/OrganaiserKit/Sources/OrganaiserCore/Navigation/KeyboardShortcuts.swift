@@ -80,6 +80,9 @@ public enum AppAction: Hashable, Sendable {
     case createTask
     /// Look for Tasks and Events in a Note, or add all that were found.
     case findTasks
+    /// What was said for a dictated Note, word for word, and AI once more on a text that is still like that.
+    case showTranscript
+    case cleanUpText
     /// Change the place in the manual order.
     case moveUp
     case moveDown
@@ -118,6 +121,7 @@ public enum AppAction: Hashable, Sendable {
             .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
             .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
             .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask, .findTasks,
+            .showTranscript, .cleanUpText,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
             .search,
             .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
@@ -184,6 +188,8 @@ public enum AppAction: Hashable, Sendable {
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
         case .findTasks: "Find Tasks and Events"
+        case .showTranscript: "Show Transcript"
+        case .cleanUpText: "Clean Up Text"
         case .moveUp: "Move Up"
         case .moveDown: "Move Down"
         case .moveToTop: "Move to Top"
@@ -204,7 +210,9 @@ public enum AppAction: Hashable, Sendable {
         case .undo: "Undo"
         }
     }
+}
 
+extension AppAction {
     /// The ways to run the action from the keyboard, the main one first; none when it is only in menus and the palette.
     public var shortcuts: [ActionShortcut] {
         switch self {
@@ -270,6 +278,7 @@ public enum AppAction: Hashable, Sendable {
         case .addSubtask: return [.property("o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]
         case .findTasks: return [.on([.notes], .return, [.command])]
+        case .showTranscript, .cleanUpText: return []
         case .moveUp: return [.overview(.upArrow, [.option])]
         case .moveDown: return [.overview(.downArrow, [.option])]
         case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
@@ -283,27 +292,6 @@ public enum AppAction: Hashable, Sendable {
         case .saveViewChanges, .resetView, .editView, .duplicateView, .moveViewUp, .moveViewDown, .deleteView: return []
         case .undo: return [.on([.list, .board, .openTask, .trackerPage, .notes, .calendar], "z", [.command])]
         }
-    }
-}
-
-extension AppAction {
-    /// The keys of every shortcut as the user reads them, the main one first, e.g. `⌘N` and `C`.
-    public var readableKeys: [String] {
-        shortcuts.map(\.keys.description)
-    }
-
-    /// What a button for the action says when the pointer rests on it, e.g. "Change Status (S)".
-    public var tooltip: String {
-        ([name] + readableKeys.prefix(1).map { "(\($0))" }).joined(separator: " ")
-    }
-
-    /// The title without the dots of a menu item that asks for more.
-    public var name: String { title.hasSuffix("…") ? String(title.dropLast()) : title }
-
-    /// The keys for a menu item or a button: those with Command. A single key such as `S` is left to
-    /// `ShortcutMatcher`, which knows whether the user is typing.
-    public var menuKeys: KeyCombination? {
-        shortcuts.lazy.map(\.keys).first { $0.second == nil && $0.first.modifiers.contains(.command) }?.first
     }
 }
 

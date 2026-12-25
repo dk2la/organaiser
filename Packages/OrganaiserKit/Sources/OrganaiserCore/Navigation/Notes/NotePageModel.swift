@@ -18,6 +18,8 @@ public final class NotePageModel: SavesTypedTexts {
     public private(set) var projects: [Project] = []
     /// The Tasks and Events found in the text.
     public let found: NoteFindingsModel
+    /// What was said, if the Note was dictated.
+    public let dictation: NoteDictationModel
     /// Whether the text is here, so that the user can write.
     public private(set) var isLoaded: Bool
     /// Whether the Note went to Trash or was deleted.
@@ -60,6 +62,7 @@ public final class NotePageModel: SavesTypedTexts {
         self.noteID = noteID
         self.pause = pause
         found = NoteFindingsModel(commands: commands, noteID: noteID)
+        dictation = NoteDictationModel(commands: commands, noteID: noteID)
         (isNew, isStored, isLoaded, wantsCursor) = (false, true, false, false)
     }
 
@@ -78,6 +81,7 @@ public final class NotePageModel: SavesTypedTexts {
         self.pause = pause
         noteID = UUID()
         found = NoteFindingsModel(commands: commands, noteID: noteID)
+        dictation = NoteDictationModel(commands: commands, noteID: noteID)
         (isNew, isStored, isLoaded, wantsCursor) = (true, false, true, true)
     }
 
@@ -216,7 +220,9 @@ public final class NotePageModel: SavesTypedTexts {
         } catch {
             errorMessage = error.localizedDescription
         }
-        if isStored { await found.refresh() }
+        guard isStored else { return }
+        await dictation.refresh()
+        await found.refresh()
     }
 
     /// Shows the Note and re-queries whenever the Tracker data changes, including changes synced from another device.
@@ -239,9 +245,16 @@ public final class NotePageModel: SavesTypedTexts {
     /// Looks for Tasks and Events in what is written by now. Returns nil while it is looking already.
     @discardableResult
     public func find() async -> NoteFindingsModel.Outcome? {
+        if !isLoaded { await refresh() }
         await saveTexts()
         if isEmpty { return .nothing }
         return hasChanges ? .failed : await found.find()  // The page says why it could not be saved.
+    }
+
+    /// Goes on with a dictation whose text could not be written down or cleaned up. What was written since stays.
+    public func finishDictation() async {
+        await saveChangedTexts()
+        if !hasChanges { await dictation.tryAgain() }
     }
 
     /// Puts the Note into a Project, or takes it out of its Project.

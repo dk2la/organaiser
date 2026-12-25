@@ -80,7 +80,8 @@ enum AppDependencies {
     /// What quick entry needs of this device. It listens as the Capture screen does.
     static func makeQuickEntryTools() -> QuickEntryTools {
         #if os(macOS)
-        let name = Host.current().localizedName ?? "a Mac"
+        // Not the user's own Mac in a picture of a demo.
+        let name = AppAdapters.isLive ? Host.current().localizedName ?? "a Mac" : "MacBook"
         #else
         let name = "an iPhone"
         #endif

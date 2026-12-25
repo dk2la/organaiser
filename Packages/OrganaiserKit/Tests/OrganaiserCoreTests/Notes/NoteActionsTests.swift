@@ -224,6 +224,19 @@ struct NoteActionsTests {
         #expect(bed.listed.isEmpty)
     }
 
+    @Test(arguments: [AppAction.commandPalette, .quickEntry, .showShortcuts, .newProject])
+    func escapeClosesThePanelOverTheNotesBeforeAnythingElse(panel: AppAction) async throws {
+        try await bed.write("One")
+        await bed.press(.us("x"))
+        bed.actions.perform(panel)
+        #expect(bed.actions.overlay != nil)
+        await bed.press(.us(.escape))
+        #expect(bed.actions.overlay == nil)
+        #expect(bed.marked == ["One"])
+        await bed.press(.us(.escape))
+        #expect(bed.marked.isEmpty)
+    }
+
     @Test func thePaletteAsksForTheProject() async throws {
         try await bed.addProjects()
         try await bed.write("One")

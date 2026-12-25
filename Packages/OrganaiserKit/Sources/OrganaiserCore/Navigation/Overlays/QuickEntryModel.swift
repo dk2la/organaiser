@@ -12,14 +12,11 @@ public final class QuickEntryModel {
         case event
     }
 
-    /// Finds Tasks and Events in a Note that was saved but is not shown, and keeps them with it as Proposals.
-    @ObservationIgnored public var findInNote: @MainActor (Note.ID) async -> Void
-
     public private(set) var isOpen = false
     public private(set) var purpose = Purpose.note
     /// Why nothing was saved or recorded, shown in the panel.
     public private(set) var problem: String?
-    private var written: String
+    private var written: QuickEntryText
     /// The Project the user was looking at when the panel opened: a new Note belongs to it.
     @ObservationIgnored private var projectID: Project.ID?
     /// The dictation that goes on in the panel; a finished one settles its last words on its own.
@@ -32,15 +29,10 @@ public final class QuickEntryModel {
     init(actions: TaskActionsModel, tools: QuickEntryTools) {
         self.actions = actions
         self.tools = tools
-        written = tools.unfinished.load()
-        let commands = actions.tracker.commands
-        findInNote = { note in
-            // A failed search is kept with the Note, which offers to try again.
-            _ = try? await commands.execute(GenerateTasksFromNote(note: note), as: .user)
-        }
+        written = QuickEntryText(tools.unfinished.load())
     }
 
-    private var commands: CommandLayer { actions.tracker.commands }
+    public var commands: CommandLayer { actions.tracker.commands }
 
     // MARK: Opening and closing
 
@@ -60,7 +52,7 @@ public final class QuickEntryModel {
     /// Escape or a click beside the panel. The text stays for the next time; what was dictated is saved as a Note.
     public func close() {
         guard isOpen else { return }
-        if isListening { return save(as: .note, finds: true) }
+        if isListening { return save(as: .note) }
         endDictation()
         isOpen = false
     }
@@ -70,18 +62,16 @@ public final class QuickEntryModel {
     /// What the panel shows. While the user speaks it is what was written before with their words after it, and
     /// cannot be edited.
     public var text: String {
-        get { isListening ? DictationText.joining(written, heard, with: " ") : written }
+        get { isListening ? DictationText.joining(written.text, heard, with: " ") : written.text }
         set {
             guard !isListening else { return }
-            if newValue != written { problem = nil }
-            write(newValue)
+            if newValue != written.text { problem = nil }
+            written.text = newValue
+            keepUnfinished()
         }
     }
 
-    private func write(_ text: String) {
-        written = text
-        tools.unfinished.save(text)
-    }
+    private func keepUnfinished() { tools.unfinished.save(written.text) }
 
     /// What Return would create in the Calendar, in words.
     public var eventSummary: String? {
@@ -119,7 +109,8 @@ public final class QuickEntryModel {
             guard isOpen, self.dictation === dictation else { return }
             let error = await dictation.start()
             if isOpen, self.dictation === dictation {
-                problem = error?.localizedDescription
+                // The panel has a button that leads to the settings.
+                problem = error == .microphoneDenied ? Self.microphoneDeniedMessage : error?.localizedDescription
             } else {
                 _ = await dictation.stop()  // The panel was closed while the system asked for the microphone.
             }
@@ -143,7 +134,8 @@ public final class QuickEntryModel {
 
     private func keepHeard(_ words: String) {
         endDictation()
-        write(DictationText.joining(written, words, with: " "))
+        written.add(words)
+        keepUnfinished()
     }
 
     private func endDictation() {
@@ -156,10 +148,10 @@ public final class QuickEntryModel {
     /// Nothing written just closes the panel.
     public func save(finds: Bool = false) {
         guard isOpen else { return }
-        if finds { save(as: .note, finds: true, shows: true) } else { save(as: purpose, finds: false) }
+        if finds { save(as: .note, shows: true) } else { save(as: purpose) }
     }
 
-    private func save(as purpose: Purpose, finds: Bool, shows: Bool = false) {
+    private func save(as purpose: Purpose, shows: Bool = false) {
         let spoken = isListening ? dictation : nil
         dictation = nil
         let text = take()
@@ -167,10 +159,10 @@ public final class QuickEntryModel {
         if let spoken {
             actions.toasts.show("Saving the dictation…")
             enqueue { [self] in await save(spoken, after: text, as: purpose, shows: shows) }
-        } else if !text.trimmed.isEmpty {
+        } else if !text.text.trimmed.isEmpty {
             enqueue { [self] in
                 switch purpose {
-                case .note: await saveNote(text, finds: finds, shows: shows)
+                case .note: await saveNote(text, shows: shows)
                 case .event: await saveEvent(text)
                 }
             }
@@ -178,50 +170,62 @@ public final class QuickEntryModel {
     }
 
     /// Takes the written text out of the panel. It is kept on the device until it is saved.
-    private func take() -> String {
-        defer { written = "" }
+    private func take() -> QuickEntryText {
+        defer { written = QuickEntryText() }
         return written
     }
 
-    private func save(_ dictation: Dictation, after text: String, as purpose: Purpose, shows: Bool) async {
+    private func save(_ dictation: Dictation, after text: QuickEntryText, as purpose: Purpose, shows: Bool) async {
         var failure: String?
         dictation.onFailure = { failure = $0.localizedDescription }
         let outcome = await dictation.stop() ?? dictation.outcome  // Stopped already if ⇧Q was pressed before Return.
         if case .offline(let audio) = outcome { return await saveOffline(audio, after: text) }
-        let all = DictationText.joining(text, dictation.transcript.text, with: " ")
-        guard !all.trimmed.isEmpty else {
+        var all = text
+        all.add(dictation.transcript.text)
+        guard !all.text.trimmed.isEmpty else {
             return actions.toasts.show(failure ?? CaptureModel.nothingHeardMessage)
         }
         switch purpose {
-        case .note: await saveNote(all, isDictated: true, finds: true, shows: shows)
+        case .note: await saveNote(all, shows: shows)
         case .event: await saveEvent(all)
         }
         if let failure { actions.toasts.show("What was heard is saved. \(failure)") }
     }
 
-    private func saveNote(_ text: String, isDictated: Bool = false, finds: Bool, shows: Bool) async {
+    /// - Parameter shows: whether to go to the Note and look for Tasks and Events in it, which a dictation always does.
+    private func saveNote(_ text: QuickEntryText, shows: Bool) async {
         let (id, entry) = (UUID(), UUID())
-        let command = WriteNote(
-            note: id, text: DictationText.withTitle(text), projectID: projectID, stretch: entry)
         do {
-            _ = try await commands.execute(command, as: .user)
+            if let words = text.words {
+                _ = try await commands.execute(dictation(text, words, as: id, entry: entry), as: .user)
+            } else {
+                let command = WriteNote(note: id, text: text.noteText, projectID: projectID, stretch: entry)
+                _ = try await commands.execute(command, as: .user)
+            }
         } catch {
             return giveBack(text, because: error.localizedDescription)
         }
-        forgetUnfinished()
-        actions.showToast(isDictated ? "Dictation saved as a note" : "Note saved", undoing: entry)
+        keepUnfinished()
+        actions.showToast(text.words == nil ? "Note saved" : "Dictation saved as a note", undoing: entry)
         if shows {
-            actions.navigator.perform(finds ? .findInNote(id) : .showNote(id))
-        } else if finds {
-            // Not waited for: the AI takes a while, and the next entry must not.
-            _Concurrency.Task { [findInNote] in await findInNote(id) }
+            actions.navigator.perform(.findInNote(id))  // It cleans up a dictation first.
+        } else if text.words != nil {
+            // Not waited for: the AI takes a while, and the next entry must not. A failure is kept with the Note, which
+            // offers to try again.
+            _Concurrency.Task { [commands] in _ = try? await commands.execute(RetryCapture(capture: id), as: .user) }
         }
     }
 
-    private func saveEvent(_ text: String) async {
+    private func dictation(
+        _ text: QuickEntryText, _ words: String, as note: Note.ID, entry: ActivityEntry.ID
+    ) -> SaveDictation {
+        SaveDictation(note: note, text: text.noteText, words: words, projectID: projectID, entryID: entry)
+    }
+
+    private func saveEvent(_ text: QuickEntryText) async {
         do {
-            let event = try await commands.execute(event(in: text).command, as: .user)
-            forgetUnfinished()
+            let event = try await commands.execute(event(in: text.text).command, as: .user)
+            keepUnfinished()
             let entry = await actions.latestEntry { $0.eventChanges.contains { $0.after?.ref == event.ref } }
             if let entry { actions.eventHistory.remember(entry) }
             actions.showToast("Event created", undoing: entry)
@@ -232,15 +236,14 @@ public final class QuickEntryModel {
     }
 
     /// Without a network the Note is there at once, and its text follows.
-    private func saveOffline(_ audio: Data, after text: String) async {
+    private func saveOffline(_ audio: Data, after text: QuickEntryText) async {
         endDictation()
         isOpen = false
         let entry = UUID()
         do {
             let capture = try await CaptureService(commands: commands).queue(audio: audio, of: QueueDictation(
-                note: UUID(), text: text, projectID: projectID, capture: UUID(), deviceName: tools.deviceName,
-                entryID: entry))
-            forgetUnfinished()
+                note: UUID(), text: text.text, projectID: projectID, deviceName: tools.deviceName, entryID: entry))
+            keepUnfinished()
             actions.toasts.show("There is no network. The text of the note follows.") { [actions, commands] in
                 await actions.undoChange(entry)
                 try? await commands.capturePipeline?.audio.deleteAudio(for: capture.id)
@@ -250,12 +253,10 @@ public final class QuickEntryModel {
         }
     }
 
-    /// The text was saved: only what was written meanwhile is still unfinished.
-    private func forgetUnfinished() { tools.unfinished.save(written) }
-
     /// Nothing was saved: the text is back in the panel, before what was written meanwhile.
-    private func giveBack(_ text: String, because reason: String) {
-        write(DictationText.joining(text, written, with: "\n"))
+    private func giveBack(_ text: QuickEntryText, because reason: String) {
+        written.putBack(text)
+        keepUnfinished()
         open()
         if isOpen { problem = reason } else { actions.toasts.show(reason) }
     }
@@ -270,4 +271,23 @@ public final class QuickEntryModel {
 
     /// Waits until what was asked for is done.
     func settle() async { await work?.value }
+
+    private static let microphoneDeniedMessage = "Organaiser may not use the microphone."
+}
+
+/// What was said until the app quits is saved. The rest of the text is kept on this device anyway.
+extension QuickEntryModel: SavesTypedTexts {
+    public var unsavedCommands: [any Command] {
+        guard isListening else { return [] }
+        var all = written
+        all.add(heard)
+        return all.words.map { [dictation(all, $0, as: UUID(), entry: UUID())] } ?? []
+    }
+
+    public var forgetsKeptText: @Sendable (any Command) -> Void {
+        { [unfinished = tools.unfinished] _ in unfinished.save("") }
+    }
+
+    public func saveChangedTexts() async {}
+    public func saveTexts() async { close() }
 }

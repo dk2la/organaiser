@@ -3,10 +3,15 @@ import Foundation
 import OrganaiserCore
 
 /// Finds Tasks and Events in a text without a network, by the simple rules of the redesign prototype (its `parse`): a
-/// part with a time is an Event, any other is a Task.
+/// part with a time is an Event, any other is a Task. A dictation is cleaned up as simply.
 struct DemoCaptureLLM: CaptureLLM {
+    var delay = Duration.zero
+
     func propose(_ request: ProposalRequest) async throws -> [LLMToolCall] {
-        try Self.plain(request.transcript)
+        try await _Concurrency.Task.sleep(for: delay)
+        let text = Self.withoutFillers(Self.plain(request.transcript))
+        if request.tools.contains(where: { $0.name == "write_down" }) { return [try Self.writeDown(text)] }
+        return try text
             .split(separator: /[,.;\n]+\s+|\n| и (?=\S+ть\s)| and (?=\S)/)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.count > 3 }
@@ -16,6 +21,18 @@ struct DemoCaptureLLM: CaptureLLM {
     /// Without the marks of Markdown.
     private static func plain(_ text: String) -> String {
         text.replacing(/(?m)^\s*(#+|>|[-*] \[[ x]\]|[-*]|\d+\.)\s+/, with: "").replacing(/[`*_]/, with: "")
+    }
+
+    private static func withoutFillers(_ text: String) -> String {
+        text.replacing(/\b(um+|uh+|you know|ну|короче),?\s+/.ignoresCase(), with: "")
+            .replacing(/\b(\w+), (?=\1\b)/, with: "")
+    }
+
+    private static func writeDown(_ text: String) throws -> LLMToolCall {
+        let clause = String(text.prefix { !",.!?;\n".contains($0) })
+        let title = clause.prefix(1).uppercased() + clause.dropFirst()
+        let whole = text.prefix(1).uppercased() + text.dropFirst()
+        return try call("write_down", ["title": title, "text": whole.hasSuffix(".") ? whole : whole + "."])
     }
 
     private static func call(for part: String) throws -> LLMToolCall {

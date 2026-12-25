@@ -35,6 +35,8 @@ struct QuickEntryView: View {
             }
         }
         .accessibilityLabel(AppAction.quickEntry.title)
+        // Also when the window closes, or the app quits, while the user speaks.
+        .savesTypedTexts(of: entry)
     }
 
     private var prompt: String {

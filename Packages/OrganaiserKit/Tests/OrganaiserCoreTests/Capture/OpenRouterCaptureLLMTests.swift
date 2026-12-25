@@ -56,6 +56,15 @@ struct OpenRouterCaptureLLMTests {
         #expect(body == expected)
     }
 
+    @Test func aLongAnswerGetsMoreRoomAndTime() throws {
+        var long = request
+        long.maxTokens = 9_000
+        let urlRequest = try OpenRouterCaptureLLM.urlRequest(for: long, apiKey: "sk-or-test")
+        let body = try JSONSerialization.jsonObject(with: try #require(urlRequest.httpBody)) as? [String: Any]
+        #expect(body?["max_tokens"] as? Int == 9_000)
+        #expect(urlRequest.timeoutInterval == 300)
+    }
+
     @Test func theToolCallsAreReadFromTheAnswer() throws {
         let answer = Data(#"""
         {"choices": [{"finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,

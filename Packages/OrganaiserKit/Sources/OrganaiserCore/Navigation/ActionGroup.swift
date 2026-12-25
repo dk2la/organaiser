@@ -55,7 +55,7 @@ extension AppAction {
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: .savedView
         case .createTask: .newTaskDialog
-        case .findTasks: .notes
+        case .findTasks, .showTranscript, .cleanUpText: .notes
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .changeEventDate,
              .deleteEvent: .calendar
@@ -79,6 +79,8 @@ extension AppAction {
         case .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: ["Add Relation"]
         case .setSprint: ["Cycle"]
         case .findTasks: ["Generate Tasks", "Add"]
+        case .showTranscript: ["Dictation", "Verbatim", "What I Said"]
+        case .cleanUpText: ["Dictation", "Try Again", "Fillers"]
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]

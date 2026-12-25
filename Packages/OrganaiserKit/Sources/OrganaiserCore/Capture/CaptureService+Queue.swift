@@ -14,7 +14,7 @@ extension CaptureService {
 
     /// Keeps a dictation recorded without a network as a Note that gets its text later.
     func queue(audio recorded: Data, of dictation: QueueDictation) async throws(CaptureError) -> Capture {
-        try await save(recorded, for: dictation.capture)
+        try await save(recorded, for: dictation.note)
         return try await run(dictation)
     }
 
@@ -31,12 +31,17 @@ extension CaptureService {
     /// Transcribes the queued Captures and dictated Notes whose audio is on this device, oldest first, and makes
     /// their Proposals. Stops at the first one the speech recognition service cannot be reached for (still
     /// offline). Failures are kept on each Capture's status. Returns the Captures that got their transcript.
+    /// Dictations whose text was left without AI, as when the app quit, are finished too.
     @discardableResult
     public func processQueue() async -> [Capture] {
         guard let all = try? await run(ListCaptureQueue()), let pipeline = try? pipeline else { return [] }
         // Audio whose transcript was kept by a retry elsewhere (e.g. by the Agent) is no longer needed.
         for capture in all where !capture.status.needsTranscription {
             try? await pipeline.audio.deleteAudio(for: capture.id)
+        }
+        for capture in all.reversed() where capture.isDictation && capture.status == .transcribed
+            && capture.isLeft(at: commands.clock.now) {
+            _ = try? await retry(capture.id)
         }
         var transcribed: [Capture] = []
         for capture in all.reversed() where capture.status == .queued {

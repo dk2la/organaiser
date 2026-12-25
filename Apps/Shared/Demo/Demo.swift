@@ -14,6 +14,9 @@ import OrganaiserCore
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
 /// - `--demo-filter=<none|Project key>`: which Notes are listed.
 /// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
+/// - `--demo-ai=slow`: `DemoCaptureLLM` takes a minute for every answer.
+/// - `--demo-voice=<denied|offline>`: the app may not use the microphone, or there is no network for what is said.
+///   Without this `DemoVoice` hears the same words every time.
 /// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
 ///
 /// On the Mac also:
@@ -83,10 +86,11 @@ struct Demo {
             ownChanges: InMemoryOwnChangeStore(),
             secrets: InMemorySecretStore(),
             captureLLM: arguments.contains("--demo-nokey")
-                ? OpenRouterCaptureLLM(secrets: InMemorySecretStore()) : DemoCaptureLLM(),
+                ? OpenRouterCaptureLLM(secrets: InMemorySecretStore())
+                : DemoCaptureLLM(delay: value("ai") == "slow" ? .seconds(60) : .zero),
             capturePreferences: InMemoryCapturePreferencesStore(),
             captureAudio: InMemoryCaptureAudioStore(),
-            voice: (FakeAudioRecorder(), DemoTranscriber()),
+            voice: DemoVoice.adapters(value("voice")),
             notifications: InMemoryNotificationScheduler(),
             notificationTime: InMemoryNotificationTimeStore(isEnabled: false),
             unfinishedTask: InMemoryUnfinishedTaskStore(),
@@ -94,28 +98,6 @@ struct Demo {
             commentDrafts: InMemoryCommentDraftStore(),
             unsavedViews: InMemoryUnsavedViewStore(),
             gitHub: gitHub)
-    }
-}
-
-/// Hears the same words every time, one after another, however quiet it is.
-private struct DemoTranscriber: SpeechTranscriber {
-    private static let words = "Call with Anna tomorrow at 15:00, buy coffee, think about how Notes look on the iPhone"
-        .split(separator: " ").map(String.init)
-
-    func transcribe(_ audio: AsyncThrowingStream<Data, Error>) -> AsyncThrowingStream<TranscriptUpdate, Error> {
-        AsyncThrowingStream { continuation in
-            let speaking = _Concurrency.Task {
-                for count in Self.words.indices {
-                    try await _Concurrency.Task.sleep(for: .milliseconds(170))
-                    continuation.yield(.partial(Self.words[...count].joined(separator: " ")))
-                }
-            }
-            _Concurrency.Task {
-                do { for try await _ in audio {} } catch {}  // Until the user ends it.
-                speaking.cancel()
-                continuation.finish()
-            }
-        }
     }
 }
 

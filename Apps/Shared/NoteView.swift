@@ -41,6 +41,7 @@ struct PlainNotePage: View {
         NotePageView(page: page, handlers: NotePageView.Handlers(
             leaveText: leaveText,
             find: { _Concurrency.Task { await page.find() } },
+            finishDictation: { _Concurrency.Task { await page.finishDictation() } },
             delete: delete,
             addAll: { _Concurrency.Task { await page.found.addAll() } },
             open: { row in _Concurrency.Task { await open(row) } }))
@@ -85,6 +86,8 @@ struct NotePageView: View {
         var pickProject: (() -> Void)?
         /// "Find Tasks and Events".
         let find: () -> Void
+        /// Tries again what failed after the Note was dictated.
+        let finishDictation: () -> Void
         let delete: () -> Void
         /// Adds everything that was found.
         let addAll: () -> Void
@@ -113,6 +116,10 @@ struct NotePageView: View {
                         scroll.scrollTo(row)
                     }
                 }
+                .onChange(of: page.dictation.isShowingTranscript) {
+                    guard page.dictation.isShowingTranscript else { return }
+                    DispatchQueue.main.async { scroll.scrollTo(Self.transcriptID) }
+                }
             }
         }
         .background(ColorRole.background.color)
@@ -135,6 +142,10 @@ struct NotePageView: View {
             NoteProperties(page: page, handlers: handlers)
             NoteMessages(page: page)
             if page.isLoaded { editor }
+            if page.dictation.isShowingTranscript, let transcript = page.dictation.transcript {
+                NoteTranscriptView(transcript: transcript) { page.dictation.hideTranscript() }
+                    .id(Self.transcriptID)
+            }
             NoteFindingsView(page: page, handlers: handlers)
                 .id(Self.findingsID)
             Color.clear.containerRelativeFrame(.vertical) { height, _ in height * 0.3 }
@@ -155,6 +166,7 @@ struct NotePageView: View {
     }
 
     private static let findingsID = "found"
+    private static let transcriptID = "transcript"
     #if os(macOS)
     private static let topPadding: CGFloat = 30
     #else
@@ -177,6 +189,8 @@ private struct NoteProperties: View {
             .help(AppAction.findTasks.title)
             .accessibilityLabel(AppAction.findTasks.title)
             .disabled(page.isEmpty)
+            // In the Notes screen of the Mac the command palette has it.
+            if page.dictation.transcript != nil, !handlers.isNotesScreen { transcriptButton }
             Button(action: handlers.delete) { AppIcon(.trash) }
                 .help(AppAction.moveToTrash.tooltip)
                 .accessibilityLabel(AppAction.moveToTrash.title)
@@ -184,6 +198,16 @@ private struct NoteProperties: View {
         .buttonStyle(ChipButtonStyle())
         .padding(.leading, -Spacing.medium)
         .padding(.bottom, 18)
+    }
+
+    private var transcriptButton: some View {
+        Button {
+            if !page.dictation.hideTranscript() { page.dictation.showTranscript() }
+        } label: {
+            AppIcon(.microphone)
+            Text("Transcript")
+        }
+        .help(page.dictation.isShowingTranscript ? "Hide Transcript" : AppAction.showTranscript.title)
     }
 
     @ViewBuilder private var project: some View {
