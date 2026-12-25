@@ -64,7 +64,7 @@ extension TaskActionsModel {
     var openProject: Project.ID? {
         switch navigator.selectedArea {
         case .notes: navigator.noteProject
-        case .tracker: if case .project(let id) = tracker.view { id } else { nil }
+        case .tracker: if case .project(let id) = tracker.view, !tracker.showsViewList { id } else { nil }
         default: nil
         }
     }

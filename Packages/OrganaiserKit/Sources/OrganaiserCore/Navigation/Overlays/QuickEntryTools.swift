@@ -7,15 +7,19 @@ public struct QuickEntryTools: Sendable {
     public var transcriber: (any SpeechTranscriber)?
     /// What the user calls this device. A Note dictated without a network names it to the other devices.
     public var deviceName: String
+    /// Whether the Note of a dictation is shown once the user ended it, with what was found in it. The iPhone does: it
+    /// shows one screen at a time. On the Mac the user stays where they are.
+    public var showsDictations: Bool
 
     public init(
         unfinished: any UnfinishedTextStore = InMemoryUnfinishedTextStore(), recorder: (any AudioRecorder)? = nil,
-        transcriber: (any SpeechTranscriber)? = nil, deviceName: String = ""
+        transcriber: (any SpeechTranscriber)? = nil, deviceName: String = "", showsDictations: Bool = false
     ) {
         self.unfinished = unfinished
         self.recorder = recorder
         self.transcriber = transcriber
         self.deviceName = deviceName
+        self.showsDictations = showsDictations
     }
 }
 
