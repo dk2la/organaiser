@@ -82,12 +82,14 @@ enum AppDependencies {
         #if os(macOS)
         // Not the user's own Mac in a picture of a demo.
         let name = AppAdapters.isLive ? Host.current().localizedName ?? "a Mac" : "MacBook"
+        let showsDictations = false
         #else
         let name = "an iPhone"
+        let showsDictations = true
         #endif
         return QuickEntryTools(
             unfinished: adapters.unfinishedText, recorder: makeRecorder(), transcriber: makeSpeechTranscriber(),
-            deviceName: name)
+            deviceName: name, showsDictations: showsDictations)
     }
 
     private static func makeRecorder() -> any AudioRecorder { adapters.voice?.recorder ?? MicrophoneRecorder() }

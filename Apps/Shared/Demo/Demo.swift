@@ -19,6 +19,11 @@ import OrganaiserCore
 ///   Without this `DemoVoice` hears the same words every time.
 /// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
 ///
+/// On the iPhone also:
+/// - `--demo-entry=<tap|hold|held|speak|outside>`: uses the button at the bottom: taps it, holds it, lets go of it
+///   after some seconds, dictates without holding it as VoiceOver does, or asks for a dictation as Siri does. With
+///   `--demo-text=<text>` that is written in quick entry first.
+///
 /// On the Mac also:
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
 ///   the Tracker.

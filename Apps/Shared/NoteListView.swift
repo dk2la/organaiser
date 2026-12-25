@@ -224,10 +224,19 @@ struct NoteListView: View {
                 await model.follow()
             }
             .onChange(of: model.page?.isAbandoned) { model.closeAbandoned() }
-            .onAreaRequest(navigator) { navigator in
-                if navigator.take(.newNote) { model.startNote() }
-                if let note = navigator.takeShownNote() { model.reveal(note) }
-            }
+            .onAreaRequest(navigator, perform: answer)
+            // A Note of quick entry goes into the Project the user looks at.
+            .onChange(of: model.filter) { navigator?.noteFilter = model.filter }
+    }
+
+    private func answer(_ navigator: AppNavigator) {
+        if navigator.take(.newNote) { model.startNote() }
+        if let note = navigator.takeShownNote() { model.reveal(note) }
+        if let note = navigator.takeNoteToFindIn() {
+            model.reveal(note)
+            // Not waited for: it goes on when the user leaves this screen. The page tells what came of it.
+            _Concurrency.Task { _ = await model.find(in: [note]) }
+        }
     }
 
     /// An icon like that of the Tracker; what is filtered by is checked in the menu.
@@ -267,6 +276,7 @@ struct NoteListView: View {
                 .listRowSeparatorTint(ColorRole.separator.color)
         }
         .listStyle(.plain)
+        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
         .screenBackground()
         .confirmationDialog(
             AppAction.moveToProject.name,
@@ -279,6 +289,10 @@ struct NoteListView: View {
         }) { open in
             PlainNotePage(
                 page: open.page, leaveText: { model.leaveText() }, delete: { moveToTrash(open.page.noteID) })
+                // Another Note in its place starts anew.
+                .id(open)
+                // The list below gets no requests while a Note covers it.
+                .onAreaRequest(navigator, perform: answer)
         }
     }
 
