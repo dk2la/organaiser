@@ -50,8 +50,7 @@ enum AppDependencies {
         transcriber: makeSpeechTranscriber(),
         audio: adapters.captureAudio)
 
-    /// The Capture screens' service over this app's command layer.
-    static func makeCaptureService(commands: CommandLayer) -> CaptureService {
+    private static func makeCaptureService(commands: CommandLayer) -> CaptureService {
         CaptureService(commands: commands)
     }
 
@@ -67,17 +66,7 @@ enum AppDependencies {
         await makeCaptureService(commands: commands).processQueue()
     }
 
-    /// The Capture screen's model: the Capture pipeline plus voice input from the microphone,
-    /// transcribed by the STT provider chosen in settings.
-    @MainActor
-    static func makeCaptureModel(commands: CommandLayer) -> CaptureModel {
-        CaptureModel(
-            service: makeCaptureService(commands: commands),
-            recorder: makeRecorder(),
-            transcriber: makeSpeechTranscriber())
-    }
-
-    /// What quick entry needs of this device. It listens as the Capture screen does.
+    /// What Quick entry needs of this device: the microphone, and the STT provider chosen in settings.
     static func makeQuickEntryTools() -> QuickEntryTools {
         #if os(macOS)
         // Not the user's own Mac in a picture of a demo.

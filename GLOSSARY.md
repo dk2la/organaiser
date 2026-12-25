@@ -1,6 +1,6 @@
 # Organaiser
 
-A personal organizer for a single user. Two independent areas: **Calendar** (what happens and when) and **Tracker** (what needs to be done), connected by voice **Capture**.
+A personal organizer for a single user. Two independent areas: **Calendar** (what happens and when) and **Tracker** (what needs to be done), connected by **Notes**, written or dictated, in which Events and Tasks are found.
 
 ## Language
 
@@ -153,14 +153,14 @@ The Comments on a Task and the changes to it in one list, oldest first. The chan
 _Avoid_: history, feed, activity
 
 **Note**:
-Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks and Events can be found in it: they stay with it as Proposals until the user adds them, and an added Task links back to it. A Note can also be dictated: it holds the words at once, then AI cleans up its text, unless the user changed it meanwhile, and its Capture keeps the words as they were said.
+Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks and Events can be found in it: they stay with it as Proposals until the user adds them, and an added Task links back to it. A Note can also be dictated: it holds the words at once, then AI cleans up its text, unless the user changed it meanwhile, and its Capture keeps the words as they were said. Every Capture made before Notes could be dictated is such a Note too, dated as the Capture.
 _Avoid_: memo
 
 ### Capture
 
 **Capture**:
-One voice recording by the user and its transcript, from which Events, Tasks, Notes and (when explicitly asked) Projects are proposed.
-_Avoid_: recording, dictation, voice note
+What was said in one dictation, word for word, and the Proposals found in it. It is kept behind its Note and has no place of its own in the app: whatever leads to a Capture opens the Note. The Capture stays as it is when the Note is edited or deleted. Agents make Captures and decide on their Proposals through commands. To dictate is what the user does; the Capture is what is kept of it.
+_Avoid_: recording, voice note
 
 **Proposal**:
 A single change suggested from a Capture or a Note (e.g. "create Event"), that the user confirms, edits or discards before it is applied. Under a Note it is a row that the user adds, edits or dismisses.

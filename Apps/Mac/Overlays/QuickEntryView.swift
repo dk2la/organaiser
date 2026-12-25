@@ -66,11 +66,15 @@ struct QuickEntryView: View {
         .help("Stop (\(AppAction.dictate.readableKeys.first ?? ""))")
     }
 
+    /// Where the user turns microphone access back on.
+    private static let microphoneSettingsURL = URL(
+        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+
     private func problemLine(_ problem: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
             Text(problem).foregroundStyle(ColorRole.capture.color)
             Spacer(minLength: 0)
-            if entry.isMicrophoneDenied, let url = CaptureView.microphoneSettingsURL {
+            if entry.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
                 Button("Open System Settings…") { openURL(url) }
                     .buttonStyle(ChipButtonStyle())
             }

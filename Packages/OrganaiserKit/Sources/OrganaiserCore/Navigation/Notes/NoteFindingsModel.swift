@@ -2,11 +2,12 @@ import Foundation
 import Observation
 
 /// The Tasks and Events found in a Note ("Find Tasks and Events"), listed under it, without any UI. Each is a Proposal
-/// until the user adds it; nothing is created before. They are kept with the Note, on every device.
+/// until the user adds it; nothing is created before. They are kept with the Note, on every device. A Capture that
+/// names no Note can also have proposed a Note or a Project.
 @MainActor
 @Observable
 public final class NoteFindingsModel {
-    /// One Task or Event under the Note.
+    /// One item under the Note.
     public struct Row: Identifiable, Hashable, Sendable {
         /// The id of the Proposal, or of a Task that has none here.
         public let id: UUID
@@ -96,7 +97,8 @@ public final class NoteFindingsModel {
         if let captures = try? await service.proposals(inNote: noteID) { show(captures, tasks: note?.tasks ?? []) }
     }
 
-    /// The latest search takes the place of the ones before, but not of what was added or edited there.
+    /// The latest search takes the place of the ones before, but not of what was added or edited there, nor of what it
+    /// does not look for.
     private func show(_ captures: [Capture], tasks: [Task]) {
         // The Tasks in a dictation may be found while cleaning up its text fails.
         let latest = captures.first { $0.status == .processed || $0.isDictation && !$0.proposals.isEmpty }
@@ -105,7 +107,7 @@ public final class NoteFindingsModel {
         var rows: [Row] = []
         var shownTasks: Set<Task.ID> = []
         for capture in captures {
-            for proposal in capture.proposals where capture.id == latest?.id || proposal.isDecidedOrEdited {
+            for proposal in capture.proposals where capture.id == latest?.id || proposal.outlastsSearch {
                 guard let row = Self.row(for: proposal, tasks: tasks) else { continue }
                 rows.append(row)
                 batches[row.id] = capture.id
@@ -266,7 +268,15 @@ public final class NoteFindingsModel {
 
     public func loadChoices() async { choices = await service.editingChoices() }
 
-    /// Makes a Task of an Event, or an Event of a Task. What both have stays; a Task gets the Project of the Note.
+    /// What the edited row can be: a Task or an Event, and a Note or a Project if it was proposed as one.
+    public var draftTypes: [ProposalType] {
+        guard let draft, let row = rows.first(where: { $0.id == editedID }) else { return [] }
+        let others = draft.otherTypes.filter { $0 != .note || ![.task, .event].contains(row.type) }
+        return ProposalType.allCases.filter { $0 == draft.type || others.contains($0) }
+    }
+
+    /// Makes a Task of an Event, an Event of a Task, or either of a Note. What both have stays; a Task gets the Project
+    /// of the Note.
     public func changeDraft(to type: ProposalType, now: Date = .now, timeZone: TimeZone = .current) {
         let today = Day(containing: now, in: timeZone)
         guard draft?.type != type, var changed = draft?.changingType(to: type, today: today, timeZone: timeZone) else {
@@ -336,5 +346,5 @@ public final class NoteFindingsModel {
 }
 
 private extension Proposal {
-    var isDecidedOrEdited: Bool { state != .pending || isEdited }
+    var outlastsSearch: Bool { state != .pending || isEdited || ![.task, .event].contains(command.type) }
 }

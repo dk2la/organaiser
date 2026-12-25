@@ -2,14 +2,14 @@
 
 A personal organizer for macOS and iOS: plan your time, track what needs doing and keep valuable ideas — by hand, by voice, or through an AI agent.
 
-> Status: early development. Calendar, Tracker, Notes and voice Capture work on the Mac and the iPhone, Agent access on the Mac. The throwaway HTML prototype they started from lives in [`prototype/`](prototype/).
+> Status: early development. Calendar, Tracker, Notes and dictation work on the Mac and the iPhone, Agent access on the Mac. The throwaway HTML prototype they started from lives in [`prototype/`](prototype/).
 
 ## What it does
 
 - **Calendar** — your Events from iCloud and Google calendars, in week and month views.
 - **Tracker** — Projects and Tasks on a board, with editable Statuses per Project in five fixed categories (Backlog, Unstarted, Started, Completed, Canceled), Task keys like `ORG-12`, subtasks, Deadlines and Planned dates.
 - **Notes** — Markdown notes that can turn into Tasks.
-- **Voice Capture** — dictate several things at once; each one becomes a Proposal (Event, Task or Note) you confirm before it's added. Russian and English.
+- **Dictation** — say several things at once: AI cleans them up into a Note, and the Tasks and Events found in it are added when you say so. Russian and English.
 - **Agent access** — everything you can do by hand, an AI agent such as Claude can do through an MCP server built into the Mac app.
 
 ## Connect an Agent (Claude) over MCP

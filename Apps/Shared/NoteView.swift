@@ -68,7 +68,12 @@ struct PlainNotePage: View {
             await page.found.loadChoices()
             openedEvent = EventForm(editing: event)
             #endif
-        case .note, .project, nil: break
+        #if os(macOS)
+        case .note(let id, _)?: navigator.open(note: id)
+        #else
+        case .note?: break
+        #endif
+        case .project?, nil: break
         }
     }
 }

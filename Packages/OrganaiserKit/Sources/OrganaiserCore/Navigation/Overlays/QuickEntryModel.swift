@@ -37,16 +37,23 @@ public final class QuickEntryModel {
     // MARK: Opening and closing
 
     /// Opens the panel with the text that was left in it.
-    func open(dictating: Bool = false) {
+    /// - Parameter wanted: what Return creates; nil for what fits the screen below.
+    func open(dictating: Bool = false, for wanted: Purpose? = nil) {
         if !isOpen {
             guard actions.clearForOverlay() else { return }
             let isInCalendar = actions.navigator.selectedArea == .calendar && actions.navigator.path.isEmpty
-            purpose = isInCalendar ? .event : .note
+            purpose = wanted ?? (isInCalendar ? .event : .note)
             projectID = actions.openProject
             problem = nil
             isOpen = true
         }
         if dictating { startDictation() }
+    }
+
+    /// The hotkey that works in every app, and the menu bar icon: opens the panel for a Note and listens. While it
+    /// listens they save what was said, so a dictation is one press to start and one to finish.
+    public func toggleDictation() {
+        if isListening { save() } else { open(dictating: true, for: .note) }
     }
 
     /// Escape or a click beside the panel. The text stays for the next time; what was dictated is saved as a Note.
@@ -126,7 +133,7 @@ public final class QuickEntryModel {
             switch outcome {
             case .heard(let text): keepHeard(text)
             case .offline(let audio): await saveOffline(audio, after: take())
-            case .nothing: problem = CaptureModel.nothingHeardMessage
+            case .nothing: problem = Self.nothingHeardMessage
             case nil: break  // `onFailure` told why.
             }
         }
@@ -183,7 +190,7 @@ public final class QuickEntryModel {
         var all = text
         all.add(dictation.transcript.text)
         guard !all.text.trimmed.isEmpty else {
-            return actions.toasts.show(failure ?? CaptureModel.nothingHeardMessage)
+            return actions.toasts.show(failure ?? Self.nothingHeardMessage)
         }
         switch purpose {
         case .note: await saveNote(all, shows: shows)
@@ -272,6 +279,7 @@ public final class QuickEntryModel {
     /// Waits until what was asked for is done.
     func settle() async { await work?.value }
 
+    static let nothingHeardMessage = "Nothing was heard. Try again a little closer to the microphone."
     private static let microphoneDeniedMessage = "Organaiser may not use the microphone."
 }
 

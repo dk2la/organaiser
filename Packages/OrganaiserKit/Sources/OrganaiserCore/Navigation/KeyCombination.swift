@@ -89,7 +89,6 @@ public enum ShortcutPlace: Hashable, Sendable, CaseIterable {
     case dialog
     case calendar
     case notes
-    case capture
     /// The other screens: Activity log and Trash.
     case elsewhere
 }

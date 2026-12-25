@@ -20,7 +20,6 @@ extension TaskActionsModel {
         case .tracker: selection.layout == .list ? .list : .board
         case .calendar: .calendar
         case .notes: .notes
-        case .capture: .capture
         case .activityLog, .trash, nil: .elsewhere
         }
     }

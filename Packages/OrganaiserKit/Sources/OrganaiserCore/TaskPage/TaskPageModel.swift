@@ -64,8 +64,6 @@ public final class TaskPageModel: SavesTypedTexts {
     public internal(set) var calendars: [CalendarInfo] = []
     /// Why the Events cannot be shown and no new one can be made, e.g. without calendar access.
     public internal(set) var calendarMessage: String?
-    /// The Capture the Task was created from (on any device), if any.
-    public internal(set) var captureSource: Capture?
 
     /// The open menu. A shortcut opens one by setting it.
     public var openMenu: Menu? {
@@ -140,10 +138,8 @@ public final class TaskPageModel: SavesTypedTexts {
             (self.projects, self.statuses) = (projects, statuses)
             (self.labels, self.agents) = (labels, agents)
             (self.epics, self.milestones, self.sprints) = (epics, milestones, sprints)
-            let isFirst = self.details == nil
             show(details)
             receive(timeline)
-            if isFirst { await findCaptureSource() }
             if loadedEventLinks != details.task.eventLinks ?? [] { await refreshEvents() }
         } catch {
             guard revision == self.revision else { return }

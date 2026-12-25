@@ -49,6 +49,8 @@ enum DemoData {
         try await maker.makeSavedViews()
         try await maker.makeEpic()
         try await maker.makePullRequests(in: gitHub)
+        // Stored directly: no command makes a Capture as they were before dictated Notes.
+        try await store.apply([.save(.capture(try await maker.oldCapture(at: now.addingTimeInterval(-3 * 86_400))))])
         return try await store.load()
     }
 }
@@ -159,6 +161,28 @@ private struct DemoMaker {
             let task = try await commands.execute(CreateTask(title: title, projectKey: project), as: .user)
             try await run(DeleteTask(task: task.id.uuidString))
         }
+    }
+
+    /// A Capture from before dictated Notes: it names no Note, one Proposal is added and the others are undecided.
+    func oldCapture(at date: Date) async throws -> Capture {
+        let paint = CreateTask(title: "Compare two shades of white for the hall", projectKey: "HOME")
+        let task = try await commands.execute(paint, as: .user)
+        var added = Proposal(id: UUID(), command: .createTask(paint), state: .confirmed)
+        added.createdItem = .task(id: task.id, key: task.key)
+        let visit = today.adding(days: 2).start(in: .current).addingTimeInterval(11 * 3_600)
+        let undecided: [ProposedCommand] = [
+            .createTask(CreateTask(
+                title: "Measure the hall", projectKey: "HOME", plannedDate: today.adding(days: 1))),
+            .createEvent(CreateEvent(
+                calendarID: nil, title: "Painter comes to look", start: visit, end: visit.addingTimeInterval(3_600))),
+            .createNote(CreateNote(title: "Questions for the painter", body: "How long does it dry?"))
+        ]
+        return Capture(
+            id: UUID(),
+            transcript: "The hall is next. I have to measure it tomorrow and compare two shades of white, and the "
+                + "painter comes to look at it at eleven. I should write down what to ask them",
+            createdAt: date, status: .processed,
+            proposals: [added] + undecided.map { Proposal(id: UUID(), command: $0, state: .pending) })
     }
 
     func makeSavedViews() async throws {

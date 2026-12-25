@@ -7,7 +7,8 @@ import Foundation
 /// (the source of the Proposals) and `transcript` holds the Note's text as it was sent.
 ///
 /// A dictated Note has one too, with the id of the Note (`isDictation`): then `transcript` holds what was said, word
-/// for word, also when the Note reads differently.
+/// for word, also when the Note reads differently. Captures from before that, and those an Agent makes, name no Note:
+/// theirs has their id (see `TrackerState+CaptureNotes`).
 public struct Capture: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var transcript: String
@@ -18,7 +19,8 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
     /// The tool calls of the LLM that Capture refused (not an allowed create command, unreadable,
     /// or against a guard rail), so the user can see what was left out.
     public var rejectedCalls: [RejectedToolCall]
-    /// The Note the Proposals were generated from; nil for a Capture of the user's words.
+    /// The Note the Proposals were generated from, or that was dictated; nil for a Capture of the user's words that
+    /// names none.
     public var noteID: Note.ID?
 
     public init(
@@ -56,8 +58,8 @@ public struct Capture: Identifiable, Hashable, Codable, Sendable {
         proposals.compactMap(\.createdItem)
     }
 
-    /// Whether this is what the user said to write its Note.
-    public var isDictation: Bool { noteID == id }
+    /// Whether these are the words its Note was made of, and not what was found in one.
+    public var isDictation: Bool { noteID == nil || noteID == id }
 
     /// Whether a dictation that waits for AI was left alone, as when the app quit: at work it would be done by now.
     func isLeft(at now: Date) -> Bool { now.timeIntervalSince(createdAt) > 120 }
