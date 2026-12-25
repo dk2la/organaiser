@@ -33,7 +33,8 @@ extension Demo {
         await takePicture()
     }
 
-    /// `--demo-page=<settings page>`, `=settings.<Project key>` or `=epics.<Project key>`.
+    /// `--demo-page=<settings page>`, `=settings.<Project key>`, `=epics.<Project key>` or `=epic.<Project key>` for
+    /// the first one.
     @MainActor
     private func openPage(_ navigator: AppNavigator, _ tracker: TrackerModel) async {
         let parts = (value("page") ?? "").split(separator: ".").map(String.init)
@@ -42,7 +43,11 @@ extension Demo {
         await tracker.refresh()
         guard let project = tracker.projects.first(where: { $0.key == parts.last }) else { return }
         navigator.show(.tracker)
-        navigator.open(name == "epics" ? .epics(project.id) : .projectSettings(project.id))
+        switch name {
+        case "epics": navigator.open(.epics(project.id))
+        case "epic": tracker.epics.first { $0.projectID == project.id }.map { navigator.open(.epic($0.id)) }
+        default: navigator.open(.projectSettings(project.id))
+        }
     }
 
     @MainActor
