@@ -2,8 +2,8 @@ import OrganaiserCore
 import Testing
 
 struct AreaTests {
-    @Test func theAppHasCalendarTrackerNotesCaptureActivityLogAndTrashInThatOrder() {
-        #expect(Area.allCases.map(\.title) == ["Calendar", "Tracker", "Notes", "Capture", "Activity log", "Trash"])
+    @Test func theAreasAreInTheOrderOfTheSidebar() {
+        #expect(Area.allCases.map(\.title) == ["Notes", "Calendar", "Tracker", "Capture", "Activity log", "Trash"])
     }
 
     @Test func everyAreaHasASystemImage() {
