@@ -36,7 +36,6 @@ struct ProjectStatusRulesSection: View {
                 Section {
                     outcomes(of: rules)
                     Button("Remove Rules", role: .destructive) { run { await model.remove(rules) } }
-                        .buttonStyle(.borderless)
                 } header: {
                     Text("Into \(rules.branch ?? "")")
                 }
@@ -53,15 +52,27 @@ struct ProjectStatusRulesSection: View {
 
     private func outcomes(of rules: BranchStatusRules) -> some View {
         ForEach(rules.outcomes) { outcome in
-            Picker(outcome.event.name, selection: choice(for: outcome.event, on: rules)) {
+            let selection = choice(for: outcome.event, on: rules)
+            let asForEveryBranch = "As for every branch (\(name(of: model.branches.first?[outcome.event])))"
+            ChoiceRow(
+                outcome.event.name, valueName: name(of: selection.wrappedValue, orElse: asForEveryBranch),
+                selection: selection
+            ) {
                 if rules.branch != nil {
-                    Text("As for every branch (\(name(of: model.branches.first?[outcome.event])))")
-                        .tag(StatusRulesModel.Choice.asForEveryBranch)
+                    Text(asForEveryBranch).tag(StatusRulesModel.Choice.asForEveryBranch)
                 }
                 Text("No action").tag(StatusRulesModel.Choice.noAction)
                 Divider()
                 ForEach(model.statuses) { Text($0.name).tag(StatusRulesModel.Choice.status($0.id)) }
             }
+        }
+    }
+
+    private func name(of choice: StatusRulesModel.Choice, orElse asForEveryBranch: String) -> String {
+        switch choice {
+        case .asForEveryBranch: asForEveryBranch
+        case .noAction: "No action"
+        case .status(let id): model.statuses.first { $0.id == id }?.name ?? "No action"
         }
     }
 
@@ -80,7 +91,7 @@ struct ProjectStatusRulesSection: View {
     private var branchField: some View {
         Section {
             HStack {
-                TextField("Target branch", text: $model.newBranch, prompt: Text("main or release/*"))
+                TextField("Target branch", text: $model.newBranch, prompt: .prompt("Target branch: main or release/*"))
                     .autocorrectionDisabled()
                     .onSubmit { run { await model.addBranch() } }
                 Button("Add") { run { await model.addBranch() } }

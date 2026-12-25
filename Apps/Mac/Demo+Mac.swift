@@ -13,11 +13,7 @@ extension Demo {
         if let appearance = value("appearance") {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }
-        let size = (value("window") ?? "1200x800").split(separator: "x").compactMap { Double($0) }
-        if size.count == 2, let window = mainWindow {
-            window.setContentSize(NSSize(width: size[0], height: size[1]))
-            window.center()
-        }
+        resizeWindow()
         if let area { navigator.show(area) }
         if let view = value("view") {
             navigator.show(.tracker)
@@ -31,9 +27,35 @@ extension Demo {
                 tracker.projects.first { $0.key == view }.map { tracker.open(.project($0.id)) }
             }
         }
+        await openPage(navigator, tracker)
         if value("layout") == "board" { tracker.options.setLayout(.board) }
         if let key = value("task") { await tracker.openTask(withKey: key) }
         await takePicture()
+    }
+
+    /// `--demo-page=<settings page>`, `=settings.<Project key>`, `=epics.<Project key>` or `=epic.<Project key>` for
+    /// the first one.
+    @MainActor
+    private func openPage(_ navigator: AppNavigator, _ tracker: TrackerModel) async {
+        let parts = (value("page") ?? "").split(separator: ".").map(String.init)
+        guard let name = parts.first else { return }
+        if let page = SettingsPage(rawValue: name) { return navigator.open(settings: page) }
+        await tracker.refresh()
+        guard let project = tracker.projects.first(where: { $0.key == parts.last }) else { return }
+        navigator.show(.tracker)
+        switch name {
+        case "epics": navigator.open(.epics(project.id))
+        case "epic": tracker.epics.first { $0.projectID == project.id }.map { navigator.open(.epic($0.id)) }
+        default: navigator.open(.projectSettings(project.id))
+        }
+    }
+
+    @MainActor
+    private func resizeWindow() {
+        let size = (value("window") ?? "1200x800").split(separator: "x").compactMap { Double($0) }
+        guard size.count == 2, let window = mainWindow else { return }
+        window.setContentSize(NSSize(width: size[0], height: size[1]))
+        window.center()
     }
 
     /// `--demo-shot=<file.png>`: draws the window into a picture and quits. The app draws itself, so this needs no
@@ -44,6 +66,7 @@ extension Demo {
         guard let file = value("shot") else { return }
         try? await _Concurrency.Task.sleep(for: .seconds(1.5))
         guard let window = mainWindow else { exit(1) }
+        resizeWindow()  // The window may have got the size it had last time meanwhile.
         for key in (value("keys") ?? "").split(separator: ",").map(String.init) {
             press(key, in: window)
             try? await _Concurrency.Task.sleep(for: .milliseconds(key.hasPrefix("text:") ? 600 : 300))
@@ -70,6 +93,7 @@ extension Demo {
         if parts.contains("alt") { flags.insert(.option) }
         let special: [String: (String, UInt16)] = [
             "return": ("\r", 36), "escape": ("\u{1b}", 53), "delete": ("\u{7f}", 51), "tab": ("\t", 48),
+            "space": (" ", 49),
             "down": ("\u{F701}", 125), "up": ("\u{F700}", 126), "left": ("\u{F702}", 123), "right": ("\u{F703}", 124)
         ]
         let codes: [Character: UInt16] = [

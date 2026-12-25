@@ -27,6 +27,7 @@ enum DemoData {
         clock.advance(by: now.timeIntervalSince(clock.now) - 3_600)
         try await maker.makeDetails()
         try await maker.makeSavedViews()
+        try await maker.makeEpic()
         try await maker.makePullRequests(in: gitHub)
         return try await store.load()
     }
@@ -126,6 +127,18 @@ private struct DemoMaker {
             """, projectKey: "ORG"))
         try await run(CreateNote(
             title: "Meeting notes", body: "Ship the Tracker first, then the Calendar.", projectKey: "ORG"))
+        try await fillTrash()
+    }
+
+    private func fillTrash() async throws {
+        clock.advance(by: 60)
+        let note = try await commands.execute(CreateNote(title: "Old packing list", body: "Tent, stove"), as: .user)
+        try await run(DeleteNote(note: note.id))
+        for (title, project) in [("Buy a second monitor", nil), ("Try the old icon again", "ORG")] {
+            clock.advance(by: 60)
+            let task = try await commands.execute(CreateTask(title: title, projectKey: project), as: .user)
+            try await run(DeleteTask(task: task.id.uuidString))
+        }
     }
 
     func makeSavedViews() async throws {
@@ -207,6 +220,18 @@ private struct DemoMaker {
         NewTask(title: title, fields: TaskFields(
             projectKey: projectKey, status: status, priority: priority,
             deadline: deadline.map(today.adding(days:)), plannedDate: planned.map(today.adding(days:))))
+    }
+
+    func makeEpic() async throws {
+        try await run(CreateEpic(
+            name: "One design for the whole app", projectKey: "ORG",
+            description: "Notes, the Calendar and the settings look and work like the Tracker.", priority: .high,
+            state: .inProgress, targetDay: today.adding(days: 30),
+            milestones: [NewMilestone(name: "Mac", day: today.adding(days: 12)), NewMilestone(name: "iPhone")]))
+        let stages = [("ORG-2", "Mac"), ("ORG-8", "Mac"), ("ORG-11", "Mac"), ("ORG-13", "Mac"), ("ORG-22", "iPhone")]
+        try await run(UpdateTasks(stages.map { task, milestone in
+            TaskUpdate(task: task, fields: TaskFields(epic: "One design for the whole app", milestone: milestone))
+        }))
     }
 
     private func add(_ tasks: [NewTask]) async throws {

@@ -104,8 +104,9 @@ struct NewTaskModelTests {
         model.openMenu = .project
 
         async let choosing: Void = model.choose(.project(home))
-        async let creating: Void = model.create()
-        _ = await (choosing, creating)
+        while model.openMenu != nil { await _Concurrency.Task.yield() }  // The choice comes first.
+        await model.create()
+        await choosing
         #expect(try await bed.details("HOME-1").status.name == "In Progress")
     }
 

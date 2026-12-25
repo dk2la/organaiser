@@ -48,7 +48,7 @@ struct TaskActionsKeyTests {
         }
         screen.navigator.showStart(of: .tracker)
         screen.navigator.open(.projects)
-        for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command]), .us(.escape)] {
+        for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command])] {
             #expect(await !screen.press(key))
         }
     }

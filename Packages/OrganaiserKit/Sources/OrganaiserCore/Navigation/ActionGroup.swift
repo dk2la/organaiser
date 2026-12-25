@@ -12,6 +12,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case newTaskDialog
     case calendar
     case capture
+    case logAndTrash
 
     public var title: String {
         switch self {
@@ -27,6 +28,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .newTaskDialog: "New Task Dialog"
         case .calendar: "Calendar"
         case .capture: "Capture"
+        case .logAndTrash: "Activity log and Trash"
         }
     }
 
@@ -39,7 +41,8 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
 extension AppAction {
     public var group: ActionGroup {
         switch self {
-        case .commandPalette, .showShortcuts, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
+        case .commandPalette, .showShortcuts, .showSettings, .search, .switchLayout, .addFilter, .displayOptions,
+             .undo: .general
         case .newTask, .newNote, .newEvent: .create
         case .showArea, .goToToday: .goTo
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
@@ -54,6 +57,7 @@ extension AppAction {
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: .calendar
         case .makeProposals, .toggleRecording: .capture
+        case .undoEntry, .restore, .deletePermanently, .emptyTrash: .logAndTrash
         }
     }
 
@@ -74,6 +78,7 @@ extension AppAction {
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showWeek, .showMonth: ["View"]
         case .showShortcuts: ["Help"]
+        case .showSettings: ["Preferences"]
         case .saveView: ["Create View"]
         case .resetView: ["Discard Changes"]
         case .pinView: ["Unpin", "Favorite"]

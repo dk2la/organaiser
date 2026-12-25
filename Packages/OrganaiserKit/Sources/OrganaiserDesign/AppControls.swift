@@ -150,3 +150,10 @@ private struct HoverSurface<Content: View>: View {
             .onHover { isHovered = $0 }
     }
 }
+
+public extension Text {
+    /// What an empty field says, in the prototype's color for it (`--faint`).
+    static func prompt(_ text: String) -> Text {
+        Text(text).foregroundStyle(ColorRole.textTertiary.color)
+    }
+}

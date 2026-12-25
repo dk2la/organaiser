@@ -19,60 +19,24 @@ public struct ColorPalette: Sendable {
     /// The palette of the platform this code runs on.
     public static var current: ColorPalette { .for(.current) }
 
-    /// The Mac palette, also the base of the iPhone one.
     public static let mac = ColorPalette(colors: [
-        .background: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1e1e1e)),
-        .sidebar: AppearanceColors(light: .rgba(240, 240, 245, 0.96), dark: .rgba(40, 40, 43, 0.96)),
-        .sidebarSelected: AppearanceColors(light: .rgb(0xdcdce3), dark: .rgba(255, 255, 255, 0.14)),
-        .sidebarSelectedSecondary: AppearanceColors(light: .rgb(0xe6e6ec), dark: .rgba(255, 255, 255, 0.08)),
-        .surface: AppearanceColors(light: .rgb(0xf5f5f7), dark: .rgb(0x161617)),
-        .column: AppearanceColors(light: .rgb(0xebebef), dark: .rgb(0x262628)),
         .dropTarget: AppearanceColors(light: .rgb(0xdde8fb), dark: .rgb(0x1d3150)),
         .calendarDropTarget: AppearanceColors(light: .rgb(0xeaf2ff), dark: .rgb(0x1a2a42)),
-        .card: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x2c2c2e)),
-        .sheet: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x2a2a2c)),
-        .spotlight: AppearanceColors(light: .rgba(250, 250, 252, 0.98), dark: .rgba(38, 38, 40, 0.98)),
-        .control: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x3a3a3c)),
-        .field: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x232325)),
         .fieldNew: AppearanceColors(light: .rgb(0xf8f8fa), dark: .rgb(0x2a2a2d)),
-        .segment: AppearanceColors(light: .rgb(0xececf0), dark: .rgb(0x2c2c2e)),
         .segmentSelected: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x5b5b5f)),
-        .segmentText: AppearanceColors(light: .rgb(0x555555), dark: .rgb(0xc7c7cc)),
         .segmentSelectedText: AppearanceColors(light: .rgb(0x000000), dark: .rgb(0xffffff)),
-        .rowHover: AppearanceColors(light: .rgb(0xf7f9ff), dark: .rgb(0x24282f)),
-        .hourLine: AppearanceColors(light: .rgb(0xf0f0f2), dark: .rgb(0x2c2c2e)),
-        .todayColumn: AppearanceColors(light: .rgb(0xfafbff), dark: .rgb(0x212329)),
-        .todayColumnLine: AppearanceColors(light: .rgb(0xeef0f5), dark: .rgb(0x2e3038)),
-        .overlay: AppearanceColors(light: .rgba(0, 0, 0, 0.18), dark: .rgba(0, 0, 0, 0.45)),
-        .toast: AppearanceColors(light: .rgb(0x1d1d1f), dark: .rgb(0x3a3a3c)),
-        .onToast: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0xffffff)),
         .windowEdge: AppearanceColors(light: .rgba(0, 0, 0, 0.12), dark: .rgba(255, 255, 255, 0.14)),
-        .sheetEdge: AppearanceColors(light: .rgba(0, 0, 0, 0.1), dark: .rgba(255, 255, 255, 0.12)),
         .shadowCard: AppearanceColors(light: .rgba(0, 0, 0, 0.08), dark: .rgba(0, 0, 0, 0.4)),
         .shadowWindow: AppearanceColors(light: .rgba(0, 0, 0, 0.25), dark: .rgba(0, 0, 0, 0.6)),
         .shadowSheet: AppearanceColors(light: .rgba(0, 0, 0, 0.3), dark: .rgba(0, 0, 0, 0.6)),
-        .text: AppearanceColors(light: .rgb(0x1d1d1f), dark: .rgb(0xf5f5f7)),
-        .textSecondary: AppearanceColors(light: .rgb(0x86868b), dark: .rgb(0x98989d)),
-        .textTertiary: AppearanceColors(light: .rgb(0xaeaeb2), dark: .rgb(0x6e6e73)),
-        .textQuaternary: AppearanceColors(light: .rgb(0xc7c7cc), dark: .rgb(0x48484a)),
-        .textLabel: AppearanceColors(light: .rgb(0x555555), dark: .rgb(0xaeaeb2)),
         .textTranscript: AppearanceColors(light: .rgb(0x444444), dark: .rgb(0xd1d1d6)),
-        .taskKey: AppearanceColors(light: .rgb(0x6e6e73), dark: .rgb(0xa1a1a6)),
-        .onAccent: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0xffffff)),
         .danger: AppearanceColors(light: .rgb(0xd70015), dark: .rgb(0xff6961)),
-        .separator: AppearanceColors(light: .rgb(0xe5e5ea), dark: .rgb(0x38383a)),
-        .separatorSecondary: AppearanceColors(light: .rgb(0xf0f0f2), dark: .rgb(0x2c2c2e)),
-        .controlBorder: AppearanceColors(light: .rgb(0xd2d2d7), dark: .rgb(0x4a4a4d)),
         .fieldBorderDashed: AppearanceColors(light: .rgb(0xc7c7cc), dark: .rgb(0x545458)),
-        .capture: AppearanceColors(light: .rgb(0xff3b30), dark: .rgb(0xff453a)),
         .onCapture: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0xffffff)),
         .captureShadow: AppearanceColors(light: .rgba(255, 59, 48, 0.35), dark: .rgba(255, 69, 58, 0.45)),
-        .today: AppearanceColors(light: .rgb(0xff3b30), dark: .rgb(0xff453a)),
         .onToday: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0xffffff)),
-        .nowLine: AppearanceColors(light: .rgb(0xff3b30), dark: .rgb(0xff453a)),
         .processing: AppearanceColors(light: .rgb(0xaf52de), dark: .rgb(0xbf5af2)),
         .untriaged: AppearanceColors(light: .rgb(0xc7c7cc), dark: .rgb(0x636366)),
-        .eventText: AppearanceColors(light: .rgb(0x1d1d1f), dark: .rgb(0xf5f5f7)),
         .pillNeutralBackground: AppearanceColors(light: .rgb(0xf2f2f7), dark: .rgb(0x3a3a3c)),
         .pillNeutralText: AppearanceColors(light: .rgb(0x555555), dark: .rgb(0xc7c7cc)),
         .pillOverdueBackground: AppearanceColors(light: .rgb(0xffe5e3), dark: .rgba(255, 69, 58, 0.22)),
@@ -98,15 +62,10 @@ public struct ColorPalette: Sendable {
         .chip: AppearanceColors(light: .rgb(0xf2f2f7), dark: .rgb(0x3a3a3c)),
         .chipText: AppearanceColors(light: .rgb(0x666666), dark: .rgb(0xc7c7cc)),
         .chipSelected: AppearanceColors(light: .rgb(0x1d1d1f), dark: .rgb(0xf5f5f7)),
-        .onChipSelected: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1d1d1f)),
-        .phoneBackground: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x000000)),
-        .bar: AppearanceColors(light: .rgba(249, 249, 249, 0.94), dark: .rgba(22, 22, 23, 0.94)),
-        .tabInactive: AppearanceColors(light: .rgb(0x8e8e93), dark: .rgb(0x8e8e93)),
-        .groupedBackground: AppearanceColors(light: .rgb(0xf2f2f7), dark: .rgb(0x000000)),
-        .groupedCell: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1c1c1e))
+        .onChipSelected: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0x1d1d1f))
     ]).overriding(trackerColors).overriding(redesignColors)
 
-    /// The iPhone palette. The surfaces are the Mac's: the redesign looks the same on both.
+    /// The redesign looks the same on both.
     public static let iPhone = mac
 
     private func overriding(_ overrides: [ColorRole: AppearanceColors]) -> ColorPalette {
