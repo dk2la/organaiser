@@ -38,6 +38,7 @@ struct BlockMenuView: View {
                 HStack(spacing: 10) {
                     Text(entry.name)
                         .font(TextRole.body.font)
+                        .offset(y: -0.5)  // Where a browser puts it.
                         .foregroundStyle(ColorRole.text.color)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(entry.mark)

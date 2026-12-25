@@ -10,15 +10,22 @@ struct EditorDrawing {
     let layout: EditorLayoutManager
     let width: CGFloat
 
-    func draw(_ indices: ClosedRange<Int>) {
+    /// What is behind the letters and a selection.
+    func drawBackground(_ indices: ClosedRange<Int>) {
         for index in indices {
-            drawQuoteBars(of: index)
             // Once for the whole block, at the first line of it that is to be drawn.
             if let block = document.codeBlock(at: index), index == max(block.opening, indices.lowerBound) {
                 drawCode(from: block.opening, to: block.closing ?? block.content.last ?? block.opening)
             }
-            drawStart(of: index)
             for span in document.lines[index].spans where span.kind == .code { drawInlineCode(span, of: index) }
+        }
+    }
+
+    /// What is beside the letters: a selection must not cover it.
+    func drawMarks(_ indices: ClosedRange<Int>) {
+        for index in indices {
+            drawQuoteBars(of: index)
+            drawStart(of: index)
         }
     }
 

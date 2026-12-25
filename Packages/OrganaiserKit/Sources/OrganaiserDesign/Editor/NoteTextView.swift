@@ -211,13 +211,21 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
 
     override func drawBackground(in dirty: NSRect) {
         super.drawBackground(in: dirty)
-        guard let textContainer else { return }
-        layout.ensureLayout(for: textContainer)
-        let glyphs = layout.glyphRange(forBoundingRect: dirty, in: textContainer)
-        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let document = page.document
-        drawing.draw(document.line(at: characters.location)...document.line(at: NSMaxRange(characters)))
+        lines(in: dirty).map(drawing.drawBackground)
         drawPlaceholder()
+    }
+
+    override func draw(_ dirty: NSRect) {
+        super.draw(dirty)
+        lines(in: dirty).map(drawing.drawMarks)
+    }
+
+    private func lines(in rect: NSRect) -> ClosedRange<Int>? {
+        guard let textContainer else { return nil }
+        layout.ensureLayout(for: textContainer)
+        let glyphs = layout.glyphRange(forBoundingRect: rect, in: textContainer)
+        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        return page.document.line(at: characters.location)...page.document.line(at: NSMaxRange(characters))
     }
 
     /// `.b.ph::after`: in the first line while it is empty, and in an empty one with the cursor.
