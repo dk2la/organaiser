@@ -57,13 +57,16 @@ struct MacSidebar: View {
     }
 
     private var isInTracker: Bool { navigator.selectedArea == .tracker }
+    /// The settings of the app are a page over an Area, but no part of it.
+    private var isInSettings: Bool { if case .settings? = navigator.path.last { true } else { false } }
 
     // MARK: Areas
 
     private func area(_ area: Area, count: Int? = nil) -> some View {
         SidebarButton(
             content: areaRow(area, count: count),
-            isSelected: navigator.selectedArea == area && (area != .notes || navigator.noteProject == nil)
+            isSelected: navigator.selectedArea == area && !isInSettings
+                && (area != .notes || navigator.noteProject == nil)
         ) {
             if area == .notes { navigator.noteProject = nil }
             navigator.showStart(of: area)
@@ -112,7 +115,8 @@ struct MacSidebar: View {
     private func view(_ view: TrackerViewID, as content: TrackerSidebarContent? = nil) -> some View {
         SidebarButton(
             content: content ?? .view(view, projects: tracker.projects, todayCount: tracker.todayCount),
-            isSelected: isInTracker && tracker.view == view && projectOfShownEpics == nil && !showsDrafts
+            isSelected: isInTracker && !isInSettings && tracker.view == view && projectOfShownEpics == nil
+                && !showsDrafts
         ) {
             tracker.open(view)
             navigator.show(.tracker)
@@ -126,7 +130,9 @@ struct MacSidebar: View {
     private func projectRows(_ project: Project) -> some View {
         Group {
             if navigator.selectedArea == .notes {
-                SidebarButton(content: .project(project), isSelected: navigator.noteProject == project.id) {
+                SidebarButton(
+                    content: .project(project), isSelected: navigator.noteProject == project.id && !isInSettings
+                ) {
                     navigator.noteProject = project.id
                     navigator.showStart(of: .notes)
                 }
@@ -227,8 +233,8 @@ private struct MoreMenu: View {
             Button("Settings…") { navigator.open(settings: .hotkeys) }
         } label: {
             TrackerSidebarRow(
-                TrackerSidebarContent(title: title, systemImage: "ellipsis"),
-                state: isShown ? .selected : isHovered ? .hovered : [])
+                TrackerSidebarContent(title: shownTitle ?? "More", systemImage: "ellipsis"),
+                state: shownTitle != nil ? .selected : isHovered ? .hovered : [])
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -236,8 +242,12 @@ private struct MoreMenu: View {
         .onHover { isHovered = $0 }
     }
 
-    private var isShown: Bool { [Area.capture, .activityLog, .trash].contains(navigator.selectedArea) }
-    private var title: String { isShown ? navigator.selectedArea?.title ?? "More" : "More" }
+    /// What of it is on the screen.
+    private var shownTitle: String? {
+        if case .settings? = navigator.path.last { return "Settings" }
+        let area = [Area.capture, .activityLog, .trash].first { $0 == navigator.selectedArea }
+        return area?.title
+    }
 }
 
 /// One entry of the sidebar (`.nav`).
