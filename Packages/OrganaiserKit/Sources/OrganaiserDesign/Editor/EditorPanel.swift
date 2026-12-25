@@ -49,11 +49,11 @@ final class EditorPanel {
     private func place() {
         guard let view, let layer, let window = layer.anchor, line < view.page.document.lines.count else { return }
         var block = view.layout.rect(ofLine: line)
-        block.origin.x = EditorLine(line, in: view.page.document).edge
+        block.origin.x = view.page.line(line).edge
         let place = window.convert(block, from: view)
         layer.position = CGPoint(
             x: max(0, min(place.minX, window.bounds.width - size.width - 10)),
-            y: EditorLayoutManager.onPixel(max(0, min(place.maxY + 4, window.bounds.height - size.height - 10))))
+            y: view.page.measures.onPixel(max(0, min(place.maxY + 4, window.bounds.height - size.height - 10))))
     }
 
     private func followScrolling() {

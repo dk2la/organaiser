@@ -4,34 +4,24 @@ import OrganaiserCore
 
 /// Changing the text: every way to do it goes through the editor.
 extension NoteTextView {
-    /// Does what the editor says about a key.
-    /// - Parameter native: what the text view does for it by itself. It is used where the result is the same, because
-    ///   then a word that was typed is undone at once.
-    /// - Returns: whether the key did something.
-    @discardableResult
-    func press(_ key: EditorKey, native: (() -> Void)? = nil) -> Bool {
-        page.editor.select(Range(selectedRange()) ?? 0..<0)
-        guard let edit = page.editor.edit(for: key) else { return false }
-        make(edit, native: edit.isPlain ? native : nil)
-        return true
-    }
+    var isWriting: Bool { window?.firstResponder === self }
 
-    func make(_ edit: TextEdit, native: (() -> Void)? = nil) {
-        if let native {
-            knownChanges += 1
-            native()
-            knownChanges -= 1
-        } else if !edit.range.isEmpty || !edit.text.isEmpty {
+    var selectedPlaces: Range<Int> { Range(selectedRange()) ?? 0..<0 }
+
+    func takeKeyboard() { window?.makeFirstResponder(self) }
+
+    func showCursor() { scrollRangeToVisible(selectedRange()) }
+
+    func placeChanged() {}
+
+    func carryOut(_ edit: TextEdit) {
+        if !edit.range.isEmpty || !edit.text.isEmpty {
             breakUndoCoalescing()
             rememberSelection()
             replace(NSRange(edit.range), with: edit.text)
         }
         selectAsItIs(NSRange(edit.selection))
-        if native == nil { rememberSelection() }
-        page.editor.select(edit.selection)
-        page.editor.finish(edit)
-        updateMenu()
-        scrollRangeToVisible(selectedRange())
+        rememberSelection()
     }
 
     private func replace(_ range: NSRange, with text: String) {
@@ -75,12 +65,12 @@ extension NoteTextView {
 
     func textDidChange(_ notification: Notification) {
         if knownChanges == 0, !hasMarkedText() {
-            page.editor.select(Range(selectedRange()) ?? 0..<0)
+            page.editor.select(selectedPlaces)
             page.editor.finish()
             updateMenu()
         }
         textChanged()
-        actions?.type(string)
+        report(string)
     }
 
     func textChanged() {
@@ -124,7 +114,7 @@ extension NoteTextView {
     }
 
     func usesTab(back: Bool) -> Bool {
-        page.editor.select(Range(selectedRange()) ?? 0..<0)
+        page.editor.select(selectedPlaces)
         return page.editor.edit(for: back ? .backTab : .tab) != nil
     }
 

@@ -67,3 +67,46 @@ public struct SpokenText: Hashable, Sendable {
         return start..<max(start, source(range.upperBound))
     }
 }
+
+// MARK: Block by block
+
+extension SpokenText {
+    /// A block as VoiceOver reads it where every block is an element of its own, as on the iPhone.
+    public struct Block: Hashable, Sendable {
+        /// Several for code only.
+        public let lines: ClosedRange<Int>
+        public let kind: BlockKind
+        public let text: String
+        public let links: [Link]
+    }
+
+    public struct Link: Hashable, Sendable {
+        public let name: String
+        public let address: String
+    }
+
+    /// Everything but the empty lines, which say nothing.
+    public static func blocks(of document: MarkdownDocument) -> [Block] {
+        var blocks: [Block] = []
+        var index = 0
+        while index < document.lines.count {
+            let line = document.lines[index]
+            var last = index
+            if let code = document.codeBlock(at: index) { last = code.closing ?? code.content.last ?? index }
+            let text = document.shownText(in: line.start..<document.lines[last].end)
+            let words = words(for: line) ?? ""
+            if !text.isEmpty || !words.isEmpty {
+                let links = document.spans(in: index).compactMap { span in
+                    if case .link(let address) = span.kind {
+                        Link(name: document.shownText(in: span.content), address: address)
+                    } else {
+                        nil
+                    }
+                }
+                blocks.append(Block(lines: index...last, kind: line.kind, text: words + text, links: links))
+            }
+            index = last + 1
+        }
+        return blocks
+    }
+}

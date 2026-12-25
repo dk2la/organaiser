@@ -6,12 +6,7 @@ extension MarkdownDocument {
     func toggling(_ kind: InlineSpan.Kind, in selection: Range<Int>) -> TextEdit? {
         let ranges = formattable(selection)
         guard !ranges.isEmpty else { return leaving(kind, at: selection.lowerBound) }
-        let isFormatted = ranges.allSatisfy { index, range in
-            let formatted = spans(in: index).filter { $0.kind == kind }.map(\.content)
-            return shown(in: range).allSatisfy { part in
-                part.allSatisfy { place in units[place].isBlank || formatted.contains { $0.contains(place) } }
-            }
-        }
+        let isFormatted = isFormatted(ranges, as: kind)
         let mark = kind == .bold ? "**" : "*"
         return rewriting(ranges) { index, range in
             let old = spans(in: index).filter {
@@ -30,6 +25,25 @@ extension MarkdownDocument {
             }
             parts = parts.flatMap { nested($0, in: index, ignoring: old) }
             return Rewriting(removed: old, added: parts.map { Addition(range: $0, opening: mark, closing: mark) })
+        }
+    }
+
+    private func isFormatted(_ ranges: [(index: Int, range: Range<Int>)], as kind: InlineSpan.Kind) -> Bool {
+        ranges.allSatisfy { index, range in
+            let formatted = spans(in: index).filter { $0.kind == kind }.map(\.content)
+            return shown(in: range).allSatisfy { part in
+                part.allSatisfy { place in units[place].isBlank || formatted.contains { $0.contains(place) } }
+            }
+        }
+    }
+
+    /// Whether all of the selection is bold or italic; for a cursor, whether what is typed there becomes it.
+    func isFormatted(_ selection: Range<Int>, as kind: InlineSpan.Kind) -> Bool {
+        let ranges = formattable(selection)
+        guard ranges.isEmpty else { return isFormatted(ranges, as: kind) }
+        let cursor = selection.lowerBound
+        return spans(in: line(at: cursor)).contains {
+            $0.kind == kind && $0.content.lowerBound <= cursor && cursor <= $0.content.upperBound
         }
     }
 

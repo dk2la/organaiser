@@ -1,6 +1,5 @@
-#if canImport(AppKit)
-import AppKit
 import OrganaiserCore
+import SwiftUI
 
 /// Lays the text out as the prototype does: the marks of Markdown take no room, and every line has the height and the
 /// space around it that its kind of block has.
@@ -29,7 +28,7 @@ final class EditorLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     func layoutManager(
         _ layoutManager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
         properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>,
-        font: NSFont, forGlyphRange range: NSRange
+        font: PlatformFont, forGlyphRange range: NSRange
     ) -> Int {
         guard let textStorage else { return 0 }
         var changed: [NSLayoutManager.GlyphProperty] = []
@@ -65,9 +64,9 @@ final class EditorLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     // swiftlint:disable:next function_parameter_count
     func layoutManager(
         _ layoutManager: NSLayoutManager, boundingBoxForControlGlyphAt glyph: Int, for container: NSTextContainer,
-        proposedLineFragment: NSRect, glyphPosition: NSPoint, characterIndex: Int
-    ) -> NSRect {
-        NSRect(origin: glyphPosition, size: NSSize(width: HiddenMark.marginWidth, height: 1))
+        proposedLineFragment: CGRect, glyphPosition: CGPoint, characterIndex: Int
+    ) -> CGRect {
+        CGRect(origin: glyphPosition, size: CGSize(width: HiddenMark.marginWidth, height: 1))
     }
 
     /// Not within the address of a link, which nobody sees.
@@ -81,45 +80,42 @@ final class EditorLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
 
     // swiftlint:disable:next function_parameter_count
     func layoutManager(
-        _ layoutManager: NSLayoutManager, shouldSetLineFragmentRect rect: UnsafeMutablePointer<NSRect>,
-        lineFragmentUsedRect used: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+        _ layoutManager: NSLayoutManager, shouldSetLineFragmentRect rect: UnsafeMutablePointer<CGRect>,
+        lineFragmentUsedRect used: UnsafeMutablePointer<CGRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
         in container: NSTextContainer, forGlyphRange glyphs: NSRange
     ) -> Bool {
         let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         let index = page.document.line(at: characters.location)
-        let (place, line) = (page.document.lines[index], EditorLine(index, in: page.document))
+        let (place, line) = (page.document.lines[index], page.line(index))
         let top = characters.location <= place.start ? line.top : 0
         let bottom = NSMaxRange(characters) >= place.next ? line.bottom : 0
         rect.pointee.size.height = top + line.style.lineHeight + bottom
         (used.pointee.origin.y, used.pointee.size.height) = (rect.pointee.minY, rect.pointee.height)
-        baselineOffset.pointee = Self.onPixel(rect.pointee.minY + top + line.baseline) - rect.pointee.minY
+        let baseline = page.measures.onPixel(rect.pointee.minY + top + line.baseline)
+        baselineOffset.pointee = baseline - rect.pointee.minY
         return true
     }
 
-    /// The nearest place between two pixels of the screen; elsewhere letters and lines get blurred.
-    static func onPixel(_ place: CGFloat) -> CGFloat { (place * 2).rounded() / 2 }
-
     /// The empty line at the end, which has no glyphs and is not asked about above.
     override func setExtraLineFragmentRect(
-        _ rect: NSRect, usedRect: NSRect, textContainer container: NSTextContainer
+        _ rect: CGRect, usedRect: CGRect, textContainer container: NSTextContainer
     ) {
-        let line = EditorLine(page.document.lines.count - 1, in: page.document)
+        let line = page.line(page.document.lines.count - 1)
         var (rect, used) = (rect, usedRect)
         rect.size.height = line.top + line.style.lineHeight + line.bottom
-        used = NSRect(x: line.indent, y: rect.minY, width: used.width, height: rect.height)
+        used = CGRect(x: line.indent, y: rect.minY, width: used.width, height: rect.height)
         super.setExtraLineFragmentRect(rect, usedRect: used, textContainer: container)
     }
 
     // MARK: Drawing
 
     /// With the lines through what is done on top, as in browsers.
-    override func drawGlyphs(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
+    override func drawGlyphs(forGlyphRange glyphs: NSRange, at origin: CGPoint) {
         super.drawGlyphs(forGlyphRange: glyphs, at: origin)
-        let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         let document = page.document
-        for index in document.line(at: characters.location)...document.line(at: NSMaxRange(characters)) {
+        for index in lines(of: glyphs) {
             let line = document.lines[index]
-            let style = EditorLineStyle(line)
+            let style = page.style(ofLine: index)
             if line.isDone, !style.font.isCode {
                 strike(line.content, style.font, color: style.color)
             } else {
@@ -129,7 +125,30 @@ final class EditorLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
                 }
             }
         }
+        #if canImport(UIKit)
+        drawing.drawMarks(lines(of: glyphs))
+        #endif
     }
+
+    /// The lines that some glyphs are in.
+    func lines(of glyphs: NSRange) -> ClosedRange<Int> {
+        let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        return page.document.line(at: characters.location)...page.document.line(at: NSMaxRange(characters))
+    }
+
+    #if canImport(UIKit)
+    // The text view of the iPhone draws in tiles of its own, so what the one of the Mac draws around the letters is
+    // drawn with them here.
+
+    override func drawBackground(forGlyphRange glyphs: NSRange, at origin: CGPoint) {
+        drawing.drawBackground(lines(of: glyphs))
+        super.drawBackground(forGlyphRange: glyphs, at: origin)
+    }
+
+    private var drawing: EditorDrawing {
+        EditorDrawing(page: page, layout: self, width: textContainers.first?.size.width ?? 0)
+    }
+    #endif
 
     /// As high and as thick as a browser makes it for this font.
     private func strike(_ range: Range<Int>, _ font: EditorFont, color: ColorRole) {
@@ -146,17 +165,24 @@ final class EditorLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
             let baseline = row.minY + self.location(forGlyphAt: part.location).y
             let thickness = max(1, (font.size / 10 * 2).rounded() / 2)
             let top = ((baseline - font.ascent / 3 - thickness / 2) * 2).rounded(.down) / 2
-            NSRect(x: sides.minX, y: top, width: sides.width, height: thickness).fill()
+            CGRect(x: sides.minX, y: top, width: sides.width, height: thickness).fill()
         }
     }
 
     /// The whole of a line, which may have several rows. Its layout must be done.
-    func rect(ofLine index: Int) -> NSRect {
+    func rect(ofLine index: Int) -> CGRect {
         let line = page.document.lines[index]
         guard line.next > line.start, line.next <= textStorage?.length ?? 0 else { return extraLineFragmentRect }
         let first = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: line.start), effectiveRange: nil)
         let last = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: line.next - 1), effectiveRange: nil)
         return first.union(last)
     }
+
+    /// Where the cursor stands in a row of a line: as high as the letters, not as the row with the space around it.
+    func cursor(inRow row: CGRect, ofLine index: Int) -> (top: CGFloat, height: CGFloat) {
+        let (line, isFirstRow) = (page.line(index), row.minY < rect(ofLine: index).minY + 1)
+        let baseline = page.measures.onPixel(row.minY + (isFirstRow ? line.top : 0) + line.baseline)
+        let font = line.style.font
+        return (baseline - font.ascent, font.ascent + font.descent)
+    }
 }
-#endif

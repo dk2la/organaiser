@@ -103,7 +103,7 @@ extension NoteTextView {
         let glyph = layout.glyphIndex(for: point, in: textContainer)
         let index = page.document.line(at: layout.characterIndexForGlyph(at: glyph))
         guard page.document.lines[index].kind.isCheckbox, layout.rect(ofLine: index).contains(point) else { return nil }
-        let edge = EditorLine(index, in: page.document).edge
+        let edge = page.line(index).edge
         return (edge..<(edge + 22)).contains(point.x) ? index : nil
     }
 
@@ -114,14 +114,6 @@ extension NoteTextView {
         tick(index)
     }
 
-    /// Ticks a checkbox without putting the cursor there, and saves that when nobody is writing.
-    func tick(_ index: Int) {
-        guard let range = Range(selectedRange()),
-              let edit = page.document.ticking(line: index, keeping: range) else { return }
-        make(edit)
-        if window?.firstResponder !== self { actions?.end() }
-    }
-
     override func mouseMoved(with event: NSEvent) {
         if checkbox(at: convert(event.locationInWindow, from: nil)) == nil { super.mouseMoved(with: event) } else {
             NSCursor.arrow.set()
@@ -129,10 +121,10 @@ extension NoteTextView {
     }
 
     func textView(_ view: NSTextView, clickedOnLink link: Any, at place: Int) -> Bool {
-        guard let url = link as? URL, let scheme = url.scheme?.lowercased() else { return true }
-        // An address in a text from somewhere else must not start a program or open a file.
-        if ["http", "https", "mailto", "tel"].contains(scheme) { NSWorkspace.shared.open(url) }
+        (link as? URL).map(openLink)
         return true
     }
+
+    func open(_ address: URL) { NSWorkspace.shared.open(address) }
 }
 #endif

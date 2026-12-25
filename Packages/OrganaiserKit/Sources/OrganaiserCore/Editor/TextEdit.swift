@@ -44,6 +44,8 @@ public enum EditorKey: Hashable, Sendable {
     case link(String)
     /// Ticks the checkboxes in the selection, or takes the ticks away.
     case tick
+    /// Makes the lines of the selection this kind of block, or text when they are that already.
+    case block(BlockMenu.Entry)
     case paste(String)
 }
 
@@ -94,6 +96,7 @@ extension MarkdownDocument {
         case .italic: toggling(.italic, in: selection)
         case .link(let address): linking(selection, to: address)
         case .tick: ticking(selection)
+        case .block(let entry): converting(selection, into: entry)
         default: nil
         }
     }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The text of a Note or a description, written in place. What is stored is Markdown; on the Mac it looks formatted
-/// while it is written. It grows with the text and is meant for a page that scrolls.
+/// The text of a Note or a description, written in place. What is stored is Markdown, and it looks formatted while it
+/// is written. It grows with the text and is meant for a page that scrolls.
 public struct NoteTextEditor: View {
     /// What the user does in the text.
     public struct Actions {
@@ -32,11 +32,7 @@ public struct NoteTextEditor: View {
     private let text: String
     private let wantsCursor: Bool
     private let actions: Actions
-    #if canImport(AppKit)
     private var kind = EditorKind.note
-    #else
-    private let style = NoteStyle.for(.current)
-    #endif
 
     /// A Note, whose first line is its title.
     public init(text: String, wantsCursor: Bool, actions: Actions) {
@@ -45,13 +41,13 @@ public struct NoteTextEditor: View {
         self.actions = actions
     }
 
-    #if canImport(AppKit)
     /// The description of a Task or an epic, which has no title in it.
     public init(description: String, wantsCursor: Bool, actions: Actions) {
         self.init(text: description, wantsCursor: wantsCursor, actions: actions)
         kind = .description
     }
 
+    #if canImport(AppKit)
     /// For what sees the keys of a window before the text does: whether Escape closes something of the text first, the
     /// menu of blocks or the field for a link.
     public static func needsEscape(in window: NSWindow) -> Bool { EditorPanel.shown?.isShown(in: window) == true }
@@ -63,20 +59,7 @@ public struct NoteTextEditor: View {
     #endif
 
     public var body: some View {
-        #if canImport(AppKit)
         NoteTextRepresentable(kind: kind, text: text, wantsCursor: wantsCursor, actions: actions)
-        #else
-        NoteTextRepresentable(text: text, wantsCursor: wantsCursor, actions: actions)
-            .overlay(alignment: .topLeading) {
-                if text.isEmpty {
-                    Text("Start writing")
-                        .font(style.titleFont.font)
-                        .foregroundStyle(ColorRole.textQuaternary.color)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-        #endif
     }
 }
 
@@ -102,11 +85,12 @@ private struct NoteTextRepresentable: NSViewRepresentable {
 }
 #else
 private struct NoteTextRepresentable: UIViewRepresentable {
+    let kind: EditorKind
     let text: String
     let wantsCursor: Bool
     let actions: NoteTextEditor.Actions
 
-    func makeUIView(context: Context) -> NoteTextView { NoteTextView() }
+    func makeUIView(context: Context) -> NoteTextView { NoteTextView.make(kind) }
 
     func updateUIView(_ view: NoteTextView, context: Context) {
         view.actions = actions
@@ -116,8 +100,7 @@ private struct NoteTextRepresentable: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: NoteTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
-        let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: fitting.height.rounded(.up))
+        return CGSize(width: width, height: uiView.height(for: width))
     }
 }
 #endif

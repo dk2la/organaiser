@@ -60,6 +60,7 @@ struct IOSShell: View {
         .environment(navigator)
         .environment(actions)
         #if DEBUG
+        .task { await Demo.current?.show(actions) }
         .task { await Demo.current?.use(entryButton, of: actions) }
         #endif
     }
