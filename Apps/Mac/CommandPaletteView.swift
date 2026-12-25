@@ -227,6 +227,7 @@ private struct CommandPaletteRow: View {
             .symbol(entry.sprintPhase?.systemImage
                 ?? TrackerSidebarContent.view(view, projects: [], savedViews: savedViews).systemImage)
         case .value(let choice): TaskPropertyIcon(choice, statuses: statuses)
+        case .option: .symbol(entry.systemImage ?? "folder")
         }
     }
 }

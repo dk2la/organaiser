@@ -20,6 +20,36 @@ public final class CommandPaletteModel {
         case epic(Epic.ID)
         /// A value of the property that is being set.
         case value(PropertyChoice)
+        /// One of the `PickList` that a screen shows, by its id.
+        case option(String)
+    }
+
+    /// One of the things a screen lets the user choose from.
+    public struct Option: Sendable, Identifiable {
+        public let id: String
+        public let title: String
+        public var detail: String?
+        public var systemImage: String
+        public var isCurrent: Bool
+
+        public init(
+            id: String, title: String, detail: String? = nil, systemImage: String = "folder", isCurrent: Bool = false
+        ) {
+            self.id = id
+            self.title = title
+            self.detail = detail
+            self.systemImage = systemImage
+            self.isCurrent = isCurrent
+        }
+    }
+
+    /// A list a screen lets the user choose from, such as the Projects to move Notes to.
+    struct PickList {
+        let prompt: String
+        /// What the choice is for, e.g. "2 Notes".
+        let context: String?
+        let options: [Option]
+        let choose: @MainActor (Option.ID) -> Void
     }
 
     public struct Entry: Hashable, Sendable, Identifiable {
@@ -34,6 +64,8 @@ public final class CommandPaletteModel {
         public var isCurrent = false
         /// Whether the sprint that the entry opens runs now or is still to come.
         public var sprintPhase: SprintPhase?
+        /// The icon of an option of a `PickList`.
+        public var systemImage: String?
 
         public var action: AppAction? { if case .action(let action) = target { action } else { nil } }
     }
@@ -63,6 +95,7 @@ public final class CommandPaletteModel {
     /// What the actions for Tasks were for when the palette opened.
     private var openedSubject: TaskActionsModel.Subject?
     private var openedStep: TaskActionsModel.ValueMenu?
+    private(set) var pickList: PickList?
     private var highlight = MenuHighlight<Entry.ID>()
     @ObservationIgnored unowned let actions: TaskActionsModel
     @ObservationIgnored private var searching: _Concurrency.Task<Void, Never>?
@@ -89,15 +122,26 @@ public final class CommandPaletteModel {
         opening += 1
         openedSubject = actions.subject
         openedStep = nil
+        pickList = nil
         query = ""
         found = Found()
         highlight.set(nil)
         isOpen = true
     }
 
+    /// Shows a list of its own instead of the actions. `choose` gets the id of the option, after the palette closed.
+    public func pick(
+        _ prompt: String, for context: String? = nil, from options: [Option],
+        choose: @escaping @MainActor (Option.ID) -> Void
+    ) {
+        open()
+        if isOpen { pickList = PickList(prompt: prompt, context: context, options: options, choose: choose) }
+    }
+
     public func close() {
         searching?.cancel()
         searching = nil
+        pickList = nil
         openedStep = nil
         isOpen = false
     }
@@ -124,7 +168,10 @@ public final class CommandPaletteModel {
     public var isChoosingValue: Bool { step != nil }
 
     /// The Tasks the actions are for: "ORG-12 Fix the login" or "3 Tasks"; nil when there are none.
-    public var context: String? { hasSubject ? actions.subjectName : actions.shownScreen?.subjectName }
+    public var context: String? {
+        if let pickList { return pickList.context }
+        return hasSubject ? actions.subjectName : actions.shownScreen?.subjectName
+    }
 
     /// Says why the actions for Tasks went away.
     public var notice: String? {
@@ -134,7 +181,7 @@ public final class CommandPaletteModel {
 
     // MARK: Typing
 
-    public var prompt: String { step?.content.prompt ?? "Type an action or search everything…" }
+    public var prompt: String { step?.content.prompt ?? pickList?.prompt ?? "Type a command or search everything…" }
 
     public var text: String {
         get { step?.content.text ?? query }
@@ -153,7 +200,7 @@ public final class CommandPaletteModel {
     func search() {
         searching?.cancel()
         let text = query
-        guard !MenuSearch(text).isEmpty else {
+        guard pickList == nil, !MenuSearch(text).isEmpty else {
             found = Found()
             searching = nil
             return
@@ -223,6 +270,10 @@ public final class CommandPaletteModel {
             guard let step else { return }
             if !step.content.keepsOpen(after: choice) { close() }  // A Task can have several labels.
             actions.choose(choice, in: step)
+        case .option(let id):
+            let choose = pickList?.choose
+            close()
+            choose?(id)
         default:
             close()
             show(entry.target)
@@ -243,7 +294,7 @@ public final class CommandPaletteModel {
         case .epic(let id):
             tracker.navigator.show(.tracker)
             tracker.navigator.open(.epic(id))
-        case .action, .value: break
+        case .action, .value, .option: break
         }
     }
 

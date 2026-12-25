@@ -11,6 +11,14 @@ extension CommandPaletteModel {
             }
             return Self.filled([Section(id: "values", entries: entries)])
         }
+        if let pickList {
+            let options = MenuSearch(text).matches(pickList.options, name: \.title) { $0.detail.map { [$0] } ?? [] }
+            return Self.filled([Section(id: "options", entries: options.map {
+                Entry(
+                    id: "option:\($0.id)", target: .option($0.id), title: $0.title, detail: $0.detail,
+                    isCurrent: $0.isCurrent, systemImage: $0.systemImage)
+            })])
+        }
         let search = MenuSearch(found.text)
         return Self.filled(search.isEmpty ? allActions + places : matches(search))
     }
