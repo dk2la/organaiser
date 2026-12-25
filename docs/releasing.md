@@ -5,7 +5,7 @@ How Organaiser is released. The git flow is in [CLAUDE.md](../CLAUDE.md).
 The first release with sync on the Mac, from top to bottom:
 
 1. [One-time setup](#one-time-setup) (owner)
-2. [Dry run of the Mac build](#dry-run-of-the-mac-build)
+2. [Dry run of the builds](#dry-run-of-the-builds)
 3. [CloudKit schema](#release-checklist-cloudkit-schema) (owner), then merge the release branch into `master`
 4. [Checks on the Mac and the iPhone](#checks-on-the-mac-and-the-iphone) (owner)
 
@@ -20,9 +20,10 @@ Only the owner can do this, in the Apple Developer account and the repository se
 3. **Developer ID Application certificate** (only the Account Holder can create it). Create it under Certificates, install it, and export it from Keychain Access together with its private key as a `.p12` with a password.
 4. **Developer ID provisioning profile.** Under Profiles, create a profile of the distribution type **Developer ID** for macOS, for the App ID from step 2 and **the same certificate as in the `.p12`** from step 3. Download the `.provisionprofile`. Create it again whenever the App ID's capabilities or the certificate change.
 5. **Apple Distribution certificate** for TestFlight. Create it and export it as a `.p12` in the same way.
-6. **App Store Connect API key.** Create a team key with the **Admin** role (Users and Access → Integrations) and download `AuthKey_<id>.p8`; it can be downloaded only once. Note the key ID and the issuer ID.
-7. **TestFlight.** In App Store Connect, create the iOS app with the bundle ID `com.dk2la.organaiser`, add yourself to an internal testing group, and install TestFlight on the iPhone.
-8. **Repository secrets.** Store everything; `gh` asks for the values that are not files:
+6. **App Store profiles** for TestFlight. Create two profiles of the distribution type **App Store Connect** with the certificate from step 5: one for `com.dk2la.organaiser` and one for `com.dk2la.organaiser.widgets` (register that App ID without capabilities if it is not there). Download both. They expire with the certificate, after a year at most; create them again then.
+7. **App Store Connect API key.** Create a team key with the **Developer** role (Users and Access → Integrations) and download `AuthKey_<id>.p8`; it can be downloaded only once. Note the key ID and the issuer ID.
+8. **TestFlight.** In App Store Connect, create the iOS app with the bundle ID `com.dk2la.organaiser`, add yourself to an internal testing group, and install TestFlight on the iPhone.
+9. **Repository secrets.** Store everything; `gh` asks for the values that are not files:
 
    ```sh
    gh variable set APPLE_TEAM_ID
@@ -31,6 +32,8 @@ Only the owner can do this, in the Apple Developer account and the repository se
    base64 -i Organaiser.provisionprofile | gh secret set DEVELOPER_ID_PROFILE_BASE64
    base64 -i ios-distribution.p12 | gh secret set IOS_DISTRIBUTION_P12_BASE64
    gh secret set IOS_DISTRIBUTION_P12_PASSWORD
+   base64 -i Organaiser_iOS_App_Store.mobileprovision | gh secret set IOS_APP_PROFILE_BASE64
+   base64 -i Organaiser_Widgets_App_Store.mobileprovision | gh secret set IOS_WIDGETS_PROFILE_BASE64
    gh secret set APP_STORE_CONNECT_KEY_P8 < AuthKey_XXXXXXXXXX.p8
    gh secret set APP_STORE_CONNECT_KEY_ID
    gh secret set APP_STORE_CONNECT_ISSUER_ID
@@ -38,11 +41,9 @@ Only the owner can do this, in the Apple Developer account and the repository se
 
    Keep these files outside the repository folder. From here on, a push to `master` with a version that has no tag yet really ships.
 
-Xcode's automatic signing of the iOS build may also create an Apple Development certificate on the runner ("Created via API"); revoke old ones if they pile up.
+## Dry run of the builds
 
-## Dry run of the Mac build
-
-A dry run builds the Mac app, signs it with the real certificate and profile, checks its entitlements, and checks that it starts and stays running. Do one after the one-time setup and after every change to the certificate, the profile, the App ID or the entitlements:
+A dry run builds and exports the iPhone app with the real certificate and profiles. It also builds the Mac app, signs it with the real certificate and profile, checks its entitlements, and checks that it starts and stays running. Do one after the one-time setup and after every change to the certificate, the profile, the App ID or the entitlements:
 
 ```sh
 gh workflow run release.yml --ref <branch>
@@ -56,7 +57,7 @@ GitHub offers a manual run only for a workflow that is on the default branch, `m
 It does not cover:
 
 - notarization, because that uploads the app to Apple. It only checks that Apple's notary service accepts the App Store Connect key. If notarization fails in a release, nothing is tagged or published, so the run can be repeated.
-- the iPhone build and its two `IOS_DISTRIBUTION_…` secrets.
+- the upload to TestFlight.
 
 When a check fails, the run names the cause: the missing secret, a profile made with another certificate, or the entitlement that is missing, wrong or not allowed by the profile.
 
@@ -135,17 +136,18 @@ Nothing secret is ever committed (the repository is public). CI reads:
 | `DEVELOPER_ID_PROFILE_BASE64` | secret | Developer ID provisioning profile of the Mac app: it allows iCloud, push and the Keychain |
 | `APP_STORE_CONNECT_KEY_P8`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` | secret | Notarization and TestFlight upload |
 | `IOS_DISTRIBUTION_P12_BASE64`, `IOS_DISTRIBUTION_P12_PASSWORD` | secret | iOS signing for TestFlight (Apple Distribution certificate) |
+| `IOS_APP_PROFILE_BASE64`, `IOS_WIDGETS_PROFILE_BASE64` | secret | App Store provisioning profiles of the iPhone app and its widgets |
 
-Formats: `DEVELOPER_ID_P12_BASE64` and `IOS_DISTRIBUTION_P12_BASE64` are the exported `.p12` (certificate + private key) as one base64 line (`base64 -i cert.p12`), and `DEVELOPER_ID_PROFILE_BASE64` is the downloaded `.provisionprofile` encoded the same way. `APP_STORE_CONNECT_KEY_P8` is the `AuthKey_<id>.p8` file, either its text as is or base64-encoded. The App Store Connect API key is a team key with the Admin role: notarization and the TestFlight upload need Developer or higher, but automatic signing of the iOS build (`-allowProvisioningUpdates`) creates provisioning profiles, which needs Admin.
+Formats: `DEVELOPER_ID_P12_BASE64` and `IOS_DISTRIBUTION_P12_BASE64` are the exported `.p12` (certificate + private key) as one base64 line (`base64 -i cert.p12`), and the three `…_PROFILE_BASE64` are the downloaded profiles encoded the same way. `APP_STORE_CONNECT_KEY_P8` is the `AuthKey_<id>.p8` file, either its text as is or base64-encoded. The App Store Connect API key is a team key with the Developer role, which is enough for notarization and the TestFlight upload. The profiles are made beforehand because creating them during the build would need an Admin key.
 
 ### Release workflow
 
-`.github/workflows/release.yml` runs on every push to `master`, and by hand as a [dry run](#dry-run-of-the-mac-build):
+`.github/workflows/release.yml` runs on every push to `master`, and by hand as a [dry run](#dry-run-of-the-builds):
 
 1. Reads `MARKETING_VERSION` (`./run.sh version`). If the tag `vX.Y.Z` exists, the run stops there: nothing to release. Otherwise `docs/release-notes/vX.Y.Z.md` must exist.
 2. Checks every secret and variable above that it needs, and fails with one error per missing name.
 3. Mac: checks the provisioning profile (type, team, expiry, certificate, entitlements), archives the Release build (Developer ID, hardened runtime, secure timestamp) and exports it with `Config/ExportOptions-mac.plist`. Checks that the exported app has the expected entitlements and an embedded profile that allows them, and that it stays running for 20 seconds. Then notarizes it with the App Store Connect key, staples the ticket and checks it with Gatekeeper (`spctl`).
-4. iOS (in parallel with the Mac job): archives the Release build with automatic signing (`-allowProvisioningUpdates` and the App Store Connect key, so Xcode creates or downloads the App Store provisioning profile), then exports it with `Config/ExportOptions-ios.plist` (`method` `app-store-connect`, `destination` `upload`), which uploads it to App Store Connect. TestFlight processing finishes on Apple's side after the run (usually 5–30 minutes); internal testers then get the build.
+4. iOS (in parallel with the Mac job): checks that the two profiles are for the app and its widgets, archives the Release build with manual signing, exports it with `Config/ExportOptions-ios.plist` and uploads it to App Store Connect with `altool`. TestFlight processing finishes on Apple's side after the run (usually 5–30 minutes); internal testers then get the build.
 5. Only when both builds succeed: tags the pushed merge commit with the annotated tag `vX.Y.Z` and publishes the GitHub Release with the notes and `Organaiser-X.Y.Z.zip`.
 
 The build number (`CURRENT_PROJECT_VERSION`) is `run_number × 100 + run_attempt`, the same for the Mac and iOS builds, so it grows with every run and re-run and App Store Connect never sees a duplicate. App Store Connect must not renumber builds (`manageAppVersionAndBuildNumber` is `false`).
@@ -161,7 +163,7 @@ The Mac build is signed manually with the Developer ID certificate and a Develop
 - `Tools/mac_signing.py` does the checks. Its list of entitlements is separate from the entitlements file on purpose: when the app gains an entitlement, change both. `./run.sh lint` runs its tests.
 - A Developer ID profile is valid for 18 years. The installed app does not start any more once it expires.
 
-The iOS target has its entitlements in every configuration; its TestFlight build is signed with a profile that includes iCloud (automatic signing creates it).
+The iOS target has its entitlements in every configuration; `Config/OrganaiserIOS-Release.entitlements` holds the Production values. The workflow passes the UUIDs of its two profiles as `ORGANAISER_IOS_PROFILE` and `ORGANAISER_WIDGETS_PROFILE`.
 
 ### CloudKit
 

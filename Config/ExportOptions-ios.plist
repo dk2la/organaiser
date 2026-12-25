@@ -2,9 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <!--
   Export options for the iOS release build: signs the archive for App Store
-  Connect and uploads it to TestFlight (destination upload). Used only by
-  .github/workflows/release.yml. teamID is a placeholder: the workflow
-  replaces it with the APPLE_TEAM_ID repository variable. The workflow sets
+  Connect. Used only by .github/workflows/release.yml, which uploads the exported
+  app to TestFlight. teamID and the profiles are placeholders: the workflow
+  replaces them with the APPLE_TEAM_ID repository variable and the UUIDs of the
+  profiles in IOS_APP_PROFILE_BASE64 and IOS_WIDGETS_PROFILE_BASE64. It also sets
   the build number itself, so App Store Connect must not change it.
 -->
 <plist version="1.0">
@@ -12,9 +13,20 @@
 	<key>method</key>
 	<string>app-store-connect</string>
 	<key>destination</key>
-	<string>upload</string>
+	<string>export</string>
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.dk2la.organaiser</key>
+		<string>IOS_APP_PROFILE</string>
+		<key>com.dk2la.organaiser.widgets</key>
+		<string>IOS_WIDGETS_PROFILE</string>
+	</dict>
+	<key>iCloudContainerEnvironment</key>
+	<string>Production</string>
 	<key>teamID</key>
 	<string>APPLE_TEAM_ID</string>
 	<key>manageAppVersionAndBuildNumber</key>

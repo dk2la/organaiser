@@ -13,7 +13,7 @@ configFiles:
 
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     GENERATE_INFOPLIST_FILE: YES
@@ -133,6 +133,11 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you Capture by voice and sends the audio to your speech-to-text service to write down what you say."
+      configs:
+        # Production values of iCloud and push; the Release workflow passes the profile's UUID.
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Config/OrganaiserIOS-Release.entitlements
+          PROVISIONING_PROFILE_SPECIFIER: "$(ORGANAISER_IOS_PROFILE)"
 
   # iPhone widget extension: a widget (Home and Lock Screen) and a control (Control Center, Lock Screen,
   # Action Button) each for a Capture and for a new Task. Their intents run in the app (openAppWhenRun).
@@ -158,6 +163,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dk2la.organaiser.widgets
         INFOPLIST_KEY_CFBundleDisplayName: Organaiser
         TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: "$(ORGANAISER_WIDGETS_PROFILE)"
 
 schemes:
   OrganaiserMac:

@@ -12,8 +12,8 @@
 #    annotated tag vX.Y.Z and publishes the GitHub Release with the notes and
 #    the Mac zip.
 #
-# A manual run (workflow_dispatch) is a dry run of the Mac build: it builds, signs
-# and checks the app and stops there. It takes no inputs, and everything that
+# A manual run (workflow_dispatch) is a dry run of both builds: it builds and signs
+# the apps, checks the Mac app and stops there. It takes no inputs, and everything that
 # leaves the runner (notarization, the artifact, TestFlight, the tag, the GitHub
 # Release) happens only when the event is a push.
 #
@@ -55,7 +55,7 @@ jobs:
           echo "build=$(( GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT ))" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_EVENT_NAME" != "push" ]; then
             echo "release=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Dry run of the Mac build of $version: nothing is tagged, uploaded or published"
+            echo "::notice::Dry run of the builds of $version: nothing is tagged, uploaded or published"
             exit 0
           fi
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
@@ -258,7 +258,7 @@ jobs:
   ios:
     name: iOS release build and TestFlight upload
     needs: version
-    if: github.event_name == 'push' && needs.version.outputs.release == 'true'
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -267,6 +267,8 @@ jobs:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
       IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+      IOS_APP_PROFILE_BASE64: ${{ secrets.IOS_APP_PROFILE_BASE64 }}
+      IOS_WIDGETS_PROFILE_BASE64: ${{ secrets.IOS_WIDGETS_PROFILE_BASE64 }}
       APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -275,6 +277,7 @@ jobs:
         run: |
           missing=0
           for name in APPLE_TEAM_ID IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD \
+                      IOS_APP_PROFILE_BASE64 IOS_WIDGETS_PROFILE_BASE64 \
                       APP_STORE_CONNECT_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing repository secret or variable $name (see docs/releasing.md)"
@@ -323,8 +326,34 @@ jobs:
           chmod 600 "$key_file"
           echo "ASC_KEY_FILE=$key_file" >> "$GITHUB_ENV"
 
-      # Automatic signing: with the App Store Connect key, Xcode creates or
-      # downloads the App Store provisioning profile itself.
+      # Manual signing with profiles made beforehand, so that the App Store Connect key needs only
+      # the Developer role: creating profiles during the build would need Admin.
+      - name: Install the provisioning profiles
+        run: |
+          install_profile() { # <secret> <bundle ID> <variable that gets the UUID>
+            local file="$RUNNER_TEMP/$3.mobileprovision" plist="$RUNNER_TEMP/$3.plist" app_id uuid folder
+            if ! printf '%s' "${!1}" | base64 --decode > "$file" || ! security cms -D -i "$file" > "$plist"; then
+              echo "::error::$1 is not a base64-encoded provisioning profile (see docs/releasing.md)"
+              exit 1
+            fi
+            app_id="$(plutil -extract Entitlements.application-identifier raw -o - "$plist")"
+            if [ "$app_id" != "$APPLE_TEAM_ID.$2" ]; then
+              echo "::error::$1 is a profile for $app_id, not for $APPLE_TEAM_ID.$2"
+              exit 1
+            fi
+            uuid="$(plutil -extract UUID raw -o - "$plist")"
+            echo "::add-mask::$uuid"
+            # The first folder is Xcode 16's and later, the second one that of earlier versions.
+            for folder in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                          "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+              mkdir -p "$folder"
+              cp "$file" "$folder/$uuid.mobileprovision"
+            done
+            echo "$3=$uuid" >> "$GITHUB_ENV"
+          }
+          install_profile IOS_APP_PROFILE_BASE64 com.dk2la.organaiser IOS_APP_PROFILE
+          install_profile IOS_WIDGETS_PROFILE_BASE64 com.dk2la.organaiser.widgets IOS_WIDGETS_PROFILE
+
       - name: Archive
         run: |
           ./run.sh generate
@@ -332,35 +361,45 @@ jobs:
             -project Organaiser.xcodeproj -scheme OrganaiserIOS -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Organaiser-iOS.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_FILE" \
-            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            ORGANAISER_IOS_PROFILE="$IOS_APP_PROFILE" \
+            ORGANAISER_WIDGETS_PROFILE="$IOS_WIDGETS_PROFILE" \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD"
 
-      # destination=upload in the export options sends the build straight to
-      # App Store Connect; a rejected upload fails this step. TestFlight
-      # processing continues on Apple's side after the run ends.
-      - name: Export and upload to TestFlight
+      - name: Export for App Store Connect
         run: |
-          cp Config/ExportOptions-ios.plist "$RUNNER_TEMP/ExportOptions-iOS.plist"
-          plutil -replace teamID -string "$APPLE_TEAM_ID" "$RUNNER_TEMP/ExportOptions-iOS.plist"
-          xcodebuild -exportArchive \
+          options="$RUNNER_TEMP/ExportOptions-iOS.plist"
+          cp Config/ExportOptions-ios.plist "$options"
+          plutil -replace teamID -string "$APPLE_TEAM_ID" "$options"
+          plutil -replace 'provisioningProfiles.com\.dk2la\.organaiser' -string "$IOS_APP_PROFILE" "$options"
+          plutil -replace 'provisioningProfiles.com\.dk2la\.organaiser\.widgets' -string "$IOS_WIDGETS_PROFILE" "$options"
+          xcodebuild -exportArchive -quiet \
             -archivePath "$RUNNER_TEMP/Organaiser-iOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/ios-export" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-iOS.plist" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_FILE" \
-            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
-            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            -exportOptionsPlist "$options"
+          test -s "$RUNNER_TEMP/ios-export/Organaiser.ipa"
+
+      # TestFlight processing continues on Apple's side after the run ends.
+      - name: Upload to TestFlight
+        if: github.event_name == 'push'
+        run: |
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP" xcrun altool --upload-app \
+            -f "$RUNNER_TEMP/ios-export/Organaiser.ipa" \
+            --api-key "$APP_STORE_CONNECT_KEY_ID" --api-issuer "$APP_STORE_CONNECT_ISSUER_ID"
           echo "::notice::Uploaded Organaiser $VERSION ($BUILD) to TestFlight"
 
-      - name: Remove the keychain and the key
+      - name: Remove the keychain, the profiles and the key
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/release.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/ios-distribution.p12"
+          rm -f "${RUNNER_TEMP:?}"/AuthKey_*.p8 "${RUNNER_TEMP:?}/ios-distribution.p12" "${RUNNER_TEMP:?}"/IOS_*_PROFILE.*
+          for profile in "${IOS_APP_PROFILE:-}" "${IOS_WIDGETS_PROFILE:-}"; do
+            if [ -n "$profile" ]; then
+              rm -f "${HOME:?}/Library/Developer/Xcode/UserData/Provisioning Profiles/$profile.mobileprovision" \
+                "${HOME:?}/Library/MobileDevice/Provisioning Profiles/$profile.mobileprovision"
+            fi
+          done
 
   publish:
     name: Tag and publish the release
