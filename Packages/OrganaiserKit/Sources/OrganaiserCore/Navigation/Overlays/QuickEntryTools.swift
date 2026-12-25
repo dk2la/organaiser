@@ -50,23 +50,3 @@ public struct UserDefaultsUnfinishedTextStore: UnfinishedTextStore, @unchecked S
 
     public func save(_ text: String) { defaults.set(text.isEmpty ? nil : text, forKey: Self.key) }
 }
-
-/// An Event read from what the user wrote in quick entry in the Calendar.
-public struct QuickEvent: Sendable {
-    public var command: CreateEvent
-    /// When it is, e.g. "Tomorrow, 15:00 – 16:00"; shown while the user writes.
-    public var summary: String?
-
-    public init(_ command: CreateEvent, summary: String? = nil) {
-        self.command = command
-        self.summary = summary
-    }
-
-    /// An all-day Event today, for a text that says nothing about the time.
-    static func today(titled title: String, now: Date, timeZone: TimeZone) -> QuickEvent {
-        let day = Day(containing: now, in: timeZone)
-        return QuickEvent(CreateEvent(
-            calendarID: nil, title: title, start: day.start(in: timeZone), end: day.adding(days: 1).start(in: timeZone),
-            isAllDay: true))
-    }
-}

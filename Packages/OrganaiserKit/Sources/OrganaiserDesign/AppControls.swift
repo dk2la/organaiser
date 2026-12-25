@@ -129,6 +129,25 @@ public extension View {
     }
 }
 
+/// `.panel .chip`: a value in the panel beside a screen. With `panelRow` in place of a button it is a field.
+public struct PanelRowButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        HoverSurface(isPressed: configuration.isPressed) { configuration.label.panelRow() }
+    }
+}
+
+extension View {
+    /// The measures of a value in a panel: 30 points high, its icon 8 points from the edge.
+    public func panelRow() -> some View {
+        HStack(spacing: 6) { self }
+            .font(TextRole.body.font)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 30)
+    }
+}
+
 /// Type of the prototype's controls that lies between the text styles: 13 points.
 public enum ControlFont {
     public static let small = FontSpec(textStyle: .callout, macSize: 13).font

@@ -46,9 +46,8 @@ struct PlainNotePage: View {
             open: { row in _Concurrency.Task { await open(row) } }))
             .opensTask($openedTask, commands: page.commands)
             #if os(iOS)
-            .sheet(item: $openedEvent) { form in
-                EventEditorView(
-                    commands: page.commands, calendars: page.found.choices.calendars, onFinish: {}, form: form)
+            .eventEditor($openedEvent, commands: page.commands, calendars: page.found.choices.calendars) {
+                await page.found.refresh()
             }
             #endif
             .alert(

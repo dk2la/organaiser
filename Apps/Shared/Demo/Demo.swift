@@ -14,6 +14,7 @@ import OrganaiserCore
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
 /// - `--demo-filter=<none|Project key>`: which Notes are listed.
 /// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
+/// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
 ///
 /// On the Mac also:
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
@@ -67,8 +68,7 @@ struct Demo {
     var adapters: AppAdapters {
         let isPrototype = value("data") == "prototype"
         let calendar = InMemoryCalendarStore(
-            calendars: isPrototype ? DemoPrototype.calendars : DemoData.calendars,
-            defaultCalendarID: isPrototype ? "work" : "personal")
+            calendars: DemoData.calendars, defaultCalendarID: "work", events: DemoData.events())
         let isEmpty = arguments.contains("--demo-empty")
         let more = value("more").flatMap(Int.init) ?? 0
         return AppAdapters(
@@ -78,7 +78,8 @@ struct Demo {
                         ? try await DemoPrototype.records(calendar: calendar)
                         : try await DemoData.records(calendar: calendar, moreTasks: more)
                 },
-            calendarStore: calendar,
+            calendarStore: value("calendar") == "none"
+                ? InMemoryCalendarStore(authorization: .notDetermined) : calendar,
             ownChanges: InMemoryOwnChangeStore(),
             secrets: InMemorySecretStore(),
             captureLLM: arguments.contains("--demo-nokey")

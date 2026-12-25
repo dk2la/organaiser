@@ -30,22 +30,3 @@ extension ScreenActions {
         }
     }
 }
-
-/// The Calendar's actions. The shown week or month sets what they do.
-@MainActor
-public final class CalendarScreenActions: ScreenActions {
-    public var handlers: [AppAction: @MainActor () -> Void] = [:]
-
-    public init() {}
-
-    public var area: Area { .calendar }
-    public var subjectName: String? { nil }
-    public var itemActions: [AppAction] { [] }
-    public var screenActions: [AppAction] { ActionGroup.calendar.actions.filter { handlers[$0] != nil } }
-
-    public func perform(_ action: AppAction) -> Bool {
-        guard let handler = handlers[action] else { return false }
-        handler()
-        return true
-    }
-}

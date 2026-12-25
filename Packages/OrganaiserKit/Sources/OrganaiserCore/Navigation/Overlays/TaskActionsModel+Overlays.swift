@@ -93,6 +93,7 @@ extension TaskActionsModel {
 
     /// Undoes the change of this entry of the Activity log, and says so when that is no longer possible.
     func undoChange(_ entry: ActivityEntry.ID) async {
+        _ = eventHistory.take(entry)
         do {
             try await tracker.commands.execute(UndoChange(entryID: entry), as: .user)
         } catch {
