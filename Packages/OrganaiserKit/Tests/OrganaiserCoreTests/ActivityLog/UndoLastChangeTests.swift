@@ -130,6 +130,22 @@ struct UndoLastChangeTests {
         #expect(try await commands.execute(ListNotes(), as: .user).count == 1)
     }
 
+    @Test func whatIsWrittenInANoteIsNotUndoneButWhereItIs() async throws {
+        let commands = makeCommandLayer()
+        let one = try await commands.execute(CreateNote(title: "One"), as: .user)
+        let two = try await commands.execute(CreateNote(title: "Two"), as: .user)
+        _ = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
+        try await commands.execute(SetNotesProject([one.id, two.id], projectKey: "ORG"), as: .user)
+        try await commands.execute(DeleteNotes([one.id, two.id]), as: .user)
+        _ = try await commands.execute(EditNote(note: try await commands.execute(
+            CreateNote(title: "Three"), as: .user).id, title: "Three", body: "more"), as: .user)
+
+        try await commands.execute(UndoLastChange(), as: .user)
+        #expect(try await commands.execute(ListNotes(projectKey: "ORG"), as: .user).count == 2)
+        try await commands.execute(UndoLastChange(), as: .user)
+        #expect(try await commands.execute(ListNotes(withoutProject: true), as: .user).count == 3)
+    }
+
     @Test func anUndoFromTheActivityLogIsItselfTheLastChange() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "By Claude"), as: .agent(name: "Claude"))
