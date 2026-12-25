@@ -91,10 +91,10 @@ public enum ColorRole: String, CaseIterable, Sendable {
 
     // MARK: Organaiser identity
 
-    /// The red Capture button, the recording wave.
+    /// The button of the iPhone while it records, the recording wave.
     case capture = "color-capture"
     case onCapture = "color-on-capture"
-    /// Glow under the floating iPhone Capture button.
+    /// Glow under the red button of the first prototype.
     case captureShadow = "color-capture-shadow"
     /// Today's red circle.
     case today = "color-today"

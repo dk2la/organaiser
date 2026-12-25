@@ -6,7 +6,7 @@ public struct EntryButtonFace: View {
 
     public init(isRecording: Bool = false) { self.isRecording = isRecording }
 
-    public static let diameter: CGFloat = 56
+    public nonisolated static let diameter: CGFloat = 56
 
     public var body: some View {
         AppIcon(isRecording ? .microphone : .plus)
