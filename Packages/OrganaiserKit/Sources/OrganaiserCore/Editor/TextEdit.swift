@@ -58,12 +58,22 @@ extension MarkdownDocument {
     private func rawEdit(for key: EditorKey, at selection: Range<Int>) -> TextEdit? {
         switch key {
         case .text(let text) where text.contains(where: \.isNewline), .paste(let text): pasting(text, over: selection)
-        case .text(let text): replacing(selection) { $0.typing(text, at: $1) }
+        case .text(let text):
+            overwriting(selection, with: text) ?? replacing(selection) { $0.typing(text, at: $1) }
         case .return: replacing(selection) { $0.splitting(at: $1) }
         case .lineBreak: replacing(selection) { $0.breakingLine(at: $1) }
         case .backspace, .forwardDelete, .clear: deletion(for: key, at: selection)
         default: change(for: key, at: selection)
         }
+    }
+
+    /// Text typed over a selection, or a corrected word, takes the format of what was there.
+    private func overwriting(_ selection: Range<Int>, with text: String) -> TextEdit? {
+        let index = line(at: selection.lowerBound)
+        guard !selection.isEmpty, !text.contains(where: \.isWhitespace), lines[index].kind != .code,
+              selection.lowerBound >= lines[index].contentStart, selection.upperBound <= lines[index].end,
+              !hiddenRanges(in: index).contains(where: { $0.overlaps(selection) }) else { return nil }
+        return TextEdit(selection, text, cursor: selection.lowerBound + text.utf16.count)
     }
 
     private func deletion(for key: EditorKey, at selection: Range<Int>) -> TextEdit? {

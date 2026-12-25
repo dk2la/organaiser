@@ -3,14 +3,14 @@ import Foundation
 /// Where the cursor can be. Marks are not shown, so several places in the text are one place on the screen.
 extension MarkdownDocument {
     /// A code block by the indices of its lines. One that is not closed goes on to the end of the text.
-    struct CodeBlock: Hashable {
-        let opening: Int
+    public struct CodeBlock: Hashable, Sendable {
+        public let opening: Int
         /// Empty when there is nothing between the backticks.
-        let content: Range<Int>
-        let closing: Int?
+        public let content: Range<Int>
+        public let closing: Int?
     }
 
-    func codeBlock(at index: Int) -> CodeBlock? {
+    public func codeBlock(at index: Int) -> CodeBlock? {
         var opening = index
         switch lines[index].kind {
         case .code: while opening > 0, lines[opening].kind == .code { opening -= 1 }

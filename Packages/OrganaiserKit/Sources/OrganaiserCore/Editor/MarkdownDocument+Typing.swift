@@ -198,7 +198,3 @@ extension MarkdownDocument {
         return place
     }
 }
-
-extension BlockKind {
-    var isCheckbox: Bool { if case .checkbox = self { true } else { false } }
-}

@@ -15,12 +15,14 @@ public enum BlockKind: Hashable, Sendable {
     /// The line of backticks before (`opens`) or after the lines of a code block. It is not shown.
     case fence(opens: Bool)
 
-    var isListItem: Bool {
+    public var isListItem: Bool {
         switch self {
         case .bullet, .numbered, .checkbox: true
         default: false
         }
     }
+
+    public var isCheckbox: Bool { if case .checkbox = self { true } else { false } }
 }
 
 /// One line of a text in Markdown: what it is, and which of its characters are marks that the editor does not show.
@@ -126,7 +128,8 @@ struct ScanState: Hashable, Sendable {
 extension UInt16 {
     init(ascii: Unicode.Scalar) { self = UInt16(truncatingIfNeeded: ascii.value) }
 
-    var isBlank: Bool { self == 0x20 || self == 0x09 }
+    /// A space or a tab.
+    public var isBlank: Bool { self == 0x20 || self == 0x09 }
     var isLineBreak: Bool { self == 0x0A || self == 0x0D || self == 0x2029 }
     var isDigit: Bool { (0x30...0x39).contains(self) }
 }
