@@ -47,7 +47,7 @@ extension CaptureQueueTests {
 
         let failed = try #require(try await testbed.service.captures().first)
         #expect(failed.status == .transcriptionFailed(
-            reason: "ElevenLabs did not accept the API key. Check it in Settings > Capture."))
+            reason: "ElevenLabs did not accept the API key. Check it in Settings."))
         #expect(await testbed.audio.audio(for: queued.id) == audio)
         // A failed Capture is not retried by itself: it waits for the user.
         #expect(await testbed.service.processQueue().isEmpty)

@@ -13,14 +13,12 @@ struct MacShell: View {
     let commands: CommandLayer
     let navigator: AppNavigator
     let actions: TaskActionsModel
-    /// Opens the Capture window and starts recording.
-    let startCapture: () -> Void
 
     private var tracker: TrackerModel { actions.tracker }
 
     var body: some View {
         HStack(spacing: 0) {
-            MacSidebar(navigator: navigator, tracker: tracker, quickEntry: startCapture)
+            MacSidebar(navigator: navigator, tracker: tracker) { actions.perform($0) }
             if let area = navigator.selectedArea {
                 screens(over: area).id(area)
             }
@@ -35,9 +33,9 @@ struct MacShell: View {
         .environment(actions)
         .focusedSceneValue(\.appNavigator, navigator)
         .keepsUpToDate(tracker)
-        .showsCommandPalette(actions.palette)
-        .sheet(isPresented: Bindable(actions).isShowingShortcuts) { ShortcutSheet() }
+        .showsPanels(of: actions)
         .newTaskDialog(Bindable(actions).newTask)
+        .showsToasts(of: actions)
         .editsSavedView(Bindable(actions).savedViewEditor)
         .sendsKeys(to: actions)
     }
@@ -64,7 +62,7 @@ struct MacShell: View {
     private func barActions(in area: Area, isOver: Bool) -> BarActions {
         BarActions(
             showCommands: { actions.perform(.commandPalette) },
-            dictate: startCapture,
+            dictate: { actions.perform(.dictate) },
             create: {
                 switch area {
                 case .notes: actions.perform(.newNote)
@@ -78,7 +76,7 @@ struct MacShell: View {
     @ViewBuilder
     private func screen(for route: AppRoute) -> some View {
         switch route {
-        case .projects: ProjectListView(commands: commands)
+        case .projects: EmptyView()  // The iPhone's; here the sidebar lists the Projects.
         case .drafts: DraftListView(commands: commands) { actions.open($0) }
         case .projectSettings(let id):
             ProjectSettingsView(commands: commands, projectID: id, close: { navigator.goBack() }).id(id)
@@ -88,7 +86,6 @@ struct MacShell: View {
             EpicPageView(
                 commands: commands, epicID: id, drafts: actions.commentDrafts, actions: epicActions(id)
             ).id(id)
-                .showsTrackerMessages(of: actions)
         case .settings(let page): MacSettingsView(page: page, navigator: navigator)
         case .note(let id): NoteView(commands: commands, noteID: id, close: { navigator.goBack() })
         case .task(let id):
@@ -97,7 +94,6 @@ struct MacShell: View {
                 commentDrafts: actions.commentDrafts, openNote: { navigator.open(note: $0) }
             )
             .id(id)
-            .showsTrackerMessages(of: actions)
         }
     }
 

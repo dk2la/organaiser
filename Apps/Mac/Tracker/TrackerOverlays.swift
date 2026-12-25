@@ -12,11 +12,6 @@ extension View {
     func peeks(with actions: TaskActionsModel) -> some View {
         modifier(TaskPeek(actions: actions))
     }
-
-    /// Shows errors of the Tracker, and why an action did nothing or what it undid.
-    func showsTrackerMessages(of actions: TaskActionsModel) -> some View {
-        overlay(alignment: .bottom) { TrackerMessages(actions: actions) }
-    }
 }
 
 /// On its own so that only this is evaluated again with every change of the Tasks.
@@ -56,33 +51,5 @@ private struct TaskPeek: ViewModifier {
                 .accessibilityLabel(AppAction.peek.title)
             }
         }
-    }
-}
-
-private struct TrackerMessages: View {
-    let actions: TaskActionsModel
-    private var tracker: TrackerModel { actions.tracker }
-
-    var body: some View {
-        if let message = tracker.errorMessage {
-            banner(message, color: .danger) { tracker.errorMessage = nil }
-        } else if let notice = actions.notice {
-            banner(notice, color: .text) { actions.notice = nil }
-                .goesAway(notice, of: actions)
-        }
-    }
-
-    private func banner(_ text: String, color: ColorRole, close: @escaping () -> Void) -> some View {
-        HStack(spacing: Spacing.medium) {
-            Text(text).font(TextRole.callout.font).foregroundStyle(color.color)
-            Button("Close", systemImage: "xmark", action: close)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-        }
-        .padding(.horizontal, Spacing.large)
-        .padding(.vertical, Spacing.medium)
-        .background(ColorRole.card.color, in: RoundedRectangle(cornerRadius: Radius.card))
-        .overlay { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(ColorRole.trackerBorder.color) }
-        .padding(Spacing.large)
     }
 }

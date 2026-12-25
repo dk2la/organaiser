@@ -20,7 +20,7 @@ extension CommandPaletteModel {
             })])
         }
         let search = MenuSearch(found.text)
-        return Self.filled(search.isEmpty ? allActions + places : matches(search))
+        return Self.filled(search.isEmpty ? commands + places : matches(search))
     }
 
     private static func filled(_ sections: [Section]) -> [Section] { sections.filter { !$0.entries.isEmpty } }
@@ -30,36 +30,56 @@ extension CommandPaletteModel {
         hasSubject ? actions.taskActions().flatMap(\.self) : actions.shownScreen?.itemActions ?? []
     }
 
-    private var itemsTitle: String { hasSubject ? "Actions" : actions.shownScreen?.itemsTitle ?? "Actions" }
+    /// What the actions for Tasks or for the items of the screen are for.
+    private var itemsTitle: String {
+        guard hasSubject else { return actions.shownScreen?.itemsTitle ?? "" }
+        let isSelection = actions.subject == .selection && actions.selection.selectedCount > 1
+        return isSelection ? actions.subjectName ?? "" : "This Task"
+    }
 
-    private var screenActions: [AppAction] { actions.shownScreen?.screenActions ?? [] }
-
-    private var allActions: [Section] {
-        [Section(id: "actions", title: itemsTitle, entries: itemActions.map(entry)),
-         Section(id: "screen", title: actions.shownScreen?.area.title, entries: screenActions.map(entry))]
+    private var commands: [Section] {
+        [section(itemsTitle, id: "items", of: itemActions),
+         section(actions.shownScreen?.area.title, id: "screen", of: actions.shownScreen?.screenActions ?? [])]
             + [ActionGroup.create, .goTo, .savedView, .general, .select].map { group in
-                Section(
-                    id: group.title, title: group.title,
-                    entries: group.actions.filter(actions.offers).map(entry))
+                section(group.title, id: group.title, of: group.actions.filter(actions.offers))
             }
     }
 
+    private func section(_ title: String?, id: String, of actions: [AppAction]) -> Section {
+        Section(id: id, title: title, entries: actions.map(entry))
+    }
+
+    /// The groups with the actions that match.
+    private func matchingCommands(_ search: MenuSearch) -> [Section] {
+        var sections = commands.map { section in
+            var section = section
+            // The key of an action, such as S, finds it first. Otherwise an action is meant only when a word of it
+            // begins with the text; what the user wrote is looked for in full.
+            let withKey = section.entries.filter { hasKey($0, search) }
+            section.entries = withKey + search.matches(
+                section.entries.filter { !withKey.contains($0) }, insideWords: false, name: \.title,
+                others: { $0.action?.otherWords ?? [] })
+            return section
+        }
+        let meantByKey = sections.firstIndex { $0.entries.first.map { hasKey($0, search) } == true }
+        if let meantByKey { sections.insert(sections.remove(at: meantByKey), at: 0) }
+        return sections
+    }
+
+    /// Whether the text is the key that runs this action where the user is.
+    private func hasKey(_ entry: Entry, _ search: MenuSearch) -> Bool {
+        entry.action?.singleKeys(in: actions.keyPlace).contains(where: search.isExactly) == true
+    }
+
     private func matches(_ search: MenuSearch) -> [Section] {
-        let offered = itemActions + screenActions + AppAction.allCases.filter(actions.offers)
-        // The key of an action, such as S, finds it first. Otherwise an action is meant only when a word of it begins
-        // with the text; Tasks and Projects are looked for in full.
-        let withKey = offered.filter { $0.singleKeys.contains(where: search.isExactly) }
-        let actions = withKey + search.matches(
-            offered.filter { !withKey.contains($0) }, insideWords: false, name: \.title, others: \.otherWords)
-        return [
-            Section(id: "key", title: "Task key", entries: found.tasks.withKey.map { [Self.entry($0)] } ?? []),
-            Section(id: "actions", title: "Actions", entries: actions.map(entry)),
-            Section(id: "tasks", title: "Tasks", entries: found.tasks.others.map(Self.entry)),
+        [Section(id: "key", title: "Task key", entries: found.tasks.withKey.map { [Self.entry($0)] } ?? [])]
+            + matchingCommands(search) + [
             Section(id: "notes", title: "Notes", entries: found.notes.map { note in
                 Entry(
                     id: "note:\(note.id)", target: .note(note), title: note.title,
                     detail: tracker.projects.first { $0.id == note.projectID }?.key)
             }),
+            Section(id: "tasks", title: "Tasks", entries: found.tasks.others.map(Self.entry)),
             Section(id: "events", title: "Events", entries: found.events.map(entry))
         ] + [settings(search)] + places.map { section in
             var section = section
@@ -107,11 +127,15 @@ extension CommandPaletteModel {
     private func entry(_ action: AppAction) -> Entry {
         Entry(
             id: "action:\(action)", target: .action(action), title: actions.title(of: action),
-            keys: action.readableKeys.first)
+            keys: action.readableKeys(in: actions.keyPlace))
     }
 
+    /// The Task key, and the Status of a Task that is closed.
     private static func entry(_ found: TaskSearchResult) -> Entry {
-        Entry(id: "task:\(found.id)", target: .task(found), title: found.task.title)
+        let key = found.task.key.description
+        return Entry(
+            id: "task:\(found.id)", target: .task(found), title: found.task.title,
+            detail: found.status.category.isClosed ? "\(key) · \(found.status.name)" : key)
     }
 
     private func entry(_ event: Event) -> Entry {
@@ -129,10 +153,19 @@ extension CommandPaletteModel {
 }
 
 private extension AppAction {
-    /// The characters that run the action when pressed alone.
-    var singleKeys: [String] {
+    /// The keys to show beside the action where the user is: a single key that works here, else the main shortcut.
+    func readableKeys(in place: ShortcutPlace) -> String? {
+        let single = shortcuts.first { shortcut in
+            shortcut.places.contains(place) && shortcut.keys.second == nil
+                && !shortcut.keys.first.modifiers.contains(.command)
+        }
+        return (single ?? shortcuts.first)?.keys.description
+    }
+
+    /// The characters that run the action there when pressed alone.
+    func singleKeys(in place: ShortcutPlace) -> [String] {
         shortcuts.compactMap { shortcut in
-            guard shortcut.keys.second == nil, shortcut.keys.first.modifiers.isEmpty,
+            guard shortcut.places.contains(place), shortcut.keys.second == nil, shortcut.keys.first.modifiers.isEmpty,
                   case .character(let character) = shortcut.keys.first.key else { return nil }
             return String(character)
         }

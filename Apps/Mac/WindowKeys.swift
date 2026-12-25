@@ -70,6 +70,18 @@ final class WindowKeysView: NSView {
         shown?.isDemoKey = true
         return shown?.takes(event) ?? false
     }
+
+    /// Runs the action with this name, such as `newProject`.
+    static func demoPerforms(_ name: String) {
+        AppAction.allCases.first { "\($0)" == name }.map { _ = shown?.actions.perform($0) }
+    }
+
+    /// Does what the menu bar does with a key; that of an app in the background does nothing.
+    static func demoMenuTakes(_ event: NSEvent) {
+        let keys = PressedKey(event).combinations
+        let action = AppAction.allCases.first { $0.hasMenuItem && $0.menuKeys.map(keys.contains) == true }
+        if let action { shown?.actions.perform(action) }
+    }
     #endif
     private var isDemoKey = false
 

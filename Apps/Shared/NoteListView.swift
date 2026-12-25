@@ -32,7 +32,6 @@ struct NoteListView: View {
         }
         .background(ColorRole.background.color)
         .screenBar(barTitle)
-        .showsTrackerMessages(of: actions)
         .onAppear { actions.screen = screen }
         .task {
             #if DEBUG
@@ -51,6 +50,10 @@ struct NoteListView: View {
         .onAreaRequest(navigator) { navigator in
             if navigator.take(.newNote) { model.startNote() }
             if let note = navigator.takeShownNote() { model.reveal(note) }
+            if let note = navigator.takeNoteToFindIn() {
+                model.reveal(note)
+                screen.find(in: [note])
+            }
         }
     }
 

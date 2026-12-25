@@ -13,10 +13,14 @@ struct AppAdapters: Sendable {
     var captureLLM: any CaptureLLM
     var capturePreferences: any CapturePreferencesStore
     var captureAudio: any CaptureAudioStore
+    /// Listens and writes down in place of the microphone and the STT provider; nil outside a demo.
+    var voice: (recorder: any AudioRecorder, transcriber: any SpeechTranscriber)?
     var notifications: any NotificationScheduler
     var notificationTime: any NotificationTimeStore
     /// The text left in the dialog for a new Task.
     var unfinishedTask: any UnfinishedTaskStore
+    /// The text left in quick entry.
+    var unfinishedText: any UnfinishedTextStore
     /// Comments that are written but not sent.
     var commentDrafts: any CommentDraftStore
     /// The changes to Saved views that are not saved.
@@ -61,6 +65,7 @@ struct AppAdapters: Sendable {
             notifications: UserNotificationScheduler(),
             notificationTime: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault),
             unfinishedTask: UserDefaultsUnfinishedTaskStore(),
+            unfinishedText: UserDefaultsUnfinishedTextStore(),
             commentDrafts: UserDefaultsCommentDraftStore(),
             unsavedViews: UserDefaultsUnsavedViewStore(),
             gitHub: liveGitHub)

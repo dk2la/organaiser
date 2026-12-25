@@ -1,0 +1,274 @@
+import Foundation
+import Observation
+
+/// Quick entry without any UI: a panel over any screen to write or dictate a Note, and in the Calendar an Event.
+/// Saving needs no AI and no network. The user stays where they are.
+@MainActor
+@Observable
+public final class QuickEntryModel {
+    /// What Return creates.
+    public enum Purpose: Hashable, Sendable {
+        case note
+        case event
+    }
+
+    /// Reads the Event from a text written in the Calendar; nil when there is none in it. The Calendar sets it. Until
+    /// then every text is the title of an all-day Event today.
+    @ObservationIgnored public var readEvent: @MainActor (String) -> QuickEvent? = { _ in nil }
+    /// Finds Tasks and Events in a Note that was saved but is not shown, and keeps them with it as Proposals.
+    @ObservationIgnored public var findInNote: @MainActor (Note.ID) async -> Void
+
+    public private(set) var isOpen = false
+    public private(set) var purpose = Purpose.note
+    /// Why nothing was saved or recorded, shown in the panel.
+    public private(set) var problem: String?
+    private var written: String
+    /// The Project the user was looking at when the panel opened: a new Note belongs to it.
+    @ObservationIgnored private var projectID: Project.ID?
+    /// The dictation that goes on in the panel; a finished one settles its last words on its own.
+    private var dictation: Dictation?
+
+    @ObservationIgnored private let tools: QuickEntryTools
+    @ObservationIgnored private unowned let actions: TaskActionsModel
+    @ObservationIgnored private var work: _Concurrency.Task<Void, Never>?
+
+    init(actions: TaskActionsModel, tools: QuickEntryTools) {
+        self.actions = actions
+        self.tools = tools
+        written = tools.unfinished.load()
+        let commands = actions.tracker.commands
+        findInNote = { note in
+            // A failed search is kept with the Note, which offers to try again.
+            _ = try? await commands.execute(GenerateTasksFromNote(note: note), as: .user)
+        }
+    }
+
+    private var commands: CommandLayer { actions.tracker.commands }
+
+    // MARK: Opening and closing
+
+    /// Opens the panel with the text that was left in it.
+    func open(dictating: Bool = false) {
+        if !isOpen {
+            guard actions.clearForOverlay() else { return }
+            let isInCalendar = actions.navigator.selectedArea == .calendar && actions.navigator.path.isEmpty
+            purpose = isInCalendar ? .event : .note
+            projectID = actions.openProject
+            problem = nil
+            isOpen = true
+        }
+        if dictating { startDictation() }
+    }
+
+    /// Escape or a click beside the panel. The text stays for the next time; what was dictated is saved as a Note.
+    public func close() {
+        guard isOpen else { return }
+        if isListening { return save(as: .note, finds: true) }
+        endDictation()
+        isOpen = false
+    }
+
+    // MARK: Writing
+
+    /// What the panel shows. While the user speaks it is what was written before with their words after it, and
+    /// cannot be edited.
+    public var text: String {
+        get { isListening ? DictationText.joining(written, heard, with: " ") : written }
+        set {
+            guard !isListening else { return }
+            if newValue != written { problem = nil }
+            write(newValue)
+        }
+    }
+
+    private func write(_ text: String) {
+        written = text
+        tools.unfinished.save(text)
+    }
+
+    /// What Return would create in the Calendar, in words.
+    public var eventSummary: String? {
+        guard isOpen, purpose == .event else { return nil }
+        let text = text.trimmed
+        return text.isEmpty ? nil : readEvent(text)?.summary
+    }
+
+    // MARK: Dictating
+
+    public var canDictate: Bool { tools.recorder != nil && tools.transcriber != nil }
+    public var isListening: Bool { dictation?.isRecording ?? false }
+    /// Whether the user turned microphone access off: the panel offers a way to the system setting.
+    public var isMicrophoneDenied: Bool { problem != nil && dictation?.isMicrophoneDenied == true }
+    /// Whether there is no network for the dictation that goes on: its words come later.
+    public var isOffline: Bool { dictation?.isOffline ?? false }
+    private var heard: String { dictation?.transcript.text ?? "" }
+
+    /// Speak: records after what is written until the user ends it.
+    public func startDictation() {
+        guard isOpen, !isListening, canDictate else { return }
+        problem = nil
+        let dictation = Dictation(recorder: tools.recorder, transcriber: tools.transcriber)
+        dictation.onFailure = { [weak self, weak dictation] error in
+            guard let self, let dictation, self.dictation === dictation else { return }
+            keepHeard(dictation.transcript.text)
+            problem = error.localizedDescription
+        }
+        self.dictation = dictation
+        enqueue { [self] in
+            guard isOpen, self.dictation === dictation else { return }
+            let error = await dictation.start()
+            if isOpen, self.dictation === dictation {
+                problem = error?.localizedDescription
+            } else {
+                _ = await dictation.stop()  // The panel was closed while the system asked for the microphone.
+            }
+        }
+    }
+
+    /// Ends the dictation and leaves its words in the panel, to go on by hand.
+    public func stopDictation() {
+        guard isListening, let dictation else { return }
+        enqueue { [self] in
+            let outcome = await dictation.stop()
+            guard self.dictation === dictation else { return }
+            switch outcome {
+            case .heard(let text): keepHeard(text)
+            case .offline(let audio): await saveOffline(audio, after: take())
+            case .nothing: problem = CaptureModel.nothingHeardMessage
+            case nil: break  // `onFailure` told why.
+            }
+        }
+    }
+
+    private func keepHeard(_ words: String) {
+        endDictation()
+        write(DictationText.joining(written, words, with: " "))
+    }
+
+    private func endDictation() {
+        if dictation?.isRecording != true { dictation = nil }
+    }
+
+    // MARK: Saving
+
+    /// Return, or with `finds` ⌘Return: a Note is saved, Tasks and Events are looked for in it, and it is shown.
+    /// Nothing written just closes the panel.
+    public func save(finds: Bool = false) {
+        guard isOpen else { return }
+        if finds { save(as: .note, finds: true, shows: true) } else { save(as: purpose, finds: false) }
+    }
+
+    private func save(as purpose: Purpose, finds: Bool, shows: Bool = false) {
+        let spoken = isListening ? dictation : nil
+        dictation = nil
+        let text = take()
+        isOpen = false
+        if let spoken {
+            actions.toasts.show("Saving the dictation…")
+            enqueue { [self] in await save(spoken, after: text, as: purpose, shows: shows) }
+        } else if !text.trimmed.isEmpty {
+            enqueue { [self] in
+                switch purpose {
+                case .note: await saveNote(text, finds: finds, shows: shows)
+                case .event: await saveEvent(text)
+                }
+            }
+        }
+    }
+
+    /// Takes the written text out of the panel. It is kept on the device until it is saved.
+    private func take() -> String {
+        defer { written = "" }
+        return written
+    }
+
+    private func save(_ dictation: Dictation, after text: String, as purpose: Purpose, shows: Bool) async {
+        var failure: String?
+        dictation.onFailure = { failure = $0.localizedDescription }
+        let outcome = await dictation.stop() ?? dictation.outcome  // Stopped already if ⇧Q was pressed before Return.
+        if case .offline(let audio) = outcome { return await saveOffline(audio, after: text) }
+        let all = DictationText.joining(text, dictation.transcript.text, with: " ")
+        guard !all.trimmed.isEmpty else {
+            return actions.toasts.show(failure ?? CaptureModel.nothingHeardMessage)
+        }
+        switch purpose {
+        case .note: await saveNote(all, isDictated: true, finds: true, shows: shows)
+        case .event: await saveEvent(all)
+        }
+        if let failure { actions.toasts.show("What was heard is saved. \(failure)") }
+    }
+
+    private func saveNote(_ text: String, isDictated: Bool = false, finds: Bool, shows: Bool) async {
+        let (id, entry) = (UUID(), UUID())
+        let command = WriteNote(
+            note: id, text: DictationText.withTitle(text), projectID: projectID, stretch: entry)
+        do {
+            _ = try await commands.execute(command, as: .user)
+        } catch {
+            return giveBack(text, because: error.localizedDescription)
+        }
+        forgetUnfinished()
+        actions.showToast(isDictated ? "Dictation saved as a note" : "Note saved", undoing: entry)
+        if shows {
+            actions.navigator.perform(finds ? .findInNote(id) : .showNote(id))
+        } else if finds {
+            // Not waited for: the AI takes a while, and the next entry must not.
+            _Concurrency.Task { [findInNote] in await findInNote(id) }
+        }
+    }
+
+    private func saveEvent(_ text: String) async {
+        let title = text.trimmed
+        let quick = readEvent(title)
+            ?? .today(titled: title, now: commands.clock.now, timeZone: commands.timeZone)
+        do {
+            let event = try await commands.execute(quick.command, as: .user)
+            forgetUnfinished()
+            let entry = await actions.latestEntry { $0.eventChanges.contains { $0.after?.ref == event.ref } }
+            actions.showToast("Event created", undoing: entry)
+            actions.navigator.perform(.showEvent(event))
+        } catch {
+            giveBack(text, because: error.localizedDescription)
+        }
+    }
+
+    /// Without a network the Note is there at once, and its text follows.
+    private func saveOffline(_ audio: Data, after text: String) async {
+        endDictation()
+        isOpen = false
+        let entry = UUID()
+        do {
+            let capture = try await CaptureService(commands: commands).queue(audio: audio, of: QueueDictation(
+                note: UUID(), text: text, projectID: projectID, capture: UUID(), deviceName: tools.deviceName,
+                entryID: entry))
+            forgetUnfinished()
+            actions.toasts.show("There is no network. The text of the note follows.") { [actions, commands] in
+                await actions.undoChange(entry)
+                try? await commands.capturePipeline?.audio.deleteAudio(for: capture.id)
+            }
+        } catch {
+            giveBack(text, because: error.localizedDescription)
+        }
+    }
+
+    /// The text was saved: only what was written meanwhile is still unfinished.
+    private func forgetUnfinished() { tools.unfinished.save(written) }
+
+    /// Nothing was saved: the text is back in the panel, before what was written meanwhile.
+    private func giveBack(_ text: String, because reason: String) {
+        write(DictationText.joining(text, written, with: "\n"))
+        open()
+        if isOpen { problem = reason } else { actions.toasts.show(reason) }
+    }
+
+    private func enqueue(_ change: @escaping @MainActor () async -> Void) {
+        let last = work
+        work = _Concurrency.Task {
+            await last?.value
+            await change()
+        }
+    }
+
+    /// Waits until what was asked for is done.
+    func settle() async { await work?.value }
+}

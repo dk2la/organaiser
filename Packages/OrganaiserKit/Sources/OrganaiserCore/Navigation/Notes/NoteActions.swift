@@ -116,12 +116,26 @@ public final class NoteActions: ScreenActions {
     public func moveToTrash(_ ids: [Note.ID]? = nil) {
         let ids = ids ?? notes.target
         guard !ids.isEmpty else { return }
-        actions.enqueue { [self] in
+        change(with: [DeleteNote.name, DeleteNotes.name]) { [self] in
             switch await notes.moveToTrash(ids) {
-            case 0: break
-            case 1: actions.notice = "Note moved to Trash"
-            case let count: actions.notice = "\(countOfNotes(count)) moved to Trash"
+            case 0: nil
+            case 1: "Note moved to Trash"
+            case let count: "\(countOfNotes(count)) moved to Trash"
             }
+        }
+    }
+
+    /// Changes Notes and says what it did, with Undo when the change is in the Activity log: a Note without a text is
+    /// not stored yet, and there is nothing to take back.
+    /// - Parameters:
+    ///   - commands: the names of the commands that make the change.
+    ///   - work: returns what to say; nil when nothing was changed.
+    private func change(with commands: Set<String>, _ work: @escaping @MainActor () async -> String?) {
+        actions.enqueue { [actions] in
+            let last = await actions.latestEntry { commands.contains($0.commandName) }
+            guard let text = await work() else { return }
+            let entry = await actions.latestEntry { commands.contains($0.commandName) }
+            actions.showToast(text, undoing: entry == last ? nil : entry)
         }
     }
 
@@ -147,9 +161,9 @@ public final class NoteActions: ScreenActions {
             current == [filter.projectID]
         } choose: { [self] filter in
             let project = notes.projects.first { $0.id == filter.projectID }
-            actions.enqueue { [self] in
-                guard await notes.setProject(ids, key: project?.key) else { return }
-                actions.notice = project.map { "Moved to \($0.key)" } ?? "Removed from Project"
+            change(with: [SetNoteProject.name, SetNotesProject.name]) { [self] in
+                guard await notes.setProject(ids, key: project?.key) else { return nil }
+                return project.map { "Moved to \($0.key)" } ?? "Removed from Project"
             }
         }
     }

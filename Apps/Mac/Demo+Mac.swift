@@ -60,7 +60,7 @@ extension Demo {
 
     /// `--demo-shot=<file.png>`: draws the window into a picture and quits. The app draws itself, so this needs no
     /// permission to record the screen. `--demo-keys=<keys>` presses keys first, such as `q` or `cmd+k,down,return`;
-    /// `text:hello` types.
+    /// `text:hello` types, `do:newProject` runs an action that has no key, and `wait` lets a moment pass.
     @MainActor
     private func takePicture() async {
         guard let file = value("shot") else { return }
@@ -69,7 +69,8 @@ extension Demo {
         resizeWindow()  // The window may have got the size it had last time meanwhile.
         for key in (value("keys") ?? "").split(separator: ",").map(String.init) {
             press(key, in: window)
-            try? await _Concurrency.Task.sleep(for: .milliseconds(key.hasPrefix("text:") ? 600 : 300))
+            let isLong = key.hasPrefix("text:") || key == "wait"
+            try? await _Concurrency.Task.sleep(for: .milliseconds(isLong ? 600 : 300))
         }
         try? await _Concurrency.Task.sleep(for: .seconds(1))
         if let view = window.contentView?.superview, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
@@ -85,11 +86,13 @@ extension Demo {
             for character in name.dropFirst(5) { send(String(character), code: 0, [], to: window) }
             return
         }
+        if name.hasPrefix("do:") { return WindowKeysView.demoPerforms(String(name.dropFirst(3))) }
+        if name == "wait" { return }
         var parts = name.split(separator: "+").map(String.init)
         guard let key = parts.popLast() else { return }
         var flags: NSEvent.ModifierFlags = []
         if parts.contains("cmd") { flags.insert(.command) }
-        if parts.contains("shift") { flags.insert(.shift) }
+        if parts.contains("shift") || key == "?" { flags.insert(.shift) }
         if parts.contains("alt") { flags.insert(.option) }
         let special: [String: (String, UInt16)] = [
             "return": ("\r", 36), "escape": ("\u{1b}", 53), "delete": ("\u{7f}", 51), "tab": ("\t", 48),
@@ -99,7 +102,7 @@ extension Demo {
         let codes: [Character: UInt16] = [
             "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
             "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
-            "/": 44, "n": 45, "m": 46
+            "/": 44, "?": 44, "n": 45, "m": 46
         ]
         let typed = flags.contains(.shift) ? key.uppercased() : key
         let (text, code) = special[key] ?? (typed, codes[key.first ?? "a"] ?? 0)
@@ -113,7 +116,9 @@ extension Demo {
             with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
             isARepeat: false, keyCode: code) else { return }
-        if !WindowKeysView.demoTakes(event) { window.sendEvent(event) }
+        if WindowKeysView.demoTakes(event) { return }
+        guard flags.contains(.command) else { return window.sendEvent(event) }
+        if window.contentView?.performKeyEquivalent(with: event) != true { WindowKeysView.demoMenuTakes(event) }
     }
 }
 #endif
