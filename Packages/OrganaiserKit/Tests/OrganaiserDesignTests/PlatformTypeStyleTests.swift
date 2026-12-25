@@ -14,13 +14,6 @@ struct PlatformTypeStyleTests {
         #expect(NoteStyle.for(.iPhone).snippetFont == FontSpec(textStyle: .footnote))
     }
 
-    @Test func theFirstLineOfANoteIsSetAsItsTitle() {
-        #expect(NoteStyle.for(.mac).titleFont == FontSpec(textStyle: .largeTitle, weight: .bold))
-        #expect(NoteStyle.for(.iPhone).titleFont == FontSpec(textStyle: .title, weight: .semibold))
-        #expect(NoteStyle.for(.mac).bodyFont == FontSpec(textStyle: .body, macSize: 15.5))
-        #expect(NoteStyle.for(.iPhone).bodyFont == FontSpec(textStyle: .body))
-    }
-
     @Test func aNoteHasMoreRoomBesideItsTextOnTheMac() {
         #expect(NoteStyle.for(.mac).horizontalPadding == 36)
         #expect(NoteStyle.for(.iPhone).horizontalPadding == 16)

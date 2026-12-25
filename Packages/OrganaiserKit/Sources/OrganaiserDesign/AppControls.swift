@@ -44,7 +44,7 @@ public struct ChipButtonStyle: ButtonStyle {
             HStack(spacing: 6) { configuration.label }
                 .font(ControlFont.small)
                 .padding(.horizontal, 8)
-                .frame(height: 26)
+                .frame(minHeight: 26)  // More with a large text size of the iPhone.
         }
     }
 }

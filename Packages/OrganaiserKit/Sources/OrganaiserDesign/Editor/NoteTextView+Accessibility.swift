@@ -2,20 +2,8 @@
 import AppKit
 import OrganaiserCore
 
-/// VoiceOver reads the text without the marks and says the kind of every block, such as "Checkbox, done". The places it
-/// asks about are in that text.
+/// What VoiceOver asks a text of the Mac about; see `EditorTextView.spoken`.
 extension NoteTextView {
-    private var spoken: SpokenText {
-        if let spokenText { return spokenText }
-        let new = SpokenText(page.document)
-        spokenText = new
-        return new
-    }
-
-    private func source(_ range: NSRange) -> NSRange { Range(range).map { NSRange(spoken.source($0)) } ?? range }
-
-    private func spoken(_ range: NSRange) -> NSRange { Range(range).map { NSRange(spoken.spoken($0)) } ?? range }
-
     override func accessibilityValue() -> String? { spoken.string }
 
     override func accessibilityPlaceholderValue() -> String? { kind.placeholder }
@@ -67,9 +55,8 @@ extension NoteTextView {
 
     /// Ticks the checkbox at the cursor.
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
-        let index = page.document.line(at: selectedRange().location)
-        guard case .checkbox(let isDone) = page.document.lines[index].kind else { return nil }
-        return [NSAccessibilityCustomAction(name: isDone ? "Mark as Not Done" : "Mark as Done") { [weak self] in
+        guard let (name, index) = spokenTick else { return nil }
+        return [NSAccessibilityCustomAction(name: name) { [weak self] in
             self?.tick(index)
             return true
         }]

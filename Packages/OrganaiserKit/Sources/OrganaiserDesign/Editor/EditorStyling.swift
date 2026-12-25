@@ -1,6 +1,5 @@
-#if canImport(AppKit)
-import AppKit
 import OrganaiserCore
+import SwiftUI
 
 extension NSAttributedString.Key {
     /// On characters that are Markdown and not shown; the value is a `HiddenMark`.
@@ -21,9 +20,17 @@ enum HiddenMark: Int {
 /// on the main thread.
 final class EditorPage {
     var editor: MarkdownEditor
+    var measures: EditorMeasures
     var document: MarkdownDocument { _read { yield editor.document } }
 
-    init(hasTitle: Bool) { editor = MarkdownEditor(hasTitle: hasTitle) }
+    init(hasTitle: Bool, measures: EditorMeasures) {
+        editor = MarkdownEditor(hasTitle: hasTitle)
+        self.measures = measures
+    }
+
+    func line(_ index: Int) -> EditorLine { EditorLine(index, in: document, measures) }
+
+    func style(ofLine index: Int) -> EditorLineStyle { EditorLineStyle(document.lines[index], measures) }
 }
 
 /// Follows every change of the text: tells the editor and sets the lines that look different now.
@@ -32,11 +39,14 @@ final class EditorStyling: NSObject, @preconcurrency NSTextStorageDelegate {
     private let page: EditorPage
     /// Whether the editor has the new text already.
     var isShowingNewText = false
+    /// Hears of every change of the text before the editor does, whoever makes it: where it is, and what is there
+    /// before and after it.
+    var willReplace: ((_ start: Int, _ old: [UInt16], _ new: [UInt16]) -> Void)?
 
     init(page: EditorPage) { self.page = page }
 
     func textStorage(
-        _ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange,
+        _ storage: NSTextStorage, willProcessEditing mask: TextStorageEditActions, range: NSRange,
         changeInLength delta: Int
     ) {
         guard mask.contains(.editedCharacters) else { return }
@@ -44,7 +54,15 @@ final class EditorStyling: NSObject, @preconcurrency NSTextStorageDelegate {
         var new = [unichar](repeating: 0, count: range.length)
         storage.mutableString.getCharacters(&new, range: range)
         let old = range.location..<(range.location + range.length - delta)
+        willReplace?(range.location, Array(page.document.units[old]), new)
         style(page.editor.replace(old, with: new), in: storage)
+    }
+
+    /// The measures are others now.
+    func styleAgain(_ storage: NSTextStorage) {
+        storage.beginEditing()
+        style(page.document.lines.indices, in: storage)
+        storage.endEditing()
     }
 
     /// Adds to what is there instead of replacing it: a word that an input method is composing keeps its underline.
@@ -73,7 +91,7 @@ final class EditorStyling: NSObject, @preconcurrency NSTextStorageDelegate {
 
     /// How the text of a line is set, without what is formatted in it.
     func attributes(ofLine index: Int) -> [NSAttributedString.Key: Any] {
-        let line = EditorLine(index, in: page.document)
+        let line = page.line(index)
         var result: [NSAttributedString.Key: Any] = [
             .font: line.style.font.platformFont, .foregroundColor: Self.color(line.style.color),
             .paragraphStyle: paragraph(for: line)
@@ -87,13 +105,20 @@ final class EditorStyling: NSObject, @preconcurrency NSTextStorageDelegate {
             ($0.range.lowerBound, -$0.range.upperBound) < ($1.range.lowerBound, -$1.range.upperBound)
         }
         for span in outerFirst {
-            var font = EditorLineStyle(line).font
+            var font = EditorLineStyle(line, page.measures).font
             let around = outerFirst.filter { $0.range.clamped(to: span.range) == span.range }.map(\.kind)
             if around.contains(.bold) { font = font.bolder }
             if around.contains(.italic) { font.isItalic = true }
             if around.contains(.code) { font = font.inlineCode }
             var attributes: [NSAttributedString.Key: Any] = [.font: font.platformFont]
-            if case .link(let address) = span.kind, let url = URL(string: address) { attributes[.link] = url }
+            if case .link(let address) = span.kind, let url = URL(string: address) {
+                #if canImport(AppKit)
+                attributes[.link] = url
+                #else
+                // UIKit would do things of its own with a link in a text that can be edited.
+                attributes[.foregroundColor] = Self.color(.accent)
+                #endif
+            }
             let range = span.kind == .code ? span.range : span.content
             storage.addAttributes(
                 attributes, range: NSRange(location: line.start + range.lowerBound, length: range.count))
@@ -102,12 +127,12 @@ final class EditorStyling: NSObject, @preconcurrency NSTextStorageDelegate {
 
     // MARK: Made once
 
-    nonisolated(unsafe) private static var colors: [ColorRole: NSColor] = [:]
+    nonisolated(unsafe) private static var colors: [ColorRole: PlatformColor] = [:]
 
     /// On the main thread only, as the layout of text.
-    nonisolated static func color(_ role: ColorRole) -> NSColor {
+    nonisolated static func color(_ role: ColorRole) -> PlatformColor {
         if let color = colors[role] { return color }
-        let color = NSColor(role.color)
+        let color = PlatformColor(role.color)
         colors[role] = color
         return color
     }
@@ -128,4 +153,3 @@ final class EditorStyling: NSObject, @preconcurrency NSTextStorageDelegate {
         return style
     }
 }
-#endif

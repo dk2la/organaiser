@@ -1,48 +1,58 @@
-#if canImport(AppKit)
-import AppKit
 import OrganaiserCore
+import SwiftUI
 
-/// How the editor sets the text of a line: the numbers of the redesign prototype (`#ed`, `.b.title`, `.b.h1` and so
-/// on), whose CSS pixels are points. Plain data.
+/// How the editor sets the text of a line, by the rules of the redesign prototype (`#ed`, `.b.title`, `.b.h1` and so
+/// on). Plain data.
 struct EditorLineStyle: Hashable {
-    var font = EditorFont(size: 15.5)
-    var lineHeight: CGFloat = 15.5 * 1.62
-    var tracking: CGFloat = 0
+    var font: EditorFont
+    var lineHeight: CGFloat
+    var tracking: CGFloat
     /// Inside the block, above and below its text.
-    var top: CGFloat = 2
-    var bottom: CGFloat = 2
+    var top: CGFloat
+    var bottom: CGFloat
     var color = ColorRole.text
 
-    static let body = EditorLineStyle()
-    static let title = EditorLineStyle(
-        font: EditorFont(size: 27, weight: 650), lineHeight: 27 * 1.25, tracking: 27 * -0.015, bottom: 10)
-    static let heading = EditorLineStyle(font: EditorFont(size: 20, weight: 650), lineHeight: 20 * 1.62, top: 16)
-    static let subheading = EditorLineStyle(font: EditorFont(size: 17, weight: 650), lineHeight: 17 * 1.62, top: 12)
-    /// The prototype has two headings; the deeper ones of Markdown are as large as text.
-    static let smallHeading = EditorLineStyle(font: EditorFont(size: 15.5, weight: 650), top: 12)
-    static let code = EditorLineStyle(
-        font: EditorFont(size: 13.5, isCode: true), lineHeight: 13.5 * 1.6, top: 0, bottom: 0)
-
-    init(
-        font: EditorFont = EditorFont(size: 15.5), lineHeight: CGFloat = 15.5 * 1.62, tracking: CGFloat = 0,
-        top: CGFloat = 2, bottom: CGFloat = 2, color: ColorRole = .text
-    ) {
+    init(font: EditorFont, lineHeight: CGFloat, tracking: CGFloat = 0, top: CGFloat, bottom: CGFloat) {
         // Browsers count in parts of a pixel, which adds up over a page.
         (self.font, self.lineHeight, self.tracking) = (font, (lineHeight * 128).rounded(.down) / 128, tracking)
-        (self.top, self.bottom, self.color) = (top, bottom, color)
+        (self.top, self.bottom) = (top, bottom)
     }
 
-    init(_ line: MarkdownLine) {
+    init(_ line: MarkdownLine, _ measures: EditorMeasures) {
         self = switch line.kind {
-        case .title: .title
-        case .heading(level: 1): .heading
-        case .heading(level: 2): .subheading
-        case .heading: .smallHeading
-        case .code, .fence: .code
-        default: .body
+        case .title: measures.titleStyle
+        case .heading(level: 1): measures.headingStyle
+        case .heading(level: 2): measures.subheadingStyle
+        case .heading: measures.smallHeadingStyle
+        case .code, .fence: measures.codeStyle
+        default: measures.textStyle
         }
         if line.quoteDepth > 0, !font.isCode { color = .textSecondary }
         if line.isDone { color = .textTertiary }
+    }
+}
+
+extension EditorMeasures {
+    private func style(
+        _ size: CGFloat, weight: Int = 400, tracking: CGFloat = 0, top: CGFloat = 2, bottom: CGFloat = 2,
+        lineHeight: CGFloat? = nil
+    ) -> EditorLineStyle {
+        EditorLineStyle(
+            font: EditorFont(size: size, weight: weight), lineHeight: size * (lineHeight ?? self.lineHeight),
+            tracking: size * tracking, top: top * scale, bottom: bottom * scale)
+    }
+
+    var textStyle: EditorLineStyle { style(text) }
+    var titleStyle: EditorLineStyle {
+        style(title, weight: 650, tracking: -0.015, bottom: 10, lineHeight: titleLineHeight)
+    }
+    var headingStyle: EditorLineStyle { style(heading, weight: 650, top: 16) }
+    var subheadingStyle: EditorLineStyle { style(subheading, weight: 650, top: 12) }
+    /// The prototype has two headings; the deeper ones of Markdown are as large as text.
+    var smallHeadingStyle: EditorLineStyle { style(text, weight: 650, top: 12) }
+    var codeStyle: EditorLineStyle {
+        EditorLineStyle(
+            font: EditorFont(size: code, isCode: true), lineHeight: code * codeLineHeight, top: 0, bottom: 0)
     }
 }
 
@@ -59,33 +69,27 @@ struct EditorLine: Hashable {
     var top: CGFloat { style.top }
     var bottom: CGFloat { style.bottom }
 
-    /// `.b.ul`, `.b.ol` and `.b.todo`.
-    static let listIndent: CGFloat = 26
-    /// `.b.quote`: the bar and the space behind it.
-    static let quoteIndent: CGFloat = 17
-    /// `.b.code`.
-    static let codeInset = NSSize(width: 12, height: 8)
-
-    init(_ index: Int, in document: MarkdownDocument) {
+    init(_ index: Int, in document: MarkdownDocument, _ measures: EditorMeasures) {
         let line = document.lines[index]
-        style = EditorLineStyle(line)
-        edge = CGFloat(line.quoteDepth) * Self.quoteIndent + CGFloat(line.level) * Self.listIndent
-        indent = edge + (line.kind.isListItem ? Self.listIndent : 0)
+        style = EditorLineStyle(line, measures)
+        edge = CGFloat(line.quoteDepth) * measures.quoteIndent + CGFloat(line.level) * measures.listIndent
+        indent = edge + (line.kind.isListItem ? measures.listIndent : 0)
         guard style.font.isCode else { return }
-        (indent, trailing) = (edge + Self.codeInset.width, Self.codeInset.width)
+        let inset = measures.codeInset
+        (indent, trailing) = (edge + inset.width, inset.width)
         let next = index + 1 < document.lines.count ? document.lines[index + 1].kind : .text
         let isLastOfBlock = next != .code && next != .fence(opens: false)
         guard case .fence(let opens) = line.kind else {
-            if isLastOfBlock { style.bottom = Self.codeInset.height }
+            if isLastOfBlock { style.bottom = inset.height }
             return
         }
         if document.isReachable(index) {
             // An empty block: its backticks have the line where the code will be.
-            style.top = Self.codeInset.height
-            if isLastOfBlock { style.bottom = Self.codeInset.height }
+            style.top = inset.height
+            if isLastOfBlock { style.bottom = inset.height }
         } else {
             // The backticks are not shown; they give the block its space above and below the code.
-            style.lineHeight = Self.codeInset.height
+            style.lineHeight = inset.height
             assert(opens || next != .code)
         }
     }
@@ -112,15 +116,20 @@ struct EditorFont: Hashable {
     var inlineCode: EditorFont { EditorFont(size: size * 0.88, weight: weight, isCode: true, isItalic: isItalic) }
 
     /// Text is laid out and drawn on the main thread only, which the layout manager of the system does not say.
-    nonisolated(unsafe) private static var made: [EditorFont: NSFont] = [:]
+    nonisolated(unsafe) private static var made: [EditorFont: PlatformFont] = [:]
 
-    var platformFont: NSFont {
+    var platformFont: PlatformFont {
         if let font = Self.made[self] { return font }
         let font = isCode ? codeFont : textFont
         Self.made[self] = font
         return font
     }
 
+    /// Above and below the line that letters stand on, rounded to the pixels of the screen as browsers do.
+    var ascent: CGFloat { (platformFont.ascender * 2).rounded() / 2 }
+    var descent: CGFloat { (-platformFont.descender * 2).rounded() / 2 }
+
+    #if canImport(AppKit)
     private var textFont: NSFont {
         let font = MacType.font(size: size, cssWeight: weight)
         guard isItalic else { return font }
@@ -139,9 +148,29 @@ struct EditorFont: Hashable {
         return NSFont(name: name, size: size)
             ?? .monospacedSystemFont(ofSize: size, weight: isBold ? .bold : .regular)
     }
+    #else
+    private var textFont: UIFont { italic(.systemFont(ofSize: size, weight: Self.systemWeight(weight))) }
 
-    /// Above and below the line that letters stand on, rounded to the pixels of the screen as browsers do.
-    var ascent: CGFloat { (platformFont.ascender * 2).rounded() / 2 }
-    var descent: CGFloat { (-platformFont.descender * 2).rounded() / 2 }
+    /// That of `TextRole.code`.
+    private var codeFont: UIFont { italic(.monospacedSystemFont(ofSize: size, weight: Self.systemWeight(weight))) }
+
+    private func italic(_ font: UIFont) -> UIFont {
+        guard isItalic else { return font }
+        let traits = font.fontDescriptor.symbolicTraits.union(.traitItalic)
+        return font.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: size) } ?? font
+    }
+
+    /// Between the weights that the system names, as `font-weight: 650` is.
+    static func systemWeight(_ weight: Int) -> UIFont.Weight {
+        let named: [(css: Int, system: UIFont.Weight)] = [
+            (400, .regular), (500, .medium), (600, .semibold), (700, .bold), (800, .heavy), (900, .black)
+        ]
+        guard let above = named.first(where: { $0.css >= weight }) else { return .black }
+        guard let below = named.last(where: { $0.css <= weight }) else { return .regular }
+        guard above.css > below.css else { return above.system }
+        let part = CGFloat(weight - below.css) / CGFloat(above.css - below.css)
+        let (low, high) = (below.system.rawValue, above.system.rawValue)
+        return UIFont.Weight(rawValue: low + (high - low) * part)
+    }
+    #endif
 }
-#endif

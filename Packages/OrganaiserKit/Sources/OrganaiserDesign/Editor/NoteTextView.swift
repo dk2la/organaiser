@@ -2,22 +2,10 @@
 import AppKit
 import OrganaiserCore
 
-/// What differs between the text of a Note and a description.
-struct EditorKind: Hashable, Sendable {
-    var hasTitle: Bool
-    /// In the first line while there is no text.
-    var placeholder: String
-    /// What VoiceOver calls the text.
-    var name: String
-
-    static let note = EditorKind(hasTitle: true, placeholder: "Start writing", name: "Note")
-    static let description = EditorKind(hasTitle: false, placeholder: "Add description…", name: "Description")
-}
-
 /// The editor on the Mac. The text in it is the Markdown that is stored; `EditorLayoutManager` leaves out the marks and
 /// `EditorDrawing` puts bullets and checkboxes in their place. What a key does comes from `MarkdownEditor`. So a part
 /// of the text that nobody edits cannot change, and undo, input methods and dictation work on the real text.
-final class NoteTextView: NSTextView, NSTextViewDelegate {
+final class NoteTextView: NSTextView, NSTextViewDelegate, EditorTextView {
     var actions: NoteTextEditor.Actions?
     var wantsCursor = false { didSet { if wantsCursor { placeCursorSoon() } } }
 
@@ -30,20 +18,17 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
     /// A text view does not keep a storage it was given.
     private let ownedStorage: NSTextStorage
 
-    /// More than 0 while a change is made that the editor knows about.
     var knownChanges = 0
     /// While a movement of the cursor goes on step by step.
     var isMoving = false
-    /// While the field for the address of a link has the keyboard: the text is not left then.
     var isAskingForLink = false
     lazy var panel = EditorPanel(view: self)
-    /// For VoiceOver, until the text changes.
     var spokenText: SpokenText?
     private var isMeasuring = false
 
     static func make(_ kind: EditorKind = .note) -> NoteTextView {
         // TextKit 1: the page needs the exact height of the whole text.
-        let page = EditorPage(hasTitle: kind.hasTitle)
+        let page = EditorPage(hasTitle: kind.hasTitle, measures: .mac)
         let (storage, layout) = (NSTextStorage(), EditorLayoutManager(page: page))
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         storage.addLayoutManager(layout)
@@ -187,14 +172,10 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
     @objc private func fitCursor(_ notification: Notification) {
         guard let cursor = notification.object as? NSView, NSMaxRange(selectedRange()) <= page.document.units.count,
               cursor.frame.height > 0 else { return }
-        let index = page.document.line(at: selectedRange().location)
-        let line = EditorLine(index, in: page.document)
-        let (row, font) = (cursor.frame, line.style.font)
-        let isFirstRow = row.minY < layout.rect(ofLine: index).minY + 1
-        guard row.height != font.ascent + font.descent else { return }
-        let baseline = EditorLayoutManager.onPixel(row.minY + (isFirstRow ? line.top : 0) + line.baseline)
-        cursor.frame = NSRect(
-            x: row.minX, y: baseline - font.ascent, width: row.width, height: font.ascent + font.descent)
+        let row = cursor.frame
+        let (top, height) = layout.cursor(inRow: row, ofLine: page.document.line(at: selectedRange().location))
+        guard row.height != height else { return }
+        cursor.frame = NSRect(x: row.minX, y: top, width: row.width, height: height)
     }
 
     // MARK: Drawing
@@ -203,7 +184,7 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
     func redraw() { setNeedsDisplay(visibleRect.union(preparedContentRect)) }
 
     var drawing: EditorDrawing {
-        EditorDrawing(document: page.document, layout: layout, width: bounds.width)
+        EditorDrawing(page: page, layout: layout, width: bounds.width)
     }
 
     override func drawBackground(in dirty: NSRect) {
@@ -220,23 +201,15 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
     private func lines(in rect: NSRect) -> ClosedRange<Int>? {
         guard let textContainer else { return nil }
         layout.ensureLayout(for: textContainer)
-        let glyphs = layout.glyphRange(forBoundingRect: rect, in: textContainer)
-        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        return page.document.line(at: characters.location)...page.document.line(at: NSMaxRange(characters))
+        return layout.lines(of: layout.glyphRange(forBoundingRect: rect, in: textContainer))
     }
 
-    /// `.b.ph::after`: in the first line while it is empty, and in an empty one with the cursor.
     private func drawPlaceholder() {
-        let document = page.document
-        func isEmpty(_ index: Int) -> Bool { !document.showsAnything(in: document.lines[index].range) }
-        func draw(_ text: String, _ index: Int) {
-            drawing.draw(text, x: EditorLine(index, in: document).indent, of: index, color: .textTertiary)
+        let hasCursor = window?.firstResponder === self && !hasMarkedText()
+        for prompt in prompts(hasCursor: hasCursor) {
+            drawing.draw(
+                prompt.text, x: page.line(prompt.line).indent, of: prompt.line, color: .textTertiary)
         }
-        if isEmpty(0), kind.hasTitle || string.isEmpty { draw(kind.placeholder, 0) }
-        guard window?.firstResponder === self, selectedRange().length == 0, !hasMarkedText() else { return }
-        let index = document.line(at: selectedRange().location)
-        let isFirst = index == 0 && (kind.hasTitle || string.isEmpty)
-        if !isFirst, isEmpty(index), document.lines[index].kind != .rule { draw("Write, or / for blocks", index) }
     }
 }
 #endif
