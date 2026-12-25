@@ -65,8 +65,8 @@ extension TaskActionsModel {
              .showShortcuts, .showSettings: true
         case .dictate: quickEntry.canDictate
         // `ScreenActions` has them.
-        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .findTasks, .showTranscript, .cleanUpText,
-             .undoEntry, .restore, .deletePermanently, .emptyTrash: false
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .changeEventDate, .deleteEvent, .findTasks,
+             .showTranscript, .cleanUpText, .undoEntry, .restore, .deletePermanently, .emptyTrash: false
         case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }

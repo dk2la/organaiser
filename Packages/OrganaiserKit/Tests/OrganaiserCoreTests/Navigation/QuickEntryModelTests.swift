@@ -105,27 +105,24 @@ struct QuickEntryModelTests {
     // MARK: In the Calendar
 
     @Test func inTheCalendarReturnCreatesTheEventThatWasRead() async throws {
-        let start = CaptureTestbed.now.addingTimeInterval(3_600)
-        entry.readEvent = { text in
-            QuickEvent(
-                CreateEvent(calendarID: nil, title: text.uppercased(), start: start, end: start + 1_800),
-                summary: "Today")
-        }
         navigator.show(.calendar)
         actions.perform(.quickEntry)
         #expect(entry.eventSummary == nil)
-        entry.text = "Call"
-        #expect(entry.eventSummary == "Today")
+        entry.text = "call tomorrow 15:00 for 30 min"
+        #expect(entry.eventSummary?.hasSuffix(", 15:00 – 15:30") == true)
         entry.save()
         await settle()
         let event = try #require(navigator.takeShownEvent())
-        #expect(event.title == "CALL" && event.start == start)
+        let tomorrow = Day(containing: CaptureTestbed.now, in: testTimeZone).adding(days: 1)
+        #expect(event.title == "Call" && event.start == tomorrow.date(atMinute: 15 * 60, in: testTimeZone))
         #expect(actions.notice == "Event created")
         #expect(try await notes().isEmpty)
 
+        #expect(actions.eventHistory.last != nil)
         #expect(actions.press(.us("z", [.command]), at: 0))
         await settle()
         #expect(try await bed.calendar.event(event.ref) == nil)
+        #expect(actions.eventHistory.last == nil)  // Not to be undone a second time in the Calendar.
     }
 
     @Test func aTextWithoutATimeIsAnAllDayEventToday() async throws {

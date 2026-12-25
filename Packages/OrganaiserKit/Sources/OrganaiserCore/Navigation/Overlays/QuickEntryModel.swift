@@ -12,10 +12,6 @@ public final class QuickEntryModel {
         case event
     }
 
-    /// Reads the Event from a text written in the Calendar; nil when there is none in it. The Calendar sets it. Until
-    /// then every text is the title of an all-day Event today.
-    @ObservationIgnored public var readEvent: @MainActor (String) -> QuickEvent? = { _ in nil }
-
     public private(set) var isOpen = false
     public private(set) var purpose = Purpose.note
     /// Why nothing was saved or recorded, shown in the panel.
@@ -81,7 +77,11 @@ public final class QuickEntryModel {
     public var eventSummary: String? {
         guard isOpen, purpose == .event else { return nil }
         let text = text.trimmed
-        return text.isEmpty ? nil : readEvent(text)?.summary
+        return text.isEmpty ? nil : event(in: text).summary
+    }
+
+    private func event(in text: String) -> QuickEvent {
+        QuickEvent(text, now: commands.clock.now, timeZone: commands.timeZone, locale: commands.locale)
     }
 
     // MARK: Dictating
@@ -223,13 +223,11 @@ public final class QuickEntryModel {
     }
 
     private func saveEvent(_ text: QuickEntryText) async {
-        let title = text.text.trimmed
-        let quick = readEvent(title)
-            ?? .today(titled: title, now: commands.clock.now, timeZone: commands.timeZone)
         do {
-            let event = try await commands.execute(quick.command, as: .user)
+            let event = try await commands.execute(event(in: text.text).command, as: .user)
             keepUnfinished()
             let entry = await actions.latestEntry { $0.eventChanges.contains { $0.after?.ref == event.ref } }
+            if let entry { actions.eventHistory.remember(entry) }
             actions.showToast("Event created", undoing: entry)
             actions.navigator.perform(.showEvent(event))
         } catch {

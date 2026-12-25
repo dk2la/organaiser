@@ -230,18 +230,20 @@ struct NoteListView: View {
             }
     }
 
+    /// An icon like that of the Tracker; what is filtered by is checked in the menu.
     private var filter: some View {
-        Picker("Show", selection: $model.filter) {
-            Text("All Notes").tag(NoteFilter.allNotes)
-            Text("No Project").tag(NoteFilter.withoutProject)
-            if !model.projects.isEmpty {
-                Divider()
-                ForEach(model.projects) { project in
-                    Text("\(project.name) (\(project.key))").tag(NoteFilter.project(id: project.id))
+        Menu("Show", systemImage: "line.3.horizontal.decrease") {
+            Picker("Show", selection: $model.filter) {
+                Text("All Notes").tag(NoteFilter.allNotes)
+                Text("No Project").tag(NoteFilter.withoutProject)
+                if !model.projects.isEmpty {
+                    Divider()
+                    ForEach(model.projects) { project in
+                        Text("\(project.name) (\(project.key))").tag(NoteFilter.project(id: project.id))
+                    }
                 }
             }
         }
-        .pickerStyle(.menu)
     }
 
     private var list: some View {
@@ -251,16 +253,21 @@ struct NoteListView: View {
                     .font(TextRole.callout.font)
                     .foregroundStyle(ColorRole.danger.color)
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             if model.isLoaded, model.shownNotes.isEmpty {
                 Text(model.searchText.isEmpty ? "No notes here." : "No notes match “\(model.searchText)”.")
                     .foregroundStyle(ColorRole.textSecondary.color)
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             ForEach(model.shownNotes) { row($0) }
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(ColorRole.separator.color)
         }
         .listStyle(.plain)
+        .screenBackground()
         .confirmationDialog(
             AppAction.moveToProject.name,
             isPresented: Binding { movedNote != nil } set: { if !$0 { movedNote = nil } },

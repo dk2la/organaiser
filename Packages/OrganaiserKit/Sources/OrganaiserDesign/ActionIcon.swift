@@ -43,7 +43,7 @@ private extension AppAction {
         case .openTask: "arrow.up.left.and.arrow.down.right"
         case .peek: "eye"
         case .copyBranchName: "arrow.triangle.branch"
-        case .moveToTrash, .deleteView, .deletePermanently, .emptyTrash: "trash"
+        case .moveToTrash, .deleteView, .deletePermanently, .emptyTrash, .deleteEvent: "trash"
         case .moveUp, .moveViewUp: "arrow.up"
         case .moveDown, .moveViewDown: "arrow.down"
         case .moveToTop: "arrow.up.to.line"
@@ -51,7 +51,7 @@ private extension AppAction {
         case .showToday: "calendar.circle"
         case .showPrevious: "chevron.left"
         case .showNext: "chevron.right"
-        case .showWeek, .showMonth: "calendar"
+        case .showWeek, .showMonth, .changeEventDate: "calendar"
         default: "command"
         }
     }

@@ -90,3 +90,12 @@ struct ListRow<Content: View, Buttons: View>: View {
     }
 }
 #endif
+
+#if os(iOS)
+extension View {
+    /// The color of the window of the redesign behind a list, in place of the black of the system.
+    func screenBackground() -> some View {
+        scrollContentBackground(.hidden).background(ColorRole.background.color)
+    }
+}
+#endif

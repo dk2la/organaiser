@@ -2,20 +2,21 @@ import CoreGraphics
 import OrganaiserDesign
 import Testing
 
-/// The Calendar's fixed sizes, from the prototype. Mac week grid: `.grid` (48 pt hour labels), `.blk`
-/// (3 pt in from the column edges, 3 pt calendar edge). iPhone day view: `.phr` (hour lines from 52 pt),
-/// `.phone .blk` (blocks from 56 pt), `.phone .nowline` (from 48 pt). iPhone month agenda: `.pev .bar` (4 pt).
+/// The Calendar's fixed sizes. Mac week grid from the redesign prototype: `.cal` (46 pt hour labels), `.ev`
+/// (2 and 4 pt in from the column edges, 3 pt calendar edge), `.panel` (270 pt). iPhone day view: `.phr` (hour lines
+/// from 52 pt), `.phone .blk` (blocks from 56 pt), `.phone .nowline` (from 48 pt). iPhone month agenda: `.pev .bar`
+/// (4 pt).
 struct CalendarLayoutTests {
-    @Test func theMacHourLabelColumnIs48AndTheIPhoneOne52() {
-        #expect(CalendarLayout.for(.mac).hourLabelWidth == 48)
+    @Test func theMacHourLabelColumnIs46AndTheIPhoneOne52() {
+        #expect(CalendarLayout.for(.mac).hourLabelWidth == 46)
         #expect(CalendarLayout.for(.iPhone).hourLabelWidth == 52)
     }
 
-    @Test func macEventBlocksSitThreePointsInsideTheirDayColumn() {
+    @Test func macEventBlocksSitTwoAndFourPointsInsideTheirDayColumn() {
         let layout = CalendarLayout.for(.mac)
 
-        #expect(layout.eventLeading == 3)
-        #expect(layout.eventTrailing == 3)
+        #expect(layout.eventLeading == 2)
+        #expect(layout.eventTrailing == 4)
         #expect(layout.nowLineLeading == 0)
     }
 
@@ -48,13 +49,14 @@ struct CalendarLayoutTests {
     @Test func theTimedEventEdgeIs3AndTheAgendaBar4() {
         #expect(CalendarLayout.eventEdgeWidth == 3)
         #expect(CalendarLayout.agendaBarWidth == 4)
+        #expect(CalendarLayout.panelWidth == 270)
     }
 
     @Test func dayNumbersMatchThePrototypeCircles() {
-        // Mac `.calhead b.today` 28, iPhone `.wstrip b` 36; month: Mac 22, iPhone `.pmc b` 30.
-        #expect(CalendarLayout.for(.mac).weekDayNumberDiameter == 28)
+        // Mac `.dh b` 17, iPhone `.wstrip b` 36; month: Mac as the week, iPhone `.pmc b` 30.
+        #expect(CalendarLayout.for(.mac).weekDayNumberDiameter == 17)
         #expect(CalendarLayout.for(.iPhone).weekDayNumberDiameter == 36)
-        #expect(CalendarLayout.for(.mac).monthDayNumberDiameter == 22)
+        #expect(CalendarLayout.for(.mac).monthDayNumberDiameter == 17)
         #expect(CalendarLayout.for(.iPhone).monthDayNumberDiameter == 30)
     }
 }

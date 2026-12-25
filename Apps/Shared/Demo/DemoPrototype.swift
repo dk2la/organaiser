@@ -57,14 +57,6 @@ struct DemoCaptureLLM: CaptureLLM {
 
 /// The sample data of the redesign prototype, to compare a screen with it.
 enum DemoPrototype {
-    static let calendars = [
-        CalendarInfo(
-            id: "work", title: "Work", color: CalendarColor(red: 0.37, green: 0.42, blue: 0.82), isWritable: true),
-        CalendarInfo(
-            id: "personal", title: "Personal", color: CalendarColor(red: 0.17, green: 0.6, blue: 0.35),
-            isWritable: true)
-    ]
-
     static func records(calendar: InMemoryCalendarStore, now: Date = Date()) async throws -> [TrackerRecord] {
         let today = Day(containing: now, in: .current)
         let clock = FixedWallClock(now: time(12, on: today.adding(days: -3)), timeZone: .current)
@@ -74,9 +66,9 @@ enum DemoPrototype {
 
         try await run(CreateProject(name: "Organaiser", key: "ORG"))
         try await run(CreateProject(name: "Home", key: "HOME"))
-        try await run(CreateTask(title: "Show Notes in the command palette", projectKey: "ORG"))
-        try await run(CreateTask(title: "Replace the Event form with a panel", projectKey: "ORG"))
-        try await run(CreateTask(title: "Order the worktop", projectKey: "HOME"))
+        try await run(CreateTask(title: "Show Notes in the command palette", projectKey: "ORG", plannedDate: today))
+        try await run(CreateTask(title: "Replace the Event form with a panel", projectKey: "ORG", plannedDate: today))
+        try await run(CreateTask(title: "Order the worktop", projectKey: "HOME", plannedDate: today))
         try await run(CreateNote(
             title: "Kitchen measurements", body: "Worktop 240 × 62 cm, window sill at 91 cm.", projectKey: "HOME"))
         clock.advance(by: 2 * 24 * 3600)

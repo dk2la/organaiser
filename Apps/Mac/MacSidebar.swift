@@ -245,8 +245,8 @@ private struct MoreMenu: View {
     /// What of it is on the screen.
     private var shownTitle: String? {
         if case .settings? = navigator.path.last { return "Settings" }
-        let area = [Area.capture, .activityLog, .trash].first { $0 == navigator.selectedArea }
-        return area?.title
+        let areas: [Area] = [.capture, .activityLog, .trash]
+        return areas.first { $0 == navigator.selectedArea }?.title
     }
 }
 

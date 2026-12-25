@@ -91,6 +91,7 @@ private struct MoreView: View {
                     }
                 }
             }
+            .listRowBackground(ColorRole.sheet.color)
             Section("Settings") {
                 NavigationLink {
                     CaptureSettingsView(settings: captureSettings).navigationTitle("Capture")
@@ -103,7 +104,9 @@ private struct MoreView: View {
                     Label("Notifications", systemImage: "bell")
                 }
             }
+            .listRowBackground(ColorRole.sheet.color)
         }
+        .screenBackground()
         .navigationTitle("More")
     }
 }
