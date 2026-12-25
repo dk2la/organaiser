@@ -60,13 +60,15 @@ extension Demo {
 
     /// `--demo-shot=<file.png>`: draws the window into a picture and quits. The app draws itself, so this needs no
     /// permission to record the screen. `--demo-keys=<keys>` presses keys first, such as `q` or `cmd+k,down,return`;
-    /// `text:hello` types, `do:newProject` runs an action that has no key, and `wait` lets a moment pass.
+    /// `text:hello` types, `do:newProject` runs an action that has no key, `file:/some/text.md` types what is in
+    /// the file, `click:200-300` clicks into the text there, from the top left, and `wait` lets a moment pass.
     @MainActor
     private func takePicture() async {
         guard let file = value("shot") else { return }
         try? await _Concurrency.Task.sleep(for: .seconds(1.5))
         guard let window = mainWindow else { exit(1) }
         resizeWindow()  // The window may have got the size it had last time meanwhile.
+        try? await _Concurrency.Task.sleep(for: .milliseconds(300))
         for key in (value("keys") ?? "").split(separator: ",").map(String.init) {
             press(key, in: window)
             let isLong = key.hasPrefix("text:") || key == "wait"
@@ -87,6 +89,8 @@ extension Demo {
             return
         }
         if name.hasPrefix("do:") { return WindowKeysView.demoPerforms(String(name.dropFirst(3))) }
+        if name.hasPrefix("file:") { return type(file: String(name.dropFirst(5)), in: window) }
+        if name.hasPrefix("click:") { return click(name.dropFirst(6), in: window) }
         if name == "wait" { return }
         var parts = name.split(separator: "+").map(String.init)
         guard let key = parts.popLast() else { return }
@@ -107,6 +111,34 @@ extension Demo {
         let typed = flags.contains(.shift) ? key.uppercased() : key
         let (text, code) = special[key] ?? (typed, codes[key.first ?? "a"] ?? 0)
         send(text, code: code, flags, to: window)
+    }
+
+    /// Into the text with the cursor, all at once.
+    @MainActor
+    private func type(file: String, in window: NSWindow) {
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return }
+        (window.firstResponder as? NSTextView)?
+            .insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    @MainActor
+    private func click(_ place: Substring, in window: NSWindow) {
+        let place = place.split(separator: "-").compactMap { Double($0) }
+        guard place.count == 2, let height = window.contentView?.superview?.bounds.height else { return }
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: place[0], y: height - place[1]), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        // A window in the background would take the click for the one that brings it to the front.
+        guard let down = event(.leftMouseDown), let content = window.contentView,
+              let view = content.hitTest(content.superview?.convert(down.locationInWindow, from: nil) ?? .zero)
+        else { return }
+        if view.acceptsFirstResponder { window.makeFirstResponder(view) }
+        // First the end, which a view waits for as soon as it gets the click.
+        event(.leftMouseUp).map { window.postEvent($0, atStart: false) }
+        view.mouseDown(with: down)
     }
 
     /// Through the app, so that `WindowKeys` sees it as a key the user pressed.
