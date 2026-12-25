@@ -1,11 +1,18 @@
-/// Whether `UndoLastChange` would undo the change of a Note.
-struct IsLastOwnChangeOfNote: Query {
-    static let name = "is_last_own_change_of_note"
+/// Whether `UndoLastChange` would undo something that was done on the Notes screen: the change of a Note, or what was
+/// added from the text of one.
+struct IsLastOwnChangeInNotes: Query {
+    static let name = "is_last_own_change_in_notes"
 
     func execute(in context: inout CommandContext) async throws(CommandError) -> Bool {
         guard let last = context.ownChanges.last,
               let entry = context.state.activityLog.last(where: { $0.id == last }) else { return false }
-        return entry.changes.contains { ($0.after ?? $0.before)?.id.kind == .note }
+        return entry.changes.contains { change in
+            switch change.after ?? change.before {
+            case .note: true
+            case .capture(let capture): capture.noteID != nil
+            default: false
+            }
+        }
     }
 }
 

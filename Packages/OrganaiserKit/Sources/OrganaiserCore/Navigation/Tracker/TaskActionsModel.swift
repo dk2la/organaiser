@@ -369,7 +369,7 @@ extension TaskActionsModel {
         let isInOtherArea = isInOtherArea
         enqueue { [self] in
             do {
-                if isInOtherArea, try await !tracker.commands.execute(IsLastOwnChangeOfNote(), as: .user) {
+                if isInOtherArea, try await !tracker.commands.execute(IsLastOwnChangeInNotes(), as: .user) {
                     return toasts.show("There is no change of a Note to undo.")
                 }
                 let undone = try await tracker.commands.execute(UndoLastChange(), as: .user)

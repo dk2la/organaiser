@@ -73,7 +73,7 @@ extension TaskActionsModel {
     /// of the Task page to that for a subtask.
     private func pressInText(_ key: PressedKey, isRepeat: Bool) -> Bool {
         var actions = shownScreen?.actionsWhileTyping ?? []
-        if activePage != nil { actions.append(.addSubtask) }
+        if activePage != nil { actions.insert(.addSubtask) }
         let pressed = actions.first { $0.menuKeys.map(key.combinations.contains) == true }
         guard let pressed else { return false }
         return isRepeat || perform(pressed)
