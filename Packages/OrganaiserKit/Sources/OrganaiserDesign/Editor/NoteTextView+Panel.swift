@@ -30,7 +30,8 @@ extension NoteTextView {
             guard let self, let edit = page.editor.choose(entry) else { return }
             make(edit)
         }
-        panel.show(content, line: page.document.line(at: selectedRange().location))
+        let line = page.document.line(at: selectedRange().location)
+        if !panel.show(content, size: content.size, line: line) { page.editor.closeMenu() }
     }
 
     /// Up and Down move in the menu while it is open.
@@ -57,16 +58,16 @@ extension NoteTextView {
         guard ![.title, .code, .fence(opens: true)].contains(page.document.lines[index].kind) else { return }
         page.editor.closeMenu()
         updateMenu()
-        isAskingForLink = true
         let old = page.document.link(at: range)?.address
-        panel.show(LinkField(
+        let field = LinkField(
             address: old,
             open: { [weak self] in
                 guard let self, let url = old.flatMap(URL.init(string:)) else { return }
                 _ = textView(self, clickedOnLink: url, at: range.lowerBound)
             },
             finish: { [weak self] in self?.finishLink($0) },
-            leave: { [weak self] in self?.leaveLink() }), line: index)
+            leave: { [weak self] in self?.leaveLink() })
+        isAskingForLink = panel.show(field, size: LinkField.size, line: index)
     }
 
     private func finishLink(_ address: String?) {

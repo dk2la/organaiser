@@ -37,6 +37,7 @@ struct MacShell: View {
         .newTaskDialog(Bindable(actions).newTask)
         .showsToasts(of: actions)
         .editsSavedView(Bindable(actions).savedViewEditor)
+        .showsEditorPanels()
         .sendsKeys(to: actions)
     }
 
