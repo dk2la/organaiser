@@ -43,7 +43,7 @@ struct PhoneTaskProperties: View {
             NavigationStack {
                 Group {
                     switch link {
-                    case .note(let id): NoteView(commands: commands, noteID: id)
+                    case .note(let id): PhoneNote(commands: commands, noteID: id)
                     case .capture(let capture): PhoneTaskCapture(capture: capture)
                     }
                 }
@@ -119,4 +119,12 @@ private struct PhoneTaskCapture: View {
         .navigationTitle("Capture")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+private struct PhoneNote: View {
+    let commands: CommandLayer
+    let noteID: Note.ID
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View { NoteView(commands: commands, noteID: noteID, close: { dismiss() }) }
 }

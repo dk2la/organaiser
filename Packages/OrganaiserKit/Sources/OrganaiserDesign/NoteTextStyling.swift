@@ -73,17 +73,18 @@ final class NoteTextStyling: NSObject, @preconcurrency NSTextStorageDelegate {
 extension FontSpec {
     /// The same font for AppKit and UIKit text; it follows Dynamic Type too.
     @MainActor var platformFont: PlatformFont {
+        #if canImport(AppKit)
+        return MacType.font(size: macSize ?? MacType.size(of: textStyle), weight: weight, design: design)
+        #else
         let font = PlatformFont.preferredFont(forTextStyle: platformTextStyle)
         guard let weight else { return font }
-        #if canImport(AppKit)
-        return .systemFont(ofSize: font.pointSize, weight: weight.platformWeight)
-        #else
         let descriptor = font.fontDescriptor.addingAttributes(
             [.traits: [UIFontDescriptor.TraitKey.weight: weight.platformWeight]])
         return UIFont(descriptor: descriptor, size: 0)
         #endif
     }
 
+    #if canImport(UIKit)
     private var platformTextStyle: PlatformFont.TextStyle {
         switch textStyle {
         case .largeTitle: .largeTitle
@@ -99,8 +100,10 @@ extension FontSpec {
         default: .body
         }
     }
+    #endif
 }
 
+#if canImport(UIKit)
 private extension Font.Weight {
     var platformWeight: PlatformFont.Weight {
         switch self {
@@ -111,3 +114,4 @@ private extension Font.Weight {
         }
     }
 }
+#endif

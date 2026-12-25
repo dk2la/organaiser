@@ -35,6 +35,16 @@ struct CalendarView: View {
                 CalendarMonthView(commands: commands)
             }
         }
+        #if os(macOS)
+        .screenBar("Calendar") {
+            Picker("View", selection: $mode) {
+                ForEach(CalendarViewMode.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+        #else
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $mode) {
@@ -46,5 +56,6 @@ struct CalendarView: View {
                 .fixedSize()
             }
         }
+        #endif
     }
 }

@@ -19,6 +19,12 @@ struct NoteListView: View {
 
     var body: some View {
         content
+            #if os(macOS)
+            .screenBar(barTitle)
+            .onChange(of: navigator?.noteProject, initial: true) { _, project in
+                model.filter = project.map { .project(id: $0) } ?? .allNotes
+            }
+            #else
             .navigationTitle("Notes")
             .searchable(text: $model.searchText, prompt: "Search Notes")
             .toolbar {
@@ -28,6 +34,7 @@ struct NoteListView: View {
                         .help(AppAction.newNote.tooltip)
                 }
             }
+            #endif
             .task {
                 #if DEBUG
                 if let demo = Demo.current {
@@ -74,10 +81,18 @@ struct NoteListView: View {
     }
 
     #if os(macOS)
+    /// "Notes" or "Notes · Organaiser".
+    private var barTitle: String {
+        guard let id = navigator?.noteProject, let project = model.projects.first(where: { $0.id == id }) else {
+            return "Notes"
+        }
+        return "Notes · \(project.name)"
+    }
+
     private var content: some View {
         HStack(spacing: 0) {
             list.frame(width: NoteStyle.listColumnWidth)
-            Divider()
+            .edgeLine(.trailing)
             Group {
                 if let page = model.page {
                     NotePageView(page: page, onEscape: { model.leaveText() }, delete: { delete(page.noteID) })

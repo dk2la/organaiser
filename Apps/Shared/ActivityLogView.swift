@@ -27,17 +27,16 @@ struct ActivityLogView: View {
                 )
             }
         }
-        .navigationTitle(Area.activityLog.title)
-        .toolbar {
-            ToolbarItem {
-                Picker("Actor", selection: $model.actorFilter) {
-                    Text("Everyone").tag(ActorFilter?.none)
-                    Text("You").tag(ActorFilter?.some(.user))
-                    Text("Agents").tag(ActorFilter?.some(.agent))
-                    Text("Automatic").tag(ActorFilter?.some(.automatic))
-                }
-                .pickerStyle(.segmented)
+        .screenBar(Area.activityLog.title) {
+            Picker("Actor", selection: $model.actorFilter) {
+                Text("Everyone").tag(ActorFilter?.none)
+                Text("You").tag(ActorFilter?.some(.user))
+                Text("Agents").tag(ActorFilter?.some(.agent))
+                Text("Automatic").tag(ActorFilter?.some(.automatic))
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
         }
         .task {
             await model.refresh()

@@ -24,7 +24,7 @@ struct OrganaiserMacApp: App {
     init() {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
-        let navigator = AppNavigator(selectedArea: .calendar)
+        let navigator = AppNavigator(selectedArea: .notes)
         _navigator = State(initialValue: navigator)
         let actions = TaskActionsModel(
             tracker: TrackerModel(
@@ -78,6 +78,8 @@ struct OrganaiserMacApp: App {
                     }
                 }
         }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1200, height: 800)
         .commands {
             OrganaiserCommands(actions: actions)
             TaskCommands(actions: actions)
@@ -94,6 +96,7 @@ struct OrganaiserMacApp: App {
                     .tabItem { Label("Notifications", systemImage: "bell") }
             }
             .frame(minWidth: 520, minHeight: 440)
+            .tint(ColorRole.accent.color)
         }
         MenuBarExtra {
             MenuBarIconMenu(captureWindow: captureWindow, newTaskWindow: newTaskWindow, hotkeys: hotkeys)

@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 @main
@@ -29,6 +30,7 @@ struct OrganaiserIOSApp: App {
     var body: some Scene {
         WindowGroup {
             IOSShell(commands: commands, notificationSettings: notificationSettings, actions: actions)
+                .tint(ColorRole.accent.color)
                 .opensTaskLinks(commands: commands)
                 // The widgets open organaiser://capture and organaiser://new-task.
                 .onOpenURL { url in

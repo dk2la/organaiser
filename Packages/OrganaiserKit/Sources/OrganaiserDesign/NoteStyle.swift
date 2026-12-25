@@ -24,8 +24,8 @@ public struct NoteStyle: Hashable, Sendable {
         case .mac:
             NoteStyle(
                 snippetFont: TextRole.callout.spec,
-                titleFont: FontSpec(textStyle: .largeTitle, weight: .semibold),
-                bodyFont: TextRole.title3.spec,
+                titleFont: FontSpec(textStyle: .largeTitle, weight: .bold),
+                bodyFont: FontSpec(textStyle: .body, macSize: 15.5),
                 horizontalPadding: 36
             )
         case .iPhone:

@@ -5,16 +5,20 @@ import SwiftUI
 /// A stored Note on a screen of its own, opened from a Task.
 struct NoteView: View {
     @State private var page: NotePageModel
-    @Environment(\.dismiss) private var dismiss
+    private let close: () -> Void
 
-    init(commands: CommandLayer, noteID: Note.ID) {
+    init(commands: CommandLayer, noteID: Note.ID, close: @escaping () -> Void) {
+        self.close = close
         _page = State(initialValue: NotePageModel(commands: commands, noteID: noteID))
     }
 
     var body: some View {
         NotePageView(page: page) {
-            _Concurrency.Task { if await page.delete() { dismiss() } }
+            _Concurrency.Task { if await page.delete() { close() } }
         }
+        #if os(macOS)
+        .screenBar("Note")
+        #endif
     }
 }
 

@@ -26,17 +26,9 @@ struct TrackerView: View {
             .followsShownTasks(actions)
             .peeks(with: actions)
             .showsTrackerMessages(of: actions)
-            .navigationTitle(title)
-            .navigationSubtitle(subtitle)
-            .searchable(text: $search.text, prompt: "Search Tasks or keys")
-            .searchFocused($isSearchFocused)
-            .onSubmit(of: .search) {
-                isSearchFocused = false
-                actions.enterSearchResults()
-            }
+            .screenBar(title, subtitle: subtitle) { tools }
             .task(id: search.text) { await search.search() }
             .task { await search.followUpdates() }
-            .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
                 StatusEditorView(commands: tracker.commands, projectID: nil)
             }
@@ -96,43 +88,47 @@ struct TrackerView: View {
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem {
-            Picker("Layout", selection: Binding(
-                get: { tracker.place.layout }, set: { tracker.options.setLayout($0) }
-            )) {
-                Label("List", systemImage: "list.bullet").tag(ViewLayout.list)
-                    .accessibilityLabel("List")
-                Label("Board", systemImage: "rectangle.split.3x1").tag(ViewLayout.board)
-                    .accessibilityLabel("Board")
+    @ViewBuilder private var tools: some View {
+        TextField("Search Tasks or keys", text: $search.text)
+            .textFieldStyle(.plain)
+            .font(ControlFont.small)
+            .focused($isSearchFocused)
+            .onSubmit {
+                isSearchFocused = false
+                actions.enterSearchResults()
             }
-            .pickerStyle(.segmented)
-            .help(AppAction.switchLayout.tooltip)
-        }
+            .padding(.horizontal, Spacing.medium)
+            .frame(width: 190, height: 26)
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(ColorRole.separator.color) }
+        IconButton(
+            AppAction.switchLayout.title,
+            systemImage: tracker.place.layout == .board ? "list.bullet" : "rectangle.split.3x1",
+            help: AppAction.switchLayout.tooltip
+        ) { actions.perform(.switchLayout) }
         TrackerViewTools(actions: actions)
-        ToolbarItem {
-            Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
-                .help(AppAction.newTask.tooltip)
-        }
-        ToolbarItem {
-            Menu("More", systemImage: "ellipsis") {
-                OpenViewMenuItems(actions: actions)
-                // Today, All Tasks and Saved views have no Statuses of their own.
-                if let project {
-                    Divider()
-                    Button("Epics") { navigator.open(.epics(project.id)) }
-                    Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
-                } else if case .epic(let id, _) = tracker.view {
-                    Divider()
-                    Button("Epic Page") { navigator.open(.epic(id)) }
-                } else if tracker.view == .withoutProject {
-                    Divider()
-                    Button("Edit Statuses…") { isShowingStatuses = true }
-                }
+        Menu {
+            OpenViewMenuItems(actions: actions)
+            // Today, All Tasks and Saved views have no Statuses of their own.
+            if let project {
                 Divider()
-                Button("Edit Labels…") { isShowingLabels = true }
+                Button("Epics") { navigator.open(.epics(project.id)) }
+                Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+            } else if case .epic(let id, _) = tracker.view {
+                Divider()
+                Button("Epic Page") { navigator.open(.epic(id)) }
+            } else if tracker.view == .withoutProject {
+                Divider()
+                Button("Edit Statuses…") { isShowingStatuses = true }
             }
-            .menuIndicator(.hidden)
+            Divider()
+            Button("Edit Labels…") { isShowingLabels = true }
+        } label: {
+            AppIcon("ellipsis")
         }
+        .menuStyle(.button)
+        .buttonStyle(IconButtonStyle())
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More")
     }
 }

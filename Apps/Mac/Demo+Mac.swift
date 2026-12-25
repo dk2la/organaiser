@@ -3,6 +3,10 @@ import AppKit
 import OrganaiserCore
 
 extension Demo {
+    /// Also while the app stays in the background, where no window can become the main one.
+    @MainActor
+    private var mainWindow: NSWindow? { NSApp.windows.first { !($0 is NSPanel) && $0.frame.height > 300 } }
+
     /// Opens the window at the place and size the launch arguments ask for.
     @MainActor
     func show(_ navigator: AppNavigator, _ tracker: TrackerModel) async {
@@ -10,7 +14,7 @@ extension Demo {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }
         let size = (value("window") ?? "1200x800").split(separator: "x").compactMap { Double($0) }
-        if size.count == 2, let window = NSApp.windows.first(where: \.canBecomeMain) {
+        if size.count == 2, let window = mainWindow {
             window.setContentSize(NSSize(width: size[0], height: size[1]))
             window.center()
         }
@@ -29,6 +33,62 @@ extension Demo {
         }
         if value("layout") == "board" { tracker.options.setLayout(.board) }
         if let key = value("task") { await tracker.openTask(withKey: key) }
+        await takePicture()
+    }
+
+    /// `--demo-shot=<file.png>`: draws the window into a picture and quits. The app draws itself, so this needs no
+    /// permission to record the screen. `--demo-keys=<keys>` presses keys first, such as `q` or `cmd+k,down,return`;
+    /// `text:hello` types.
+    @MainActor
+    private func takePicture() async {
+        guard let file = value("shot") else { return }
+        try? await _Concurrency.Task.sleep(for: .seconds(1.5))
+        guard let window = mainWindow else { exit(1) }
+        for key in (value("keys") ?? "").split(separator: ",").map(String.init) {
+            press(key, in: window)
+            try? await _Concurrency.Task.sleep(for: .milliseconds(key.hasPrefix("text:") ? 600 : 300))
+        }
+        try? await _Concurrency.Task.sleep(for: .seconds(1))
+        if let view = window.contentView?.superview, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: image)
+            try? image.representation(using: .png, properties: [:])?.write(to: URL(filePath: file))
+        }
+        exit(0)
+    }
+
+    @MainActor
+    private func press(_ name: String, in window: NSWindow) {
+        if name.hasPrefix("text:") {
+            for character in name.dropFirst(5) { send(String(character), code: 0, [], to: window) }
+            return
+        }
+        var parts = name.split(separator: "+").map(String.init)
+        guard let key = parts.popLast() else { return }
+        var flags: NSEvent.ModifierFlags = []
+        if parts.contains("cmd") { flags.insert(.command) }
+        if parts.contains("shift") { flags.insert(.shift) }
+        if parts.contains("alt") { flags.insert(.option) }
+        let special: [String: (String, UInt16)] = [
+            "return": ("\r", 36), "escape": ("\u{1b}", 53), "delete": ("\u{7f}", 51), "tab": ("\t", 48),
+            "down": ("\u{F701}", 125), "up": ("\u{F700}", 126), "left": ("\u{F702}", 123), "right": ("\u{F703}", 124)
+        ]
+        let codes: [Character: UInt16] = [
+            "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
+            "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
+            "/": 44, "n": 45, "m": 46
+        ]
+        let (text, code) = special[key] ?? (flags.contains(.shift) ? key.uppercased() : key, codes[key.first ?? "a"] ?? 0)
+        send(text, code: code, flags, to: window)
+    }
+
+    /// Through the app, so that `WindowKeys` sees it as a key the user pressed.
+    @MainActor
+    private func send(_ text: String, code: UInt16, _ flags: NSEvent.ModifierFlags, to window: NSWindow) {
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+            isARepeat: false, keyCode: code) else { return }
+        if !WindowKeysView.demoTakes(event) { window.sendEvent(event) }
     }
 }
 #endif

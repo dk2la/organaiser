@@ -1,8 +1,8 @@
 /// A top-level part of the app, shown as a sidebar item on the Mac and a tab on the iPhone.
 public enum Area: String, CaseIterable, Identifiable, Sendable {
+    case notes
     case calendar
     case tracker
-    case notes
     case capture
     case activityLog
     case trash

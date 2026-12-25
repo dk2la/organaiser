@@ -39,10 +39,12 @@ public enum AppRoute: Hashable, Sendable {
 public final class AppNavigator {
     public var selectedArea: Area?
     public private(set) var request: AreaRequest?
+    /// The Project the Notes are filtered by; the sidebar and the Notes screen share it.
+    public var noteProject: Project.ID?
     /// The screens over each Area, the one on top last.
     private var paths: [Area: [AppRoute]] = [:]
 
-    public init(selectedArea: Area? = .calendar) {
+    public init(selectedArea: Area? = .notes) {
         self.selectedArea = selectedArea
     }
 

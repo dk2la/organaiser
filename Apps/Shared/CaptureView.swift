@@ -33,7 +33,7 @@ struct CaptureView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(Area.capture.title)
+        .screenBar(Area.capture.title)
         .task {
             await model.load()
             await model.observeChanges()

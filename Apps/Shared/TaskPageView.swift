@@ -53,7 +53,6 @@ struct TaskPageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
-        .modifier(PageTitle(presentation: presentation, title: model.details?.task.key.description ?? "Task"))
         .onAppear { actions?.page = model }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in _Concurrency.Task { await model.save(leaving: old) } }
@@ -147,16 +146,6 @@ struct TaskPageView: View {
             .font(TextRole.callout.font)
             .padding(.bottom, Spacing.large)
         }
-    }
-}
-
-/// Names the window after the Task; a peek leaves it to the list.
-private struct PageTitle: ViewModifier {
-    let presentation: TaskPageView.Presentation
-    let title: String
-
-    func body(content: Content) -> some View {
-        if case .page = presentation { content.navigationTitle(title) } else { content }
     }
 }
 

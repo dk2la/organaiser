@@ -29,17 +29,16 @@ struct EpicsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
-        .navigationTitle(model.project.map { "\($0.name): Epics" } ?? "Epics")
+        .screenBar(model.project.map { "\($0.name): Epics" } ?? "Epics") {
+            Button("New Epic", action: startAdding)
+                #if os(macOS)
+                .buttonStyle(AppButtonStyle(isQuiet: true))
+                #endif
+                .disabled(model.project == nil)
+        }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem {
-                Button("New Epic", systemImage: "plus", action: startAdding)
-                    .help("New Epic")
-                    .disabled(model.project == nil)
-            }
-        }
         .task { await model.follow() }
         .confirmationDialog(
             "Delete “\(deleting?.epic.name ?? "")”?", isPresented: isDeleting, presenting: deleting

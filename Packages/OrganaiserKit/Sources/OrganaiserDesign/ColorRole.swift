@@ -4,8 +4,7 @@
 /// (`tracker-…`) are not in the prototype: it is no longer the reference for the Tracker. Each role has a light and a
 /// dark value in `ColorPalette`; views use `role.color`.
 ///
-/// Not roles: the accent (the system accent, `Color.accentColor` / `.tint`), calendar colors and
-/// Project colors (user data).
+/// Not roles: calendar colors and Project colors (user data).
 public enum ColorRole: String, CaseIterable, Sendable {
     // MARK: Surfaces
 
@@ -76,6 +75,9 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case textTranscript = "color-text-transcript"
     /// Monospace Task key.
     case taskKey = "color-task-key"
+    /// Buttons that do the main thing, ticked checkboxes, links and selection (redesign prototype `--acc`). The root
+    /// views set it as their tint, so `.tint` is this color too.
+    case accent = "redesign-accent"
     case onAccent = "color-on-accent"
     /// Destructive buttons, errors.
     case danger = "color-danger"

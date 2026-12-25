@@ -17,6 +17,7 @@ import OrganaiserCore
 ///   the Tracker.
 /// - `--demo-task=<Task key>`: the Task to open.
 /// - `--demo-window=<width>x<height>` and `--demo-appearance=<light|dark>`.
+/// - `--demo-shot=<file.png>` and `--demo-keys=<keys>`: a picture of the window (see `Demo.takePicture`).
 ///
 /// `open -n Organaiser.app --args --demo --demo-view=ORG --demo-layout=board`
 struct Demo {

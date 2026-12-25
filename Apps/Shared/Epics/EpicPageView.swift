@@ -41,8 +41,15 @@ struct EpicPageView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
-        .navigationTitle(barTitle)
-        .toolbar { toolbar }
+        .screenBar(barTitle) { tools }
+        #if os(iOS)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focus = nil }
+            }
+        }
+        #endif
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in save(old) }
         .savesTypedTexts(of: model)
@@ -81,31 +88,29 @@ struct EpicPageView: View {
     private let titleFont = TextRole.title2.font.weight(.semibold)
     #endif
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        #if os(iOS)
-        ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
-            Button("Done") { focus = nil }
+    @ViewBuilder private var tools: some View {
+        IconButton(
+            "Show as View", systemImage: "list.bullet",
+            help: "Show the Tasks as a list or a board, with filters and the keyboard"
+        ) {
+            if let project = model.project { actions.showTasks(project.id) }
         }
-        #endif
-        ToolbarItem {
-            Button("Show as View", systemImage: "list.bullet") {
-                if let project = model.project { actions.showTasks(project.id) }
+        .disabled(model.state != .shown)
+        Menu {
+            if let project = model.project {
+                Button("All Epics of \(project.name)") { actions.openEpics(project.id) }
+                Divider()
             }
-                .help("Show the Tasks as a list or a board, with filters and the keyboard")
-                .disabled(model.state != .shown)
+            Button("Delete Epic…", role: .destructive) { isDeleting = true }
+        } label: {
+            AppIcon("ellipsis")
         }
-        ToolbarItem {
-            Menu("More", systemImage: "ellipsis") {
-                if let project = model.project {
-                    Button("All Epics of \(project.name)") { actions.openEpics(project.id) }
-                    Divider()
-                }
-                Button("Delete Epic…", role: .destructive) { isDeleting = true }
-            }
-            .menuIndicator(.hidden)
-            .disabled(model.state != .shown)
-        }
+        .menuStyle(.button)
+        .buttonStyle(IconButtonStyle())
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More")
+        .disabled(model.state != .shown)
     }
 
     private var page: some View {

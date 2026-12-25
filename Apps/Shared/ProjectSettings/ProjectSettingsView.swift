@@ -24,7 +24,7 @@ struct ProjectSettingsView: View {
 
     var body: some View {
         content
-            .navigationTitle(model.project.map { "\($0.name) Settings" } ?? "Project Settings")
+            .screenBar(model.project.map { "\($0.name) Settings" } ?? "Project Settings")
             .savesTypedTexts(of: model)
             .savesTypedTexts(of: statuses)
             .savesTypedTexts(of: labels)

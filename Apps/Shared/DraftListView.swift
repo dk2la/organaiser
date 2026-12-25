@@ -43,7 +43,7 @@ struct DraftListView: View {
                         "A Task you save as a draft waits here, on all your devices, until you create it."))
             }
         }
-        .navigationTitle("Drafts")
+        .screenBar("Drafts")
         .task {
             await model.refresh()
             await model.followUpdates()

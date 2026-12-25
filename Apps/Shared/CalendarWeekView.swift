@@ -32,7 +32,9 @@ struct CalendarWeekView: View {
                 #endif
             }
         }
+        #if os(iOS)
         .navigationTitle("Calendar")
+        #endif
         .task { await model.refresh() }
         .task { await model.followChanges() }
         .onAreaRequest(navigator) { navigator in

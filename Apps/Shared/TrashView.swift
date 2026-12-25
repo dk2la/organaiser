@@ -28,12 +28,12 @@ struct TrashView: View {
                 )
             }
         }
-        .navigationTitle(Area.trash.title)
-        .toolbar {
-            ToolbarItem {
-                Button("Empty Trash", role: .destructive) { isConfirmingEmpty = true }
-                    .disabled(model.entries.isEmpty)
-            }
+        .screenBar(Area.trash.title) {
+            Button("Empty Trash", role: .destructive) { isConfirmingEmpty = true }
+                #if os(macOS)
+                .buttonStyle(AppButtonStyle(isQuiet: true))
+                #endif
+                .disabled(model.entries.isEmpty)
         }
         .confirmationDialog("Empty Trash?", isPresented: $isConfirmingEmpty) {
             Button("Empty Trash", role: .destructive) { _Concurrency.Task { await model.emptyTrash() } }
