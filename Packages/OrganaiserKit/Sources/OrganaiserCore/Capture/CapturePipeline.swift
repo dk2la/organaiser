@@ -35,6 +35,13 @@ public actor CapturePipeline {
         case failed(reason: String)
     }
 
+    /// What the LLM made of the words of a dictation.
+    enum CleaningOutcome: Hashable, Sendable {
+        case made(DictationText.Cleaned)
+        /// The LLM call failed; the reason is user-facing English.
+        case failed(reason: String)
+    }
+
     /// What became of queued audio.
     public enum TranscriptOutcome: Hashable, Sendable {
         case heard(String)
@@ -79,6 +86,19 @@ public actor CapturePipeline {
         return await propose(request) { calls in
             CaptureTools.read(
                 calls, projects: projects, labels: labels, allowsNewProject: allowsNewProject, timeZone: timeZone)
+        }
+    }
+
+    /// Asks the LLM for the words of a dictation as they read well.
+    func cleaned(_ words: String) async -> CleaningOutcome {
+        let request = CaptureTools.cleaningRequest(for: words, modelID: preferences.load().llmModelID)
+        do {
+            guard let cleaned = CaptureTools.readCleaned(try await llm.propose(request)) else {
+                throw CaptureLLMError.invalidResponse
+            }
+            return .made(cleaned)
+        } catch {
+            return .failed(reason: error.localizedDescription)
         }
     }
 

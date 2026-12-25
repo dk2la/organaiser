@@ -4,10 +4,11 @@ extension Capture {
     /// How the Activity log names the Capture: `Capture “Buy milk, call…”`, or what was found in a Note:
     /// `Proposals from Note “Garden”`.
     public var readableName: String {
+        let shortened = transcript.count > 60 ? transcript.prefix(60) + "…" : transcript
+        if isDictation { return transcript.isEmpty ? "Dictation (audio waiting)" : "Dictation “\(shortened)”" }
         let firstLine = transcript.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         if noteID != nil { return "Proposals from Note “\(firstLine)”" }
         guard !transcript.isEmpty else { return "Capture (audio waiting to be transcribed)" }
-        let shortened = transcript.count > 60 ? transcript.prefix(60) + "…" : transcript
         return "Capture “\(shortened)”"
     }
 

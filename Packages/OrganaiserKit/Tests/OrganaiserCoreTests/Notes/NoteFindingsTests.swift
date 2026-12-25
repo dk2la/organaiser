@@ -186,7 +186,7 @@ struct NoteFindingsTests {
         let bed = try await bed([])
         await bed.capture.llm.failNextCall(with: .http(status: 500, message: nil))
         await bed.press(.us(.return, [.command]))
-        #expect(try found(bed).problem?.fix == .findAgain)
+        #expect(try found(bed).problem?.fix == .tryAgain)
     }
 
     @Test func aNoteWithNothingToDoSaysSo() async throws {
