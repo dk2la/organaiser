@@ -329,10 +329,15 @@ extension TaskActionsModel {
     /// Waits until every change is done and shown.
     public func settle() async { await lastChange?.value }
 
-    /// Runs a command and shows its result.
-    func run(_ command: some Command) async {
-        await tracker.run(command)
+    /// Runs a command and shows its result. From then on `⌘Z` is about this change: a message that offers to undo an
+    /// earlier one goes away.
+    /// - Returns: false when it changed nothing.
+    @discardableResult
+    func run(_ command: some Command) async -> Bool {
+        if toasts.toast?.canUndo == true { toasts.close() }
+        let succeeded = await tracker.run(command)
         await showChanges()
+        return succeeded
     }
 
     private func showChanges() async {
@@ -343,16 +348,20 @@ extension TaskActionsModel {
     private func moveToTrash(on row: Row?) {
         if let page = activePage {
             enqueue { [self] in
-                if await page.moveToTrash() { navigator.close(task: page.taskID) }
+                let isMoved = await page.moveToTrash()
+                if isMoved { navigator.close(task: page.taskID) }
                 await tracker.refresh()
                 await showChanges()
+                if isMoved { await showMovedToTrash(count: 1) }
             }
             return
         }
         guard navigator.openTask == nil else { return }
         let tasks = target(on: row)
         guard !tasks.isEmpty else { return }
-        enqueue { [self] in await run(DeleteTasks(tasks.map(\.uuidString))) }
+        enqueue { [self] in
+            if await run(DeleteTasks(tasks.map(\.uuidString))) { await showMovedToTrash(count: tasks.count) }
+        }
     }
 
     /// ⌘Z. In another Area it never touches the Tasks, which the user does not see there.

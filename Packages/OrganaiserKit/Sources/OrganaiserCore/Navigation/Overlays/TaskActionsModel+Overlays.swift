@@ -78,6 +78,12 @@ extension TaskActionsModel {
         toasts.show(text) { [self] in await undoChange(entry) }
     }
 
+    /// Tells that this many Tasks went to Trash, with Undo.
+    func showMovedToTrash(count: Int) async {
+        let entry = await latestEntry { [DeleteTask.name, DeleteTasks.name].contains($0.commandName) }
+        showToast(count == 1 ? "Task moved to Trash" : "\(count) Tasks moved to Trash", undoing: entry)
+    }
+
     /// Undoes the change of this entry of the Activity log, and says so when that is no longer possible.
     func undoChange(_ entry: ActivityEntry.ID) async {
         do {
