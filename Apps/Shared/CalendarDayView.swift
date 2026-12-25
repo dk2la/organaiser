@@ -4,8 +4,8 @@ import OrganaiserDesign
 import SwiftUI
 import UIKit
 
-/// The iPhone's day: a strip of the week's days, the selected day's date and its hours with the Events and the now line.
-/// A long press on the hours makes a new Event, which follows the finger until it lifts.
+/// The iPhone's day: a strip of the week's days, the selected day's date and its hours with the Events and the now
+/// line. A long press on the hours makes a new Event, which follows the finger until it lifts.
 struct DayTimelineView: View {
     let model: CalendarModel
     private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.iPhoneHourHeight)
@@ -163,7 +163,9 @@ struct DayTimelineView: View {
     private func selectedEntry(
         in days: [(day: CalendarDay, schedule: DaySchedule)]
     ) -> (day: CalendarDay, schedule: DaySchedule)? {
-        if let selected = model.selectedDay, let entry = days.first(where: { $0.day.start == selected }) { return entry }
+        if let selected = model.selectedDay, let entry = days.first(where: { $0.day.start == selected }) {
+            return entry
+        }
         return days.first { model.isToday($0.day) } ?? days.first
     }
 }

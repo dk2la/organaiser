@@ -2,8 +2,8 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The month: the weekdays over a grid of days. The Mac shows the titles of the Events in each day, and a click on a day
-/// starts a new one there; the iPhone shows dots and lists the Events of the selected day below.
+/// The month: the weekdays over a grid of days. The Mac shows the titles of the Events in each day, and a click on a
+/// day starts a new one there; the iPhone shows dots and lists the Events of the selected day below.
 struct MonthGridView: View {
     let model: CalendarModel
 
@@ -222,7 +222,8 @@ private struct MonthEventRow: View {
             }
             Text(event.shownTitle).truncationMode(.tail)
         }
-        .monthRow(height: CalendarLayout.for(.mac).monthEventRowHeight, isHighlighted: event.ref == model.highlightedRef)
+        .monthRow(
+            height: CalendarLayout.for(.mac).monthEventRowHeight, isHighlighted: event.ref == model.highlightedRef)
         .onTapGesture { model.open(event) }
         .help(event.help(in: model.calendar(of: event)))
         .accessibilityElement(children: .combine)

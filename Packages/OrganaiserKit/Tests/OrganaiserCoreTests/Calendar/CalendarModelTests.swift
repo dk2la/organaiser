@@ -102,8 +102,8 @@ struct CalendarModelTests {
         (600.0, 700.0, 600..<705), (607, 672, 600..<675), (608, 672, 615..<675), (700, 600, 600..<720),
         (600, 602, 600..<615), (-20, 30, 0..<30), (1400, 1500, 1395..<1440), (1440, 1440, 1425..<1440)
     ])
-    func aBlockFollowsThePointerInStepsOf15Minutes(from: Double, to: Double, minutes: Range<Int>) {
-        #expect(NewEvent.minutes(from: from, to: to) == minutes)
+    func aBlockFollowsThePointerInStepsOf15Minutes(first: Double, last: Double, minutes: Range<Int>) {
+        #expect(NewEvent.minutes(from: first, to: last) == minutes)
     }
 
     @Test func draggingDrawsABlockAndReturnCreatesTheEvent() async throws {

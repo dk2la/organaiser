@@ -19,7 +19,8 @@ struct CalendarView: View {
             .task { await model.refresh() }
             .task { await model.followChanges() }
             .onAppear {
-                actions?.screen = model.actions
+                guard let actions else { return }
+                actions.screen = model.actions
                 model.notify = { [weak actions] in actions?.notice = $0 }
             }
             .onChange(of: model.mode) { CalendarPreferences.mode = model.mode }

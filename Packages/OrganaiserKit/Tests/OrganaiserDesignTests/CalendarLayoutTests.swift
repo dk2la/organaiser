@@ -3,8 +3,9 @@ import OrganaiserDesign
 import Testing
 
 /// The Calendar's fixed sizes. Mac week grid from the redesign prototype: `.cal` (46 pt hour labels), `.ev`
-/// (2 and 4 pt in from the column edges, 3 pt calendar edge), `.panel` (270 pt). iPhone day view: `.phr` (hour lines from 52 pt),
-/// `.phone .blk` (blocks from 56 pt), `.phone .nowline` (from 48 pt). iPhone month agenda: `.pev .bar` (4 pt).
+/// (2 and 4 pt in from the column edges, 3 pt calendar edge), `.panel` (270 pt). iPhone day view: `.phr` (hour lines
+/// from 52 pt), `.phone .blk` (blocks from 56 pt), `.phone .nowline` (from 48 pt). iPhone month agenda: `.pev .bar`
+/// (4 pt).
 struct CalendarLayoutTests {
     @Test func theMacHourLabelColumnIs46AndTheIPhoneOne52() {
         #expect(CalendarLayout.for(.mac).hourLabelWidth == 46)

@@ -1,6 +1,6 @@
 import Foundation
-import Testing
 @testable import OrganaiserCore
+import Testing
 
 /// What an Event written in one line means on Wednesday 16 December 2026 at 10:00 in Moscow.
 struct EventPhraseTests {

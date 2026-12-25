@@ -124,7 +124,7 @@ struct EventPanel: View {
                 value { EmptyView() } label: { Text("– \(last)") } action: { model.openDayMenu(for: .end) }
                     .popover(isPresented: showsDayMenu(.end), arrowEdge: .leading) { dayMenu }
                     .help("The last day")
-                    .padding(.leading, -Spacing.medium)
+                    .padding(.leading, -Spacing.large)  // Leaves the room of a space before the dash.
             }
         }
     }
@@ -155,7 +155,6 @@ struct EventPanel: View {
         // As wide as what is typed, so that the two times stand together.
         Text(text.wrappedValue.isEmpty ? " " : text.wrappedValue)
             .hidden()
-            .padding(.trailing, 1)
             .overlay(alignment: .leading) {
                 TextField(name, text: text, prompt: Text(verbatim: ""))
                     .textFieldStyle(.plain)
@@ -257,7 +256,7 @@ extension View {
     /// Shows the panel of an Event in a sheet while `form` is set. `onFinish` runs after each change.
     func eventEditor(
         _ form: Binding<EventForm?>, commands: CommandLayer, calendars: [CalendarInfo],
-        onFinish: @escaping () async -> Void
+        onFinish: @escaping @MainActor () async -> Void
     ) -> some View {
         sheet(item: form) { shown in
             LoneEventSheet(

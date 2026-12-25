@@ -20,6 +20,19 @@ public final class CalendarScreenActions: ScreenActions {
     public var screenActions: [AppAction] { [.showToday, .showPrevious, .showNext, .showWeek, .showMonth] }
 
     public func perform(_ action: AppAction) -> Bool {
+        switch action {
+        case .openTask, .changeEventDate, .deleteEvent: performOnEvent(action)
+        case .highlightPrevious: model.moveHighlight(.up)
+        case .highlightNext: model.moveHighlight(.down)
+        case .highlightPreviousColumn: model.moveHighlight(.left)
+        case .highlightNextColumn: model.moveHighlight(.right)
+        case .clearSelection: return model.leave()
+        default: return performOnScreen(action)
+        }
+        return true
+    }
+
+    private func performOnScreen(_ action: AppAction) -> Bool {
         let model = model
         switch action {
         case .showToday: model.run { await model.showToday() }
@@ -28,12 +41,6 @@ public final class CalendarScreenActions: ScreenActions {
         case .showWeek: model.run { await model.show(.week) }
         case .showMonth: model.run { await model.show(.month) }
         case .undo: model.run { await model.undo() }
-        case .highlightPrevious: model.moveHighlight(.up)
-        case .highlightNext: model.moveHighlight(.down)
-        case .highlightPreviousColumn: model.moveHighlight(.left)
-        case .highlightNextColumn: model.moveHighlight(.right)
-        case .clearSelection: return model.leave()
-        case .openTask, .changeEventDate, .deleteEvent: performOnEvent(action)
         default: return false
         }
         return true

@@ -367,8 +367,7 @@ extension PropertyMenuModel {
     }
 
     static func day(
-        _ name: String, title: String, prompt: String, commands: CommandLayer, values: Set<Day?>,
-        canRemove: Bool = true
+        _ name: String, title: String, prompt: String, commands: CommandLayer, values: Set<Day?>, canRemove: Bool = true
     ) -> PropertyMenuModel {
         PropertyMenuModel(
             title: title, prompt: prompt,

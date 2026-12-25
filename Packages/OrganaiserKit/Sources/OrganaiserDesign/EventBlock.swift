@@ -98,7 +98,7 @@ private enum EventBlockMetrics {
     #endif
 }
 
-/// The edge as CSS draws a left border on round corners: it follows the outer corners and runs out along the inner ones.
+/// The edge as CSS draws a left border on round corners: it follows the outer ones and runs out along the inner ones.
 private struct EventEdge: Shape {
     let radius: CGFloat
 
