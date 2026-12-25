@@ -12,18 +12,10 @@ extension CaptureService {
         return try await run(QueueCapture(capture: id))
     }
 
-    /// Keeps a dictation recorded without a network as a Note that gets its text later (`QueueDictation`).
-    /// - Parameters:
-    ///   - text: what was typed before.
-    ///   - entry: the id of its entry in the Activity log.
-    func queue(
-        dictation recorded: Data, for note: Note.ID, after text: String, projectID: Project.ID?,
-        deviceName: String, entry: ActivityEntry.ID
-    ) async throws(CaptureError) -> Capture {
-        let id = UUID()
-        try await save(recorded, for: id)
-        return try await run(QueueDictation(
-            note: note, text: text, projectID: projectID, capture: id, deviceName: deviceName, entryID: entry))
+    /// Keeps a dictation recorded without a network as a Note that gets its text later.
+    func queue(audio recorded: Data, of dictation: QueueDictation) async throws(CaptureError) -> Capture {
+        try await save(recorded, for: dictation.capture)
+        return try await run(dictation)
     }
 
     private func save(_ recorded: Data, for id: Capture.ID) async throws(CaptureError) {

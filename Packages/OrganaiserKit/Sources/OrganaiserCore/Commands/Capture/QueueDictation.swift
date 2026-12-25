@@ -34,7 +34,7 @@ enum DictationText {
 
     /// Stands in the Note until the audio is transcribed.
     static func placeholder(deviceName: String) -> String {
-        placeholderStart + " Its audio is on " + (deviceName.isEmpty ? "the device it was recorded on" : deviceName) + "."
+        "\(placeholderStart) Its audio is on \(deviceName.isEmpty ? "the device it was recorded on" : deviceName)."
     }
 
     /// `text` with the transcript where the placeholder is, or at the end if the user removed that.

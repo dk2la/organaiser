@@ -139,9 +139,9 @@ struct KeyboardShortcutTests {
     }
 
     @Test @MainActor func theShortcutListBeginsWithTheKeysUsedMostAndHasAllOthersBelow() {
-        let main = ShortcutList.sections[0].rows.map { "\($0.title): \($0.keys)" }
+        let main = ShortcutList.sections[0].rows.map { "\($0.title): \($0.keys.joined(separator: ", "))" }
         #expect(main == [
-            "Commands: ⌘K", "Create here: C", "Quick entry: Q", "Dictate: ⇧Q", "Next, previous: J  K",
+            "Commands: ⌘K", "Create here: C", "Quick entry: Q", "Dictate: ⇧Q", "Next, previous: J K",
             "Write in the note: ↩", "Leave the text: Esc", "Select: X", "Move to Project: ⇧⌘M", "Find Tasks: ⌘↩",
             "Move to Trash: ⌘⌫", "Undo: ⌘Z", "Go to Notes, Calendar, Tracker: G then N C T", "This list: ?"
         ])

@@ -104,7 +104,6 @@ public enum AppAction: Hashable, Sendable {
             .newNote, .newEvent, .newTask, .newProject, .quickEntry, .dictate,
             .showArea(.notes), .showArea(.calendar), .showArea(.tracker), .goToToday, .showArea(.capture),
             .showArea(.activityLog), .showArea(.trash), .showShortcuts, .commandPalette,
-            .showSettings,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
             .makeProposals, .toggleRecording, .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
@@ -116,7 +115,7 @@ public enum AppAction: Hashable, Sendable {
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
             .search,
             .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
-            .deleteView, .undo
+            .deleteView, .undo, .showSettings
         ]
     }
 
@@ -300,8 +299,8 @@ extension AppAction {
     /// only shows them (`readableKeys`), or it would take `⌘⌫` and single letters from the text being typed.
     public var hasMenuItem: Bool {
         switch self {
-        case .showArea, .newTask, .newNote, .newEvent, .newProject, .commandPalette, .showToday, .showPrevious, .showNext,
-             .makeProposals, .toggleRecording, .switchLayout: true
+        case .showArea, .newTask, .newNote, .newEvent, .newProject, .commandPalette, .showToday, .showPrevious,
+             .showNext, .makeProposals, .toggleRecording, .switchLayout: true
         default: false
         }
     }

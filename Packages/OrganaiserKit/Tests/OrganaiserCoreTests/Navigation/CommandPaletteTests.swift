@@ -30,7 +30,7 @@ struct CommandPaletteTests {
             "Create: New Note, New Event, New Task, New Project, Quick entry",
             "Go to: Notes, Calendar, Tracker, Go to Today, Capture, Activity log, Trash, Keyboard shortcuts",
             "Saved Views: Save as View",
-            "General: Switch Between List and Board, Filter…, Display Options, Search, Undo",
+            "General: Switch Between List and Board, Filter…, Display Options, Search, Undo, Settings…",
             "Select: Select All",
             "Projects: Work",
             "Views: All Tasks, No Project"

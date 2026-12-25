@@ -98,6 +98,9 @@ extension TaskActionsModel {
             }
         }
         if key.combinations.contains(KeyCombination(.escape)) { return perform(.clearSelection) }
+        // The list of shortcuts scrolls.
+        let isArrow = [.upArrow, .downArrow].contains { key.combinations.contains(KeyCombination($0)) }
+        if overlay == .shortcuts, isArrow { return false }
         return !key.modifiers.contains(.command)
     }
 }

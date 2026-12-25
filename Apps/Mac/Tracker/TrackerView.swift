@@ -28,7 +28,6 @@ struct TrackerView: View {
             .background(background.color)
             .followsShownTasks(actions)
             .peeks(with: actions)
-            .showsTrackerMessages(of: actions)
             .screenBar(title, subtitle: subtitle) { tools }
             .task(id: search.text) { await search.search() }
             .task { await search.followUpdates() }

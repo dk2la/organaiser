@@ -130,9 +130,12 @@ extension CommandPaletteModel {
             keys: action.readableKeys(in: actions.keyPlace))
     }
 
+    /// The Task key, and the Status of a Task that is closed.
     private static func entry(_ found: TaskSearchResult) -> Entry {
-        Entry(
-            id: "task:\(found.id)", target: .task(found), title: found.task.title, detail: found.task.key.description)
+        let key = found.task.key.description
+        return Entry(
+            id: "task:\(found.id)", target: .task(found), title: found.task.title,
+            detail: found.status.category.isClosed ? "\(key) · \(found.status.name)" : key)
     }
 
     private func entry(_ event: Event) -> Entry {

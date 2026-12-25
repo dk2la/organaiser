@@ -3,7 +3,8 @@
 public enum ShortcutList {
     public struct Row: Hashable, Sendable, Identifiable {
         public let title: String
-        public let keys: String
+        /// Each way to press it, the main one first.
+        public let keys: [String]
 
         public var id: String { title }
     }
@@ -24,30 +25,33 @@ public enum ShortcutList {
         .moveToTrash, .undo, .showShortcuts
     ]
 
-    @MainActor public static let sections: [Section] = [Section(title: nil, rows: main)] + ActionGroup.allCases.map { group in
-        Section(
-            title: group.title,
-            rows: group.actionsWithKeys
-                .filter { !mainActions.contains($0) || $0.readableKeys.count > 1 }
-                .map { Row(title: $0.name, keys: $0.readableKeys.joined(separator: "  ")) },
-            note: group == .newTaskDialog ? newTaskNote : nil)
-    }.filter { !$0.rows.isEmpty }
+    @MainActor public static let sections: [Section] = {
+        let others = ActionGroup.allCases.map { group in
+            Section(
+                title: group.title,
+                rows: group.actionsWithKeys
+                    .filter { !mainActions.contains($0) || $0.readableKeys.count > 1 }
+                    .map { Row(title: $0.name, keys: $0.readableKeys) },
+                note: group == .newTaskDialog ? newTaskNote : nil)
+        }
+        return [Section(title: nil, rows: main)] + others.filter { !$0.rows.isEmpty }
+    }()
 
     private static let main: [Row] = [
-        Row(title: "Commands", keys: main(.commandPalette)),
-        Row(title: "Create here", keys: single(.newNote)),
-        Row(title: "Quick entry", keys: main(.quickEntry)),
-        Row(title: "Dictate", keys: main(.dictate)),
-        Row(title: "Next, previous", keys: single(.highlightNext) + "  " + single(.highlightPrevious)),
-        Row(title: "Write in the note", keys: KeyCombination(.return).description),
-        Row(title: "Leave the text", keys: KeyCombination(.escape).description),
-        Row(title: "Select", keys: main(.toggleSelection)),
-        Row(title: "Move to Project", keys: main(.moveToProject)),
-        Row(title: "Find Tasks", keys: KeyCombination(.return, [.command]).description),
-        Row(title: "Move to Trash", keys: main(.moveToTrash)),
-        Row(title: "Undo", keys: main(.undo)),
-        Row(title: "Go to Notes, Calendar, Tracker", keys: goTo),
-        Row(title: "This list", keys: main(.showShortcuts))
+        Row(title: "Commands", keys: [main(.commandPalette)]),
+        Row(title: "Create here", keys: [single(.newNote)]),
+        Row(title: "Quick entry", keys: [main(.quickEntry)]),
+        Row(title: "Dictate", keys: [main(.dictate)]),
+        Row(title: "Next, previous", keys: [single(.highlightNext) + " " + single(.highlightPrevious)]),
+        Row(title: "Write in the note", keys: [KeyCombination(.return).description]),
+        Row(title: "Leave the text", keys: [KeyCombination(.escape).description]),
+        Row(title: "Select", keys: [main(.toggleSelection)]),
+        Row(title: "Move to Project", keys: [main(.moveToProject)]),
+        Row(title: "Find Tasks", keys: [KeyCombination(.return, [.command]).description]),
+        Row(title: "Move to Trash", keys: [main(.moveToTrash)]),
+        Row(title: "Undo", keys: [main(.undo)]),
+        Row(title: "Go to Notes, Calendar, Tracker", keys: [goTo]),
+        Row(title: "This list", keys: [main(.showShortcuts)])
     ]
 
     /// "G then N C T"

@@ -235,9 +235,9 @@ public final class QuickEntryModel {
         isOpen = false
         let entry = UUID()
         do {
-            let capture = try await CaptureService(commands: commands).queue(
-                dictation: audio, for: UUID(), after: text, projectID: projectID, deviceName: tools.deviceName,
-                entry: entry)
+            let capture = try await CaptureService(commands: commands).queue(audio: audio, of: QueueDictation(
+                note: UUID(), text: text, projectID: projectID, capture: UUID(), deviceName: tools.deviceName,
+                entryID: entry))
             forgetUnfinished()
             actions.toasts.show("There is no network. The text of the note follows.") { [actions, commands] in
                 await actions.undoChange(entry)
