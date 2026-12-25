@@ -22,6 +22,7 @@ final class NoteTextView: NSTextView, NSTextViewDelegate, EditorTextView {
     /// While a movement of the cursor goes on step by step.
     var isMoving = false
     var isAskingForLink = false
+    var reportedTexts = ReportedTexts()
     lazy var panel = EditorPanel(view: self)
     var spokenText: SpokenText?
     private var isMeasuring = false
@@ -76,9 +77,9 @@ final class NoteTextView: NSTextView, NSTextViewDelegate, EditorTextView {
 
     /// Shows a text that did not come from the keyboard; there is nothing of it to undo here.
     func show(_ text: String) {
-        guard text != string else { return }
         // A description is saved, without the space around it, when the field for a link takes the keyboard.
         if isAskingForLink, text == string.trimmingCharacters(in: .whitespacesAndNewlines) { return }
+        guard reportedTexts.isFromElsewhere(text), text != string else { return }
         let cursor = selectedRange()
         page.editor.show(text)
         styling.isShowingNewText = true

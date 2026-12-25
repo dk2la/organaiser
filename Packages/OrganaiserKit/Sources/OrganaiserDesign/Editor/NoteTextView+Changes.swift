@@ -70,7 +70,7 @@ extension NoteTextView {
             updateMenu()
         }
         textChanged()
-        actions?.type(string)
+        report(string)
     }
 
     func textChanged() {

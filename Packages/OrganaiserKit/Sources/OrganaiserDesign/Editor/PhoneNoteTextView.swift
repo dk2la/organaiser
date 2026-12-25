@@ -19,6 +19,7 @@ final class NoteTextView: UITextView, UITextViewDelegate, EditorTextView {
 
     var knownChanges = 0
     var isAskingForLink = false
+    var reportedTexts = ReportedTexts()
     lazy var panel = EditorPanel(view: self)
     lazy var bar = EditorBar(view: self)
     var spokenText: SpokenText?
@@ -100,9 +101,9 @@ final class NoteTextView: UITextView, UITextViewDelegate, EditorTextView {
 
     /// Shows a text that did not come from the keyboard; there is nothing of it to undo here.
     func show(_ new: String) {
-        guard new != text else { return }
         // A description is saved, without the space around it, when the field for a link takes the keyboard.
         if isAskingForLink, new == text.trimmingCharacters(in: .whitespacesAndNewlines) { return }
+        guard reportedTexts.isFromElsewhere(new), new != text else { return }
         let cursor = selectedRange
         knownChanges += 1
         page.editor.show(new)

@@ -37,7 +37,7 @@ extension NoteTextView {
             )], selecting: edit.selection)
         }
         textChanged()
-        actions?.type(text)
+        report(text)
     }
 
     /// Puts changes into the text, which the keyboard has to hear about.
@@ -62,7 +62,7 @@ extension NoteTextView {
         page.editor.select(selection)
         page.editor.finish()
         textChanged()
-        actions?.type(text)
+        report(text)
         updateMenu()
         showCursor()
     }
@@ -75,7 +75,7 @@ extension NoteTextView {
             updateMenu()
         }
         textChanged()
-        actions?.type(text)
+        report(text)
         showCursor()
     }
 

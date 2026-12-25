@@ -27,6 +27,7 @@ protocol EditorTextView: AnyObject {
     var knownChanges: Int { get set }
     /// While the field for the address of a link has the keyboard: the text is not left then.
     var isAskingForLink: Bool { get set }
+    var reportedTexts: ReportedTexts { get set }
     /// For VoiceOver, until the text changes.
     var spokenText: SpokenText? { get set }
 
@@ -49,6 +50,12 @@ protocol EditorTextView: AnyObject {
 // MARK: Changes
 
 extension EditorTextView {
+    /// Tells whoever shows the text what is in it now.
+    func report(_ text: String) {
+        reportedTexts.report(text)
+        actions?.type(text)
+    }
+
     /// Does what the editor says about a key.
     /// - Parameter native: what the text view does for it by itself. It is used where the result is the same, because
     ///   then a word that was typed is undone at once.
