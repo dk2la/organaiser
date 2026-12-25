@@ -4,8 +4,8 @@ import Foundation
 /// The vertical geometry of a day column (Mac week view, iPhone day view): where a time sits and where
 /// the now line goes. Times sit at their clock time, so a daylight-saving day keeps its hour lines.
 public struct CalendarTimeline: Sendable {
-    /// One hour in the Mac week view (prototype `.hours div`: 36 px).
-    public static let macHourHeight: CGFloat = 36
+    /// One hour in the Mac week view (prototype `.hr`: 48 px).
+    public static let macHourHeight: CGFloat = 48
     /// One hour in the iPhone day view (prototype `PHPX`: 48 px).
     public static let iPhoneHourHeight: CGFloat = 48
 

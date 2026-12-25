@@ -4,8 +4,8 @@ import OrganaiserCore
 /// the color): a soft fill, a solid edge in the calendar color and text that stays readable on the fill.
 /// Plain data for one appearance, so it can be tested without rendering.
 ///
-/// Prototype `.blk`: `background: color-mix(in srgb, var(--cal) var(--event-fill), transparent)`,
-/// `border-left: 3px solid var(--cal)`, `color: var(--color-event-text)`.
+/// Prototype `.ev`: `background: color-mix(in srgb, var(--c) 20%, var(--bg))`, `border-left: 3px solid var(--c)`, the
+/// title in `--ink` and the time in `--dim`.
 public struct EventStyle: Hashable, Sendable {
     /// The block's background: the calendar color mixed into the surface behind it (opaque).
     public var fill: ColorValue
@@ -13,33 +13,26 @@ public struct EventStyle: Hashable, Sendable {
     public var edge: ColorValue
     /// The title.
     public var text: ColorValue
-    /// The time line under the title (translucent `text`, composite it over `fill`).
+    /// The time line under the title.
     public var detailText: ColorValue
 
-    /// The share of the calendar color in the fill (prototype `--event-fill`).
-    public static func fillShare(in appearance: Appearance) -> Double {
-        switch appearance {
-        case .light: 0.133
-        case .dark: 0.32
-        }
-    }
+    /// The share of the calendar color in the fill.
+    public static let fillShare = 0.2
 
     /// The least contrast of the title against the fill (WCAG AA for text).
     public static let minimumTextContrast = 4.5
     /// The least contrast of the time line against the fill.
     public static let minimumDetailContrast = 3.0
-    private static let detailOpacity = 0.8
 
     /// The style of an Event in `calendarColor`, drawn on the opaque `surface` in `appearance`.
     public init(calendarColor: CalendarColor, appearance: Appearance, surface: ColorValue) {
         let edge = ColorValue(red: calendarColor.red, green: calendarColor.green, blue: calendarColor.blue, opacity: 1)
         let text = (ColorPalette.mac[.eventText] ?? Self.fallbackText).value(in: appearance)
-        var detail = text
-        detail.opacity = Self.detailOpacity
+        let detail = (ColorPalette.mac[.textSecondary] ?? Self.fallbackText).value(in: appearance)
 
         // The prototype's share, lowered (towards the plain surface) only if a calendar color would
         // otherwise make the text hard to read.
-        var share = Self.fillShare(in: appearance)
+        var share = Self.fillShare
         var fill = Self.mix(edge, share: share, into: surface)
         while share > 0, !Self.isReadable(text: text, detail: detail, on: fill) {
             share = max(share - 0.01, 0)

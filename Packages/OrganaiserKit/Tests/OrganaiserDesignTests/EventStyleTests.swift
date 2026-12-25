@@ -87,31 +87,29 @@ struct EventStyleTests {
         #expect(fillToBackground <= edgeToBackground + 0.0001)
     }
 
-    @Test func thePrototypesPersonalCalendarGetsThePrototypesFill() {
-        // Prototype: color-mix(in srgb, #0a84ff 13.3%, transparent) on white; 32% on #1e1e1e in dark.
-        let blue = CalendarColor(red: 10 / 255, green: 132 / 255, blue: 1)
-        let white = ColorValue(red: 1, green: 1, blue: 1, opacity: 1)
-        let dark = ColorValue(red: 30 / 255, green: 30 / 255, blue: 30 / 255, opacity: 1)
+    @Test func thePrototypesWorkCalendarGetsThePrototypesFill() throws {
+        // Prototype `.ev`: color-mix(in srgb, #5e6ad2 20%, var(--bg)), on #ffffff and on #1b1b1d.
+        let work = CalendarColor(red: 0x5e / 255, green: 0x6a / 255, blue: 0xd2 / 255)
+        let colors = EventColors(calendarColor: work, surface: .background, palette: .mac)
 
-        let light = EventStyle(calendarColor: blue, appearance: .light, surface: white)
-        #expect(light.fill.isClose(to: ColorValue(red: 0.8722, green: 0.9358, blue: 1, opacity: 1), tolerance: 0.001))
-        #expect(light.text == ColorValue(red: 0x1d / 255, green: 0x1d / 255, blue: 0x1f / 255, opacity: 1))
-
-        let darkStyle = EventStyle(calendarColor: blue, appearance: .dark, surface: dark)
-        #expect(darkStyle.fill.isClose(
-            to: ColorValue(red: 0.0925, green: 0.2457, blue: 0.4000, opacity: 1), tolerance: 0.001
-        ))
-        #expect(darkStyle.text == ColorValue(red: 0xf5 / 255, green: 0xf5 / 255, blue: 0xf7 / 255, opacity: 1))
+        let light = ColorValue(red: 0.8737, green: 0.8831, blue: 0.9647, opacity: 1)
+        #expect(colors.fill.light.isClose(to: light, tolerance: 0.001))
+        let dark = ColorValue(red: 0.1584, green: 0.1679, blue: 0.2557, opacity: 1)
+        #expect(colors.fill.dark.isClose(to: dark, tolerance: 0.001))
+        // The title in `--ink`, the time in `--dim`.
+        let palette = ColorPalette.mac
+        #expect(try colors.text == #require(palette[.text]))
+        #expect(try colors.detailText == #require(palette[.textSecondary]))
     }
 
-    @Test func theAppearanceColorsHoldTheLightAndDarkStyle() {
+    @Test func theAppearanceColorsHoldTheLightAndDarkStyle() throws {
         let blue = CalendarColor(red: 10 / 255, green: 132 / 255, blue: 1)
         let colors = EventColors(calendarColor: blue, surface: .background, palette: .mac)
-        let white = ColorValue(red: 1, green: 1, blue: 1, opacity: 1)
-        let dark = ColorValue(red: 30 / 255, green: 30 / 255, blue: 30 / 255, opacity: 1)
+        let surface = try #require(ColorPalette.mac[.background])
 
-        #expect(colors.fill.light == EventStyle(calendarColor: blue, appearance: .light, surface: white).fill)
-        #expect(colors.fill.dark == EventStyle(calendarColor: blue, appearance: .dark, surface: dark).fill)
+        #expect(colors.fill.light == EventStyle(
+            calendarColor: blue, appearance: .light, surface: surface.light).fill)
+        #expect(colors.fill.dark == EventStyle(calendarColor: blue, appearance: .dark, surface: surface.dark).fill)
         #expect(colors.edge.light == colors.edge.dark)
     }
 }
