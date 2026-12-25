@@ -41,7 +41,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
 extension AppAction {
     public var group: ActionGroup {
         switch self {
-        case .commandPalette, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
+        case .commandPalette, .showSettings, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
         case .newTask, .newNote, .newEvent, .newProject, .quickEntry, .dictate: .create
         case .showArea, .goToToday, .showShortcuts: .goTo
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
@@ -79,6 +79,7 @@ extension AppAction {
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showWeek, .showMonth: ["View"]
         case .showShortcuts: ["Help", "Keys"]
+        case .showSettings: ["Preferences"]
         case .saveView: ["Create View"]
         case .resetView: ["Discard Changes"]
         case .pinView: ["Unpin", "Favorite"]

@@ -18,6 +18,7 @@ public final class CommandPaletteModel {
         case view(TrackerViewID)
         /// The page of an epic.
         case epic(Epic.ID)
+        case settings(SettingsPage)
         /// A value of the property that is being set.
         case value(PropertyChoice)
         /// One of the `PickList` that a screen shows, by its id.
@@ -292,6 +293,7 @@ public final class CommandPaletteModel {
         case .epic(let id):
             tracker.navigator.show(.tracker)
             tracker.navigator.open(.epic(id))
+        case .settings(let page): tracker.navigator.open(settings: page)
         case .action, .value, .option: break
         }
     }

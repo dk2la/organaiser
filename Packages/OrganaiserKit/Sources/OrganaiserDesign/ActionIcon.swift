@@ -25,6 +25,7 @@ private extension AppAction {
         case .quickEntry: "bolt"
         case .dictate: "mic"
         case .newEvent: "calendar.badge.plus"
+        case .showSettings: "gearshape"
         case .search, .showShortcuts: "magnifyingglass"
         case .switchLayout: "rectangle.split.3x1"
         case .addFilter: "line.3.horizontal.decrease"

@@ -32,6 +32,7 @@ public enum AppRoute: Hashable, Sendable {
     case note(Note.ID)
     /// The Tasks written down but not created.
     case drafts
+    case settings(SettingsPage)
 }
 
 /// Which Area a Mac window shows, the screens opened over it, and the request a menu command left for it. Menu

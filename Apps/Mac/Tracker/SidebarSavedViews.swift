@@ -82,7 +82,7 @@ struct UnpinnedViewsMenu: View {
     var body: some View {
         let views = tracker.savedViews.filter { !$0.isPinned }
         if !views.isEmpty {
-            Menu("Other Saved Views", systemImage: "ellipsis") {
+            ActionsMenu("Saved views that are not in the sidebar") {
                 ForEach(views) { view in
                     Button(view.name, systemImage: view.icon.systemImage) {
                         tracker.open(.saved(view.id))
@@ -90,11 +90,6 @@ struct UnpinnedViewsMenu: View {
                     }
                 }
             }
-            .labelStyle(.iconOnly)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Saved views that are not in the sidebar")
         }
     }
 }

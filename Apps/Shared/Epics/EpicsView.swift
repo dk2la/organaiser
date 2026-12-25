@@ -18,7 +18,7 @@ struct EpicsView: View {
     var body: some View {
         Group {
             if model.isGone {
-                ContentUnavailableView("This Project no longer exists", systemImage: "folder.badge.questionmark")
+                EmptyMessage("This Project no longer exists.")
             } else if model.project == nil {
                 Color.clear  // Not nothing: the task that loads the epics needs a view.
             } else if model.epics.isEmpty, !isAdding {
@@ -54,12 +54,10 @@ struct EpicsView: View {
     }
 
     private var empty: some View {
-        ContentUnavailableView {
-            Label("No epics", systemImage: "square.stack.3d.up")
-        } description: {
-            Text("An epic gathers Tasks of the Project into a larger piece of work, with milestones as its stages.")
-        } actions: {
-            Button("New Epic", action: startAdding)
+        EmptyMessage(
+            "No epics. An epic gathers Tasks of the Project into a larger piece of work, with milestones as its stages."
+        ) {
+            Button("New Epic", action: startAdding).buttonStyle(AppButtonStyle())
         }
     }
 

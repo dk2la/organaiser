@@ -14,14 +14,14 @@ struct ProjectEstimateSection: View {
                 Text("Sums and progress then count points. Switched off, Estimates are hidden and kept.")
             }
             if let settings = project.estimateSettings {
-                Picker(selection: scale) {
+                ChoiceRow(
+                    "Scale", explanation: settings.values.map(\.name).joined(separator: ", "),
+                    valueName: project.estimateScale.known?.name ?? Self.newerScale, selection: scale
+                ) {
                     ForEach(EstimateScale.allCases, id: \.self) { Text($0.name).tag(Choice($0)) }
                     if project.estimateScale.known == nil {
-                        Text("From a newer version").tag(project.estimateScale)
+                        Text(Self.newerScale).tag(project.estimateScale)
                     }
-                } label: {
-                    Text("Scale")
-                    Text(settings.values.map(\.name).joined(separator: ", "))
                 }
                 Toggle("Two larger values", isOn: model.setting(\.extendsEstimates, \.extendsEstimates))
                 Toggle("Zero as a value", isOn: model.setting(\.allowsZeroEstimates, \.allowsZeroEstimates))
@@ -33,6 +33,8 @@ struct ProjectEstimateSection: View {
             Text("Estimates")
         }
     }
+
+    private static let newerScale = "From a newer version"
 
     private var scale: Binding<Choice<EstimateScale>> {
         Binding {

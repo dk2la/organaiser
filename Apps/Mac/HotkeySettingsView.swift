@@ -25,7 +25,7 @@ struct HotkeySettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .pageForm()
         // Another app may have started since.
         .onAppear { hotkeys.checkAgain() }
     }

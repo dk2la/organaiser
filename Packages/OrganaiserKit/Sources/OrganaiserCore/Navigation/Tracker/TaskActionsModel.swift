@@ -299,7 +299,7 @@ public final class TaskActionsModel {
             closeViewMenus()
         } else if let page = activePage, page.openMenu != nil {
             page.openMenu = nil
-        } else if navigator.openTask != nil {
+        } else if !navigator.path.isEmpty {
             navigator.goBack()
         } else if isPeeking {
             isPeeking = false

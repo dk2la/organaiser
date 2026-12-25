@@ -38,6 +38,7 @@ extension TaskActionsModel {
             closeViewMenus()
             palette.toggle()
         case .showShortcuts: showShortcuts()
+        case .showSettings: navigator.open(settings: navigator.settingsPage ?? .hotkeys)
         case .showArea(let area): show(area)
         case .newNote: navigator.perform(.newNote)
         case .newEvent:
@@ -61,7 +62,7 @@ extension TaskActionsModel {
     func offers(_ action: AppAction) -> Bool {
         switch action {
         case .showArea, .goToToday, .newTask, .newNote, .newEvent, .newProject, .quickEntry, .search, .undo,
-             .showShortcuts: true
+             .showShortcuts, .showSettings: true
         case .dictate: quickEntry.canDictate
         // `ScreenActions` has them.
         case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .undoEntry, .restore, .deletePermanently,

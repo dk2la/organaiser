@@ -224,7 +224,7 @@ private struct MoreMenu: View {
                 Button(area.title) { navigator.showStart(of: area) }
             }
             Divider()
-            SettingsLink { Text("Settings…") }
+            Button("Settings…") { navigator.open(settings: .hotkeys) }
         } label: {
             TrackerSidebarRow(
                 TrackerSidebarContent(title: title, systemImage: "ellipsis"),

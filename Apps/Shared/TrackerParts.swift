@@ -41,16 +41,14 @@ struct TrackerEmptyView: View {
         let content = TrackerEmptyContent(
             view: tracker.view, sprint: tracker.sprintPhase, hasFilter: tracker.options.hasFilter,
             hiddenClosedCount: hiddenClosedCount)
-        ContentUnavailableView {
-            Label(content.title, systemImage: content.systemImage)
-        } description: {
-            Text(content.message)
-        } actions: {
+        EmptyMessage("\(content.title). \(content.message)") {
             if tracker.options.hasFilter {
                 Button("Remove Filters") { tracker.options.clearFilter() }
+                    .buttonStyle(AppButtonStyle(isQuiet: true))
             }
             if content.offersNewTask {
                 Button(AppAction.newTask.title) { actions.startNewTask() }
+                    .buttonStyle(AppButtonStyle())
             }
         }
         .frame(maxHeight: .infinity)

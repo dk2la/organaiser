@@ -13,7 +13,7 @@ struct NotificationSettingsView: View {
                 Toggle(
                     "Morning notification on this device",
                     isOn: Binding(get: { settings.isEnabled }, set: { settings.setEnabled($0) }))
-                FieldRow("Time") {
+                LabeledContent("Time") {
                     DatePicker(
                         "Time",
                         selection: Binding(get: { settings.time }, set: { settings.setTime($0) }),
@@ -31,7 +31,7 @@ struct NotificationSettingsView: View {
                     """)
             }
         }
-        .formStyle(.grouped)
+        .pageForm()
         .task { await settings.load() }
     }
 }

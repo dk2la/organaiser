@@ -223,6 +223,7 @@ private struct CommandPaletteRow: View {
         case .note: .symbol(Area.notes.systemImage)
         case .event: .symbol(Area.calendar.systemImage)
         case .epic: .symbol(TrackerSidebarContent.epics.systemImage)
+        case .settings(let page): .symbol(page.systemImage)
         case .view(let view):
             .symbol(entry.sprintPhase?.systemImage
                 ?? TrackerSidebarContent.view(view, projects: [], savedViews: savedViews).systemImage)

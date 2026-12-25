@@ -19,54 +19,42 @@ struct ScheduleTaskView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Text(title)
-                    .font(TextRole.headline.font)
-                Picker("Calendar", selection: $calendarID) {
-                    ForEach(calendars.writableByTitle) { calendar in
-                        Label {
-                            Text(calendar.title)
-                        } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(Color.calendar(calendar.color))
-                        }
-                        .tag(calendar.id)
-                    }
-                }
-                DatePicker("Starts", selection: $start)
-                    .onChange(of: start) { oldValue, newValue in
-                        end = end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
-                    }
-                DatePicker("Ends", selection: $end, in: start...)
-                if let errorMessage = errorMessage ?? message {
-                    Text(errorMessage).foregroundStyle(ColorRole.danger.color)
-                }
-            }
-            .formStyle(.grouped)
-            .disabled(isWorking)
-            .navigationTitle("Schedule Task")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Schedule") {
-                        isWorking = true
-                        _Concurrency.Task {
-                            defer { isWorking = false }
-                            errorMessage = await schedule(calendarID, start, end)
-                            if errorMessage == nil { dismiss() }
-                        }
-                    }
-                    .disabled(calendarID.isEmpty)
-                }
-            }
-        }
+        FormPanel(
+            "Schedule Task", confirm: "Schedule", isReady: !calendarID.isEmpty && !isWorking, cancel: { dismiss() },
+            action: create, content: { rows }
+        )
+        .disabled(isWorking)
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 300)
         #endif
         .onAppear {
             if calendarID.isEmpty { calendarID = calendars.writableByTitle.first?.id ?? "" }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        Text(title)
+        ChoiceRow("Calendar", valueName: calendarName, selection: $calendarID) {
+            ForEach(calendars.writableByTitle) { Text($0.title).tag($0.id) }
+        }
+        DatePicker("Starts", selection: $start)
+            .onChange(of: start) { oldValue, newValue in
+                end = end.addingTimeInterval(newValue.timeIntervalSince(oldValue))
+            }
+        DatePicker("Ends", selection: $end, in: start...)
+        if let errorMessage = errorMessage ?? message {
+            Text(errorMessage).foregroundStyle(ColorRole.danger.color)
+        }
+    }
+
+    private var calendarName: String { calendars.first { $0.id == calendarID }?.title ?? "None" }
+
+    private func create() {
+        isWorking = true
+        _Concurrency.Task {
+            defer { isWorking = false }
+            errorMessage = await schedule(calendarID, start, end)
+            if errorMessage == nil { dismiss() }
         }
     }
 }
