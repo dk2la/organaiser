@@ -43,6 +43,9 @@ struct IOSShell: View {
         }
         .newTaskDialog(Bindable(actions).newTask)
         .keepsUpToDate(tracker)
+        #if DEBUG
+        .task { await Demo.current?.show(actions) }
+        #endif
     }
 
     @ViewBuilder
