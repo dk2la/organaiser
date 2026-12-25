@@ -123,6 +123,11 @@ extension NoteTextView {
         if !press(.tab) { window?.selectNextKeyView(sender) }
     }
 
+    func usesTab(back: Bool) -> Bool {
+        page.editor.select(Range(selectedRange()) ?? 0..<0)
+        return page.editor.edit(for: back ? .backTab : .tab) != nil
+    }
+
     override func insertBacktab(_ sender: Any?) {
         if !press(.backTab) { window?.selectPreviousKeyView(sender) }
     }

@@ -116,6 +116,30 @@ struct NoteTextViewKeysTests {
         #expect(page.shown == "t\n## |")
     }
 
+    // MARK: Descriptions
+
+    @Test func aDescriptionHasNoTitleAndStartsWithAnyBlock() {
+        let page = ShownText(.description)
+        page.show("|")
+        page.type("- one")
+        page.view.insertNewline(nil)
+        page.type("two")
+        #expect(page.shown == "- one\n- two|")
+        #expect((page.attribute(.font, at: 2) as NSFont?)?.pointSize == 15.5)
+        #expect(page.view.accessibilityLabel() == "Description")
+    }
+
+    @Test func tabLeavesADescriptionUnlessItMovesAnItem() {
+        let page = ShownText(.description)
+        for (text, isMoved) in [("text|", false), ("- one|", false), ("- one\n- two|", true)] {
+            page.show(text)
+            #expect(page.view.usesTab(back: false) == isMoved)
+        }
+        page.show("- one\n  - two|")
+        #expect(page.view.usesTab(back: true))
+        #expect(page.shown == "- one\n  - two|")
+    }
+
     // MARK: VoiceOver
 
     @Test func voiceOverReadsTheKindOfABlock() throws {

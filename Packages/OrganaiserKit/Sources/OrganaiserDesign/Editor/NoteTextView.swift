@@ -95,6 +95,8 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
     /// Shows a text that did not come from the keyboard; there is nothing of it to undo here.
     func show(_ text: String) {
         guard text != string else { return }
+        // A description is saved, without the space around it, when the field for a link takes the keyboard.
+        if isAskingForLink, text == string.trimmingCharacters(in: .whitespacesAndNewlines) { return }
         let cursor = selectedRange()
         page.editor.show(text)
         styling.isShowingNewText = true

@@ -51,6 +51,15 @@ public struct NoteTextEditor: View {
         self.init(text: description, wantsCursor: wantsCursor, actions: actions)
         kind = .description
     }
+
+    /// For what sees the keys of a window before the text does: whether Escape closes something of the text first, the
+    /// menu of blocks or the field for a link.
+    public static func needsEscape(in window: NSWindow) -> Bool { EditorPanel.shown?.isShown(in: window) == true }
+
+    /// Whether Tab changes the text with the cursor, by moving an item of a list, instead of leaving it.
+    public static func needsTab(in window: NSWindow, back: Bool) -> Bool {
+        (window.firstResponder as? NoteTextView)?.usesTab(back: back) == true
+    }
     #endif
 
     public var body: some View {
