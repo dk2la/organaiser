@@ -191,6 +191,8 @@ public final class TaskActionsModel {
         if action != .commandPalette, action != .clearSelection { palette.close() }
         if row == nil, !palette.isOpen, let screen = shownScreen, screen.perform(action) { return true }
         if row == nil, isInOtherArea, action.isForTrackerItems { return false }
+        // The Calendar has its own; what it leaves alone is not for the Tracker behind it.
+        if keyPlace == .calendar, !palette.isOpen, action == .undo || action == .clearSelection { return false }
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }

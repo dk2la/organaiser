@@ -52,7 +52,8 @@ extension AppAction {
              .deleteView: .savedView
         case .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
-        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: .calendar
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .changeEventDate,
+             .deleteEvent: .calendar
         case .makeProposals, .toggleRecording: .capture
         }
     }
@@ -73,6 +74,8 @@ extension AppAction {
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showWeek, .showMonth: ["View"]
+        case .changeEventDate: ["Reschedule"]
+        case .deleteEvent: ["Remove"]
         case .showShortcuts: ["Help"]
         case .saveView: ["Create View"]
         case .resetView: ["Discard Changes"]

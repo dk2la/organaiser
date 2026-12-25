@@ -21,6 +21,9 @@ public enum AppAction: Hashable, Sendable {
     case showNext
     case showWeek
     case showMonth
+    /// Change the highlighted Event.
+    case changeEventDate
+    case deleteEvent
     /// Capture screen buttons.
     case makeProposals
     case toggleRecording
@@ -91,7 +94,7 @@ public enum AppAction: Hashable, Sendable {
         Area.allCases.map(AppAction.showArea) + [
             .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
-            .makeProposals, .toggleRecording,
+            .changeEventDate, .deleteEvent, .makeProposals, .toggleRecording,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
@@ -120,6 +123,8 @@ public enum AppAction: Hashable, Sendable {
         case .showNext: "Next"
         case .showWeek: "Show Week"
         case .showMonth: "Show Month"
+        case .changeEventDate: "Move to Another Date…"
+        case .deleteEvent: "Delete Event"
         case .makeProposals: "Make Proposals"
         case .toggleRecording: "Record"
         case .highlightPrevious: "Previous Item"
@@ -191,19 +196,21 @@ public enum AppAction: Hashable, Sendable {
         case .showNext: return [.on([.calendar], .rightArrow, [.command]), .on([.calendar], "j")]
         case .showWeek: return [.on([.calendar], "w")]
         case .showMonth: return [.on([.calendar], "m")]
+        case .changeEventDate: return [.on([.calendar], "d")]
+        case .deleteEvent: return [.on([.calendar], .delete, [.command])]
         case .makeProposals: return [.on([.capture], .return, [.command])]
         case .toggleRecording: return [.on([.capture], "r", [.command])]
-        case .highlightPrevious: return [.items(.upArrow), .items("k")]
-        case .highlightNext: return [.items(.downArrow), .items("j")]
-        case .highlightPreviousColumn: return [.on([.board], .leftArrow)]
-        case .highlightNextColumn: return [.on([.board], .rightArrow)]
+        case .highlightPrevious: return [.on([.list, .board, .notes, .calendar], .upArrow), .items("k")]
+        case .highlightNext: return [.on([.list, .board, .notes, .calendar], .downArrow), .items("j")]
+        case .highlightPreviousColumn: return [.on([.board, .calendar], .leftArrow)]
+        case .highlightNextColumn: return [.on([.board, .calendar], .rightArrow)]
         case .toggleSelection: return [.overview("x")]
         case .extendSelection: return [.overview("x", [.shift])]
         case .extendSelectionUp: return [.overview(.upArrow, [.shift])]
         case .extendSelectionDown: return [.overview(.downArrow, [.shift])]
         case .selectAll: return [.overview("a", [.command])]
-        case .clearSelection: return [.tracker(.escape)]
-        case .openTask: return [.overview(.return)]
+        case .clearSelection: return [.on([.list, .board, .openTask, .calendar], .escape)]
+        case .openTask: return [.on([.list, .board, .calendar], .return)]
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
@@ -236,7 +243,7 @@ public enum AppAction: Hashable, Sendable {
         case .saveView: return [.overview("v", [.option])]
         case .pinView: return [.overview("f", [.option])]
         case .saveViewChanges, .resetView, .editView, .duplicateView, .moveViewUp, .moveViewDown, .deleteView: return []
-        case .undo: return [.trackerData("z", [.command])]
+        case .undo: return [.on([.list, .board, .openTask, .trackerPage, .notes, .calendar], "z", [.command])]
         }
     }
 }

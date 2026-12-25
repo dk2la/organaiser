@@ -361,12 +361,18 @@ extension PropertyMenuModel {
         day(property.name, title: property.name, prompt: property.action.title, commands: commands, values: values)
     }
 
+    /// The day of an Event, which always has one.
+    static func eventDay(_ title: String, commands: CommandLayer, current: Day) -> PropertyMenuModel {
+        day(title, title: title, prompt: "\(title)…", commands: commands, values: [current], canRemove: false)
+    }
+
     static func day(
-        _ name: String, title: String, prompt: String, commands: CommandLayer, values: Set<Day?>
+        _ name: String, title: String, prompt: String, commands: CommandLayer, values: Set<Day?>,
+        canRemove: Bool = true
     ) -> PropertyMenuModel {
         PropertyMenuModel(
             title: title, prompt: prompt,
-            entries: values == [nil] ? [] : [Entry(choice: .day(nil), name: "Remove \(name)")],
+            entries: values == [nil] || !canRemove ? [] : [Entry(choice: .day(nil), name: "Remove \(name)")],
             lookup: { text in
                 MenuSearch(text).isEmpty ? await nearDays(commands) : await days(text, commands)
             },
