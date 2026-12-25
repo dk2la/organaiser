@@ -203,24 +203,53 @@ private struct NoteProperties: View {
     let handlers: NotePageView.Handlers
 
     var body: some View {
+        line
+            .buttonStyle(ChipButtonStyle())
+            .padding(.bottom, 18)
+    }
+
+    #if os(macOS)
+    private var line: some View {
         WrappingLayout(spacing: Spacing.xSmall) {
-            project
-            Button(action: handlers.find) {
-                AppIcon(.spark)
-                Text("Find Tasks")
-            }
-            .help(AppAction.findTasks.title)
-            .accessibilityLabel(AppAction.findTasks.title)
-            .disabled(page.isEmpty)
-            // In the Notes screen of the Mac the command palette has it.
-            if page.dictation.transcript != nil, !handlers.isNotesScreen { transcriptButton }
-            Button(action: handlers.delete) { AppIcon(.trash) }
-                .help(AppAction.moveToTrash.tooltip)
-                .accessibilityLabel(AppAction.moveToTrash.title)
+            buttons()
+            trash
         }
-        .buttonStyle(ChipButtonStyle())
         .padding(.leading, -Spacing.medium)
-        .padding(.bottom, 18)
+    }
+    #else
+    /// One line, except with a large text size.
+    private var line: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.xSmall) { buttons() }
+                HStack(spacing: 0) { buttons(isShort: true) }
+                WrappingLayout(spacing: Spacing.xSmall) { buttons() }
+            }
+            Spacer(minLength: 0)
+            trash
+        }
+        .padding(.horizontal, -Spacing.medium)
+    }
+    #endif
+
+    @ViewBuilder
+    private func buttons(isShort: Bool = false) -> some View {
+        project(isShort: isShort)
+        Button(action: handlers.find) {
+            AppIcon(.spark)
+            Text("Find Tasks")
+        }
+        .help(AppAction.findTasks.title)
+        .accessibilityLabel(AppAction.findTasks.title)
+        .disabled(page.isEmpty)
+        // In the Notes screen of the Mac the command palette has it.
+        if page.dictation.transcript != nil, !handlers.isNotesScreen { transcriptButton }
+    }
+
+    private var trash: some View {
+        Button(action: handlers.delete) { AppIcon(.trash) }
+            .help(AppAction.moveToTrash.tooltip)
+            .accessibilityLabel(AppAction.moveToTrash.title)
     }
 
     private var transcriptButton: some View {
@@ -233,9 +262,10 @@ private struct NoteProperties: View {
         .help(page.dictation.isShowingTranscript ? "Hide Transcript" : AppAction.showTranscript.title)
     }
 
-    @ViewBuilder private var project: some View {
+    @ViewBuilder
+    private func project(isShort: Bool) -> some View {
         if let pickProject = handlers.pickProject {
-            Button(action: pickProject) { projectLabel }
+            Button(action: pickProject) { projectLabel(isShort: isShort) }
                 .help("Project (\(AppAction.moveToProject.menuKeys?.description ?? ""))")
         } else {
             Menu {
@@ -249,7 +279,7 @@ private struct NoteProperties: View {
                 }
                 .pickerStyle(.inline)
             } label: {
-                projectLabel
+                projectLabel(isShort: isShort)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
@@ -258,9 +288,11 @@ private struct NoteProperties: View {
         }
     }
 
-    @ViewBuilder private var projectLabel: some View {
+    @ViewBuilder
+    private func projectLabel(isShort: Bool) -> some View {
+        let name = page.project?.name ?? "Add to Project"
         AppIcon(.folder)
-        Text(page.project?.name ?? "Add to Project")
+        Text(isShort && page.project == nil ? "Project" : name).accessibilityLabel(name)
     }
 }
 
