@@ -42,18 +42,21 @@ struct TaskActionsKeyTests {
         try await oneTask()
         for area in Area.allCases where area != .tracker {
             screen.navigator.show(area)
-            for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command]), .us("z", [.command])] {
+            for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command])] {
                 #expect(await !screen.press(key))
             }
+            // In Notes it is for the changes of Notes.
+            #expect(await screen.press(.us("z", [.command])) == (area == .notes))
+            #expect(screen.tracker.groups.flatMap(\.tasks).count == 2)
         }
         screen.navigator.showStart(of: .tracker)
-        screen.navigator.open(.projects)
+        screen.navigator.open(.drafts)
         for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command]), .us(.escape)] {
             #expect(await !screen.press(key))
         }
     }
 
-    @Test(arguments: [AppRoute.projects, .epics(UUID()), .epic(UUID()), .projectSettings(UUID()), .drafts])
+    @Test(arguments: [AppRoute.epics(UUID()), .epic(UUID()), .projectSettings(UUID()), .drafts])
     func everyPageOfTheTrackerHasTheKeysThatAreAboutNoTask(_ page: AppRoute) async throws {
         try await oneTask()
         screen.navigator.showStart(of: .tracker)

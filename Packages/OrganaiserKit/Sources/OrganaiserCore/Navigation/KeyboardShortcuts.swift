@@ -9,9 +9,13 @@ public enum AppAction: Hashable, Sendable {
     case newTask
     case newNote
     case newEvent
+    case newProject
+    /// Write or dictate a Note, or an Event in the Calendar, over any screen (`QuickEntryModel`).
+    case quickEntry
+    case dictate
     /// Find any action, Task, Project or view (Go menu), also a Task by its Task key.
     case commandPalette
-    /// The sheet with every shortcut (Help menu).
+    /// The list of every shortcut (Help menu).
     case showShortcuts
     /// Open the Tracker's Today list.
     case goToToday
@@ -93,8 +97,11 @@ public enum AppAction: Hashable, Sendable {
     case undo
 
     public static var allCases: [AppAction] {
-        Area.allCases.map(AppAction.showArea) + [
-            .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
+        // In the order the palette and the shortcut list show them.
+        [
+            .newNote, .newEvent, .newTask, .newProject, .quickEntry, .dictate,
+            .showArea(.notes), .showArea(.calendar), .showArea(.tracker), .goToToday, .showArea(.capture),
+            .showArea(.activityLog), .showArea(.trash), .showShortcuts, .commandPalette,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
             .makeProposals, .toggleRecording, .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
@@ -117,8 +124,11 @@ public enum AppAction: Hashable, Sendable {
         case .newTask: "New Task"
         case .newNote: "New Note"
         case .newEvent: "New Event"
+        case .newProject: "New Project"
+        case .quickEntry: "Quick entry"
+        case .dictate: "Dictate"
         case .commandPalette: "Command Palette…"
-        case .showShortcuts: "Keyboard Shortcuts"
+        case .showShortcuts: "Keyboard shortcuts"
         case .goToToday: "Go to Today"
         case .showToday: "Today"
         case .showPrevious: "Previous"
@@ -188,10 +198,14 @@ public enum AppAction: Hashable, Sendable {
         switch self {
         case .showArea(let area):
             let number = (Area.allCases.firstIndex(of: area) ?? 0) + 1
-            return [.anywhere(.character(Character(String(number))), [.command])]
-        case .newTask: return [.anywhere("n", [.command]), .trackerArea("c")]
+            let keys = ActionShortcut.anywhere(.character(Character(String(number))), [.command])
+            return [keys] + (area.goToKey.map { [.outsideDialogs("g", then: $0)] } ?? [])
+        case .newTask: return [.anywhere("n", [.command]), .whereNothingElseIsCreated("c")]
         case .newNote: return [.anywhere("n", [.shift, .command]), .on([.notes], "c")]
         case .newEvent: return [.anywhere("n", [.option, .command]), .on([.calendar], "c")]
+        case .newProject: return []
+        case .quickEntry: return [.outsideDialogs("q")]
+        case .dictate: return [.outsideDialogs("q", [.shift])]
         case .commandPalette: return [.anywhere("k", [.command])]
         case .showShortcuts: return [.outsideDialogs("?")]
         case .goToToday: return [.outsideDialogs("g", then: "m")]
@@ -281,7 +295,7 @@ extension AppAction {
     /// only shows them (`readableKeys`), or it would take `⌘⌫` and single letters from the text being typed.
     public var hasMenuItem: Bool {
         switch self {
-        case .showArea, .newTask, .newNote, .newEvent, .commandPalette, .showToday, .showPrevious, .showNext,
+        case .showArea, .newTask, .newNote, .newEvent, .newProject, .commandPalette, .showToday, .showPrevious, .showNext,
              .makeProposals, .toggleRecording, .switchLayout: true
         default: false
         }
@@ -293,6 +307,18 @@ extension AppAction {
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .extendSelectionUp, .extendSelectionDown, .moveUp, .moveDown: true
         default: false
+        }
+    }
+}
+
+private extension Area {
+    /// The key after `G` that goes there.
+    var goToKey: KeyCombination.Key? {
+        switch self {
+        case .notes: "n"
+        case .calendar: "c"
+        case .tracker: "t"
+        case .capture, .activityLog, .trash: nil
         }
     }
 }
@@ -312,10 +338,11 @@ extension ActionShortcut {
 
     /// Single keys and two-key shortcuts that work wherever the user is not typing.
     fileprivate static func outsideDialogs(
-        _ first: KeyCombination.Key, then second: KeyCombination.Key? = nil
+        _ first: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = [],
+        then second: KeyCombination.Key? = nil
     ) -> ActionShortcut {
         ActionShortcut(
-            KeySequence(KeyCombination(first), second.map { KeyCombination($0) }),
+            KeySequence(KeyCombination(first, modifiers), second.map { KeyCombination($0) }),
             in: Set(ShortcutPlace.allCases).subtracting([.dialog]))
     }
 
@@ -345,11 +372,9 @@ extension ActionShortcut {
         on([.list, .board, .openTask], key, modifiers)
     }
 
-    /// On every page of the Tracker, for what is about no particular Task.
-    fileprivate static func trackerArea(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on([.list, .board, .openTask, .trackerPage], key, modifiers)
+    /// On every screen but Notes and the Calendar, which create something else.
+    fileprivate static func whereNothingElseIsCreated(_ key: KeyCombination.Key) -> ActionShortcut {
+        on([.list, .board, .openTask, .trackerPage, .capture, .elsewhere], key)
     }
 
     /// Two keys, one after the other.

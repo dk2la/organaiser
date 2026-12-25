@@ -41,9 +41,9 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
 extension AppAction {
     public var group: ActionGroup {
         switch self {
-        case .commandPalette, .showShortcuts, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
-        case .newTask, .newNote, .newEvent: .create
-        case .showArea, .goToToday: .goTo
+        case .commandPalette, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
+        case .newTask, .newNote, .newEvent, .newProject, .quickEntry, .dictate: .create
+        case .showArea, .goToToday, .showShortcuts: .goTo
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
@@ -63,7 +63,9 @@ extension AppAction {
     /// Other words the command palette finds the action by.
     var otherWords: [String] {
         switch self {
-        case .newTask, .newNote, .newEvent: ["Create", "Add"]
+        case .newTask, .newNote, .newEvent, .newProject: ["Create", "Add"]
+        case .quickEntry: ["Write a Note"]
+        case .dictate: ["Speak", "Record", "Voice", "Microphone"]
         case .showArea: ["Go to", "Open"]
         case .moveToTrash: ["Delete", "Remove"]
         case .setDeadline: ["Due Date"]
@@ -76,7 +78,7 @@ extension AppAction {
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showWeek, .showMonth: ["View"]
-        case .showShortcuts: ["Help"]
+        case .showShortcuts: ["Help", "Keys"]
         case .saveView: ["Create View"]
         case .resetView: ["Discard Changes"]
         case .pinView: ["Unpin", "Favorite"]

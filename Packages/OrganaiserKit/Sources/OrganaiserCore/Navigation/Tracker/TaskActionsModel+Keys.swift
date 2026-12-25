@@ -41,6 +41,8 @@ extension TaskActionsModel {
     public func press(
         _ key: PressedKey, isRepeat: Bool = false, target: KeyTarget = .screen, at time: Double
     ) -> Bool {
+        // The list of shortcuts has no text, whatever had the keyboard before it.
+        let target = overlay == .shortcuts && target == .text ? .screen : target
         let isForControl = target == .control && Self.controlKeys.contains { key.combinations.contains($0) }
         guard target == .screen || target == .control, !isForControl, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
@@ -51,6 +53,7 @@ extension TaskActionsModel {
         }
         update()
         if hasOpenMenu { return pressUnderMenu(key) }
+        if let undo = AppAction.undo.menuKeys, key.combinations.contains(undo), !isRepeat, undoToast() { return true }
         let match: ShortcutMatcher.Match
         if isRepeat {
             var other = ShortcutMatcher()  // A held key is no second key of a two-key shortcut.
@@ -75,13 +78,25 @@ extension TaskActionsModel {
     ]
 
     private var hasOpenMenu: Bool {
-        menu != nil || isOpeningMenu || filterMenu != nil || isShowingDisplayOptions || palette.isOpen
+        menu != nil || isOpeningMenu || filterMenu != nil || isShowingDisplayOptions || overlay != nil
             || activePage?.openMenu != nil
     }
 
-    /// A key that reaches the window while a menu or the palette is open was typed before that took over the keyboard.
-    /// It must not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar.
+    /// A key that reaches the window while a menu or a panel is open was typed before that took over the keyboard.
+    /// It must not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar. While
+    /// quick entry listens its text takes no keys, so they end the dictation here.
     private func pressUnderMenu(_ key: PressedKey) -> Bool {
+        if quickEntry.isListening {
+            if key.combinations.contains(KeyCombination(.return)) { quickEntry.save(); return true }
+            if key.combinations.contains(KeyCombination(.return, [.command])) {
+                quickEntry.save(finds: true)
+                return true
+            }
+            if AppAction.dictate.shortcuts.contains(where: { key.combinations.contains($0.keys.first) }) {
+                quickEntry.stopDictation()
+                return true
+            }
+        }
         if key.combinations.contains(KeyCombination(.escape)) { return perform(.clearSelection) }
         return !key.modifiers.contains(.command)
     }

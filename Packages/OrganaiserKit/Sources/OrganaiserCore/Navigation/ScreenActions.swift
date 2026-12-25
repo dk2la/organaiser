@@ -5,12 +5,26 @@ public protocol ScreenActions: AnyObject {
     var area: Area { get }
     /// What `itemActions` are for, such as the title of the highlighted Note; nil when nothing is highlighted.
     var subjectName: String? { get }
+    /// The title over `itemActions` in the command palette, such as "This note" or "3 notes".
+    var itemsTitle: String { get }
     /// The actions for what is highlighted.
     var itemActions: [AppAction] { get }
     /// The actions for the screen as a whole.
     var screenActions: [AppAction] { get }
     /// False when the action is not for this screen.
     func perform(_ action: AppAction) -> Bool
+}
+
+extension ScreenActions {
+    /// For one item. A screen where the user can select several says how many there are.
+    public var itemsTitle: String {
+        switch area {
+        case .notes: "This note"
+        case .calendar: "This event"
+        case .activityLog: "This change"
+        case .trash, .tracker, .capture: "This item"
+        }
+    }
 }
 
 /// The Calendar's actions. The shown week or month sets what they do.

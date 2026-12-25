@@ -56,9 +56,9 @@ public final class CommandPaletteModel {
         public let id: String
         public let target: Target
         public let title: String
-        /// A Project key, or the date of "Tomorrow".
+        /// A Task key, a Project key, or the date of "Tomorrow".
         public var detail: String?
-        /// The main shortcut.
+        /// The keys to press here instead.
         public var keys: String?
         /// Whether the Tasks have this value now.
         public var isCurrent = false
@@ -115,10 +115,7 @@ public final class CommandPaletteModel {
     }
 
     func open() {
-        guard actions.newTask == nil else { return }  // The dialog for a new Task stands over everything.
-        actions.update()
-        actions.closeMenu()
-        actions.activePage?.openMenu = nil
+        guard actions.clearForOverlay() else { return }
         opening += 1
         openedSubject = actions.subject
         openedStep = nil
@@ -233,19 +230,20 @@ public final class CommandPaletteModel {
 
     private var ids: [Entry.ID] { sections.flatMap { $0.entries.map(\.id) } }
 
-    /// The entry Return chooses: the first until the user moves on, among values the current one.
+    /// The entry Return chooses: the first until the user moves on, among values the current one. The pointer does not
+    /// move it: a click chooses what it is over.
     public var highlightedID: Entry.ID? {
         if let step { return step.content.highlightedID }
         return highlight.id(in: ids)
     }
 
-    /// Highlights the entry the pointer is over.
-    public func highlight(_ id: Entry.ID) {
-        if let step { step.content.highlight(id) } else { highlight.set(id) }
-    }
-
+    /// After the last entry comes the first one again.
     public func moveHighlight(by step: Int) {
-        if let menu = self.step { menu.content.moveHighlight(by: step) } else { highlight.move(by: step, in: ids) }
+        if let menu = self.step {
+            menu.content.moveHighlight(by: step)
+        } else {
+            highlight.move(by: step, in: ids, wraps: true)
+        }
     }
 
     /// Return: the highlighted entry, for all of the text typed so far.

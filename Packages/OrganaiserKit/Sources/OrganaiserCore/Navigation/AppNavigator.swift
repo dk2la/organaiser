@@ -22,7 +22,7 @@ public enum AreaRequest: Hashable, Sendable {
 
 /// A screen opened over an Area's own one.
 public enum AppRoute: Hashable, Sendable {
-    /// Every Project, to create and edit them.
+    /// Every Project, to create and edit them. Only the iPhone has this page.
     case projects
     case projectSettings(Project.ID)
     /// The epics of a Project.
