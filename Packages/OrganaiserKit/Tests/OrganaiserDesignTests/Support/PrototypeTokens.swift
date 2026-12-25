@@ -13,8 +13,10 @@ struct PrototypeTokens {
     let iPhoneDark: [String: String]
 
     /// Tokens in the prototype that are not color roles: the prototype's own desk, the Event fill share
-    /// (a percentage, used by the calendar color bridge) and the accent, which stays the system accent.
-    static let notColorRoles: Set<String> = ["desk-top", "desk-bottom", "desk-label", "event-fill", "color-accent"]
+    /// (a percentage, used by the calendar color bridge) and the accent, which stays the system accent. The paper and
+    /// the yellow selection of Notes went away with the redesign (#113).
+    static let notColorRoles: Set<String> = ["desk-top", "desk-bottom", "desk-label", "event-fill", "color-accent",
+                                             "color-note-paper", "color-note-selected"]
 
     static func load() throws -> PrototypeTokens {
         let root = URL(fileURLWithPath: #filePath)

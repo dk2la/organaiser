@@ -112,6 +112,19 @@ private struct DemoMaker {
         try await run(ScheduleTask(
             task: task, calendarID: "personal", start: start, end: start.addingTimeInterval(5_400)))
         try await run(CreateNote(
+            title: "Ideas for January", body: "- A weekend in the mountains\n- Sort the old photos"))
+        try await run(CreateNote(
+            title: "Kitchen measurements", body: "Worktop 240 × 62 cm, window sill at 91 cm.", projectKey: "HOME"))
+        try await run(CreateNote(title: "How Notes should feel", body: """
+            Open the page and write. The first line is the title, and everything is saved by itself.
+
+            ## What annoys me
+            - [x] Six steps to write one line
+            - [ ] Losing the cursor after Save
+
+            > A Note is just text.
+            """, projectKey: "ORG"))
+        try await run(CreateNote(
             title: "Meeting notes", body: "Ship the Tracker first, then the Calendar.", projectKey: "ORG"))
     }
 

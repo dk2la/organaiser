@@ -6,7 +6,8 @@ import Foundation
 /// A command reads and changes `context.state` (and reaches the user's calendars through
 /// `context.calendar`) and returns its output or throws a `CommandError`. It never saves or
 /// logs itself: the command layer diffs the state,
-/// persists the changes and records one Activity log entry for every command that changed something.
+/// persists the changes and records one Activity log entry for every command that changed something, or goes on with
+/// an earlier one (`CommandContext.continuedEntry`).
 /// Commands are `Codable` so they can be logged, sent as MCP tool calls and held by Proposals.
 public protocol Command: Codable, Sendable, ArgumentsDescribing {
     associatedtype Output: Sendable
@@ -62,6 +63,9 @@ public struct CommandContext: Sendable {
     /// The id of the Activity log entry, for a command that must not be logged twice when two devices run it at the
     /// same moment; nil for a new one.
     var entryID: UUID?
+    /// The Activity log entry this command goes on with instead of adding one, such as that of a stretch of writing;
+    /// nil for a new one. It then tells what both did, and is gone when nothing is left of that.
+    var continuedEntry: ActivityEntry?
 
     /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
     mutating func sprints() -> SprintIndex {

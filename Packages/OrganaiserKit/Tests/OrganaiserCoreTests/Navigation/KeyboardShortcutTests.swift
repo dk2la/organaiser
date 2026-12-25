@@ -10,7 +10,7 @@ struct KeyboardShortcutTests {
     /// The keys of the spec (issue #76, "Keyboard and palette") for the features that exist so far.
     @Test(arguments: [
         (AppAction.newTask, ["⌘N", "C"]),
-        (.newNote, ["⇧⌘N"]),
+        (.newNote, ["⇧⌘N", "C"]),
         (.newEvent, ["⌥⌘N"]),
         (.commandPalette, ["⌘K"]),
         (.showShortcuts, ["?"]),

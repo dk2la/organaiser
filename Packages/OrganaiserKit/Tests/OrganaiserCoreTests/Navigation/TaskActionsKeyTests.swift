@@ -29,6 +29,15 @@ struct TaskActionsKeyTests {
         #expect(screen.tracker.groups.flatMap(\.tasks).count == 2)
     }
 
+    @Test func cStartsANoteInNotesButIsTypedInItsText() async {
+        screen.navigator.show(.notes)
+        #expect(!actions.press(.us("c"), target: .text, at: 0))
+        #expect(screen.navigator.request == nil)
+
+        #expect(await screen.press(.us("c")))
+        #expect(screen.navigator.request == .newNote)
+    }
+
     @Test func inAnotherAreaTheTasksAreOutOfReach() async throws {
         try await oneTask()
         for area in Area.allCases where area != .tracker {

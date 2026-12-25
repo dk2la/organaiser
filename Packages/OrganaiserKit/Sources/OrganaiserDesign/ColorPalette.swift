@@ -43,8 +43,6 @@ public struct ColorPalette: Sendable {
         .hourLine: AppearanceColors(light: .rgb(0xf0f0f2), dark: .rgb(0x2c2c2e)),
         .todayColumn: AppearanceColors(light: .rgb(0xfafbff), dark: .rgb(0x212329)),
         .todayColumnLine: AppearanceColors(light: .rgb(0xeef0f5), dark: .rgb(0x2e3038)),
-        .noteSelected: AppearanceColors(light: .rgb(0xfbe9a8), dark: .rgb(0x5c4c17)),
-        .notePaper: AppearanceColors(light: .rgb(0xfffefa), dark: .rgb(0x1f1e1b)),
         .overlay: AppearanceColors(light: .rgba(0, 0, 0, 0.18), dark: .rgba(0, 0, 0, 0.45)),
         .toast: AppearanceColors(light: .rgb(0x1d1d1f), dark: .rgb(0x3a3a3c)),
         .onToast: AppearanceColors(light: .rgb(0xffffff), dark: .rgb(0xffffff)),

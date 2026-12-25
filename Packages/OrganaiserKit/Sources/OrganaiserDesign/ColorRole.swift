@@ -1,7 +1,8 @@
-/// A semantic color: named by its role, not its value. One role per color token of the
-/// signed-off prototype (`prototype/organizer-mvp.prototype.html`, "Design tokens"); the raw value is the
-/// token's name there. The Tracker's roles (`tracker-…`) are not in the prototype: it is no longer the
-/// reference for the Tracker. Each role has a light and a dark value in `ColorPalette`; views use `role.color`.
+/// A semantic color: named by its role, not its value. One role per color token of the signed-off prototype
+/// (`prototype/organizer-mvp.prototype.html`, "Design tokens"), except the paper and the yellow selection of Notes,
+/// which went away with the redesign (#113); the raw value is the token's name there. The Tracker's roles
+/// (`tracker-…`) are not in the prototype: it is no longer the reference for the Tracker. Each role has a light and a
+/// dark value in `ColorPalette`; views use `role.color`.
 ///
 /// Not roles: the accent (the system accent, `Color.accentColor` / `.tint`), calendar colors and
 /// Project colors (user data).
@@ -49,10 +50,6 @@ public enum ColorRole: String, CaseIterable, Sendable {
     /// Today's column in the week view.
     case todayColumn = "color-today-column"
     case todayColumnLine = "color-today-column-line"
-    /// Selected Note in the list.
-    case noteSelected = "color-note-selected"
-    /// Note editor background.
-    case notePaper = "color-note-paper"
     /// Dims the window behind a sheet.
     case overlay = "color-overlay"
     case toast = "color-toast"

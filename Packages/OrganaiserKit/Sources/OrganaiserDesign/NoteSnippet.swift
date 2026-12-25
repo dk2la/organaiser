@@ -1,4 +1,4 @@
-/// The one-line preview of a Note's text in the Note list (prototype `.nli .s`): the text without its
+/// The one-line preview of a Note's text in the Note list (redesign prototype `.n p`): the text without its
 /// Markdown marks (headings, lists, task boxes, quotes, code fences, emphasis), lines run together.
 public enum NoteSnippet {
     /// The preview of `body`, at most `maxLength` characters, cut at a word boundary.

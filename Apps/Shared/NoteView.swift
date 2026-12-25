@@ -2,141 +2,159 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// One Note: its Markdown rendered with the Tasks generated from it, or a form to edit its title,
-/// Project and text. "Generate Tasks" turns the Note into Task Proposals to confirm or discard.
+/// A stored Note on a screen of its own, opened from a Task.
 struct NoteView: View {
-    @State private var model: NoteModel
-    @State private var tasksModel: NoteTasksModel
-    @State private var openedTask: OpenedTask?
+    @State private var page: NotePageModel
     @Environment(\.dismiss) private var dismiss
-    private let commands: CommandLayer
-    /// Called after the Note moves to Trash when it is shown beside a list (Mac); nil dismisses the screen.
-    private let onDeleted: (() -> Void)?
 
-    init(commands: CommandLayer, noteID: Note.ID, onDeleted: (() -> Void)? = nil) {
-        self.commands = commands
-        self.onDeleted = onDeleted
-        _model = State(initialValue: NoteModel(commands: commands, noteID: noteID))
-        _tasksModel = State(initialValue: NoteTasksModel(
-            service: AppDependencies.makeCaptureService(commands: commands), noteID: noteID))
+    init(commands: CommandLayer, noteID: Note.ID) {
+        _page = State(initialValue: NotePageModel(commands: commands, noteID: noteID))
     }
 
     var body: some View {
-        Group {
-            if model.isEditing {
-                editor
-            } else {
-                reader
-            }
-        }
-        .navigationTitle(model.isEditing ? "Edit Note" : model.details?.note.title ?? "Note")
-        .toolbar {
-            if model.isEditing {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { model.cancelEditing() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(AppAction.saveNote.title) { _Concurrency.Task { await model.save() } }
-                        .keyboardShortcut(.saveNote)
-                }
-            } else {
-                ToolbarItem {
-                    Button("Generate Tasks", systemImage: "sparkles") {
-                        _Concurrency.Task { await tasksModel.generate() }
-                    }
-                    .help("Propose Tasks from this Note")
-                    .disabled(model.details == nil || tasksModel.isGenerating)
-                }
-                ToolbarItem {
-                    Button("Delete", systemImage: "trash", role: .destructive) {
-                        _Concurrency.Task {
-                            if await model.delete() {
-                                if let onDeleted { onDeleted() } else { dismiss() }
-                            }
-                        }
-                    }
-                    .disabled(model.details == nil)
-                }
-                ToolbarItem {
-                    Button(AppAction.editNote.title) { model.startEditing() }
-                        .keyboardShortcut(.editNote)
-                        .disabled(model.details == nil)
-                }
-            }
-        }
-        .opensTask($openedTask, commands: commands)
-        .task {
-            await tasksModel.load()
-            await model.refresh()
-            await model.followUpdates()
+        NotePageView(page: page) {
+            _Concurrency.Task { if await page.delete() { dismiss() } }
         }
     }
+}
 
-    /// The Note on its paper (prototype `.ned` / iPhone note screen): title, Project, Markdown, its Tasks and
-    /// the Proposals generated from it.
-    private var reader: some View {
+/// An open Note: a page to write in, with its Project above the text, and the Tasks generated from it and the
+/// Proposals for more below. It saves itself (see `NotePageModel`).
+struct NotePageView: View {
+    let page: NotePageModel
+    /// Escape was pressed in the text.
+    var onEscape: () -> Void = {}
+    let delete: () -> Void
+    @State private var tasksModel: NoteTasksModel
+    @State private var openedTask: OpenedTask?
+
+    init(page: NotePageModel, onEscape: @escaping () -> Void = {}, delete: @escaping () -> Void) {
+        self.page = page
+        self.onEscape = onEscape
+        self.delete = delete
+        _tasksModel = State(initialValue: NoteTasksModel(
+            service: AppDependencies.makeCaptureService(commands: page.commands), noteID: page.noteID))
+    }
+
+    var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.medium) {
-                errorText
-                if let details = model.details {
-                    Text(details.note.title)
-                        .font(Self.style.titleFont.font)
-                        .foregroundStyle(ColorRole.text.color)
-                        .textSelection(.enabled)
-                    if let project = details.project {
-                        Pill(project.name, style: .neutral)
-                            .help("Project \(project.key)")
-                    }
-                    if details.note.body.isEmpty {
-                        Text("This Note is empty. Choose Edit to write in Markdown.")
-                            .foregroundStyle(ColorRole.textSecondary.color)
-                    } else {
-                        MarkdownView(markdown: details.note.body)
-                    }
-                    NoteTasksList(tasks: details.tasks) { openedTask = OpenedTask(id: $0.id) }
-                        .padding(.top, Spacing.medium)
+            VStack(alignment: .leading, spacing: Spacing.large) {
+                NoteProperties(page: page, isGenerating: tasksModel.isGenerating, generate: generate, delete: delete)
+                messages
+                if page.isLoaded { editor }
+                if !page.tasks.isEmpty {
+                    NoteTasksList(tasks: page.tasks) { openedTask = OpenedTask(id: $0.id) }
                 }
                 NoteTaskProposals(model: tasksModel)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: NoteStyle.textWidth, alignment: .leading)
             .padding(.horizontal, Self.style.horizontalPadding)
-            .padding(.vertical, Spacing.large)
+            .padding(.vertical, Spacing.xxLarge)
+            .frame(maxWidth: .infinity)
         }
-        .background(ColorRole.notePaper.color)
+        .background {
+            // Beside and below the text.
+            ColorRole.background.color
+                .onTapGesture { page.putCursorInText() }
+                .accessibilityHidden(true)
+        }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .opensTask($openedTask, commands: page.commands)
+        .savesTypedTexts(of: page)
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            _Concurrency.Task { await page.saveChangedTexts() }
+        }
+        #endif
+        .task {
+            if !page.isNew { await tasksModel.load() }
+            await page.follow()
+        }
     }
 
     private var editor: some View {
-        Form {
-            errorText
-            TextField("Title", text: $model.title)
-            Picker("Project", selection: $model.projectKey) {
-                Text("No Project").tag(String?.none)
-                ForEach(model.projects) { project in
-                    Text("\(project.name) (\(project.key))").tag(Optional(project.key))
-                }
-            }
-            Section("Text (Markdown)") {
-                TextEditor(text: $model.text)
-                    .font(TextRole.code.font)
-                    .lineSpacing(MarkdownStyle.lineSpacing)
-                    .scrollContentBackground(.hidden)
-                    .frame(minHeight: 240)
-            }
-        }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(ColorRole.notePaper.color)
+        NoteTextEditor(text: page.text, wantsCursor: page.wantsCursor, actions: NoteTextEditor.Actions(
+            type: { page.type($0) },
+            begin: { page.beginWriting() },
+            end: { _Concurrency.Task { await page.endWriting() } },
+            escape: { onEscape() },
+            cursorIsPlaced: { page.cursorIsPlaced() }))
     }
 
-    @ViewBuilder private var errorText: some View {
-        if let message = model.errorMessage {
+    @ViewBuilder private var messages: some View {
+        if let message = page.errorMessage {
             Text(message)
                 .font(TextRole.callout.font)
                 .foregroundStyle(ColorRole.danger.color)
         }
+        if page.isGone {
+            Text("This Note was deleted. Writing on brings it back.")
+                .font(TextRole.callout.font)
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
+        }
+        if page.changedElsewhere {
+            HStack(spacing: Spacing.small) {
+                Text("Changed elsewhere while you were writing.")
+                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
+                Button("Use That Version") { page.takeOtherVersion() }
+                    .buttonStyle(.borderless)
+            }
+            .font(TextRole.callout.font)
+        }
+    }
+
+    /// From what is written by now.
+    private func generate() {
+        _Concurrency.Task {
+            await page.saveChangedTexts()
+            await tasksModel.generate()
+        }
     }
 
     private static let style = NoteStyle.for(.current)
+}
+
+/// The line above the text (prototype `.props`): the Project, Generate Tasks and Trash.
+private struct NoteProperties: View {
+    let page: NotePageModel
+    let isGenerating: Bool
+    let generate: () -> Void
+    let delete: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.xLarge) {
+            Menu {
+                Picker("Project", selection: Binding(get: { page.project?.key }, set: { key in
+                    _Concurrency.Task { await page.setProject(key: key) }
+                })) {
+                    Text("No Project").tag(String?.none)
+                    ForEach(page.projects) { project in
+                        Text("\(project.name) (\(project.key))").tag(Optional(project.key))
+                    }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label(page.project?.name ?? "Add to Project", systemImage: "folder")
+            }
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Project")
+            Button("Generate Tasks", systemImage: "sparkles", action: generate)
+                .help("Propose Tasks from this Note")
+                .disabled(page.isEmpty || isGenerating)
+            Button("Move to Trash", systemImage: "trash", action: delete)
+                .labelStyle(.iconOnly)
+                .help("Move to Trash")
+        }
+        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .font(TextRole.callout.font)
+        .foregroundStyle(ColorRole.trackerTextSecondary.color)
+        .lineLimit(1)
+    }
 }
 
 /// The Tasks generated from the Note (prototype "Tasks from this Note"): Task key and title; each opens
@@ -148,10 +166,6 @@ private struct NoteTasksList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             SectionHeader("Tasks from this Note")
-            if tasks.isEmpty {
-                Text("None yet. “Generate Tasks” turns list lines into Proposals.")
-                    .foregroundStyle(ColorRole.textSecondary.color)
-            }
             ForEach(tasks) { task in
                 Button { open(task) } label: {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
