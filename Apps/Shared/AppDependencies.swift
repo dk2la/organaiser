@@ -45,7 +45,7 @@ enum AppDependencies {
     }
 
     private static let capturePipeline = CapturePipeline(
-        llm: OpenRouterCaptureLLM(secrets: adapters.secrets),
+        llm: adapters.captureLLM,
         preferences: adapters.capturePreferences,
         transcriber: makeSpeechTranscriber(),
         audio: adapters.captureAudio)
@@ -73,13 +73,28 @@ enum AppDependencies {
     static func makeCaptureModel(commands: CommandLayer) -> CaptureModel {
         CaptureModel(
             service: makeCaptureService(commands: commands),
-            recorder: MicrophoneRecorder(),
+            recorder: makeRecorder(),
             transcriber: makeSpeechTranscriber())
     }
 
+    /// What quick entry needs of this device. It listens as the Capture screen does.
+    static func makeQuickEntryTools() -> QuickEntryTools {
+        #if os(macOS)
+        let name = Host.current().localizedName ?? "a Mac"
+        #else
+        let name = "an iPhone"
+        #endif
+        return QuickEntryTools(
+            unfinished: adapters.unfinishedText, recorder: makeRecorder(), transcriber: makeSpeechTranscriber(),
+            deviceName: name)
+    }
+
+    private static func makeRecorder() -> any AudioRecorder { adapters.voice?.recorder ?? MicrophoneRecorder() }
+
     /// The STT adapter for the chosen provider; the key is read from the Keychain when recording starts.
     static func makeSpeechTranscriber() -> any SpeechTranscriber {
-        switch adapters.capturePreferences.load().sttProvider {
+        if let transcriber = adapters.voice?.transcriber { return transcriber }
+        return switch adapters.capturePreferences.load().sttProvider {
         case .elevenLabsScribeRealtime: ElevenLabsSpeechTranscriber(secrets: adapters.secrets)
         }
     }

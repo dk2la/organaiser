@@ -9,10 +9,10 @@ struct TaskActionsTestbed {
     let tracker: TrackerModel
     let actions: TaskActionsModel
 
-    init(records: [TrackerRecord] = []) {
+    init(records: [TrackerRecord] = [], quickEntry: QuickEntryTools = QuickEntryTools()) {
         bed = ViewTestbed(records: records)
         tracker = TrackerModel(commands: bed.commands)
-        actions = TaskActionsModel(tracker: tracker)
+        actions = TaskActionsModel(tracker: tracker, quickEntry: quickEntry)
     }
 
     var navigator: AppNavigator { tracker.navigator }

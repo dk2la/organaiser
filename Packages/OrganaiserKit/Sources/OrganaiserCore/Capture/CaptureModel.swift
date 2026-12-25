@@ -11,13 +11,7 @@ import Observation
 @Observable
 public final class CaptureModel {
     private let service: CaptureService
-    private let recorder: (any AudioRecorder)?
-    private let transcriber: (any SpeechTranscriber)?
-    private var recording: _Concurrency.Task<Void, Never>?
-    /// Reads the microphone, keeps the audio and passes it on to the transcriber.
-    private var listening: _Concurrency.Task<Void, Never>?
-    /// The audio of the current recording, kept so it can be queued if the network fails.
-    private var recordedAudio = Data()
+    private let dictation: Dictation
 
     /// The text to make Proposals from.
     public var transcript = ""
@@ -29,7 +23,7 @@ public final class CaptureModel {
     public private(set) var noticeMessage: String?
     /// True when the speech recognition service could not be reached during the current recording:
     /// the recording goes on and is queued when it stops.
-    public private(set) var isRecordingOffline = false
+    public var isRecordingOffline: Bool { dictation.isOffline }
     /// True while the LLM call runs.
     public private(set) var isMakingProposals = false
     /// The last error, user-facing; cleared by the next successful step.
@@ -38,16 +32,15 @@ public final class CaptureModel {
     public private(set) var busyProposals: Set<Proposal.ID> = []
 
     /// True from `startRecording()` until the recording stops or fails.
-    public private(set) var isRecording = false
+    public var isRecording: Bool { dictation.isRecording }
     /// True after `stopRecording()` while the service settles the last words.
-    public private(set) var isFinishingRecording = false
+    public var isFinishingRecording: Bool { dictation.isFinishing }
     /// What the user said so far in the current recording.
-    public private(set) var liveTranscript = LiveTranscript()
+    public var liveTranscript: LiveTranscript { dictation.transcript }
     /// True when the user turned microphone access off; the screen offers a way to the system setting.
-    public private(set) var isMicrophoneDenied = false
+    public var isMicrophoneDenied: Bool { dictation.isMicrophoneDenied }
 
-    public static let microphoneDeniedMessage =
-        "Organaiser may not use the microphone. Allow it in the system's Privacy settings, then try again."
+    public static let microphoneDeniedMessage = DictationError.microphoneDenied.localizedDescription
     public static let nothingHeardMessage = "Nothing was heard. Try again a little closer to the microphone."
     public static let queuedMessage =
         "There is no network. The Capture is queued and will be transcribed when the network returns."
@@ -60,12 +53,12 @@ public final class CaptureModel {
         transcriber: (any SpeechTranscriber)? = nil
     ) {
         self.service = service
-        self.recorder = recorder
-        self.transcriber = transcriber
+        dictation = Dictation(recorder: recorder, transcriber: transcriber)
+        dictation.onFailure = { [weak self] in self?.recordingFailed($0) }
     }
 
     /// True when this screen has voice input.
-    public var canRecord: Bool { recorder != nil && transcriber != nil }
+    public var canRecord: Bool { dictation.canRecord }
 
     /// True when the shown Capture failed, or still waits for the network, and can be sent again.
     public var canRetry: Bool {
@@ -117,100 +110,31 @@ public final class CaptureModel {
 
     /// Asks for the microphone, then records and transcribes until `stopRecording()`.
     public func startRecording() async {
-        guard let recorder, let transcriber, !isRecording, recording == nil, !isMakingProposals else { return }
+        guard canRecord, !isRecording, !isMakingProposals else { return }
         errorMessage = nil
         noticeMessage = nil
-        guard await recorder.requestPermission() else {
-            isMicrophoneDenied = true
-            errorMessage = Self.microphoneDeniedMessage
-            return
-        }
-        isMicrophoneDenied = false
-        let audio: AsyncThrowingStream<Data, Error>
-        do {
-            audio = try await recorder.start()
-        } catch {
-            errorMessage = "Could not start recording: \(error.localizedDescription)"
-            return
-        }
-        liveTranscript = LiveTranscript()
-        recordedAudio = Data()
-        isRecordingOffline = false
-        isRecording = true
-        let (heard, feed) = AsyncThrowingStream<Data, Error>.makeStream()
-        listening = _Concurrency.Task { [weak self] in
-            do {
-                for try await chunk in audio {
-                    self?.recordedAudio.append(chunk)
-                    feed.yield(chunk)
-                }
-                feed.finish()
-            } catch {
-                feed.finish(throwing: error)
-            }
-        }
-        let updates = transcriber.transcribe(heard)
-        recording = _Concurrency.Task { [weak self] in
-            do {
-                for try await update in updates {
-                    self?.liveTranscript.apply(update)
-                }
-            } catch SpeechTranscriberError.connectionFailed {
-                // No network: keep recording; the audio is queued when the user stops.
-                self?.isRecordingOffline = true
-            } catch {
-                await recorder.stop()
-                self?.recordingFailed(error)
-            }
-        }
+        if let error = await dictation.start() { errorMessage = error.localizedDescription }
     }
 
     /// Stops recording, waits for the last words and makes Proposals from the whole transcript.
     public func stopRecording() async {
-        guard isRecording, let recorder, let recording else { return }
-        isFinishingRecording = true
-        await recorder.stop()
-        await recording.value
-        await listening?.value
-        isFinishingRecording = false
-        // A failure while finishing was already reported by `recordingFailed`.
-        guard isRecording else { return }
-        isRecording = false
-        self.recording = nil
-        listening = nil
-        let audio = recordedAudio
-        recordedAudio = Data()
-        if isRecordingOffline {
-            isRecordingOffline = false
-            await queue(audio)
-            return
+        switch await dictation.stop() {
+        case .heard(let text): await makeProposals(from: text)
+        case .offline(let audio): await queue(audio)
+        case .nothing: errorMessage = Self.nothingHeardMessage
+        case nil: break
         }
-        let text = liveTranscript.text
-        guard !text.isEmpty else {
-            errorMessage = Self.nothingHeardMessage
-            return
-        }
-        await makeProposals(from: text)
     }
 
     /// Ends a recording whose audio or transcription failed. The words heard so far go into the
     /// transcript field, so nothing said is lost: the user can send them as typed text.
     private func recordingFailed(_ error: any Error) {
-        isRecording = false
-        isRecordingOffline = false
-        recording = nil
-        listening = nil
-        recordedAudio = Data()
         errorMessage = error.localizedDescription
         if !liveTranscript.isEmpty { transcript = liveTranscript.text }
     }
 
     /// Keeps a recording made without a network as a queued Capture.
     private func queue(_ audio: Data) async {
-        guard !audio.isEmpty else {
-            errorMessage = Self.nothingHeardMessage
-            return
-        }
         do {
             capture = try await service.queue(audio: audio)
             noticeMessage = Self.queuedMessage

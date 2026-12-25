@@ -36,7 +36,7 @@ public struct TrackerState: Sendable, Equatable {
     /// Where Tasks go when something happens to their pull requests (see `TrackerState+StatusRules`).
     public internal(set) var statusRules: [StatusRule.ID: StatusRule] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
-    /// Captures and Task generations from Notes, with their Proposals.
+    /// Captures and what was found in Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
     public internal(set) var taskDrafts: [TaskDraft.ID: TaskDraft] = [:]
     public internal(set) var savedViews: [SavedView.ID: SavedView] = [:]

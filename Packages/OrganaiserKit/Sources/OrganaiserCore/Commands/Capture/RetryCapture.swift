@@ -3,10 +3,11 @@ import Foundation
 /// Runs the failed or waiting step of a Capture again: transcribes its queued audio when it has no
 /// transcript yet (only on the device that recorded it), then makes its Proposals; otherwise makes its
 /// Proposals again. Pending Proposals the user did not edit are replaced; decided and edited ones stay.
+/// The transcript of a dictated Note (`QueueDictation`) goes into the Note.
 public struct RetryCapture: PreparedCommand {
     public static let name = "retry_capture"
     public static let summary = """
-        Retry a Capture or a Task generation from a Note whose step failed or waits: transcribe its queued \
+        Retry a Capture or a search in a Note whose step failed or waits: transcribe its queued \
         audio (only possible on the device that recorded it) and make its Proposals, or make its Proposals \
         again. Pending Proposals that were not edited are replaced. The returned status tells what happened: \
         processed, queued (still no network), transcriptionFailed or failed (with the reason).
@@ -41,6 +42,8 @@ public struct RetryCapture: PreparedCommand {
                 for: found, in: context.state, now: context.now, timeZone: context.timeZone))
             return result
         }
+        // The text of a Note that is gone or in Trash would have nowhere to go: its audio stays.
+        let note = try found.noteID.map { id throws(CommandError) in try context.state.requireNote(id) }
         let heard: CapturePipeline.TranscriptOutcome
         do {
             heard = try await pipeline.transcript(of: capture)
@@ -50,7 +53,7 @@ public struct RetryCapture: PreparedCommand {
         switch heard {
         case .heard(let text):
             var transcribed = found
-            transcribed.transcript = text
+            transcribed.transcript = note.map { DictationText.filled(NoteText.text(of: $0), with: text) } ?? text
             result.step = .transcribed(text, try await pipeline.proposals(
                 for: transcribed, in: context.state, now: context.now, timeZone: context.timeZone))
         case .offline:
@@ -67,6 +70,11 @@ public struct RetryCapture: PreparedCommand {
         case .proposals(let outcome):
             current.record(outcome)
         case .transcribed(let text, let outcome):
+            if let id = current.noteID, var note = context.state.notes[id],
+               let parts = NoteText.parts(of: DictationText.filled(NoteText.text(of: note), with: text)) {
+                (note.title, note.body) = parts
+                _ = context.state.update(note, at: context.now)
+            }
             current.transcript = text
             current.status = .transcribed
             current.record(outcome)

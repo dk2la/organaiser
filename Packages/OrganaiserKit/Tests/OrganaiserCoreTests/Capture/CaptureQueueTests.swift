@@ -47,7 +47,7 @@ extension CaptureQueueTests {
 
         let failed = try #require(try await testbed.service.captures().first)
         #expect(failed.status == .transcriptionFailed(
-            reason: "ElevenLabs did not accept the API key. Check it in Settings > Capture."))
+            reason: "ElevenLabs did not accept the API key. Check it in Settings."))
         #expect(await testbed.audio.audio(for: queued.id) == audio)
         // A failed Capture is not retried by itself: it waits for the user.
         #expect(await testbed.service.processQueue().isEmpty)
@@ -71,7 +71,7 @@ extension CaptureQueueTests {
 
         let failed = try #require(try await testbed.service.captures().first)
         #expect(failed.transcript == "Buy milk")
-        #expect(failed.status.failureReason == "There is no OpenRouter API key. Add yours in Settings > Capture.")
+        #expect(failed.status.failureReason == "There is no OpenRouter API key. Add yours in Settings.")
         #expect(await testbed.audio.audio(for: queued.id) == nil)
 
         let retried = try await testbed.service.retry(queued.id)

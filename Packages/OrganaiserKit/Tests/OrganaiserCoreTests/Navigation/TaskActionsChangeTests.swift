@@ -143,8 +143,23 @@ struct TaskActionsChangeTests {
         #expect(screen.tracker.outline == ["Backlog: Three"])
         #expect(try await screen.log().count == before + 1)
         #expect(screen.highlighted == "Three")
+        #expect(actions.notice == "2 Tasks moved to Trash")
+        #expect(actions.toasts.toast?.canUndo == true)
         await screen.press(.us("z", [.command]))
         #expect(screen.tracker.outline == ["Backlog: One, Two, Three"])
+        #expect(actions.notice == nil)
+    }
+
+    @Test func afterANewerChangeUndoIsAboutThatOne() async throws {
+        try await tasks("One", "Two")
+        await screen.press(.us(.downArrow), .us(.delete, [.command]))
+        #expect(actions.notice == "Task moved to Trash")
+        await screen.press(.us(.downArrow), .us("d", [.shift]))
+        try await screen.choose("Tomorrow")
+        #expect(actions.notice == nil)
+        await screen.press(.us("z", [.command]))
+        #expect(screen.tracker.outline == ["Backlog: Two"])
+        #expect(screen.tracker.groups.flatMap(\.tasks).allSatisfy { $0.deadline == nil })
     }
 
     @Test func anAgentsChangeIsNotUndone() async throws {

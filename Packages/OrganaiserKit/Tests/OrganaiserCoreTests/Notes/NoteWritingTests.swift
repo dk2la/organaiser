@@ -269,7 +269,7 @@ struct NoteWritingTests {
         let page = try await open("Plan")
         page.beginWriting()
         page.type("Plan\nmore")
-        await notes.delete(page.noteID)
+        await notes.moveToTrash([page.noteID])
 
         #expect(notes.page == nil)
         #expect(try await commands.execute(ListTrash(), as: .user).count == 1)

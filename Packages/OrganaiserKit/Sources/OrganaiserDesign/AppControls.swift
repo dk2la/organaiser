@@ -83,8 +83,8 @@ public struct KeyCap: View {
             .foregroundStyle(ColorRole.textSecondary.color)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 5)
-            .frame(height: 18)
+            .padding(.horizontal, 6)
+            .frame(height: 20)
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(ColorRole.separator.color) }
     }
 }

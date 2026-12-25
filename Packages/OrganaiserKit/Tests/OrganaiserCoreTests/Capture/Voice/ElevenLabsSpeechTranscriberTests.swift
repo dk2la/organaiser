@@ -67,7 +67,7 @@ struct ElevenLabsSpeechTranscriberTests {
             _ = try await collect(transcriber.transcribe(audio([Data([1])])))
         }
         #expect(error == .service(kind: "auth_error", message: "Invalid API key"))
-        #expect(error?.localizedDescription == "ElevenLabs did not accept the API key. Check it in Settings > Capture.")
+        #expect(error?.localizedDescription == "ElevenLabs did not accept the API key. Check it in Settings.")
     }
 
     @Test func whenTheLastWordsNeverSettleTranscriptionStillEnds() async throws {

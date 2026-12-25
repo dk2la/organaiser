@@ -10,7 +10,7 @@ public struct ConfirmProposal: Command {
         Capture records it. Get the ids from list_captures.
         """
     public static let argumentDescriptions = [
-        "capture": "The id of the Capture (or Task generation from a Note).",
+        "capture": "The id of the Capture (or of what was found in a Note).",
         "proposal": "The id of the pending Proposal."
     ]
 
@@ -70,9 +70,9 @@ public struct DiscardProposal: Command {
 }
 
 /// Replaces what a pending Proposal will run, e.g. after the user fixed a misheard title. The LLM's
-/// original is kept, so confirming marks it edited-and-confirmed. From a Note only Tasks are generated:
-/// they stay Tasks and keep their link to the Note. Not an MCP tool (its argument is a whole command);
-/// the Agent uses change_proposal_type, or discards and creates the item itself.
+/// original is kept, so confirming marks it edited-and-confirmed. What was found in a Note stays a Task or an Event,
+/// and a Task keeps its link to the Note. Not an MCP tool (its argument is a whole command); the Agent uses
+/// change_proposal_type, or discards and creates the item itself.
 public struct EditProposal: Command {
     public static let name = "edit_proposal"
 
@@ -91,11 +91,14 @@ public struct EditProposal: Command {
         let pending = try edited.pendingProposal(proposal)
         var replacement = command
         if let noteID = edited.noteID {
-            guard case .createTask(var task) = command else {
+            switch command {
+            case .createTask(var task):
+                task.note = noteID
+                replacement = .createTask(task)
+            case .createEvent: break
+            case .createNote, .createProject:
                 throw .capture(.cannotChangeType(from: pending.command.type, into: command.type))
             }
-            task.note = noteID
-            replacement = .createTask(task)
         }
         edited.updateProposal(proposal) { proposal in
             if proposal.proposedCommand == nil { proposal.proposedCommand = proposal.command }
@@ -113,7 +116,8 @@ public struct ChangeProposalType: Command {
     public static let summary = """
         Change the type of a pending Proposal of a Capture, e.g. a Task instead of an Event when the LLM misread \
         it. The title, day, Project and notes carry over; other fields are dropped. An Event made from a \
-        Proposal without a day is all-day today. Nothing becomes a Project; Task Proposals from a Note stay Tasks.
+        Proposal without a day is all-day today. Nothing becomes a Project; a Proposal from a Note is a Task or an \
+        Event.
         """
     public static let argumentDescriptions = [
         "capture": "The id of the Capture.",

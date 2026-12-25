@@ -59,7 +59,7 @@ struct VoiceCaptureModelTests {
         await model.startRecording()
         try await eventually { !model.isRecording }
 
-        #expect(model.errorMessage == "There is no ElevenLabs API key. Add yours in Settings > Capture.")
+        #expect(model.errorMessage == "There is no ElevenLabs API key. Add yours in Settings.")
         #expect(await recorder.isRecording == false)
         #expect(model.capture == nil)
     }

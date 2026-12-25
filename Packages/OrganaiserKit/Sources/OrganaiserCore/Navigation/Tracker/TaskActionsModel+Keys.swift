@@ -41,16 +41,17 @@ extension TaskActionsModel {
     public func press(
         _ key: PressedKey, isRepeat: Bool = false, target: KeyTarget = .screen, at time: Double
     ) -> Bool {
+        // The list of shortcuts has no text, whatever had the keyboard before it.
+        let target = overlay == .shortcuts && target == .text ? .screen : target
         let isForControl = target == .control && Self.controlKeys.contains { key.combinations.contains($0) }
         guard target == .screen || target == .control, !isForControl, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
-            // From one field of the page to that for a subtask.
-            guard target == .text, newTask == nil, activePage != nil, !hasOpenMenu,
-                  let keys = AppAction.addSubtask.menuKeys, key.combinations.contains(keys) else { return false }
-            return isRepeat || perform(.addSubtask)
+            guard target == .text, newTask == nil, !hasOpenMenu else { return false }
+            return pressInText(key, isRepeat: isRepeat)
         }
         update()
         if hasOpenMenu { return pressUnderMenu(key) }
+        if let undo = AppAction.undo.menuKeys, key.combinations.contains(undo), !isRepeat, undoToast() { return true }
         let match: ShortcutMatcher.Match
         if isRepeat {
             var other = ShortcutMatcher()  // A held key is no second key of a two-key shortcut.
@@ -68,6 +69,16 @@ extension TaskActionsModel {
         }
     }
 
+    /// The few keys that act while a text is edited: those the shown screen names, and the one that goes from a field
+    /// of the Task page to that for a subtask.
+    private func pressInText(_ key: PressedKey, isRepeat: Bool) -> Bool {
+        var actions = shownScreen?.actionsWhileTyping ?? []
+        if activePage != nil { actions.append(.addSubtask) }
+        let pressed = actions.first { $0.menuKeys.map(key.combinations.contains) == true }
+        guard let pressed else { return false }
+        return isRepeat || perform(pressed)
+    }
+
     /// What presses the control that has the focus, or changes what it shows.
     private static let controlKeys: [KeyCombination] = [
         KeyCombination(.space), KeyCombination(.return), KeyCombination(.upArrow), KeyCombination(.downArrow),
@@ -75,14 +86,29 @@ extension TaskActionsModel {
     ]
 
     private var hasOpenMenu: Bool {
-        menu != nil || isOpeningMenu || filterMenu != nil || isShowingDisplayOptions || palette.isOpen
+        menu != nil || isOpeningMenu || filterMenu != nil || isShowingDisplayOptions || overlay != nil
             || activePage?.openMenu != nil
     }
 
-    /// A key that reaches the window while a menu or the palette is open was typed before that took over the keyboard.
-    /// It must not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar.
+    /// A key that reaches the window while a menu or a panel is open was typed before that took over the keyboard.
+    /// It must not act on the Tasks; Escape still closes the menu, and keys with Command go to the menu bar. While
+    /// quick entry listens its text takes no keys, so they end the dictation here.
     private func pressUnderMenu(_ key: PressedKey) -> Bool {
+        if quickEntry.isListening {
+            if key.combinations.contains(KeyCombination(.return)) { quickEntry.save(); return true }
+            if key.combinations.contains(KeyCombination(.return, [.command])) {
+                quickEntry.save(finds: true)
+                return true
+            }
+            if AppAction.dictate.shortcuts.contains(where: { key.combinations.contains($0.keys.first) }) {
+                quickEntry.stopDictation()
+                return true
+            }
+        }
         if key.combinations.contains(KeyCombination(.escape)) { return perform(.clearSelection) }
+        // The list of shortcuts scrolls.
+        let isArrow = [.upArrow, .downArrow].contains { key.combinations.contains(KeyCombination($0)) }
+        if overlay == .shortcuts, isArrow { return false }
         return !key.modifiers.contains(.command)
     }
 }

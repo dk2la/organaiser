@@ -30,7 +30,8 @@ struct OrganaiserMacApp: App {
             tracker: TrackerModel(
                 commands: commands, navigator: navigator, unsavedViews: AppAdapters.current.unsavedViews),
             unfinishedTask: AppAdapters.current.unfinishedTask,
-            commentDrafts: AppAdapters.current.commentDrafts)
+            commentDrafts: AppAdapters.current.commentDrafts,
+            quickEntry: AppDependencies.makeQuickEntryTools())
         actions.copy = { Clipboard.copy($0) }
         _actions = State(initialValue: actions)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -61,7 +62,7 @@ struct OrganaiserMacApp: App {
 
     var body: some Scene {
         WindowGroup(id: MacScene.main) {
-            MacShell(commands: commands, navigator: navigator, actions: actions) { captureWindow.open() }
+            MacShell(commands: commands, navigator: navigator, actions: actions)
                 #if DEBUG
                 .task { await Demo.current?.show(navigator, actions.tracker) }
                 #endif
@@ -148,6 +149,10 @@ struct OrganaiserCommands: Commands {
             item(.newTask)
             item(.newNote)
             item(.newEvent)
+            item(.newProject)
+            Divider()
+            item(.quickEntry)
+            item(.dictate)
         }
         CommandGroup(replacing: .appSettings) { item(.showSettings) }
         // View: switch Areas, in sidebar order.

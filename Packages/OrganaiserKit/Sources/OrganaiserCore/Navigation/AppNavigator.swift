@@ -7,6 +7,8 @@ public enum AreaRequest: Hashable, Sendable {
     /// Put the cursor into the Tracker's search field.
     case searchTasks
     case showNote(Note.ID)
+    /// Show the Note and look for Tasks and Events in it.
+    case findInNote(Note.ID)
     /// Go to the day of the Event and open it.
     case showEvent(Event)
 
@@ -14,7 +16,7 @@ public enum AreaRequest: Hashable, Sendable {
     public var area: Area {
         switch self {
         case .searchTasks: .tracker
-        case .newNote, .showNote: .notes
+        case .newNote, .showNote, .findInNote: .notes
         case .newEvent, .showEvent: .calendar
         }
     }
@@ -22,7 +24,7 @@ public enum AreaRequest: Hashable, Sendable {
 
 /// A screen opened over an Area's own one.
 public enum AppRoute: Hashable, Sendable {
-    /// Every Project, to create and edit them.
+    /// Every Project, to create and edit them. Only the iPhone has this page.
     case projects
     case projectSettings(Project.ID)
     /// The epics of a Project.
@@ -43,8 +45,15 @@ public enum AppRoute: Hashable, Sendable {
 public final class AppNavigator {
     public var selectedArea: Area?
     public private(set) var request: AreaRequest?
-    /// The Project the Notes are filtered by; the sidebar and the Notes screen share it.
-    public var noteProject: Project.ID?
+    /// Which Notes are shown; the sidebar and the Notes screen share it.
+    public var noteFilter = NoteFilter.allNotes
+    /// The Project the Notes are filtered by.
+    public var noteProject: Project.ID? {
+        get { noteFilter.projectID }
+        set { noteFilter = newValue.map { .project(id: $0) } ?? .allNotes }
+    }
+    /// The Note that was open last, to find it open again after a look elsewhere.
+    @ObservationIgnored public var lastNote: Note.ID?
     /// The screens over each Area, the one on top last.
     private var paths: [Area: [AppRoute]] = [:]
 
@@ -79,6 +88,13 @@ public final class AppNavigator {
     /// The Note to show, once.
     public func takeShownNote() -> Note.ID? {
         guard case .showNote(let id)? = request else { return nil }
+        request = nil
+        return id
+    }
+
+    /// The Note to show and to look for Tasks and Events in, once.
+    public func takeNoteToFindIn() -> Note.ID? {
+        guard case .findInNote(let id)? = request else { return nil }
         request = nil
         return id
     }

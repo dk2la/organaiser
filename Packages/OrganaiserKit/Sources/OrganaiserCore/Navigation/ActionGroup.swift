@@ -10,6 +10,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case order
     case savedView
     case newTaskDialog
+    case notes
     case calendar
     case capture
     case logAndTrash
@@ -26,6 +27,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .order: "Manual Order"
         case .savedView: "Saved Views"
         case .newTaskDialog: "New Task Dialog"
+        case .notes: "Notes"
         case .calendar: "Calendar"
         case .capture: "Capture"
         case .logAndTrash: "Activity log and Trash"
@@ -41,10 +43,9 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
 extension AppAction {
     public var group: ActionGroup {
         switch self {
-        case .commandPalette, .showShortcuts, .showSettings, .search, .switchLayout, .addFilter, .displayOptions,
-             .undo: .general
-        case .newTask, .newNote, .newEvent: .create
-        case .showArea, .goToToday: .goTo
+        case .commandPalette, .showSettings, .search, .switchLayout, .addFilter, .displayOptions, .undo: .general
+        case .newTask, .newNote, .newEvent, .newProject, .quickEntry, .dictate: .create
+        case .showArea, .goToToday, .showShortcuts: .goTo
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn: .highlight
         case .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
              .clearSelection: .select
@@ -54,6 +55,7 @@ extension AppAction {
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: .savedView
         case .createTask: .newTaskDialog
+        case .findTasks: .notes
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: .calendar
         case .makeProposals, .toggleRecording: .capture
@@ -64,7 +66,9 @@ extension AppAction {
     /// Other words the command palette finds the action by.
     var otherWords: [String] {
         switch self {
-        case .newTask, .newNote, .newEvent: ["Create", "Add"]
+        case .newTask, .newNote, .newEvent, .newProject: ["Create", "Add"]
+        case .quickEntry: ["Write a Note"]
+        case .dictate: ["Speak", "Record", "Voice", "Microphone"]
         case .showArea: ["Go to", "Open"]
         case .moveToTrash: ["Delete", "Remove"]
         case .setDeadline: ["Due Date"]
@@ -73,11 +77,12 @@ extension AppAction {
         case .setParent: ["Make a Subtask of"]
         case .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: ["Add Relation"]
         case .setSprint: ["Cycle"]
+        case .findTasks: ["Generate Tasks", "Add"]
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
         case .showWeek, .showMonth: ["View"]
-        case .showShortcuts: ["Help"]
+        case .showShortcuts: ["Help", "Keys"]
         case .showSettings: ["Preferences"]
         case .saveView: ["Create View"]
         case .resetView: ["Discard Changes"]

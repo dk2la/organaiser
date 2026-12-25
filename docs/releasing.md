@@ -102,7 +102,7 @@ The first deployment needs everything in `CloudKitRecordMapper.schema(for:)`: th
 | `GitHubIssue` (all fields), `Comment.gitHubAuthor` | With that switched on, open an issue with a description, a label, a parent issue and a comment, then close it, refreshing GitHub in between |
 | `ConnectedAgent` (all fields) | Connect an Agent to the Mac app |
 | `Task.eventLinks`, `ActivityEntry.eventChanges` | Schedule a Task as an Event |
-| `Task.noteID`, `Capture.noteID` | Generate Tasks from a Note |
+| `Task.noteID`, `Capture.noteID` | Find Tasks and Events in a Note, and add a Task |
 | `Capture.proposals`, `Capture.rejectedCalls` | Make a Capture that leads to Proposals, and check in the Console that both fields are there |
 | `deletedAt` of `Task`, `Project` and `Note` | Move one of each to the Trash |
 | `deletedWithProject` of `Task` and `Note` | Move a Project with a Task and a Note to the Trash |

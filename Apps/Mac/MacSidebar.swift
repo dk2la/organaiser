@@ -7,7 +7,7 @@ import SwiftUI
 struct MacSidebar: View {
     let navigator: AppNavigator
     let tracker: TrackerModel
-    let quickEntry: () -> Void
+    let perform: (AppAction) -> Void
     @State private var drafts: DraftListModel
     @State private var notes: NoteCountModel
 
@@ -15,17 +15,17 @@ struct MacSidebar: View {
     /// The traffic lights of the window are above the first row.
     private static let topInset: CGFloat = 40
 
-    init(navigator: AppNavigator, tracker: TrackerModel, quickEntry: @escaping () -> Void) {
+    init(navigator: AppNavigator, tracker: TrackerModel, perform: @escaping (AppAction) -> Void) {
         self.navigator = navigator
         self.tracker = tracker
-        self.quickEntry = quickEntry
+        self.perform = perform
         _notes = State(initialValue: NoteCountModel(commands: tracker.commands))
         _drafts = State(initialValue: DraftListModel(commands: tracker.commands))
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            QuickEntryRow(action: quickEntry)
+            QuickEntryRow { perform(.quickEntry) }
                 .padding(.bottom, Spacing.mediumPlus)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
@@ -33,7 +33,7 @@ struct MacSidebar: View {
                     area(.calendar)
                     trackerRows
                     header("Projects") {
-                        IconButton("New Project", systemImage: "plus") { showProjects(.projects) }
+                        IconButton(AppAction.newProject.title, systemImage: "plus") { perform(.newProject) }
                     }
                     ForEach(tracker.projects) { projectRows($0) }
                 }
@@ -136,7 +136,7 @@ struct MacSidebar: View {
         }
         .contextMenu {
             Button("Epics") { showEpics(of: project) }
-            Button("Project Settings…") { showProjects(.projectSettings(project.id)) }
+            Button("Project Settings…") { showInTracker(.projectSettings(project.id)) }
         }
         if isInTracker {
             ForEach(tracker.sprints(of: project.id)) { sprint in
@@ -163,10 +163,10 @@ struct MacSidebar: View {
 
     private func showEpics(of project: Project) {
         tracker.open(.project(project.id))  // Going back leads to the Project.
-        showProjects(.epics(project.id))
+        showInTracker(.epics(project.id))
     }
 
-    private func showProjects(_ route: AppRoute) {
+    private func showInTracker(_ route: AppRoute) {
         navigator.showStart(of: .tracker)
         navigator.open(route)
     }

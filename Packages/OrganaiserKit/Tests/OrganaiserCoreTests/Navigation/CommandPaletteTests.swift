@@ -23,14 +23,14 @@ struct CommandPaletteTests {
         await screen.openPalette()
         #expect(palette.context == "T-1 One")
         #expect(outline == [
-            "Actions: Open, Peek, Change Status…, Set Priority…, Set Labels…, Set Agent…, Move to Project…, "
+            "This Task: Open, Peek, Change Status…, Set Priority…, Set Labels…, Set Agent…, Move to Project…, "
                 + "Set Planned Date…, Set Deadline…, Set Parent Task…, Mark as Blocked by…, Mark as Blocking…, "
                 + "Mark as Related to…, Mark as Duplicate of…, Add Subtask, "
                 + "Move Up, Move Down, Move to Top, Move to Bottom, Copy Branch Name, Move to Trash",
-            "Create: New Task, New Note, New Event",
-            "Go to: Calendar, Tracker, Notes, Capture, Activity log, Trash, Go to Today",
+            "Create: New Note, New Event, New Task, New Project, Quick entry",
+            "Go to: Notes, Calendar, Tracker, Go to Today, Capture, Activity log, Trash, Keyboard shortcuts",
             "Saved Views: Save as View",
-            "General: Keyboard Shortcuts, Switch Between List and Board, Filter…, Display Options, Search, Undo",
+            "General: Switch Between List and Board, Filter…, Display Options, Search, Undo, Settings…",
             "Select: Select All",
             "Projects: Work",
             "Views: All Tasks, No Project"
@@ -63,8 +63,19 @@ struct CommandPaletteTests {
         await screen.openPalette()
         let entries = palette.sections.flatMap(\.entries)
         #expect(entries.first { $0.title == "Set Priority…" }?.keys == "P")
-        #expect(entries.first { $0.title == "New Task" }?.keys == "⌘N")
         #expect(entries.first { $0.title == "Go to Today" }?.keys == "G then M")
+        // A key that creates something else here is of no use.
+        #expect(entries.first { $0.title == "New Task" }?.keys == "C")
+        #expect(entries.first { $0.title == "New Note" }?.keys == "⇧⌘N")
+        screen.navigator.show(.notes)
+        #expect(palette.sections.flatMap(\.entries).first { $0.title == "New Note" }?.keys == "C")
+    }
+
+    @Test func severalSelectedTasksAreCountedAboveTheirActions() async throws {
+        try await screen.tasks("One", "Two")
+        try screen.select("One", "Two")
+        await screen.openPalette()
+        #expect(palette.sections.first?.title == "2 Tasks")
     }
 
     // MARK: Finding
@@ -75,12 +86,13 @@ struct CommandPaletteTests {
         await screen.openPalette(typing: "t-1")
         #expect(outline == ["Task key: First", "Tasks: Mention of T-1 move", "Projects: T-1 Move"])
         #expect(screen.highlightedEntry == "First")
+        #expect(palette.sections.first?.entries.first?.detail == "T-1")
 
         await screen.press(.us(.escape))
         await screen.press(.us(.downArrow))
         await screen.openPalette(typing: "move")
         #expect(outline == [
-            "Actions: Move to Project…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
+            "This Task: Move to Project…, Move Up, Move Down, Move to Top, Move to Bottom, Move to Trash",
             "Tasks: Mention of T-1 move", "Projects: T-1 Move"
         ])
     }
@@ -172,7 +184,7 @@ struct CommandPaletteTests {
     @Test func areasAndNewItemsAreReachedFromAnywhere() async throws {
         await screen.open(.allTasks)
         await screen.openPalette(typing: "note")
-        #expect(screen.entries == ["Notes", "New Note"])
+        #expect(screen.entries == ["New Note", "Quick entry", "Notes"])
         try await screen.chooseEntry("New Note")
         #expect(screen.navigator.request == .newNote)
         await screen.openPalette(typing: "trash")
@@ -183,10 +195,12 @@ struct CommandPaletteTests {
     @Test func theArrowsMoveThroughAllSectionsAndTypingStartsAtTheTop() async throws {
         try await screen.tasks("New idea")
         await screen.openPalette(typing: "new")
-        #expect(screen.entries == ["New Task", "New Note", "New Event", "New idea"])
-        palette.moveHighlight(by: 3)
+        #expect(screen.entries == ["New Note", "New Event", "New Task", "New Project", "New idea"])
+        palette.moveHighlight(by: 4)
         #expect(screen.highlightedEntry == "New idea")
-        palette.moveHighlight(by: 1)
+        palette.moveHighlight(by: 1)  // After the last one comes the first.
+        #expect(screen.highlightedEntry == "New Note")
+        palette.moveHighlight(by: -1)
         #expect(screen.highlightedEntry == "New idea")
         await screen.type("new n")
         #expect(screen.highlightedEntry == "New Note")
@@ -236,6 +250,11 @@ struct CommandPaletteTests {
     @Test func theQuestionMarkShowsTheShortcuts() async throws {
         await screen.open(.allTasks)
         #expect(await screen.press(PressedKey(keyCode: 44, character: "/", typed: "?", modifiers: [.shift])))
-        #expect(actions.isShowingShortcuts)
+        #expect(actions.overlay == .shortcuts)
+        // The keys behind it do nothing until it is closed, also when a text had the keyboard before.
+        #expect(actions.press(.us("q"), target: .text, at: 1))
+        #expect(actions.overlay == .shortcuts)
+        #expect(actions.press(.us(.escape), target: .text, at: 2))
+        #expect(actions.overlay == nil)
     }
 }

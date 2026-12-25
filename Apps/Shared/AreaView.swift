@@ -8,6 +8,7 @@ struct AreaView: View {
     let commands: CommandLayer
     #if os(macOS)
     @Environment(TaskActionsModel.self) private var actions: TaskActionsModel?
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
     #endif
 
     var body: some View {
@@ -27,7 +28,11 @@ struct AreaView: View {
         case .activityLog:
             ActivityLogView(commands: commands)
         case .notes:
+            #if os(macOS)
+            if let actions, let navigator { NoteListView(actions: actions, navigator: navigator) }
+            #else
             NoteListView(commands: commands)
+            #endif
         case .trash:
             TrashView(commands: commands)
         }

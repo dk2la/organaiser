@@ -9,9 +9,13 @@ public enum AppAction: Hashable, Sendable {
     case newTask
     case newNote
     case newEvent
+    case newProject
+    /// Write or dictate a Note, or an Event in the Calendar, over any screen (`QuickEntryModel`).
+    case quickEntry
+    case dictate
     /// Find any action, Task, Project or view (Go menu), also a Task by its Task key.
     case commandPalette
-    /// The sheet with every shortcut (Help menu).
+    /// The list of every shortcut (Help menu).
     case showShortcuts
     /// The settings of the app (application menu).
     case showSettings
@@ -71,6 +75,8 @@ public enum AppAction: Hashable, Sendable {
     case addSubtask
     /// The new-Task dialog: create the Task.
     case createTask
+    /// Look for Tasks and Events in a Note, or add all that were found.
+    case findTasks
     /// Change the place in the manual order.
     case moveUp
     case moveDown
@@ -95,8 +101,11 @@ public enum AppAction: Hashable, Sendable {
     case undo
 
     public static var allCases: [AppAction] {
-        Area.allCases.map(AppAction.showArea) + [
-            .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .showSettings, .goToToday,
+        // In the order the palette and the shortcut list show them.
+        [
+            .newNote, .newEvent, .newTask, .newProject, .quickEntry, .dictate,
+            .showArea(.notes), .showArea(.calendar), .showArea(.tracker), .goToToday, .showArea(.capture),
+            .showArea(.activityLog), .showArea(.trash), .showShortcuts, .commandPalette,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
             .makeProposals, .toggleRecording, .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
@@ -104,11 +113,11 @@ public enum AppAction: Hashable, Sendable {
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
             .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
-            .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask,
+            .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask, .findTasks,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
             .search,
             .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
-            .deleteView, .undo
+            .deleteView, .undo, .showSettings
         ]
     }
 
@@ -119,8 +128,11 @@ public enum AppAction: Hashable, Sendable {
         case .newTask: "New Task"
         case .newNote: "New Note"
         case .newEvent: "New Event"
+        case .newProject: "New Project"
+        case .quickEntry: "Quick entry"
+        case .dictate: "Dictate"
         case .commandPalette: "Command Palette…"
-        case .showShortcuts: "Keyboard Shortcuts"
+        case .showShortcuts: "Keyboard shortcuts"
         case .showSettings: "Settings…"
         case .goToToday: "Go to Today"
         case .showToday: "Today"
@@ -165,6 +177,7 @@ public enum AppAction: Hashable, Sendable {
         case .setDuplicateOf: "Mark as Duplicate of…"
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
+        case .findTasks: "Find Tasks and Events"
         case .moveUp: "Move Up"
         case .moveDown: "Move Down"
         case .moveToTop: "Move to Top"
@@ -191,10 +204,14 @@ public enum AppAction: Hashable, Sendable {
         switch self {
         case .showArea(let area):
             let number = (Area.allCases.firstIndex(of: area) ?? 0) + 1
-            return [.anywhere(.character(Character(String(number))), [.command])]
-        case .newTask: return [.anywhere("n", [.command]), .trackerArea("c")]
+            let keys = ActionShortcut.anywhere(.character(Character(String(number))), [.command])
+            return [keys] + (area.goToKey.map { [.outsideDialogs("g", then: $0)] } ?? [])
+        case .newTask: return [.anywhere("n", [.command]), .whereNothingElseIsCreated("c")]
         case .newNote: return [.anywhere("n", [.shift, .command]), .on([.notes], "c")]
         case .newEvent: return [.anywhere("n", [.option, .command]), .on([.calendar], "c")]
+        case .newProject: return []
+        case .quickEntry: return [.outsideDialogs("q")]
+        case .dictate: return [.outsideDialogs("q", [.shift])]
         case .commandPalette: return [.anywhere("k", [.command])]
         case .showShortcuts: return [.outsideDialogs("?")]
         case .showSettings: return [.anywhere(",", [.command])]
@@ -214,13 +231,13 @@ public enum AppAction: Hashable, Sendable {
         case .highlightNext: return [.items(.downArrow), .items("j")]
         case .highlightPreviousColumn: return [.on([.board], .leftArrow)]
         case .highlightNextColumn: return [.on([.board], .rightArrow)]
-        case .toggleSelection: return [.overview("x")]
+        case .toggleSelection: return [.on([.list, .board, .notes], "x")]
         case .extendSelection: return [.overview("x", [.shift])]
         case .extendSelectionUp: return [.overview(.upArrow, [.shift])]
         case .extendSelectionDown: return [.overview(.downArrow, [.shift])]
         case .selectAll: return [.overview("a", [.command])]
-        case .clearSelection: return [.on([.list, .board, .openTask, .trackerPage, .elsewhere], .escape)]
-        case .openTask: return [.overview(.return)]
+        case .clearSelection: return [.on([.list, .board, .openTask, .trackerPage, .notes, .elsewhere], .escape)]
+        case .openTask: return [.on([.list, .board, .notes], .return)]
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
@@ -229,7 +246,7 @@ public enum AppAction: Hashable, Sendable {
         case .setAgent: return [.property("a")]
         case .setDeadline: return [.property("d", [.shift])]
         case .setPlannedDate: return [.property("d")]
-        case .moveToProject: return [.property("m", [.shift, .command])]
+        case .moveToProject: return [.on([.list, .board, .openTask, .dialog, .notes], "m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
         case .setSprint: return [.property("c", [.shift])]
         case .moveToTrash:
@@ -242,12 +259,13 @@ public enum AppAction: Hashable, Sendable {
         case .setDuplicateOf: return [.tracker("m", then: "m")]
         case .addSubtask: return [.property("o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]
+        case .findTasks: return [.on([.notes], .return, [.command])]
         case .moveUp: return [.overview(.upArrow, [.option])]
         case .moveDown: return [.overview(.downArrow, [.option])]
         case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
         case .moveToBottom: return [.overview(.downArrow, [.option, .shift])]
         case .switchLayout: return [.overview("b", [.command])]
-        case .addFilter: return [.overview("f")]
+        case .addFilter: return [.on([.list, .board, .notes], "f")]
         case .displayOptions: return [.overview("v", [.shift])]
         case .search: return [.trackerData("/")]
         case .saveView: return [.overview("v", [.option])]
@@ -285,8 +303,8 @@ extension AppAction {
     /// only shows them (`readableKeys`), or it would take `⌘⌫` and single letters from the text being typed.
     public var hasMenuItem: Bool {
         switch self {
-        case .showArea, .newTask, .newNote, .newEvent, .commandPalette, .showToday, .showPrevious, .showNext,
-             .makeProposals, .toggleRecording, .switchLayout: true
+        case .showArea, .newTask, .newNote, .newEvent, .newProject, .commandPalette, .showToday, .showPrevious,
+             .showNext, .makeProposals, .toggleRecording, .switchLayout: true
         default: false
         }
     }
@@ -297,6 +315,18 @@ extension AppAction {
         case .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .extendSelectionUp, .extendSelectionDown, .moveUp, .moveDown: true
         default: false
+        }
+    }
+}
+
+private extension Area {
+    /// The key after `G` that goes there.
+    var goToKey: KeyCombination.Key? {
+        switch self {
+        case .notes: "n"
+        case .calendar: "c"
+        case .tracker: "t"
+        case .capture, .activityLog, .trash: nil
         }
     }
 }
@@ -316,10 +346,11 @@ extension ActionShortcut {
 
     /// Single keys and two-key shortcuts that work wherever the user is not typing.
     fileprivate static func outsideDialogs(
-        _ first: KeyCombination.Key, then second: KeyCombination.Key? = nil
+        _ first: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = [],
+        then second: KeyCombination.Key? = nil
     ) -> ActionShortcut {
         ActionShortcut(
-            KeySequence(KeyCombination(first), second.map { KeyCombination($0) }),
+            KeySequence(KeyCombination(first, modifiers), second.map { KeyCombination($0) }),
             in: Set(ShortcutPlace.allCases).subtracting([.dialog]))
     }
 
@@ -349,11 +380,9 @@ extension ActionShortcut {
         on([.list, .board, .openTask], key, modifiers)
     }
 
-    /// On every page of the Tracker, for what is about no particular Task.
-    fileprivate static func trackerArea(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on([.list, .board, .openTask, .trackerPage], key, modifiers)
+    /// On every screen but Notes and the Calendar, which create something else.
+    fileprivate static func whereNothingElseIsCreated(_ key: KeyCombination.Key) -> ActionShortcut {
+        on([.list, .board, .openTask, .trackerPage, .capture, .elsewhere], key)
     }
 
     /// Two keys, one after the other.
