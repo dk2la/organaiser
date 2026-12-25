@@ -33,6 +33,10 @@ enum MacType {
         if design == .monospaced {
             return .monospacedSystemFont(ofSize: size, weight: weight >= 600 ? .semibold : .regular)
         }
+        return font(size: size, cssWeight: weight)
+    }
+
+    static func font(size: CGFloat, cssWeight weight: Int) -> NSFont {
         let regular = NSFont.systemFont(ofSize: size)
         guard weight != 400 else { return regular }
         let descriptor = regular.fontDescriptor.addingAttributes([.variation: [NSNumber(value: weightAxis): weight]])
