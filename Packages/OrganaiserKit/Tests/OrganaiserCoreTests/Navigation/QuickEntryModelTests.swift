@@ -6,12 +6,12 @@ import Testing
 /// LLM are fakes.
 @MainActor
 struct QuickEntryModelTests {
-    private let bed: CaptureTestbed
-    private let recorder = FakeAudioRecorder()
-    private let store = InMemoryUnfinishedTextStore()
-    private let actions: TaskActionsModel
-    private var entry: QuickEntryModel { actions.quickEntry }
-    private var navigator: AppNavigator { actions.navigator }
+    let bed: CaptureTestbed
+    let recorder = FakeAudioRecorder()
+    let store = InMemoryUnfinishedTextStore()
+    let actions: TaskActionsModel
+    var entry: QuickEntryModel { actions.quickEntry }
+    var navigator: AppNavigator { actions.navigator }
 
     init() {
         let llm = FakeCaptureLLM(replies: [[.createTask(title: "Call Anna")]])
@@ -23,13 +23,13 @@ struct QuickEntryModelTests {
         navigator.show(.tracker)
     }
 
-    private static func actions(_ commands: CommandLayer, _ tools: QuickEntryTools) -> TaskActionsModel {
+    static func actions(_ commands: CommandLayer, _ tools: QuickEntryTools) -> TaskActionsModel {
         TaskActionsModel(tracker: TrackerModel(commands: commands), quickEntry: tools)
     }
 
-    private func notes() async throws -> [Note] { try await bed.commands.execute(ListNotes(), as: .user) }
+    func notes() async throws -> [Note] { try await bed.commands.execute(ListNotes(), as: .user) }
 
-    private func settle() async {
+    func settle() async {
         await entry.settle()
         await actions.settle()
     }
@@ -149,149 +149,4 @@ struct QuickEntryModelTests {
         entry.text = "Call Anna"
         #expect(entry.problem == nil)
     }
-
-    // MARK: Dictating
-
-    private let chunk = Data(repeating: 0, count: 3_200)
-
-    private func dictate(_ transcriber: FakeSpeechTranscriber, after text: String = "") async {
-        bed.transcriber.use(transcriber)
-        actions.perform(.quickEntry)
-        entry.text = text
-        actions.perform(.dictate)
-        await entry.settle()
-        await recorder.send(chunk)
-    }
-
-    @Test func theWordsAppearAfterTheTextAndReturnSavesThemAll() async throws {
-        await dictate(
-            FakeSpeechTranscriber(perChunk: [.partial("buy")], final: [.committed("buy milk")]), after: "Today")
-        #expect(entry.isListening)
-        try await eventually { entry.text == "Today buy" }
-        entry.text = "Typed over it"
-        #expect(entry.text == "Today buy")
-
-        #expect(actions.press(.us(.return), at: 0))
-        #expect(!entry.isOpen)
-        await settle()
-        #expect(try await notes().map(\.title) == ["Today buy milk"])
-        #expect(actions.notice == "Dictation saved as a note")
-        #expect(await !recorder.isRecording)
-        try await eventually { await bed.llm.requests.count == 1 }
-        #expect(navigator.request == nil)
-    }
-
-    @Test func theDictateKeyEndsItAndLeavesTheWordsToEdit() async throws {
-        await dictate(.hearing("Buy milk"))
-        #expect(actions.press(.us("q", [.shift]), at: 0))
-        await settle()
-        #expect(entry.isOpen && !entry.isListening)
-        #expect(entry.text == "Buy milk")
-        entry.text += " and bread"
-        entry.save()
-        await settle()
-        #expect(try await notes().map(\.title) == ["Buy milk and bread"])
-    }
-
-    @Test func returnRightAfterTheDictateKeyLosesNoWord() async throws {
-        await dictate(.hearing("Buy milk"))
-        #expect(actions.press(.us("q", [.shift]), at: 0))
-        #expect(actions.press(.us(.return), at: 0.1))
-        await settle()
-        #expect(try await notes().map(\.title) == ["Buy milk"])
-    }
-
-    @Test func closingThePanelSavesWhatWasSaidAlsoInTheCalendar() async throws {
-        navigator.show(.calendar)
-        await dictate(.hearing("Buy milk"))
-        #expect(actions.press(.us(.escape), at: 0))
-        #expect(!entry.isOpen)
-        await settle()
-        #expect(try await notes().map(\.title) == ["Buy milk"])
-        #expect(navigator.takeShownEvent() == nil)
-    }
-
-    @Test func nothingHeardSavesNothing() async throws {
-        await dictate(FakeSpeechTranscriber())
-        entry.save()
-        await settle()
-        #expect(try await notes().isEmpty)
-        #expect(actions.notice == CaptureModel.nothingHeardMessage)
-    }
-
-    @Test func wordsHeardBeforeAFailureStay() async throws {
-        await dictate(FakeSpeechTranscriber(
-            perChunk: [.committed("Buy milk")], failure: .service(kind: "x", message: "Boom"), failAfterChunks: 1))
-        try await eventually { !entry.isListening }
-        #expect(entry.text == "Buy milk")
-        #expect(entry.problem == "Speech recognition failed: Boom.")
-        #expect(entry.isOpen)
-    }
-
-    @Test func aDeniedMicrophoneIsSaidInThePanelAndTheTextGoesOn() async throws {
-        let actions = Self.actions(bed.commands, QuickEntryTools(
-            recorder: FakeAudioRecorder(permission: false), transcriber: FakeSpeechTranscriber()))
-        actions.perform(.dictate)
-        await actions.quickEntry.settle()
-        #expect(actions.quickEntry.isMicrophoneDenied)
-        #expect(actions.quickEntry.problem == CaptureModel.microphoneDeniedMessage)
-        actions.quickEntry.text = "Typed"
-        #expect(actions.quickEntry.problem == nil)
-    }
-
-    @Test func withoutAMicrophoneThereIsNoDictation() {
-        let actions = Self.actions(bed.commands, QuickEntryTools())
-        #expect(!actions.offers(.dictate))
-        actions.perform(.dictate)
-        #expect(actions.quickEntry.isOpen && !actions.quickEntry.isListening)
-    }
-
-    // MARK: Without a network
-
-    @Test func withoutANetworkTheNoteIsThereAtOnceAndGetsItsTextLater() async throws {
-        await dictate(.offline, after: "Shopping")
-        try await eventually { entry.isOffline }
-        entry.save()
-        await settle()
-        let waiting = try #require(try await notes().first)
-        #expect(waiting.title == "Shopping")
-        #expect(waiting.body == "The text of this dictation follows. Its audio is on MacBook.")
-        #expect(try await bed.service.captures().isEmpty)  // It is not one of the Capture screen.
-
-        await bed.service.processQueue()
-        #expect(try await notes().first?.body == waiting.body)  // Still offline.
-        bed.transcriber.use(.hearing("Buy milk"))
-        #expect(await bed.service.processQueue().count == 1)
-        let note = try #require(try await notes().first)
-        #expect(note.title == "Shopping" && note.body == "Buy milk")
-        let capture = try #require(try await bed.service.proposals(inNote: note.id).first)
-        #expect(capture.transcript == "Buy milk")
-        #expect(capture.proposals.map(\.title) == ["Call Anna"])
-        #expect(try await bed.audio.audio(for: capture.id) == nil)
-    }
-
-    @Test func undoingADictationWithoutANetworkLeavesNothing() async throws {
-        await dictate(.offline)
-        try await eventually { entry.isOffline }
-        #expect(actions.press(.us("q", [.shift]), at: 0))
-        await settle()
-        #expect(!entry.isOpen)
-        #expect(try await notes().count == 1)
-        #expect(actions.undoToast())
-        await settle()
-        #expect(try await notes().isEmpty)
-        bed.transcriber.use(.hearing("Buy milk"))
-        #expect(await bed.service.processQueue().isEmpty)
-    }
-}
-
-/// Waits until `condition` holds, failing after about a second.
-@MainActor
-private func eventually(_ condition: @MainActor () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation)
-async throws {
-    for _ in 0..<200 {
-        if await condition() { return }
-        try await _Concurrency.Task.sleep(for: .milliseconds(5))
-    }
-    Issue.record("Condition never held", sourceLocation: sourceLocation)
 }

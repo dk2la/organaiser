@@ -153,7 +153,7 @@ The Comments on a Task and the changes to it in one list, oldest first. The chan
 _Avoid_: history, feed, activity
 
 **Note**:
-Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks and Events can be found in it: they stay with it as Proposals until the user adds them, and an added Task links back to it.
+Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks and Events can be found in it: they stay with it as Proposals until the user adds them, and an added Task links back to it. A Note can also be dictated: it holds the words at once, then AI cleans up its text, unless the user changed it meanwhile, and its Capture keeps the words as they were said.
 _Avoid_: memo
 
 ### Capture
