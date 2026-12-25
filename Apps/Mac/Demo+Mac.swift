@@ -88,6 +88,7 @@ extension Demo {
         if parts.contains("alt") { flags.insert(.option) }
         let special: [String: (String, UInt16)] = [
             "return": ("\r", 36), "escape": ("\u{1b}", 53), "delete": ("\u{7f}", 51), "tab": ("\t", 48),
+            "space": (" ", 49),
             "down": ("\u{F701}", 125), "up": ("\u{F700}", 126), "left": ("\u{F702}", 123), "right": ("\u{F703}", 124)
         ]
         let codes: [Character: UInt16] = [

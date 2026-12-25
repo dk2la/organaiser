@@ -255,7 +255,7 @@ struct PhoneTrackerSearch<Content: View>: View {
         if let message = search.errorMessage {
             Text(message).foregroundStyle(ColorRole.danger.color).padding(Spacing.xLarge)
         } else if search.results.isEmpty {
-            ContentUnavailableView.search(text: search.text)
+            EmptyMessage("Nothing found for “\(search.text)”.")
         } else {
             let days = RelativeDays.current()
             List {

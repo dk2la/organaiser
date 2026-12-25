@@ -43,7 +43,7 @@ struct ProjectSettingsView: View {
             }
             .pageForm()
         } else if model.isGone {
-            ContentUnavailableView("This Project no longer exists", systemImage: "folder.badge.questionmark")
+            EmptyMessage("This Project no longer exists.")
         } else {
             Color.clear  // Not nothing: the task that loads the Project needs a view.
         }

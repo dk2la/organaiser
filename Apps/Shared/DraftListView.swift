@@ -16,31 +16,11 @@ struct DraftListView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let message = model.errorMessage { ErrorBanner(message: message) }
-            List(model.drafts) { draft in
-                DraftRow(content: DraftRowContent(draft), open: { open(draft) }, delete: { delete(draft) })
-                    #if !os(macOS)
-                    .listRowSeparator(draft.id == model.drafts.first?.id ? .hidden : .automatic, edges: .top)
-                    #endif
-                    .swipeActions(edge: .trailing) {
-                        Button("Delete", systemImage: "trash", role: .destructive) { delete(draft) }
-                    }
-                    .contextMenu {
-                        Button("Open") { open(draft) }
-                        Button("Delete Draft", role: .destructive) { delete(draft) }
-                    }
-            }
-            #if os(macOS)
-            .listStyle(.inset)
-            #else
-            .listStyle(.plain)
-            #endif
+            list
         }
         .overlay {
             if model.drafts.isEmpty {
-                ContentUnavailableView(
-                    "No drafts", systemImage: "square.and.pencil",
-                    description: Text(
-                        "A Task you save as a draft waits here, on all your devices, until you create it."))
+                EmptyMessage("A Task you save as a draft waits here, on all your devices, until you create it.")
             }
         }
         .screenBar("Drafts")
@@ -50,40 +30,78 @@ struct DraftListView: View {
         }
     }
 
+    @ViewBuilder private var list: some View {
+        #if os(macOS)
+        RowList(items: model.drafts, highlighted: nil) { draft in
+            ListRow(isHighlighted: false, highlight: { open(draft) }, content: {
+                DraftLine(content: DraftRowContent(draft))
+            }, buttons: {
+                IconButton(
+                    "Delete draft", systemImage: "trash", help: "Delete the draft. The Activity log can bring it back."
+                ) { delete(draft) }
+            })
+            .contextMenu { menu(for: draft) }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open(draft) }
+        }
+        #else
+        List(model.drafts) { draft in
+            DraftRow(content: DraftRowContent(draft), open: { open(draft) })
+                .listRowSeparator(draft.id == model.drafts.first?.id ? .hidden : .automatic, edges: .top)
+                .swipeActions(edge: .trailing) {
+                    Button("Delete", systemImage: "trash", role: .destructive) { delete(draft) }
+                }
+                .contextMenu { menu(for: draft) }
+        }
+        .listStyle(.plain)
+        #endif
+    }
+
+    @ViewBuilder
+    private func menu(for draft: SavedDraft) -> some View {
+        Button("Open") { open(draft) }
+        Button("Delete Draft", role: .destructive) { delete(draft) }
+    }
+
     private func delete(_ draft: SavedDraft) {
         _Concurrency.Task { await model.delete(draft.id) }
     }
 }
 
+#if os(macOS)
+/// A draft in one line: the title, the start of its description, its Project and when it was changed.
+private struct DraftLine: View {
+    let content: DraftRowContent
+
+    var body: some View {
+        AppIcon("square.and.pencil").foregroundStyle(ColorRole.textSecondary.color)
+        Text(content.title).foregroundStyle(ColorRole.text.color).layoutPriority(1)
+        Group {
+            Text(content.detail ?? "")
+            Spacer(minLength: Spacing.medium)
+            if let leftOut = content.leftOut {
+                Text(leftOut)
+                    .foregroundStyle(ColorRole.pillDueSoonText.color)
+                    .help("It is gone or belongs to another Project.")
+            }
+            if let key = content.projectKey { Text(key) }
+            Text(content.changedAt, format: .dateTime.day().month().hour().minute())
+                .monospacedDigit()
+                .fixedSize()
+        }
+        .font(TextRole.callout.font)
+        .foregroundStyle(ColorRole.textSecondary.color)
+    }
+}
+#else
 private struct DraftRow: View {
     let content: DraftRowContent
     let open: () -> Void
-    let delete: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: Spacing.medium) {
-            Button(action: open) { text }
-                .buttonStyle(.plain)
-            #if os(macOS)
-            Button(action: delete) { TaskPropertyIconView(.symbol("trash")) }
-                .buttonStyle(TrackerButtonStyle())
-                .showsOnHover(isHovered)
-                .accessibilityLabel("Delete draft")
-                .help("Delete the draft. The Activity log can bring it back.")
-            #endif
-        }
-        .onHover { isHovered = $0 }
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-    }
-
-    /// The narrow iPhone would cut off most titles after one.
-    private static var titleLines: Int {
-        #if os(macOS)
-        1
-        #else
-        2
-        #endif
+        Button(action: open) { text }
+            .buttonStyle(.plain)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     private var text: some View {
@@ -92,7 +110,7 @@ private struct DraftRow: View {
                 Text(content.title)
                     .font(TrackerMetrics.current.titleFont.font)
                     .foregroundStyle(ColorRole.text.color)
-                    .lineLimit(Self.titleLines)
+                    .lineLimit(2)  // The narrow screen would cut off most titles after one.
                 Spacer(minLength: Spacing.medium)
                 if let key = content.projectKey { TaskKeyLabel(key) }
                 Text(content.changedAt, format: .dateTime.day().month().hour().minute())
@@ -115,3 +133,4 @@ private struct DraftRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+#endif

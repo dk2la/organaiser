@@ -55,6 +55,21 @@ struct ChoiceRow<Value: Hashable, Options: View>: View {
     }
 }
 
+/// The "…" at the end of a row or a bar, with everything else that can be done.
+struct ActionsMenu<Actions: View>: View {
+    let title: String
+    let actions: Actions
+
+    init(_ title: String, @ViewBuilder actions: () -> Actions) {
+        self.title = title
+        self.actions = actions()
+    }
+
+    var body: some View {
+        Menu { actions } label: { AppIcon("ellipsis") }.rowMenu(title)
+    }
+}
+
 extension View {
     /// A `Menu` at the end of a row whose label is an `AppIcon`.
     func rowMenu(_ title: String) -> some View {

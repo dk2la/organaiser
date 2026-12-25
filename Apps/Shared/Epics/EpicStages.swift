@@ -226,7 +226,7 @@ private struct MilestoneHeader: View {
     private var isReached: Bool { details.progress.map { $0.completed == $0.total } ?? false }
 
     private var menu: some View {
-        Menu("Change \(milestone.name)", systemImage: "ellipsis") {
+        ActionsMenu("Change \(milestone.name)") {
             Button(milestone.day == nil ? "Set Day…" : "Change Day…") {
                 dayMenu = .day(named: "day", commands: model.commands, current: milestone.day)
             }
@@ -244,11 +244,6 @@ private struct MilestoneHeader: View {
             Divider()
             Button("Delete…", role: .destructive) { isDeleting = true }
         }
-        .labelStyle(.iconOnly)
-        .menuStyle(.button)
-        .buttonStyle(TrackerButtonStyle())
-        .menuIndicator(.hidden)
-        .fixedSize()
     }
 
     private var descriptionField: some View {
