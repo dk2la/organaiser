@@ -85,6 +85,16 @@ extension NoteTextView {
     /// The page around the text scrolls, and only the text knows where the cursor is.
     func showCursor() {
         guard isFirstResponder else { return }
+        cursorShownAt = CACurrentMediaTime()
+        scrollToCursor()
+    }
+
+    /// The page grows a moment after the text did; until then it cannot scroll to where the cursor is.
+    func heightChanged() {
+        if CACurrentMediaTime() - cursorShownAt < 0.5 { scrollToCursor() }
+    }
+
+    private func scrollToCursor() {
         DispatchQueue.main.async { [weak self] in
             guard let self, isFirstResponder, let end = selectedTextRange?.end, let page = scrollingPage else { return }
             let cursor = caretRect(for: end).insetBy(dx: 0, dy: -Spacing.xLarge)

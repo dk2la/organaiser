@@ -30,6 +30,9 @@ final class NoteTextView: UITextView, UITextViewDelegate, EditorTextView {
     var isTextNew = false
     /// When a finger was last on the text.
     var lastTouch: TimeInterval = 0
+    /// When the page last had to scroll to the cursor.
+    var cursorShownAt: TimeInterval = 0
+    private var lastHeight: CGFloat = 0
     private let prompts = [UILabel(), UILabel()]
     lazy var touches = EditorTouches(view: self)
 
@@ -151,6 +154,10 @@ final class NoteTextView: UITextView, UITextViewDelegate, EditorTextView {
         super.layoutSubviews()
         placePrompts()
         spokenBlocks = nil
+        if bounds.height != lastHeight {
+            lastHeight = bounds.height
+            heightChanged()
+        }
     }
 
     // MARK: Focus
