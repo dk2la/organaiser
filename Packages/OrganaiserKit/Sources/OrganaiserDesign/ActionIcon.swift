@@ -23,6 +23,7 @@ private extension AppAction {
         case .newNote: "square.and.pencil"
         case .newEvent: "calendar.badge.plus"
         case .showShortcuts: "keyboard"
+        case .showSettings: "gearshape"
         case .search: "magnifyingglass"
         case .switchLayout: "rectangle.split.3x1"
         case .addFilter: "line.3.horizontal.decrease"

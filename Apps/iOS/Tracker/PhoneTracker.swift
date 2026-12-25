@@ -37,7 +37,7 @@ struct PhoneTracker: View {
             case .drafts: self = .drafts
             case .epics(let project): self = .epics(project)
             case .epic(let id): self = .epic(id)
-            case .projects, .projectSettings, .note: return nil
+            case .projects, .projectSettings, .note, .settings: return nil
             }
         }
     }

@@ -86,8 +86,8 @@ struct KeyboardShortcutTests {
             "⌘F", "⌘G", "⇧⌘G", "⌘P", "⌘O", "⌃⌘S", "⌃⌘F", "⌘`", "⌘?", "⌃⌘Q", "⇧⌘Q", "⌘Space", "⌃⌘Space",
             "⇧⌘3", "⇧⌘4", "⇧⌘5", "⌥⌘Esc"
         ]
-        // These do in the Tracker what the Mac means by them.
-        let sameMeaning: [AppAction: String] = [.undo: "⌘Z", .selectAll: "⌘A"]
+        // These do what the Mac means by them.
+        let sameMeaning: [AppAction: String] = [.undo: "⌘Z", .selectAll: "⌘A", .showSettings: "⌘,"]
         for action in AppAction.allCases {
             for keys in action.readableKeys where standard.contains(keys) {
                 #expect(sameMeaning[action] == keys, "\(action.title) takes \(keys)")

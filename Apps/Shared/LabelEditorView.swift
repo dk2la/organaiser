@@ -79,7 +79,7 @@ struct NewLabelRow: View {
 
     var body: some View {
         HStack {
-            TextField("New label", text: $model.newName, prompt: Text("New label"))
+            TextField("New label", text: $model.newName, prompt: .prompt("New label"))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .focused($isNaming)
@@ -139,7 +139,7 @@ struct LabelRow: View {
                 .focused($isFocused)
                 .onSubmit(rename)
                 .onChange(of: isFocused) { if !isFocused, !scenePhase.isLeavingApp { rename() } }
-            Menu("Actions", systemImage: "ellipsis") {
+            Menu {
                 Menu("Move To") {
                     if label.projectID != nil { move(to: nil) }
                     ForEach(model.projects.filter { $0.id != label.projectID }) { move(to: $0) }
@@ -148,11 +148,10 @@ struct LabelRow: View {
                 Button("Delete", systemImage: "trash", role: .destructive) {
                     _Concurrency.Task { await model.delete(label) }
                 }
+            } label: {
+                AppIcon("ellipsis")
             }
-            .labelStyle(.iconOnly)
-            .menuIndicator(.hidden)
-            .buttonStyle(.borderless)
-            .fixedSize()
+            .rowMenu("Actions for \(label.name)")
         }
     }
 

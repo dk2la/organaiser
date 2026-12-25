@@ -9,7 +9,7 @@ extension TrackerModel {
             switch route {
             case .epics(let project): return project
             case .epic(let id): return project(ofEpic: id)
-            case .projects, .projectSettings, .drafts: return nil
+            case .projects, .projectSettings, .drafts, .settings: return nil
             case .task, .note: continue
             }
         }

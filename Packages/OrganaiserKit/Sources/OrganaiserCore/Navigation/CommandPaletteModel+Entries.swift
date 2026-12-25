@@ -59,11 +59,19 @@ extension CommandPaletteModel {
                     detail: tracker.projects.first { $0.id == note.projectID }?.key)
             }),
             Section(id: "events", title: "Events", entries: found.events.map(entry))
-        ] + places.map { section in
+        ] + [settings(search)] + places.map { section in
             var section = section
             section.entries = search.matches(section.entries, name: \.title) { $0.detail.map { [$0] } ?? [] }
             return section
         }
+    }
+
+    /// The pages of the settings, once the user looks for one.
+    private func settings(_ search: MenuSearch) -> Section {
+        let pages = search.matches(SettingsPage.allCases, insideWords: false, name: \.title, others: \.otherWords)
+        return Section(id: "settings", title: "Settings", entries: pages.map {
+            Entry(id: "settings:\($0)", target: .settings($0), title: $0.title)
+        })
     }
 
     /// The Projects, the epics that are not over and the views. Today is an action, with its keys.

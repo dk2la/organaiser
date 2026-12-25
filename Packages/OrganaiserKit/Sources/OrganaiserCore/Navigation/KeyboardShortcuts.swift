@@ -13,6 +13,8 @@ public enum AppAction: Hashable, Sendable {
     case commandPalette
     /// The sheet with every shortcut (Help menu).
     case showShortcuts
+    /// The settings of the app (application menu).
+    case showSettings
     /// Open the Tracker's Today list.
     case goToToday
     /// Calendar navigation (Go menu), while the Calendar is shown.
@@ -94,7 +96,7 @@ public enum AppAction: Hashable, Sendable {
 
     public static var allCases: [AppAction] {
         Area.allCases.map(AppAction.showArea) + [
-            .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
+            .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .showSettings, .goToToday,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
             .makeProposals, .toggleRecording, .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
@@ -119,6 +121,7 @@ public enum AppAction: Hashable, Sendable {
         case .newEvent: "New Event"
         case .commandPalette: "Command Palette…"
         case .showShortcuts: "Keyboard Shortcuts"
+        case .showSettings: "Settings…"
         case .goToToday: "Go to Today"
         case .showToday: "Today"
         case .showPrevious: "Previous"
@@ -194,6 +197,7 @@ public enum AppAction: Hashable, Sendable {
         case .newEvent: return [.anywhere("n", [.option, .command]), .on([.calendar], "c")]
         case .commandPalette: return [.anywhere("k", [.command])]
         case .showShortcuts: return [.outsideDialogs("?")]
+        case .showSettings: return [.anywhere(",", [.command])]
         case .goToToday: return [.outsideDialogs("g", then: "m")]
         case .showToday: return [.on([.calendar], "t", [.command]), .on([.calendar], "t")]
         case .showPrevious: return [.on([.calendar], .leftArrow, [.command]), .on([.calendar], "k")]
@@ -215,7 +219,7 @@ public enum AppAction: Hashable, Sendable {
         case .extendSelectionUp: return [.overview(.upArrow, [.shift])]
         case .extendSelectionDown: return [.overview(.downArrow, [.shift])]
         case .selectAll: return [.overview("a", [.command])]
-        case .clearSelection: return [.tracker(.escape)]
+        case .clearSelection: return [.on([.list, .board, .openTask, .trackerPage, .elsewhere], .escape)]
         case .openTask: return [.overview(.return)]
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]

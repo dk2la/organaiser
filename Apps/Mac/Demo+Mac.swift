@@ -27,9 +27,22 @@ extension Demo {
                 tracker.projects.first { $0.key == view }.map { tracker.open(.project($0.id)) }
             }
         }
+        await openPage(navigator, tracker)
         if value("layout") == "board" { tracker.options.setLayout(.board) }
         if let key = value("task") { await tracker.openTask(withKey: key) }
         await takePicture()
+    }
+
+    /// `--demo-page=<settings page>`, `=settings.<Project key>` or `=epics.<Project key>`.
+    @MainActor
+    private func openPage(_ navigator: AppNavigator, _ tracker: TrackerModel) async {
+        let parts = (value("page") ?? "").split(separator: ".").map(String.init)
+        guard let name = parts.first else { return }
+        if let page = SettingsPage(rawValue: name) { return navigator.open(settings: page) }
+        await tracker.refresh()
+        guard let project = tracker.projects.first(where: { $0.key == parts.last }) else { return }
+        navigator.show(.tracker)
+        navigator.open(name == "epics" ? .epics(project.id) : .projectSettings(project.id))
     }
 
     @MainActor
