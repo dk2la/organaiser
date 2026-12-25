@@ -122,7 +122,7 @@ struct NotePageView: View {
                 }
             }
         }
-        .background(ColorRole.background.color)
+        .pageBackground()
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)

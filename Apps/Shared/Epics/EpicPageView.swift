@@ -40,7 +40,7 @@ struct EpicPageView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ColorRole.background.color)
+        .pageBackground()
         .screenBar(barTitle) { tools }
         #if os(iOS)
         .toolbar {
@@ -159,12 +159,8 @@ struct EpicPageView: View {
             }
     }
 
-    @ViewBuilder private var description: some View {
-        #if os(macOS)
+    private var description: some View {
         DescriptionEditor(text: $model.description.text, focus: $focus, field: .description)
-        #else
-        EpicDescription(text: $model.description.text, focus: $focus)
-        #endif
     }
 
     /// Saves the field the user has just left. The fields of milestones save themselves. A new milestone stays in its
@@ -190,41 +186,3 @@ enum EpicPageField: Hashable {
     case milestoneDescription(Milestone.ID)
     case newMilestone
 }
-
-#if os(iOS)
-/// The description: rendered Markdown that turns into its source while the user is in it.
-private struct EpicDescription: View {
-    @Binding var text: String
-    let focus: FocusState<EpicPageField?>.Binding
-    @State private var isEditing = false
-
-    var body: some View {
-        Group {
-            if isEditing || text.isEmpty {
-                TextField("Add description…", text: $text, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(TextRole.body.font)
-                    .lineSpacing(MarkdownStyle.lineSpacing)
-                    .focused(focus, equals: .description)
-                    .startsNewLineOnReturn()
-                    .onKeyPress(.escape) {
-                        focus.wrappedValue = nil
-                        return .handled
-                    }
-            } else {
-                MarkdownView(markdown: text, letsClicksThrough: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: edit)
-                    .accessibilityAction(named: "Edit Description", edit)
-            }
-        }
-        .onChange(of: focus.wrappedValue) { isEditing = focus.wrappedValue == .description }
-    }
-
-    private func edit() {
-        isEditing = true
-        _Concurrency.Task { focus.wrappedValue = .description }  // Once the field is there.
-    }
-}
-#endif

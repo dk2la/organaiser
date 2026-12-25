@@ -99,3 +99,15 @@ extension View {
     }
 }
 #endif
+
+extension View {
+    /// The background of a page. On the iPhone it reaches the edges of the screen, also behind the keyboard, whose bar
+    /// and round corners show what is there.
+    func pageBackground() -> some View {
+        #if os(macOS)
+        background(ColorRole.background.color)
+        #else
+        background { ColorRole.background.color.ignoresSafeArea() }
+        #endif
+    }
+}

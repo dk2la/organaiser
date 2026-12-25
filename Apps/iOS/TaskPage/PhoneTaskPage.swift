@@ -27,7 +27,7 @@ struct PhoneTaskPage: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(ColorRole.background.color)
+            .pageBackground()
             .navigationTitle(model.details?.task.key.description ?? "Task")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }

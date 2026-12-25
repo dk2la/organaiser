@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 import UIKit
 
@@ -60,7 +61,9 @@ final class NewTaskSheetAnchor: UIView, UISheetPresentationControllerDelegate {
     private func open(_ model: NewTaskModel, in scene: UIWindowScene) {
         let overlay = overlay ?? makeOverlay(in: scene)
         self.overlay = overlay
-        let sheet = UIHostingController(rootView: NewTaskDialog(model: model) { [weak self] in self?.didClose(model) })
+        // It is in a window of its own, which does not have the color of the app.
+        let dialog = NewTaskDialog(model: model) { [weak self] in self?.didClose(model) }.tint(ColorRole.accent.color)
+        let sheet = UIHostingController(rootView: dialog)
         sheet.sheetPresentationController?.delegate = self
         (shown, isAnimating) = (model, true)
         overlay.rootViewController?.present(sheet, animated: true) { [weak self] in

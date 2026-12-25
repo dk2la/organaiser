@@ -68,42 +68,12 @@ struct NewTaskTexts: View {
         }
     }
 
-    #if os(macOS)
     private var description: some View {
         DescriptionEditor(text: $model.description, focus: focus, field: .description)
             .frame(minHeight: Self.descriptionMinHeight, alignment: .top)
             .contentShape(Rectangle())
             .onTapGesture { focus.wrappedValue = .description }
     }
-    #else
-    private var description: some View {
-        // Laid out like the editor, which gets its height from it.
-        Text(model.description.isEmpty ? "Add description…" : model.description + " ")
-            .font(TextRole.body.font)
-            .lineSpacing(MarkdownStyle.lineSpacing)
-            .foregroundStyle(ColorRole.trackerTextSecondary.color)
-            .opacity(model.description.isEmpty ? 1 : 0)
-            .accessibilityHidden(true)
-            .frame(maxWidth: .infinity, minHeight: Self.descriptionMinHeight, alignment: .topLeading)
-            .background {
-                TextEditor(text: $model.description)
-                    .font(TextRole.body.font)
-                    .lineSpacing(MarkdownStyle.lineSpacing)
-                    .foregroundStyle(ColorRole.text.color)
-                    .scrollContentBackground(.hidden)
-                    .scrollDisabled(true)
-                    .padding(.horizontal, -Self.editorInset)
-                    .padding(.vertical, -Self.editorTopInset)
-                    .focused(focus, equals: .description)
-                    .accessibilityLabel("Description")
-            }
-    }
-
-    /// The room the text view keeps beside its text.
-    private static let editorInset: CGFloat = 5
-    /// And above it.
-    private static let editorTopInset: CGFloat = 8
-    #endif
 
     private static let descriptionMinHeight: CGFloat = 60
 }

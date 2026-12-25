@@ -22,47 +22,20 @@ struct PhoneTaskTitle: View {
     }
 }
 
-/// The description: rendered Markdown, which a tap turns into its source to edit.
+/// The description, which is written in place like the text of a Note.
 struct PhoneTaskDescription: View {
     @Bindable var model: TaskPageModel
     let focus: FocusState<TaskPageField?>.Binding
-    /// The field has to be on the screen before it can take the focus.
-    @State private var isEditing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
-            if isEditing {
-                TextField("Add description…", text: $model.description.text, axis: .vertical)
-                    .font(TextRole.body.font)
-                    .lineSpacing(MarkdownStyle.lineSpacing)
-                    .focused(focus, equals: .description)
-                    .onAppear { focus.wrappedValue = .description }
-                    .accessibilityLabel("Description")
-            } else {
-                rendered
-                    .frame(
-                        maxWidth: .infinity, minHeight: TrackerMetrics.current.minimumTarget, alignment: .topLeading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { isEditing = true }
-                    .accessibilityAction(named: "Edit Description") { isEditing = true }
-            }
+            DescriptionEditor(text: $model.description.text, focus: focus, field: .description)
+                .frame(minHeight: TrackerMetrics.current.minimumTarget, alignment: .top)
+                .contentShape(Rectangle())
+                .onTapGesture { focus.wrappedValue = .description }
             if model.description.changedElsewhere {
                 PhoneChangedElsewhereNote { model.description.takeStored() }
             }
-        }
-        .onChange(of: focus.wrappedValue) { old, new in
-            if old == .description, new != .description { isEditing = false }
-        }
-    }
-
-    @ViewBuilder private var rendered: some View {
-        if model.description.text.isEmpty {
-            Text("Add description…")
-                .font(TextRole.body.font)
-                .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                .accessibilityAddTraits(.isButton)
-        } else {
-            MarkdownView(markdown: model.description.text)
         }
     }
 }
