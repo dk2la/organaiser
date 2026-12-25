@@ -10,7 +10,7 @@ import OrganaiserCore
 /// - `--demo-empty`: no data at all.
 /// - `--demo-data=prototype`: the sample data of the redesign prototype (`DemoPrototype`) instead.
 /// - `--demo-more=<number>`: as many more Tasks in the Project ORG, to try long lists.
-/// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
+/// - `--demo-area=<calendar|tracker|notes|activityLog|trash>`: the Area to start in.
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
 /// - `--demo-filter=<none|Project key>`: which Notes are listed.
 /// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
