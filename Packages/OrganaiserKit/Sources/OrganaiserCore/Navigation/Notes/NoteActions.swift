@@ -29,7 +29,8 @@ public final class NoteActions: ScreenActions {
 
     /// For the open Note alone, if it was dictated.
     private var dictationActions: [AppAction] {
-        guard notes.markedCount == 0, let dictation = notes.page?.dictation, dictation.transcript != nil else { return [] }
+        guard notes.markedCount == 0, let dictation = notes.page?.dictation, dictation.transcript != nil
+        else { return [] }
         return dictation.canCleanUp ? [.showTranscript, .cleanUpText] : [.showTranscript]
     }
 

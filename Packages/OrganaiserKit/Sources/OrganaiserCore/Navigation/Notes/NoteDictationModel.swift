@@ -42,10 +42,10 @@ public final class NoteDictationModel {
         guard !isTrying else { return }
         switch status {
         case .transcriptionFailed(let reason):
-            show("The dictation could not be written down.", because: reason)
+            show("Not written down.", because: reason)
         case .failed(let reason) where stored?.isAsSaid == true:
             canCleanUp = true
-            show("This is the text as you said it.", because: reason)
+            show("Not cleaned up.", because: reason)
         case .queued, .transcribed, .processed, .failed, nil: break
         }
     }
@@ -53,7 +53,8 @@ public final class NoteDictationModel {
     private func show(_ state: String, because reason: String) {
         self.reason = reason
         problem = NoteFindingsModel.Problem(
-            message: "\(state) \(reason)", fix: NoteFindingsModel.Problem.isAboutKey(reason) ? .openSettings : .tryAgain)
+            message: "\(state) \(reason)",
+            fix: NoteFindingsModel.Problem.isAboutKey(reason) ? .openSettings : .tryAgain)
     }
 
     /// Writes the dictation down, cleans it up and looks for Tasks and Events in it, whatever of that failed.

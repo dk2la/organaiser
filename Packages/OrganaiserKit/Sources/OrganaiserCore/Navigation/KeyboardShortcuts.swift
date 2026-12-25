@@ -210,7 +210,9 @@ public enum AppAction: Hashable, Sendable {
         case .undo: "Undo"
         }
     }
+}
 
+extension AppAction {
     /// The ways to run the action from the keyboard, the main one first; none when it is only in menus and the palette.
     public var shortcuts: [ActionShortcut] {
         switch self {

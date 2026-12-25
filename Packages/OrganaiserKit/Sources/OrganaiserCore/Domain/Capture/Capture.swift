@@ -6,8 +6,8 @@ import Foundation
 /// Finding Tasks and Events in a Note uses the same record and Proposal flow: then `noteID` names the Note
 /// (the source of the Proposals) and `transcript` holds the Note's text as it was sent.
 ///
-/// A dictated Note has one too, with the id of the Note (`isDictation`): then `transcript` holds what was said, word for
-/// word, also when the Note reads differently.
+/// A dictated Note has one too, with the id of the Note (`isDictation`): then `transcript` holds what was said, word
+/// for word, also when the Note reads differently.
 public struct Capture: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID
     public var transcript: String

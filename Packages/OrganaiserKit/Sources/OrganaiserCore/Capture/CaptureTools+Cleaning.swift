@@ -9,7 +9,7 @@ extension CaptureTools {
         parameters: .object([
             ArgumentProperty(
                 name: "title", schema: .string(), isRequired: true,
-                description: "What it is about in a few words, in the language of the dictation, no period at the end."),
+                description: "What it is about in a few words, in the language of the dictation, without a period."),
             ArgumentProperty(
                 name: "text", schema: .string(), isRequired: false,
                 description: "The whole dictation, cleaned up, without the title. Omit it when the title says it all.")
@@ -43,7 +43,8 @@ extension CaptureTools {
             var text: String?
         }
         guard let call = calls.first(where: { $0.name == cleaningTool.name }),
-              let answer = try? JSONDecoder().decode(Arguments.self, from: Data(call.arguments.utf8)) else { return nil }
+              let answer = try? JSONDecoder().decode(Arguments.self, from: Data(call.arguments.utf8))
+        else { return nil }
         var text = (answer.text ?? "").trimmed
         let title = (answer.title ?? "").split(whereSeparator: \.isNewline).joined(separator: " ")
             .replacing(/^\s*#+\s+/, with: "").trimmed

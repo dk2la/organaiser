@@ -60,7 +60,9 @@ enum DictationText {
     static func withTitle(_ text: String) -> String {
         let text = text.trimmed
         guard text.count > longestTitle, !text.contains(where: \.isNewline),
-              let end = text.firstMatch(of: /[,.!?;:…]\s+/) else { return text }
+              // "Um" and the like are no title.
+              let end = text.matches(of: /[,.!?;:…]\s+/).first(where: { text[..<$0.range.lowerBound].count > 4 })
+        else { return text }
         let mark = text[end.range.lowerBound]
         let title = text[..<end.range.lowerBound] + (["!", "?"].contains(mark) ? String(mark) : "")
         let rest = text[end.range.upperBound...]
@@ -93,8 +95,9 @@ enum DictationText {
             guard let place = text.range(of: said, options: [.backwards, .literal]) else { continue }
             let startsWord = place.lowerBound == text.startIndex
                 || text[text.index(before: place.lowerBound)].isWhitespace
-            let endsWord = place.upperBound == text.endIndex || text[place.upperBound].isWhitespace
-            if startsWord, endsWord { return place }
+            // What the user wrote right after them goes on with them.
+            let endsLine = place.upperBound == text.endIndex || text[place.upperBound].isNewline
+            if startsWord, endsLine { return place }
         }
         return nil
     }
