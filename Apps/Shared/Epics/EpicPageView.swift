@@ -36,7 +36,7 @@ struct EpicPageView: View {
             switch model.state {
             case .loading: Color.clear
             case .shown: page
-            case .gone: ContentUnavailableView("This epic no longer exists", systemImage: "square.stack.3d.up.slash")
+            case .gone: EmptyMessage("This epic no longer exists.")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -96,20 +96,13 @@ struct EpicPageView: View {
             if let project = model.project { actions.showTasks(project.id) }
         }
         .disabled(model.state != .shown)
-        Menu {
+        ActionsMenu("More") {
             if let project = model.project {
                 Button("All Epics of \(project.name)") { actions.openEpics(project.id) }
                 Divider()
             }
             Button("Delete Epic…", role: .destructive) { isDeleting = true }
-        } label: {
-            AppIcon("ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(IconButtonStyle())
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel("More")
         .disabled(model.state != .shown)
     }
 

@@ -60,9 +60,9 @@ public enum CaptureLLMError: Error, Hashable, Sendable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .missingAPIKey:
-            "There is no OpenRouter API key. Add yours in Settings > Capture."
+            "There is no OpenRouter API key. Add yours in Settings."
         case .http(401, _):
-            "OpenRouter did not accept the API key. Check it in Settings > Capture."
+            "OpenRouter did not accept the API key. Check it in Settings."
         case .http(402, _):
             "Your OpenRouter account has no credits left."
         case .http(429, _):

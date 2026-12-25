@@ -1,8 +1,7 @@
-/// A semantic color: named by its role, not its value. One role per color token of the signed-off prototype
-/// (`prototype/organizer-mvp.prototype.html`, "Design tokens"), except the paper and the yellow selection of Notes,
-/// which went away with the redesign (#113); the raw value is the token's name there. The Tracker's roles
-/// (`tracker-…`) are not in the prototype: it is no longer the reference for the Tracker. Each role has a light and a
-/// dark value in `ColorPalette`; views use `role.color`.
+/// A semantic color: named by its role, not its value. Each has a light and a dark value in `ColorPalette`; views use
+/// `role.color`. Most began as the color tokens of the first prototype (`prototype/organizer-mvp.prototype.html`), and
+/// their raw values are still the names there. The redesign (#113) gave the main ones new values and added `accent`.
+/// The Tracker's roles (`tracker-…`) are in neither.
 ///
 /// Not roles: calendar colors and Project colors (user data).
 public enum ColorRole: String, CaseIterable, Sendable {

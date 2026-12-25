@@ -126,7 +126,9 @@ struct NoteFindingsView: View {
 private struct NoteFindingProblem: View {
     let problem: NoteFindingsModel.Problem
     let findAgain: () -> Void
-    #if os(iOS)
+    #if os(macOS)
+    @Environment(AppNavigator.self) private var navigator
+    #else
     @State private var settings: CaptureSettingsModel?
     #endif
 
@@ -145,7 +147,7 @@ private struct NoteFindingProblem: View {
         case .findAgain?: Button("Try Again", action: findAgain)
         case .openSettings?:
             #if os(macOS)
-            SettingsLink { Text("Open Settings") }
+            Button("Open Settings") { navigator.open(settings: .voice) }
             #else
             Button("Open Settings") { settings = AppDependencies.makeCaptureSettings() }
                 .sheet(isPresented: Binding { settings != nil } set: { if !$0 { settings = nil } }) {

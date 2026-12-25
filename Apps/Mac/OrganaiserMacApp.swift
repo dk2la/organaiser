@@ -67,7 +67,9 @@ struct OrganaiserMacApp: App {
                 #endif
                 .opensTaskLinks(commands: commands)
                 .environment(navigator)
-                .environment(hotkeys)
+                .environment(\.macSettings, MacSettings(
+                    hotkeys: hotkeys, voice: captureSettings, agentAccess: agentAccess,
+                    notifications: notificationSettings))
                 .onChange(of: scenePhase) {
                     if scenePhase == .active {
                         _Concurrency.Task {
@@ -84,22 +86,9 @@ struct OrganaiserMacApp: App {
             OrganaiserCommands(actions: actions)
             TaskCommands(actions: actions)
         }
-        Settings {
-            TabView {
-                HotkeySettingsView(hotkeys: hotkeys)
-                    .tabItem { Label("Hotkeys", systemImage: "keyboard") }
-                CaptureSettingsView(settings: captureSettings)
-                    .tabItem { Label("Capture", systemImage: "mic") }
-                AgentAccessSettingsView(access: agentAccess)
-                    .tabItem { Label("Agent access", systemImage: "point.3.connected.trianglepath.dotted") }
-                NotificationSettingsView(settings: notificationSettings)
-                    .tabItem { Label("Notifications", systemImage: "bell") }
-            }
-            .frame(minWidth: 520, minHeight: 440)
-            .tint(ColorRole.accent.color)
-        }
         MenuBarExtra {
-            MenuBarIconMenu(captureWindow: captureWindow, newTaskWindow: newTaskWindow, hotkeys: hotkeys)
+            MenuBarIconMenu(
+                captureWindow: captureWindow, newTaskWindow: newTaskWindow, hotkeys: hotkeys, navigator: navigator)
         } label: {
             Image(systemName: captureWindow.model.capture.isRecording ? "waveform.circle.fill" : "waveform")
                 .accessibilityLabel("Organaiser")
@@ -112,6 +101,7 @@ private struct MenuBarIconMenu: View {
     let captureWindow: CaptureWindowController
     let newTaskWindow: NewTaskWindowController
     let hotkeys: HotkeysModel
+    let navigator: AppNavigator
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -121,16 +111,21 @@ private struct MenuBarIconMenu: View {
         .keyboardShortcut(hotkeys.keys(for: .capture)?.shortcut.toSwiftUI)
         Button("New Task…") { newTaskWindow.open() }
             .keyboardShortcut(hotkeys.keys(for: .newTask)?.shortcut.toSwiftUI)
-        Button("Open Organaiser") {
-            // The main window may have been closed; the Capture panel is not a main window.
-            if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-                openWindow(id: MacScene.main)
-            }
-            NSApp.activate()
+        Button("Open Organaiser", action: openMainWindow)
+        Button(AppAction.showSettings.title) {
+            navigator.open(settings: navigator.settingsPage ?? .hotkeys)
+            openMainWindow()
         }
-        SettingsLink { Text("Settings…") }
         Divider()
         Button("Quit Organaiser") { NSApp.terminate(nil) }
+    }
+
+    private func openMainWindow() {
+        // The main window may have been closed; the Capture panel is not a main window.
+        if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+            openWindow(id: MacScene.main)
+        }
+        NSApp.activate()
     }
 }
 
@@ -154,6 +149,7 @@ struct OrganaiserCommands: Commands {
             item(.newNote)
             item(.newEvent)
         }
+        CommandGroup(replacing: .appSettings) { item(.showSettings) }
         // View: switch Areas, in sidebar order.
         CommandGroup(before: .sidebar) {
             ForEach(Area.allCases) { area in

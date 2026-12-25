@@ -37,7 +37,7 @@ struct PhoneTracker: View {
             case .drafts: self = .drafts
             case .epics(let project): self = .epics(project)
             case .epic(let id): self = .epic(id)
-            case .projects, .projectSettings, .note: return nil
+            case .projects, .projectSettings, .note, .settings: return nil
             }
         }
     }
@@ -255,7 +255,7 @@ struct PhoneTrackerSearch<Content: View>: View {
         if let message = search.errorMessage {
             Text(message).foregroundStyle(ColorRole.danger.color).padding(Spacing.xLarge)
         } else if search.results.isEmpty {
-            ContentUnavailableView.search(text: search.text)
+            EmptyMessage("Nothing found for “\(search.text)”.")
         } else {
             let days = RelativeDays.current()
             List {

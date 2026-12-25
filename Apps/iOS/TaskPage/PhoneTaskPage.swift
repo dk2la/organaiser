@@ -55,7 +55,7 @@ struct PhoneTaskPage: View {
         case .loading: Color.clear
         case .shown: page
         case .inTrash: TaskPageInTrash(model: model)
-        case .gone: ContentUnavailableView("This Task no longer exists", systemImage: "questionmark.square.dashed")
+        case .gone: EmptyMessage("This Task no longer exists.")
         }
     }
 

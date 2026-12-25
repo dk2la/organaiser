@@ -21,10 +21,7 @@ public struct TaskPropertyIconView: View {
             case .labels(let colors): LabelDots(colors)
             case .progress(let share): ProgressRing(share: share, color: color)
             case .symbol(let name):
-                Image(systemName: name)
-                    .font(TrackerMetrics.current.valueFont.font)
-                    .foregroundStyle(color.color)
-                    .accessibilityHidden(true)
+                AppIcon(name).foregroundStyle(color.color)
             }
         }
         .frame(minWidth: size, minHeight: size, maxHeight: size)

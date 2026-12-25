@@ -38,6 +38,7 @@ extension TaskActionsModel {
             closeViewMenus()
             palette.toggle()
         case .showShortcuts: isShowingShortcuts = true
+        case .showSettings: navigator.open(settings: navigator.settingsPage ?? .hotkeys)
         case .showArea(let area): navigator.show(area)
         case .newNote: navigator.perform(.newNote)
         case .newEvent: navigator.perform(.newEvent)
@@ -49,9 +50,11 @@ extension TaskActionsModel {
     /// Whether an action that is not for Tasks can be performed now.
     func offers(_ action: AppAction) -> Bool {
         switch action {
-        case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
+        case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts,
+             .showSettings: true
         // `ScreenActions` has them.
-        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .findTasks: false
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .findTasks, .undoEntry, .restore,
+             .deletePermanently, .emptyTrash: false
         case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }

@@ -1,7 +1,7 @@
 import Foundation
 import OrganaiserDesign
 
-/// The design tokens of the signed-off prototype (`prototype/organizer-mvp.prototype.html`),
+/// The design tokens of the first prototype (`prototype/organizer-mvp.prototype.html`),
 /// read straight from its CSS custom properties: the independent source of truth the palette is checked against.
 struct PrototypeTokens {
     /// Token name (without the leading `--`) to its value, per block.
@@ -18,15 +18,18 @@ struct PrototypeTokens {
     static let notColorRoles: Set<String> = ["desk-top", "desk-bottom", "desk-label", "event-fill", "color-accent",
                                              "color-note-paper", "color-note-selected"]
 
+    /// The folder with the prototypes.
+    static let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent() // Support
+        .deletingLastPathComponent() // OrganaiserDesignTests
+        .deletingLastPathComponent() // Tests
+        .deletingLastPathComponent() // OrganaiserKit
+        .deletingLastPathComponent() // Packages
+        .deletingLastPathComponent()
+        .appending(path: "prototype")
+
     static func load() throws -> PrototypeTokens {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent() // Support
-            .deletingLastPathComponent() // OrganaiserDesignTests
-            .deletingLastPathComponent() // Tests
-            .deletingLastPathComponent() // OrganaiserKit
-            .deletingLastPathComponent() // Packages
-            .deletingLastPathComponent()
-        let file = root.appending(path: "prototype/organizer-mvp.prototype.html")
+        let file = folder.appending(path: "organizer-mvp.prototype.html")
         let html = try String(contentsOf: file, encoding: .utf8)
         return PrototypeTokens(
             light: try block(after: ":root{color-scheme:light;", in: html),
@@ -73,7 +76,7 @@ struct PrototypeTokens {
         return tokens
     }
 
-    private static func parseColor(_ text: String, token: String) throws -> ColorValue {
+    static func parseColor(_ text: String, token: String) throws -> ColorValue {
         if text.hasPrefix("#") {
             var hex = String(text.dropFirst())
             if hex.count == 3 { hex = hex.map { "\($0)\($0)" }.joined() }

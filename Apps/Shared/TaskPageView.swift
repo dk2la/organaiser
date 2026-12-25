@@ -43,12 +43,11 @@ struct TaskPageView: View {
     var body: some View {
         VStack(spacing: 0) {
             TaskPageHeader(model: model, presentation: presentation)
-            Divider()
             switch model.state {
             case .loading: Color.clear
             case .shown: page
             case .inTrash: TaskPageInTrash(model: model)
-            case .gone: ContentUnavailableView("This Task no longer exists", systemImage: "questionmark.square.dashed")
+            case .gone: EmptyMessage("This Task no longer exists.")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -149,54 +148,52 @@ struct TaskPageView: View {
     }
 }
 
-/// The bar on top: the way back, where the Task is, and what can be done with it as a whole.
+/// The bar on top: where the Task is and what can be done with it as a whole. On a page it is the bar every screen has,
+/// over the list one with less in it.
 private struct TaskPageHeader: View {
     let model: TaskPageModel
     let presentation: TaskPageView.Presentation
 
+    private var key: String { model.details?.task.key.description ?? "" }
+    private var project: String { model.project?.name ?? "" }
+
     var body: some View {
-        HStack(spacing: Spacing.xSmall) {
-            switch presentation {
-            case .page(let back): button("Back", icon: "chevron.left", keys: .clearSelection, action: back)
-            case .peek(let close, _): button("Close", icon: "xmark", keys: .clearSelection, action: close)
-            }
-            if let project = model.project {
-                Text(project.name)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                Image(systemName: "chevron.right")
-                    .imageScale(.small)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                    .accessibilityHidden(true)
-            }
-            if let key = model.details?.task.key.description {
-                Text(key)
-                    .monospacedDigit()
-                    .foregroundStyle(ColorRole.text.color)
-                    .textSelection(.enabled)
-                    .help(model.earlierKeys.map { "Earlier keys that still work: \($0)" } ?? "Task key")
-                    .layoutPriority(1)
-            }
-            if model.isBlocked { TaskPageBlockedMark().padding(.leading, Spacing.medium) }
-            Spacer(minLength: Spacing.medium)
-            if case .peek(_, let open) = presentation {
-                button(
-                    AppAction.openTask.title, icon: "arrow.up.left.and.arrow.down.right", keys: .openTask, action: open)
-            }
-            if model.state == .shown { menu }
+        switch presentation {
+        case .page: ScreenBar(title: key, subtitle: project, tools: tools)
+        case .peek(let close, let open): peekBar(close: close, open: open)
         }
-        .font(TrackerMetrics.current.keyFont.font)
+    }
+
+    private func peekBar(close: @escaping () -> Void, open: @escaping () -> Void) -> some View {
+        HStack(spacing: Spacing.small) {
+            button("Close", icon: "xmark", keys: .clearSelection, action: close)
+            Text(key)
+                .fontWeight(.semibold)
+                .foregroundStyle(ColorRole.text.color)
+                .textSelection(.enabled)
+                .layoutPriority(1)
+            Text(project).foregroundStyle(ColorRole.textSecondary.color)
+            Spacer(minLength: Spacing.medium)
+            tools
+            button(AppAction.openTask.title, icon: "arrow.up.left.and.arrow.down.right", keys: .openTask, action: open)
+        }
+        .font(TextRole.callout.font)
         .lineLimit(1)
         .padding(.horizontal, Spacing.medium)
         .frame(height: TaskPageMetrics.headerHeight)
+        .edgeLine(.bottom)
+    }
+
+    @ViewBuilder private var tools: some View {
+        if model.isBlocked { TaskPageBlockedMark() }
+        if model.state == .shown { menu }
     }
 
     private func button(
         _ title: String, icon: String, keys: AppAction, action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) { TaskPropertyIconView(.symbol(icon)) }
-            .buttonStyle(TrackerButtonStyle())
-            .accessibilityLabel(title)
-            .help(([title] + keys.readableKeys.prefix(1).map { "(\($0))" }).joined(separator: " "))
+        let help = ([title] + keys.readableKeys.prefix(1).map { "(\($0))" }).joined(separator: " ")
+        return IconButton(title, systemImage: icon, help: help, action: action)
     }
 
     /// Leaves the page of a Task that was moved to Trash; the peek goes on to the next Task by itself.
@@ -205,28 +202,24 @@ private struct TaskPageHeader: View {
     }
 
     private var menu: some View {
-        Menu("More", systemImage: "ellipsis") {
-            Button("Copy Task Key", systemImage: "doc.on.doc") {
-                guard let key = model.details?.task.key.description else { return }
-                Clipboard.copy(key)
-            }
-            Button(AppAction.copyBranchName.title, systemImage: "arrow.triangle.branch") {
+        ActionsMenu("More") {
+            Button("Copy Task Key") { Clipboard.copy(key) }
+            Button(AppAction.copyBranchName.title) {
                 guard let task = model.details?.task else { return }
                 Clipboard.copy(task.branchName)
                 _Concurrency.Task { await model.branchNameWasCopied() }
             }
             Divider()
-            Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) {
+            Button(AppAction.moveToTrash.title, role: .destructive) {
                 _Concurrency.Task {
                     if await model.moveToTrash() { leave() }
                 }
             }
+            if let keys = model.earlierKeys {
+                Divider()
+                Text("Earlier keys that still work: \(keys)")
+            }
         }
-        .labelStyle(.iconOnly)
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .padding(.trailing, Spacing.medium)
     }
 }
 #endif

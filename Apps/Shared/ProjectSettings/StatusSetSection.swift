@@ -42,14 +42,11 @@ struct StatusSetSection: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             #if os(macOS)
-            Button("Add a Status to \(category.name)", systemImage: "plus") {
+            IconButton("Add a Status to \(category.name)", systemImage: "plus") {
                 (model.newStatusName, model.newStatusCategory) = ("", category)
                 addingTo = category
                 isNamingNew = true
             }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .help("Add a Status to \(category.name)")
             #endif
         }
     }
@@ -57,8 +54,9 @@ struct StatusSetSection: View {
     private func newStatus(_ category: StatusCategory) -> some View {
         HStack(spacing: Spacing.medium) {
             StatusIcon(StatusMark(category))
-            TextField("Name", text: $model.newStatusName, prompt: Text("Status name"))
+            TextField("Name", text: $model.newStatusName, prompt: .prompt("Status name"))
                 .labelsHidden()
+                .textFieldStyle(.plain)
                 .multilineTextAlignment(.leading)
                 .focused($isNamingNew)
                 .onSubmit { add(to: category) }
@@ -100,6 +98,7 @@ private struct StatusRow: View {
             #if os(macOS)
             TextField("Name", text: $model.names[status.id])
                 .labelsHidden()
+                .textFieldStyle(.plain)
                 .multilineTextAlignment(.leading)
                 .focused($isFocused)
                 .onSubmit(rename)
@@ -117,7 +116,7 @@ private struct StatusRow: View {
     }
 
     private var menu: some View {
-        Menu("Change \(status.name)", systemImage: "ellipsis") {
+        Menu {
             Button("Move Up", systemImage: "chevron.up") { _Concurrency.Task { await model.move(status, by: -1) } }
                 .disabled(!model.canMove(status, by: -1))
             Button("Move Down", systemImage: "chevron.down") { _Concurrency.Task { await model.move(status, by: 1) } }
@@ -136,11 +135,10 @@ private struct StatusRow: View {
                 _Concurrency.Task { await model.delete(status) }
             }
             .disabled(!model.canLeaveCategory(status))
+        } label: {
+            AppIcon("ellipsis")
         }
-        .labelStyle(.iconOnly)
-        .menuIndicator(.hidden)
-        .buttonStyle(.borderless)
-        .fixedSize()
+        .rowMenu("Change \(status.name)")
     }
 }
 
@@ -159,9 +157,7 @@ struct SettingsErrorMessage: View {
             Label(message, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(ColorRole.danger.color)
             Spacer(minLength: Spacing.medium)
-            Button("Dismiss", systemImage: "xmark", action: dismiss)
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
+            IconButton("Dismiss", systemImage: "xmark", action: dismiss)
         }
     }
 }

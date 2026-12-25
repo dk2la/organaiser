@@ -42,13 +42,15 @@ struct TaskActionsKeyTests {
         try await oneTask()
         for area in Area.allCases where area != .tracker {
             screen.navigator.show(area)
-            for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command]), .us("z", [.command])] {
+            for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command])] {
                 #expect(await !screen.press(key))
             }
+            // Changes of Notes and of Tasks are kept and undone together.
+            #expect(await screen.press(.us("z", [.command])) == (area == .notes))
         }
         screen.navigator.showStart(of: .tracker)
         screen.navigator.open(.projects)
-        for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command]), .us(.escape)] {
+        for key in [PressedKey.us("s"), .us("x"), .us(.delete, [.command])] {
             #expect(await !screen.press(key))
         }
     }

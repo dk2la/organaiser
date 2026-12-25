@@ -89,6 +89,7 @@ struct MacShell: View {
                 commands: commands, epicID: id, drafts: actions.commentDrafts, actions: epicActions(id)
             ).id(id)
                 .showsTrackerMessages(of: actions)
+        case .settings(let page): MacSettingsView(page: page, navigator: navigator)
         case .note(let id): NoteView(commands: commands, noteID: id, close: { navigator.goBack() })
         case .task(let id):
             TaskPageView(

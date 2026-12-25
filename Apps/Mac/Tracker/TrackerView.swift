@@ -11,6 +11,9 @@ struct TrackerView: View {
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
     @State private var isShowingLabels = false
+    /// The field shows from the key for it until it is left empty, so that the bar stays quiet and nothing takes the
+    /// other keys.
+    @State private var showsSearch = false
     @FocusState private var isSearchFocused: Bool
 
     init(actions: TaskActionsModel) {
@@ -37,6 +40,7 @@ struct TrackerView: View {
             }
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.searchTasks) {
+                    showsSearch = true
                     isSearchFocused = true
                 }
             }
@@ -88,11 +92,15 @@ struct TrackerView: View {
         }
     }
 
-    @ViewBuilder private var tools: some View {
-        TextField("Search Tasks or keys", text: $search.text)
+    private var searchField: some View {
+        TextField("Search Tasks", text: $search.text, prompt: .prompt("Search Tasks or keys"))
             .textFieldStyle(.plain)
             .font(ControlFont.small)
             .focused($isSearchFocused)
+            .onAppear { isSearchFocused = true }
+            .onChange(of: isSearchFocused) {
+                if !isSearchFocused { showsSearch = false }
+            }
             .onSubmit {
                 isSearchFocused = false
                 actions.enterSearchResults()
@@ -100,13 +108,17 @@ struct TrackerView: View {
             .padding(.horizontal, Spacing.medium)
             .frame(width: 190, height: 26)
             .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(ColorRole.separator.color) }
+    }
+
+    @ViewBuilder private var tools: some View {
+        if showsSearch || !search.text.isEmpty { searchField }
         IconButton(
             AppAction.switchLayout.title,
             systemImage: tracker.place.layout == .board ? "list.bullet" : "rectangle.split.3x1",
             help: AppAction.switchLayout.tooltip
         ) { actions.perform(.switchLayout) }
         TrackerViewTools(actions: actions)
-        Menu {
+        ActionsMenu("More") {
             OpenViewMenuItems(actions: actions)
             // Today, All Tasks and Saved views have no Statuses of their own.
             if let project {
@@ -122,13 +134,6 @@ struct TrackerView: View {
             }
             Divider()
             Button("Edit Labels…") { isShowingLabels = true }
-        } label: {
-            AppIcon("ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(IconButtonStyle())
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel("More")
     }
 }
