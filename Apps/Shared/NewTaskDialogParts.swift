@@ -307,13 +307,15 @@ struct NewTaskFooter: View {
         Button("Discard", role: .destructive) { model.discard() }
             .keyboardShortcut(.delete, modifiers: .command)
             .help("Forget the text (⌘⌫)")
+            .panelButton()
         Button("Keep Writing") { model.keepWriting() }
             #if !os(macOS)
             .keyboardShortcut(.cancelAction)
             #endif
             .help("Go back to the Task (Esc)")
+            .panelButton()
         Button("Save Draft") { _Concurrency.Task { await model.saveDraft() } }
-            .buttonStyle(.borderedProminent)
+            .panelButton(isMain: true)
             .keyboardShortcut(.defaultAction)
             .help("Finish it later, on any of your devices (↩)")
     }
@@ -334,13 +336,17 @@ struct NewTaskFooter: View {
             }
             Spacer(minLength: 0)
             Toggle("Create more", isOn: $model.createsMore)
+                #if os(macOS)
+                .toggleStyle(PageToggleStyle(spacing: Spacing.medium))
+                #else
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                #endif
                 .font(TrackerMetrics.current.valueFont.font)
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
                 .fixedSize()
             Button("Create") { _Concurrency.Task { await model.create() } }
-                .buttonStyle(.borderedProminent)
+                .panelButton(isMain: true)
                 .keyboardShortcut(.createTask)
                 .disabled(!model.canCreate)
                 .help("Create the Task (\(AppAction.createTask.readableKeys[0]))")

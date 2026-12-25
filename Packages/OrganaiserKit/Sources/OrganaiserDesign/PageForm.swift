@@ -107,21 +107,25 @@ public struct PageLabeledContentStyle: LabeledContentStyle {
 
 /// A small switch in the accent color at the end of its row.
 public struct PageToggleStyle: ToggleStyle {
-    public init() {}
+    private let spacing: CGFloat
+
+    /// - Parameter spacing: the least room between the label and the switch.
+    public init(spacing: CGFloat = Spacing.xLarge) { self.spacing = spacing }
 
     public func makeBody(configuration: Configuration) -> some View {
-        SwitchRow(configuration: configuration)
+        SwitchRow(configuration: configuration, spacing: spacing)
     }
 
     private struct SwitchRow: View {
         let configuration: ToggleStyleConfiguration
+        let spacing: CGFloat
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             Button { configuration.isOn.toggle() } label: {
-                HStack(spacing: Spacing.xLarge) {
+                HStack(spacing: 0) {
                     PageLabel { configuration.label }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: spacing)
                     knob
                 }
                 .contentShape(Rectangle())

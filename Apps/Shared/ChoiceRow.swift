@@ -85,6 +85,16 @@ extension View {
             .help(title)
     }
 
+    /// The main button of a panel, or one beside it. The iPhone keeps the system's, which is as high as a finger needs.
+    @ViewBuilder
+    func panelButton(isMain: Bool = false) -> some View {
+        #if os(macOS)
+        buttonStyle(AppButtonStyle(isQuiet: !isMain))
+        #else
+        if isMain { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
+        #endif
+    }
+
     /// Buttons of one row of a form. On the iPhone a tap must reach only the button it is on.
     func rowButtons() -> some View {
         #if os(macOS)
