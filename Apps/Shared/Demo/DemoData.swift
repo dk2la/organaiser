@@ -126,6 +126,18 @@ private struct DemoMaker {
             """, projectKey: "ORG"))
         try await run(CreateNote(
             title: "Meeting notes", body: "Ship the Tracker first, then the Calendar.", projectKey: "ORG"))
+        try await fillTrash()
+    }
+
+    private func fillTrash() async throws {
+        clock.advance(by: 60)
+        let note = try await commands.execute(CreateNote(title: "Old packing list", body: "Tent, stove"), as: .user)
+        try await run(DeleteNote(note: note.id))
+        for (title, project) in [("Buy a second monitor", nil), ("Try the old icon again", "ORG")] {
+            clock.advance(by: 60)
+            let task = try await commands.execute(CreateTask(title: title, projectKey: project), as: .user)
+            try await run(DeleteTask(task: task.id.uuidString))
+        }
     }
 
     func makeSavedViews() async throws {

@@ -24,6 +24,11 @@ public enum AppAction: Hashable, Sendable {
     /// Capture screen buttons.
     case makeProposals
     case toggleRecording
+    /// The highlighted change in the Activity log, and the highlighted item in Trash.
+    case undoEntry
+    case restore
+    case deletePermanently
+    case emptyTrash
     /// Move the highlight (see `TaskSelectionModel`).
     case highlightPrevious
     case highlightNext
@@ -91,7 +96,7 @@ public enum AppAction: Hashable, Sendable {
         Area.allCases.map(AppAction.showArea) + [
             .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
-            .makeProposals, .toggleRecording,
+            .makeProposals, .toggleRecording, .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
@@ -122,6 +127,10 @@ public enum AppAction: Hashable, Sendable {
         case .showMonth: "Show Month"
         case .makeProposals: "Make Proposals"
         case .toggleRecording: "Record"
+        case .undoEntry: "Undo This Change"
+        case .restore: "Restore"
+        case .deletePermanently: "Delete Permanently…"
+        case .emptyTrash: "Empty Trash…"
         case .highlightPrevious: "Previous Item"
         case .highlightNext: "Next Item"
         case .highlightPreviousColumn: "Previous Column"
@@ -193,6 +202,10 @@ public enum AppAction: Hashable, Sendable {
         case .showMonth: return [.on([.calendar], "m")]
         case .makeProposals: return [.on([.capture], .return, [.command])]
         case .toggleRecording: return [.on([.capture], "r", [.command])]
+        case .undoEntry: return [.on([.elsewhere], "u")]
+        case .restore: return [.on([.elsewhere], "r")]
+        case .deletePermanently: return [.on([.elsewhere], .delete, [.command])]
+        case .emptyTrash: return []
         case .highlightPrevious: return [.items(.upArrow), .items("k")]
         case .highlightNext: return [.items(.downArrow), .items("j")]
         case .highlightPreviousColumn: return [.on([.board], .leftArrow)]
@@ -308,7 +321,7 @@ extension ActionShortcut {
 
     /// On every screen that lists something to move through.
     fileprivate static func items(_ key: KeyCombination.Key) -> ActionShortcut {
-        on([.list, .board, .notes], key)
+        on([.list, .board, .notes, .elsewhere], key)
     }
 
     /// On every page of the Tracker and in Notes, which are kept and undone together.

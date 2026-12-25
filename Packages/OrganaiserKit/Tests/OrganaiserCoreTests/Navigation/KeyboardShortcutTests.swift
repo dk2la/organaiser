@@ -99,7 +99,7 @@ struct KeyboardShortcutTests {
         for action in AppAction.allCases {
             #expect(!action.title.isEmpty)
             // The others are in the palette and the right-click menu.
-            #expect(!action.shortcuts.isEmpty || action.group == .savedView)
+            #expect(!action.shortcuts.isEmpty || action.group == .savedView || action == .emptyTrash)
             #expect(action.shortcuts.allSatisfy { !$0.places.isEmpty })
         }
         #expect(Set(AppAction.allCases.map(\.title)).count == AppAction.allCases.count)

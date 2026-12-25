@@ -13,11 +13,7 @@ extension Demo {
         if let appearance = value("appearance") {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }
-        let size = (value("window") ?? "1200x800").split(separator: "x").compactMap { Double($0) }
-        if size.count == 2, let window = mainWindow {
-            window.setContentSize(NSSize(width: size[0], height: size[1]))
-            window.center()
-        }
+        resizeWindow()
         if let area { navigator.show(area) }
         if let view = value("view") {
             navigator.show(.tracker)
@@ -36,6 +32,14 @@ extension Demo {
         await takePicture()
     }
 
+    @MainActor
+    private func resizeWindow() {
+        let size = (value("window") ?? "1200x800").split(separator: "x").compactMap { Double($0) }
+        guard size.count == 2, let window = mainWindow else { return }
+        window.setContentSize(NSSize(width: size[0], height: size[1]))
+        window.center()
+    }
+
     /// `--demo-shot=<file.png>`: draws the window into a picture and quits. The app draws itself, so this needs no
     /// permission to record the screen. `--demo-keys=<keys>` presses keys first, such as `q` or `cmd+k,down,return`;
     /// `text:hello` types.
@@ -44,6 +48,7 @@ extension Demo {
         guard let file = value("shot") else { return }
         try? await _Concurrency.Task.sleep(for: .seconds(1.5))
         guard let window = mainWindow else { exit(1) }
+        resizeWindow()  // The window may have got the size it had last time meanwhile.
         for key in (value("keys") ?? "").split(separator: ",").map(String.init) {
             press(key, in: window)
             try? await _Concurrency.Task.sleep(for: .milliseconds(key.hasPrefix("text:") ? 600 : 300))
