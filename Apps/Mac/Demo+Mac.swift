@@ -77,7 +77,8 @@ extension Demo {
             "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40,
             "/": 44, "n": 45, "m": 46
         ]
-        let (text, code) = special[key] ?? (flags.contains(.shift) ? key.uppercased() : key, codes[key.first ?? "a"] ?? 0)
+        let typed = flags.contains(.shift) ? key.uppercased() : key
+        let (text, code) = special[key] ?? (typed, codes[key.first ?? "a"] ?? 0)
         send(text, code: code, flags, to: window)
     }
 

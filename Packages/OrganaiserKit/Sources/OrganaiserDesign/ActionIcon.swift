@@ -45,6 +45,10 @@ private extension AppAction {
         case .moveDown, .moveViewDown: "arrow.down"
         case .moveToTop: "arrow.up.to.line"
         case .moveToBottom: "arrow.down.to.line"
+        case .showToday: "calendar.circle"
+        case .showPrevious: "chevron.left"
+        case .showNext: "chevron.right"
+        case .showWeek, .showMonth: "calendar"
         default: "command"
         }
     }

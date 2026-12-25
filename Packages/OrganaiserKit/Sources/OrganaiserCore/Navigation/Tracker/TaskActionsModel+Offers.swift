@@ -50,6 +50,7 @@ extension TaskActionsModel {
     func offers(_ action: AppAction) -> Bool {
         switch action {
         case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: false  // `ScreenActions` has them.
         case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }
@@ -63,8 +64,7 @@ extension TaskActionsModel {
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false
         // Buttons of a screen or a dialog, which `perform` does not reach.
-        case .showToday, .showPrevious, .showNext, .makeProposals, .toggleRecording,
-             .createTask: false
+        case .makeProposals, .toggleRecording, .createTask: false
         }
     }
 

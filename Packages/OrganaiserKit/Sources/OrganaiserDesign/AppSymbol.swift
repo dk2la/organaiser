@@ -15,21 +15,16 @@ public enum AppSymbol: String, CaseIterable, Sendable {
     case bolt = "M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z"
     case spark = "M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z"
 
+    private static let systemImages: [String: AppSymbol] = [
+        "note.text": .note, "square.and.pencil": .note, "calendar": .calendar, "calendar.badge.plus": .calendar,
+        "checklist": .task, "folder": .folder, "plus": .plus, "mic": .microphone, "mic.fill": .microphone,
+        "waveform": .microphone, "trash": .trash, "magnifyingglass": .search, "bolt": .bolt, "sparkles": .spark
+    ]
+
     /// The prototype's icon for what the app names with an SF Symbol, if it has one.
     public init?(systemImage: String) {
-        switch systemImage {
-        case "note.text", "square.and.pencil": self = .note
-        case "calendar", "calendar.badge.plus": self = .calendar
-        case "checklist": self = .task
-        case "folder": self = .folder
-        case "plus": self = .plus
-        case "mic", "mic.fill", "waveform": self = .microphone
-        case "trash": self = .trash
-        case "magnifyingglass": self = .search
-        case "bolt": self = .bolt
-        case "sparkles": self = .spark
-        default: return nil
-        }
+        guard let symbol = Self.systemImages[systemImage] else { return nil }
+        self = symbol
     }
 
     /// The outline in the 16 points of the prototype's view box.
@@ -76,95 +71,99 @@ public struct AppIcon: View {
 }
 
 /// Reads the path data of an SVG `d` attribute: the commands the icons above use, with round arcs only.
-enum SVGPath {
+struct SVGPath {
+    private var path = Path()
+    private var numbers: [CGFloat] = []
+    private var number = ""
+    private var command: Character = "M"
+    private var point = CGPoint.zero
+    private var start = CGPoint.zero
+
     static func path(_ data: String) -> Path {
-        var path = Path()
-        var numbers: [CGFloat] = []
-        var command: Character = "M"
-        var point = CGPoint.zero
-        var start = CGPoint.zero
-
-        func finish() {
-            let size = switch command {
-            case "M", "m", "L", "l": 2
-            case "A", "a": 7
-            default: 1
-            }
-            for index in stride(from: 0, to: numbers.count - size + 1, by: size) {
-                let values = Array(numbers[index..<(index + size)])
-                let origin = command.isLowercase ? point : .zero
-                switch command.lowercased() {
-                case "m", "l":
-                    point = CGPoint(x: origin.x + values[0], y: origin.y + values[1])
-                    if command.lowercased() == "m", index == 0 {
-                        path.move(to: point)
-                        start = point
-                    } else {
-                        path.addLine(to: point)
-                    }
-                case "h":
-                    point.x = origin.x + values[0]
-                    path.addLine(to: point)
-                case "v":
-                    point.y = origin.y + values[0]
-                    path.addLine(to: point)
-                case "a":
-                    let end = CGPoint(x: origin.x + values[5], y: origin.y + values[6])
-                    addArc(to: &path, from: point, to: end, radius: values[0], isLarge: values[3] == 1,
-                           isClockwise: values[4] == 1)
-                    point = end
-                default: break
-                }
-            }
-            numbers = []
-        }
-
-        var number = ""
-        func finishNumber() {
-            if let value = Double(number) { numbers.append(value) }
-            number = ""
-        }
-        for character in data {
-            if character.isLetter {
-                finishNumber()
-                finish()
-                command = character
-                if character == "z" || character == "Z" {
-                    path.closeSubpath()
-                    point = start
-                }
-            } else if character.isNumber {
-                number.append(character)
-            } else if character == "-" {
-                finishNumber()
-                number = "-"
-            } else if character == "." {
-                if number.contains(".") { finishNumber() }
-                number.append(character)
-            } else {
-                finishNumber()
-            }
-        }
-        finishNumber()
-        finish()
-        return path
+        var reader = SVGPath()
+        data.forEach { reader.read($0) }
+        reader.finishCommand()
+        return reader.path
     }
 
-    /// The arc of a circle between two points (SVG 1.1, F.6.5). `isClockwise` is as seen on the screen.
-    private static func addArc(
-        to path: inout Path, from: CGPoint, to end: CGPoint, radius: CGFloat, isLarge: Bool, isClockwise: Bool
-    ) {
-        let half = CGSize(width: (end.x - from.x) / 2, height: (end.y - from.y) / 2)
+    private mutating func read(_ character: Character) {
+        switch character {
+        case _ where character.isLetter:
+            finishCommand()
+            command = character
+            guard character.lowercased() == "z" else { return }
+            path.closeSubpath()
+            point = start
+        case _ where character.isNumber:
+            number.append(character)
+        case "-":
+            finishNumber()
+            number = "-"
+        case ".":
+            if number.contains(".") { finishNumber() }
+            number.append(character)
+        default:
+            finishNumber()
+        }
+    }
+
+    private mutating func finishNumber() {
+        if let value = Double(number) { numbers.append(value) }
+        number = ""
+    }
+
+    private mutating func finishCommand() {
+        finishNumber()
+        let size = switch command.lowercased() {
+        case "m", "l": 2
+        case "a": 7
+        default: 1
+        }
+        for index in stride(from: 0, to: numbers.count - size + 1, by: size) {
+            draw(Array(numbers[index..<(index + size)]), isFirst: index == 0)
+        }
+        numbers = []
+    }
+
+    private mutating func draw(_ values: [CGFloat], isFirst: Bool) {
+        let origin = command.isLowercase ? point : .zero
+        switch command.lowercased() {
+        case "m" where isFirst:
+            point = CGPoint(x: origin.x + values[0], y: origin.y + values[1])
+            path.move(to: point)
+            start = point
+        case "m", "l":
+            line(to: CGPoint(x: origin.x + values[0], y: origin.y + values[1]))
+        case "h":
+            line(to: CGPoint(x: origin.x + values[0], y: point.y))
+        case "v":
+            line(to: CGPoint(x: point.x, y: origin.y + values[0]))
+        case "a":
+            let end = CGPoint(x: origin.x + values[5], y: origin.y + values[6])
+            arc(to: end, radius: values[0], isLarge: values[3] == 1, isClockwise: values[4] == 1)
+        default: break
+        }
+    }
+
+    private mutating func line(to end: CGPoint) {
+        path.addLine(to: end)
+        point = end
+    }
+
+    /// The arc of a circle to a point (SVG 1.1, F.6.5). `isClockwise` is as seen on the screen.
+    private mutating func arc(to end: CGPoint, radius: CGFloat, isLarge: Bool, isClockwise: Bool) {
+        let half = CGSize(width: (end.x - point.x) / 2, height: (end.y - point.y) / 2)
         let distance = hypot(half.width, half.height)
         guard distance > 0 else { return }
         let radius = max(radius, distance)
         let height = (radius * radius - distance * distance).squareRoot() * (isLarge == isClockwise ? -1 : 1)
         let center = CGPoint(
-            x: from.x + half.width - height * half.height / distance,
-            y: from.y + half.height + height * half.width / distance)
+            x: point.x + half.width - height * half.height / distance,
+            y: point.y + half.height + height * half.width / distance)
         path.addArc(
             center: center, radius: radius,
-            startAngle: .radians(atan2(from.y - center.y, from.x - center.x)),
+            startAngle: .radians(atan2(point.y - center.y, point.x - center.x)),
             endAngle: .radians(atan2(end.y - center.y, end.x - center.x)), clockwise: !isClockwise)
+        point = end
     }
 }

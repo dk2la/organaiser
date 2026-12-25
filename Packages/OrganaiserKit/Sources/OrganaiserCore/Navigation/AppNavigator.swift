@@ -6,13 +6,16 @@ public enum AreaRequest: Hashable, Sendable {
     case newEvent
     /// Put the cursor into the Tracker's search field.
     case searchTasks
+    case showNote(Note.ID)
+    /// Go to the day of the Event and open it.
+    case showEvent(Event)
 
     /// The Area that handles the request.
     public var area: Area {
         switch self {
         case .searchTasks: .tracker
-        case .newNote: .notes
-        case .newEvent: .calendar
+        case .newNote, .showNote: .notes
+        case .newEvent, .showEvent: .calendar
         }
     }
 }
@@ -70,6 +73,20 @@ public final class AppNavigator {
         guard self.request == request else { return false }
         self.request = nil
         return true
+    }
+
+    /// The Note to show, once.
+    public func takeShownNote() -> Note.ID? {
+        guard case .showNote(let id)? = request else { return nil }
+        request = nil
+        return id
+    }
+
+    /// The Event to show, once.
+    public func takeShownEvent() -> Event? {
+        guard case .showEvent(let event)? = request else { return nil }
+        request = nil
+        return event
     }
 
     // MARK: Screens over an Area

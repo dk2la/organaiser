@@ -52,7 +52,7 @@ extension AppAction {
              .deleteView: .savedView
         case .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
-        case .showToday, .showPrevious, .showNext: .calendar
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: .calendar
         case .makeProposals, .toggleRecording: .capture
         }
     }
@@ -72,6 +72,7 @@ extension AppAction {
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]
+        case .showWeek, .showMonth: ["View"]
         case .showShortcuts: ["Help"]
         case .saveView: ["Create View"]
         case .resetView: ["Discard Changes"]
@@ -80,6 +81,16 @@ extension AppAction {
         case .deleteView: ["Remove View"]
         case .search: ["Find", "Filter"]
         default: []
+        }
+    }
+}
+
+extension AppAction {
+    /// Whether it acts on the highlight, the selection or the Tasks of the Tracker's list.
+    var isForTrackerItems: Bool {
+        switch group {
+        case .highlight, .select, .task, .connections, .order: self != .clearSelection
+        default: false
         }
     }
 }

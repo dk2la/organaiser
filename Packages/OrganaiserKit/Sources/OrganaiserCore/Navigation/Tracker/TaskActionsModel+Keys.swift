@@ -25,6 +25,15 @@ extension TaskActionsModel {
         }
     }
 
+    /// The screen of another Area, while the user sees it.
+    var shownScreen: (any ScreenActions)? {
+        guard navigator.path.isEmpty, let screen, screen.area == navigator.selectedArea else { return nil }
+        return screen
+    }
+
+    /// Whether the Tracker's list, with its highlight and selection, is out of sight in another Area.
+    var isInOtherArea: Bool { navigator.selectedArea != .tracker && navigator.openTask == nil }
+
     /// Handles a pressed key. False when it has no meaning here and goes on to whoever wants it.
     /// - Parameters:
     ///   - isRepeat: whether the key is being held down.

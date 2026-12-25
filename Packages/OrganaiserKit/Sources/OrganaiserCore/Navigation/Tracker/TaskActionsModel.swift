@@ -62,6 +62,8 @@ public final class TaskActionsModel {
     @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
+    /// The screen of another Area that was shown last; it sets itself.
+    @ObservationIgnored public weak var screen: (any ScreenActions)?
     /// The dialog for a new Task over other apps. While it is open there is none here.
     @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
@@ -187,6 +189,8 @@ public final class TaskActionsModel {
         update()
         // Another menu than the palette's own was used, e.g. with ⌘N.
         if action != .commandPalette, action != .clearSelection { palette.close() }
+        if row == nil, !palette.isOpen, let screen = shownScreen, screen.perform(action) { return true }
+        if row == nil, isInOtherArea, action.isForTrackerItems { return false }
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }

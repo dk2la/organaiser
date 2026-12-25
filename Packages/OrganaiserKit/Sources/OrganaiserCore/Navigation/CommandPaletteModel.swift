@@ -13,6 +13,8 @@ public final class CommandPaletteModel {
     public enum Target: Hashable, Sendable {
         case action(AppAction)
         case task(TaskSearchResult)
+        case note(Note)
+        case event(Event)
         case view(TrackerViewID)
         /// The page of an epic.
         case epic(Epic.ID)
@@ -42,24 +44,27 @@ public final class CommandPaletteModel {
         public var entries: [Entry]
     }
 
-    private struct Found {
+    struct Found {
         var text = ""
         var tasks = QuickSearchResult()
+        var notes: [Note] = []
+        var events: [Event] = []
     }
 
     /// More than anyone reads: typing on is quicker than scrolling.
     private static let mostTasks = 20
+    private static let mostOthers = 8
 
     public private(set) var isOpen = false
     /// What was typed to find something, also while a value is chosen.
     private var query = ""
     /// What was found for the last text whose search is done. It is shown until the next one is, all at once.
-    private var found = Found()
+    private(set) var found = Found()
     /// What the actions for Tasks were for when the palette opened.
     private var openedSubject: TaskActionsModel.Subject?
     private var openedStep: TaskActionsModel.ValueMenu?
     private var highlight = MenuHighlight<Entry.ID>()
-    @ObservationIgnored private unowned let actions: TaskActionsModel
+    @ObservationIgnored unowned let actions: TaskActionsModel
     @ObservationIgnored private var searching: _Concurrency.Task<Void, Never>?
     /// Counts the openings: a value menu that was asked for in an earlier one comes too late.
     @ObservationIgnored private var opening = 0
@@ -68,7 +73,7 @@ public final class CommandPaletteModel {
         self.actions = actions
     }
 
-    private var tracker: TrackerModel { actions.tracker }
+    var tracker: TrackerModel { actions.tracker }
 
     // MARK: Opening and closing
 
@@ -111,15 +116,15 @@ public final class CommandPaletteModel {
 
     // MARK: What it is for
 
-    private var hasSubject: Bool { openedSubject != nil && openedSubject == actions.subject }
+    var hasSubject: Bool { openedSubject != nil && openedSubject == actions.subject }
 
     /// The step where a value is chosen, as long as its Tasks are there.
-    private var step: TaskActionsModel.ValueMenu? { hasSubject ? openedStep : nil }
+    var step: TaskActionsModel.ValueMenu? { hasSubject ? openedStep : nil }
 
     public var isChoosingValue: Bool { step != nil }
 
     /// The Tasks the actions are for: "ORG-12 Fix the login" or "3 Tasks"; nil when there are none.
-    public var context: String? { hasSubject ? actions.subjectName : nil }
+    public var context: String? { hasSubject ? actions.subjectName : actions.shownScreen?.subjectName }
 
     /// Says why the actions for Tasks went away.
     public var notice: String? {
@@ -129,7 +134,7 @@ public final class CommandPaletteModel {
 
     // MARK: Typing
 
-    public var prompt: String { step?.content.prompt ?? "Type an action, a Task or a Task key…" }
+    public var prompt: String { step?.content.prompt ?? "Type an action or search everything…" }
 
     public var text: String {
         get { step?.content.text ?? query }
@@ -156,8 +161,10 @@ public final class CommandPaletteModel {
         searching = _Concurrency.Task { [weak self, commands = tracker.commands] in
             guard !_Concurrency.Task.isCancelled else { return }  // Typed on before this one started.
             let tasks = try? await commands.execute(QuickSearch(text: text, limit: Self.mostTasks), as: .user)
+            let notes = try? await commands.execute(FindNotes(text: text, limit: Self.mostOthers), as: .user)
+            let events = try? await commands.execute(FindEvents(text: text, limit: Self.mostOthers), as: .user)
             guard let self, !_Concurrency.Task.isCancelled else { return }
-            found = Found(text: text, tasks: tasks ?? QuickSearchResult())
+            found = Found(text: text, tasks: tasks ?? QuickSearchResult(), notes: notes ?? [], events: events ?? [])
         }
     }
 
@@ -174,98 +181,6 @@ public final class CommandPaletteModel {
         }
         await step?.content.settle()
     }
-
-    // MARK: Entries
-
-    /// What to show, best first; without a text everything but the Tasks.
-    public var sections: [Section] {
-        guard isOpen else { return [] }
-        if let step {
-            let entries = step.content.entries.map {
-                Entry(
-                    id: $0.id, target: .value($0.choice), title: $0.name, detail: $0.detail,
-                    isCurrent: $0.isCurrent)
-            }
-            return Self.filled([Section(id: "values", entries: entries)])
-        }
-        let search = MenuSearch(found.text)
-        return Self.filled(search.isEmpty ? allActions + places : matches(search))
-    }
-
-    private static func filled(_ sections: [Section]) -> [Section] { sections.filter { !$0.entries.isEmpty } }
-
-    private var taskActions: [AppAction] { hasSubject ? actions.taskActions().flatMap(\.self) : [] }
-
-    private var allActions: [Section] {
-        [Section(id: "actions", title: "Actions", entries: taskActions.map(entry))]
-            + [ActionGroup.create, .goTo, .savedView, .general, .select].map { group in
-                Section(
-                    id: group.title, title: group.title,
-                    entries: group.actions.filter(actions.offers).map(entry))
-            }
-    }
-
-    private func matches(_ search: MenuSearch) -> [Section] {
-        let offered = taskActions + AppAction.allCases.filter(actions.offers)
-        // The key of an action, such as S, finds it first. Otherwise an action is meant only when a word of it begins
-        // with the text; Tasks and Projects are looked for in full.
-        let withKey = offered.filter { $0.singleKeys.contains(where: search.isExactly) }
-        let actions = withKey + search.matches(
-            offered.filter { !withKey.contains($0) }, insideWords: false, name: \.title, others: \.otherWords)
-        return [
-            Section(id: "key", title: "Task key", entries: found.tasks.withKey.map { [Self.entry($0)] } ?? []),
-            Section(id: "actions", title: "Actions", entries: actions.map(entry)),
-            Section(id: "tasks", title: "Tasks", entries: found.tasks.others.map(Self.entry))
-        ] + places.map { section in
-            var section = section
-            section.entries = search.matches(section.entries, name: \.title) { $0.detail.map { [$0] } ?? [] }
-            return section
-        }
-    }
-
-    /// The Projects, the epics that are not over and the views. Today is an action, with its keys.
-    private var places: [Section] {
-        [
-            Section(id: "projects", title: "Projects", entries: tracker.projects.map {
-                Entry(
-                    id: "project:\($0.id)", target: .view(.project($0.id)), title: $0.name, detail: $0.key)
-            }),
-            Section(id: "epics", title: "Epics", entries: tracker.epics.filter { !$0.state.isClosed }.map { epic in
-                Entry(
-                    id: "epic:\(epic.id)", target: .epic(epic.id), title: epic.name,
-                    detail: tracker.projects.first { $0.id == epic.projectID }?.key)
-            }),
-            Section(id: "sprints", title: "Sprints", entries: tracker.projects.flatMap { project in
-                tracker.sprints(of: project.id).map {
-                    Entry(
-                        id: "sprint:\($0.id)", target: .view(.sprint($0.number, project: project.id)), title: $0.name,
-                        detail: "\(project.name), \($0.dates(in: tracker.commands.locale))", sprintPhase: $0.phase)
-                }
-            }),
-            Section(id: "views", title: "Views", entries: [
-                Entry(id: "view:all", target: .view(.allTasks), title: "All Tasks"),
-                Entry(id: "view:none", target: .view(.withoutProject), title: "No Project")
-            ] + tracker.savedViews.map {
-                Entry(id: "view:\($0.id)", target: .view(.saved($0.id)), title: $0.name)
-            })
-        ]
-    }
-
-    private func entry(_ action: AppAction) -> Entry {
-        Entry(
-            id: "action:\(action)", target: .action(action), title: actions.title(of: action),
-            keys: action.readableKeys.first)
-    }
-
-    private static func entry(_ found: TaskSearchResult) -> Entry {
-        Entry(id: "task:\(found.id)", target: .task(found), title: found.task.title)
-    }
-
-    /// The Statuses among the values: the icon of a Started one depends on the others.
-    public var statuses: [Status] { step?.content.statuses ?? [] }
-
-    /// The Saved views, for their icons.
-    public var savedViews: [SavedView] { tracker.savedViews }
 
     // MARK: Moving and choosing
 
@@ -304,22 +219,31 @@ public final class CommandPaletteModel {
                 close()
                 actions.perform(action)
             }
-        case .task(let found):
-            close()
-            actions.stopPeeking()
-            tracker.navigator.open(task: found.id)
-        case .view(let view):
-            close()
-            tracker.open(view)
-            tracker.navigator.show(.tracker)
-        case .epic(let id):
-            close()
-            tracker.navigator.show(.tracker)
-            tracker.navigator.open(.epic(id))
         case .value(let choice):
             guard let step else { return }
             if !step.content.keepsOpen(after: choice) { close() }  // A Task can have several labels.
             actions.choose(choice, in: step)
+        default:
+            close()
+            show(entry.target)
+        }
+    }
+
+    /// Goes to what was found.
+    private func show(_ target: Target) {
+        switch target {
+        case .task(let found):
+            actions.stopPeeking()
+            tracker.navigator.open(task: found.id)
+        case .note(let note): tracker.navigator.perform(.showNote(note.id))
+        case .event(let event): tracker.navigator.perform(.showEvent(event))
+        case .view(let view):
+            tracker.open(view)
+            tracker.navigator.show(.tracker)
+        case .epic(let id):
+            tracker.navigator.show(.tracker)
+            tracker.navigator.open(.epic(id))
+        case .action, .value: break
         }
     }
 
@@ -330,16 +254,5 @@ public final class CommandPaletteModel {
         guard isOpen, opening == self.opening, hasSubject, openedStep == nil else { return }
         openedStep = menu
         if menu == nil { close() }  // There is nothing to choose, and a notice in the window says why.
-    }
-}
-
-private extension AppAction {
-    /// The characters that run the action when pressed alone.
-    var singleKeys: [String] {
-        shortcuts.compactMap { shortcut in
-            guard shortcut.keys.second == nil, shortcut.keys.first.modifiers.isEmpty,
-                  case .character(let character) = shortcut.keys.first.key else { return nil }
-            return String(character)
-        }
     }
 }
