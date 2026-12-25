@@ -27,7 +27,7 @@ public struct WriteNote: Command {
 
     public func execute(in context: inout CommandContext) -> WrittenNote {
         let stored = context.state.notes[note]
-        let started = context.state.activityLog.last { $0.id == stretch }
+        let started = context.state.activityLog.last { $0.id == self.stretch }
         let change = started.flatMap { Self.change(of: note, in: $0) }
         var stretch = stretch
         if let started {
