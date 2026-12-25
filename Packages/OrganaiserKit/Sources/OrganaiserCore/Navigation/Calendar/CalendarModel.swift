@@ -27,6 +27,15 @@ public final class CalendarModel {
     public private(set) var missingAccess: CalendarAuthorization?
     private var loadingError: String?
 
+    /// A time to scroll to: where a key moved the highlight, or where a new Event or one that was found is.
+    public struct Reveal: Hashable, Sendable {
+        public let date: Date
+        /// Tells two requests to scroll to the same time apart.
+        let number: Int
+    }
+
+    public private(set) var reveal: Reveal?
+
     /// The Event the keys and the command palette act on.
     public internal(set) var highlightedRef: EventRef?
     /// The panel of the highlighted Event.
@@ -232,6 +241,7 @@ public final class CalendarModel {
         await refresh()
         if let shown = events.first(where: { $0.ref == event.ref }) {
             open(shown)
+            reveal(shown.start)
         } else if missingAccess == nil {
             notify("The Event is no longer here.")
         }
@@ -262,6 +272,8 @@ public final class CalendarModel {
         closePanel()
         highlightedRef = nil
     }
+
+    func reveal(_ date: Date) { reveal = Reveal(date: date, number: (reveal?.number ?? 0) + 1) }
 
     private func closeEverything() {
         panel = nil
@@ -331,6 +343,18 @@ public final class CalendarModel {
         selectedDay = Day(containing: date, in: timeZone).start(in: timeZone)
         let start = NewEvent.start(on: date, now: now, in: timeZone)
         newEvent = NewEvent(start: start, end: start.addingTimeInterval(3600), title: newEvent?.title ?? "")
+        reveal(start)
+    }
+
+    /// A click on a day of the month: starts a new Event there, unless the click leaves something else.
+    public func click(on day: CalendarDay) async {
+        if let new = newEvent, !new.title.trimmed.isEmpty {
+            await leaveNewEvent()
+        } else if panel != nil {
+            close()
+        } else {
+            startNewEvent(on: day.start)
+        }
     }
 
     /// The same today, or on the first shown day while today is out of sight.
@@ -365,6 +389,12 @@ public final class CalendarModel {
 
     /// Escape: creates nothing.
     public func cancelNewEvent() { newEvent = nil }
+
+    /// What is typed in the new Event's block.
+    public var newEventTitle: String {
+        get { newEvent?.title ?? "" }
+        set { newEvent?.title = newValue }
+    }
 
     /// The field of the title was left some other way. A title that is typed is not lost.
     public func leaveNewEvent() async {

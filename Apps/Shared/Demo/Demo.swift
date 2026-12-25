@@ -11,6 +11,7 @@ import OrganaiserCore
 /// - `--demo-more=<number>`: as many more Tasks in the Project ORG, to try long lists.
 /// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
+/// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
 ///
 /// On the Mac also:
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
@@ -59,13 +60,15 @@ struct Demo {
     }
 
     var adapters: AppAdapters {
-        let calendar = InMemoryCalendarStore(calendars: DemoData.calendars, defaultCalendarID: "personal")
+        let calendar = InMemoryCalendarStore(
+            calendars: DemoData.calendars, defaultCalendarID: "work", events: DemoData.events())
         let isEmpty = arguments.contains("--demo-empty")
         let more = value("more").flatMap(Int.init) ?? 0
         return AppAdapters(
             trackerStore: isEmpty
                 ? InMemoryTrackerStore() : DemoTrackerStore(calendar: calendar, moreTasks: more),
-            calendarStore: calendar,
+            calendarStore: value("calendar") == "none"
+                ? InMemoryCalendarStore(authorization: .notDetermined) : calendar,
             ownChanges: InMemoryOwnChangeStore(),
             secrets: InMemorySecretStore(),
             capturePreferences: InMemoryCapturePreferencesStore(),

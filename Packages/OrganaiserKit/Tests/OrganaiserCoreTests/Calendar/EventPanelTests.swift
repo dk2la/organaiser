@@ -22,7 +22,9 @@ struct EventPanelTests {
 
     @Test func aTextIsSavedWhenItsFieldIsLeft() async throws {
         let panel = try await bed.open("Lunch")
+        #expect(!panel.hasUnsavedText)
         panel.title = "Lunch with Max "
+        #expect(panel.hasUnsavedText)
         panel.saveTitle()
         panel.notes = "At noon"
         panel.saveNotes()

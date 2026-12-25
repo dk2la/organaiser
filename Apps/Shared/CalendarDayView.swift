@@ -1,13 +1,13 @@
+#if os(iOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
+import UIKit
 
-#if os(iOS)
-/// The iPhone day view (prototype `phoneCalendar`, Day): a strip of the week's days, the selected day's
-/// date and its hours with the Event blocks and the now line.
+/// The iPhone's day: a strip of the week's days, the selected day's date and its hours with the Events and the now line.
+/// A long press on the hours makes a new Event, which follows the finger until it lifts.
 struct DayTimelineView: View {
-    let model: CalendarWeekModel
-    @State private var selectedDay: Date?
+    let model: CalendarModel
     private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.iPhoneHourHeight)
     private let layout = CalendarLayout.for(.iPhone)
 
@@ -26,7 +26,7 @@ struct DayTimelineView: View {
                     .overlay(alignment: .top) { ColorRole.separator.color.frame(height: 0.5) }
                     .overlay(alignment: .bottom) { ColorRole.separator.color.frame(height: 0.5) }
                 ForEach(selected.schedule.allDay) { event in
-                    Button { model.edit(event) } label: {
+                    Button { model.open(event) } label: {
                         EventBlock(
                             title: event.shownTitle, isRecurring: event.isRecurring,
                             calendarColor: model.color(of: event)
@@ -44,20 +44,22 @@ struct DayTimelineView: View {
                             .padding(.top, Spacing.medium)
                             .padding(.trailing, Spacing.medium)
                     }
-                    .onAppear { proxy.scrollTo(8, anchor: .top) }
+                    .onAppear { proxy.scrollTo(CalendarLayout.firstShownHour, anchor: .top) }
+                    .onChange(of: model.reveal) {
+                        guard let date = model.reveal?.date else { return }
+                        proxy.scrollTo(Calendar.current.component(.hour, from: date), anchor: .center)
+                    }
                 }
             }
         }
         .background(ColorRole.background.color)
-        .onChange(of: model.week.start) { selectedDay = nil }
     }
 
     private func weekStrip(_ days: [(day: CalendarDay, schedule: DaySchedule)], selected: CalendarDay?) -> some View {
         HStack(spacing: 0) {
             ForEach(days, id: \.day.id) { entry in
-                let isToday = entry.day.interval.contains(Date())
                 Button {
-                    selectedDay = entry.day.start
+                    model.selectedDay = entry.day.start
                 } label: {
                     VStack(spacing: layout.weekStripGap) {
                         Text(entry.day.start.formatted(.dateTime.weekday(.narrow)))
@@ -66,8 +68,8 @@ struct DayTimelineView: View {
                         CalendarDayNumber(
                             entry.day.start.formatted(.dateTime.day()),
                             style: CalendarDayNumberStyle(
-                                isToday: isToday, isSelected: entry.day.id == selected?.id, isInMonth: true,
-                                platform: .iPhone
+                                isToday: model.isToday(entry.day), isSelected: entry.day.id == selected?.id,
+                                isInMonth: true, platform: .iPhone
                             ),
                             diameter: layout.weekDayNumberDiameter,
                             font: TextRole.title3.font
@@ -89,34 +91,38 @@ struct DayTimelineView: View {
         GeometryReader { geometry in
             let column = geometry.size.width
             ZStack(alignment: .topLeading) {
-                ForEach(0..<24, id: \.self) { hour in
-                    HStack(alignment: .top, spacing: layout.hourLabelGap) {
-                        Text(hour == 0 ? "" : "\(hour):00")
-                            .font(TextRole.caption2.font.monospacedDigit())
-                            .foregroundStyle(ColorRole.textTertiary.color)
-                            .frame(width: layout.hourLabelWidth - layout.hourLabelGap, alignment: .trailing)
-                            .offset(y: -layout.hourLabelLift)
-                        ColorRole.separator.color.frame(height: 0.5)
+                VStack(spacing: 0) {
+                    ForEach(0..<24, id: \.self) { hour in
+                        HStack(alignment: .top, spacing: layout.hourLabelGap) {
+                            Text(hour == 0 ? "" : "\(hour):00")
+                                .font(TextRole.caption2.font.monospacedDigit())
+                                .foregroundStyle(ColorRole.textTertiary.color)
+                                .frame(width: layout.hourLabelWidth - layout.hourLabelGap, alignment: .trailing)
+                                .offset(y: -layout.hourLabelLift)
+                            ColorRole.separator.color.frame(height: 0.5)
+                        }
+                        .frame(height: timeline.hourHeight, alignment: .top)
+                        .id(hour)
                     }
-                    .offset(y: CGFloat(hour) * timeline.hourHeight)
-                    .id(hour)
                 }
-                ForEach(schedule.timed) { timed in
-                    Button { model.edit(timed.event) } label: {
-                        EventBlock(
-                            title: timed.event.shownTitle,
-                            detail: timed.event.shownTimeSpan,
-                            isRecurring: timed.event.isRecurring,
-                            calendarColor: model.color(of: timed.event)
-                        )
+                .contentShape(Rectangle())
+                .onTapGesture { _Concurrency.Task { await model.leaveNewEvent() } }
+                .gesture(LongPressDrag { phase, first, last in
+                    switch phase {
+                    case .changed: model.drag(on: day, from: minute(at: first), to: minute(at: last))
+                    case .ended: model.endDrag(on: day, from: minute(at: first), to: minute(at: last))
+                    case .cancelled: model.cancelNewEvent()
                     }
-                    .buttonStyle(.plain)
-                    .frame(width: layout.eventWidth(laneCount: timed.laneCount, columnWidth: column))
-                    .frame(height: height(of: timed))
-                    .offset(
-                        x: layout.eventX(lane: timed.lane, laneCount: timed.laneCount, columnWidth: column),
-                        y: CGFloat(timed.startMinute) * timeline.hourHeight / 60
-                    )
+                })
+                .accessibilityAction(named: AppAction.newEvent.title) { model.startNewEvent(on: day.start) }
+                ForEach(schedule.timed) { timed in
+                    block(timed)
+                        .frame(width: layout.eventWidth(laneCount: timed.laneCount, columnWidth: column))
+                        .frame(height: height(of: timed))
+                        .offset(
+                            x: layout.eventX(lane: timed.lane, laneCount: timed.laneCount, columnWidth: column),
+                            y: CGFloat(timed.startMinute) * timeline.hourHeight / 60
+                        )
                 }
                 TimelineView(.everyMinute) { context in
                     if let offset = timeline.nowLineOffset(now: context.date, onDayStarting: day.start) {
@@ -130,6 +136,25 @@ struct DayTimelineView: View {
         .frame(height: timeline.dayHeight)
     }
 
+    @ViewBuilder
+    private func block(_ timed: TimedEvent) -> some View {
+        if timed.event.ref == NewEvent.ref {
+            EventBlock(detail: timed.event.shownTimeSpan, isHighlighted: true, calendarColor: model.newEventColor) {
+                NewEventTitle(model: model)
+            }
+        } else {
+            Button { model.open(timed.event) } label: {
+                EventBlock(
+                    title: timed.event.shownTitle, detail: timed.event.shownTimeSpan,
+                    isRecurring: timed.event.isRecurring, calendarColor: model.color(of: timed.event)
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func minute(at height: CGFloat) -> Double { Double(height / timeline.hourHeight * 60) }
+
     private func height(of timed: TimedEvent) -> CGFloat {
         layout.eventHeight(spanning: CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60)
     }
@@ -138,8 +163,40 @@ struct DayTimelineView: View {
     private func selectedEntry(
         in days: [(day: CalendarDay, schedule: DaySchedule)]
     ) -> (day: CalendarDay, schedule: DaySchedule)? {
-        if let selectedDay, let entry = days.first(where: { $0.day.start == selectedDay }) { return entry }
-        return days.first { $0.day.interval.contains(Date()) } ?? days.first
+        if let selected = model.selectedDay, let entry = days.first(where: { $0.day.start == selected }) { return entry }
+        return days.first { model.isToday($0.day) } ?? days.first
+    }
+}
+
+/// A long press and what the finger does after it. The system's own recognizer lets the hours scroll until the press is
+/// long enough, which a SwiftUI gesture in a scroll view does not.
+private struct LongPressDrag: UIGestureRecognizerRepresentable {
+    enum Phase { case changed, ended, cancelled }
+
+    /// Gets the heights where the press began and where the finger is.
+    let action: (Phase, _ first: CGFloat, _ last: CGFloat) -> Void
+
+    final class Coordinator {
+        var first: CGFloat = 0
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        UILongPressGestureRecognizer()
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let height = context.converter.localLocation.y
+        switch recognizer.state {
+        case .began:
+            context.coordinator.first = height
+            action(.changed, height, height)
+        case .changed: action(.changed, context.coordinator.first, height)
+        case .ended: action(.ended, context.coordinator.first, height)
+        case .cancelled, .failed: action(.cancelled, context.coordinator.first, height)
+        default: break
+        }
     }
 }
 #endif

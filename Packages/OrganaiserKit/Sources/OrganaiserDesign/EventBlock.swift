@@ -43,10 +43,12 @@ public struct EventBlock<Title: View>: View {
                 .lineLimit(1)
             }
         }
+        // A title takes the lines it needs; the block cuts what it has no room for.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, EventBlockMetrics.verticalPadding)
         .padding(.leading, CalendarLayout.eventEdgeWidth + EventBlockMetrics.horizontalPadding)
         .padding(.trailing, EventBlockMetrics.horizontalPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .background(colors.fill.color)
         .clipShape(shape)
         .overlay { EventEdge(radius: EventBlockMetrics.radius).fill(colors.edge.color) }

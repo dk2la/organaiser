@@ -24,8 +24,9 @@ public final class EventPanelModel: Identifiable {
     public private(set) var dayMenu: PropertyMenuModel?
     public private(set) var dayField = DayField.start
 
-    @ObservationIgnored let changes: EventChanges
-    @ObservationIgnored private let commands: CommandLayer
+    /// Makes the changes and asks about those of a recurring Event.
+    @ObservationIgnored public let changes: EventChanges
+    @ObservationIgnored public let commands: CommandLayer
     /// The times an Event had before it became an all-day one here, in case that was a mistake.
     @ObservationIgnored private var timesOfDay: (start: Int, length: TimeInterval)?
 
@@ -58,9 +59,6 @@ public final class EventPanelModel: Identifiable {
         }
         changes.onRefusal = { [weak self] _ in self?.revert() }
     }
-
-    /// The Event's question and problems, for a panel of its own.
-    public var ownChanges: EventChanges { changes }
 
     private var timeZone: TimeZone { commands.timeZone }
 
@@ -95,6 +93,12 @@ public final class EventPanelModel: Identifiable {
     }
 
     // MARK: Saving
+
+    /// Whether a field holds something that is not saved.
+    public var hasUnsavedText: Bool {
+        let saved = Fields(event, in: timeZone)
+        return title != saved.title || notes != saved.notes || startTime != saved.startTime || endTime != saved.endTime
+    }
 
     public func saveTitle() {
         let new = title.trimmed

@@ -180,6 +180,21 @@ struct CalendarModelTests {
         #expect(model.newEvent?.start == day(9, hour: 9))
     }
 
+    @Test func aClickOnADayOfTheMonthStartsAnEventOrLeavesWhatIsOpen() async throws {
+        await model.show(.month)
+        let day = model.weeks[2][5].day
+        _ = try await bed.open("Lunch")
+        await model.click(on: day)
+        #expect(model.panel == nil)
+        #expect(model.newEvent == nil)
+        await model.click(on: day)
+        #expect(model.newEvent?.start == day.start.addingTimeInterval(9 * 3600))
+        model.newEvent?.title = "Dentist"
+        await model.click(on: model.weeks[1][0].day)
+        #expect(model.newEvent == nil)
+        #expect(try bed.event("Dentist").start == day.start.addingTimeInterval(9 * 3600))
+    }
+
     @Test func aFailureKeepsTheBlockWithItsTitle() async {
         await model.refresh()
         model.startNewEvent(on: model.days[1].day, at: 600)

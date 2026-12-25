@@ -97,8 +97,9 @@ public final class EventChanges {
     }
 
     /// Makes the change the user was asked about.
-    public func answer(_ span: RecurrenceSpan) {
-        guard let question else { return }
+    /// - Parameter question: the one that was answered, for a dialog that has closed before it says so.
+    public func answer(_ span: RecurrenceSpan, to question: Question? = nil) {
+        guard let question = question ?? self.question else { return }
         self.question = nil
         enqueue(question.change, of: question.event, span: span)
     }

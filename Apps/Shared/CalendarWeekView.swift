@@ -1,258 +1,258 @@
+#if os(macOS)
 import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The Calendar's week view: the Events of all the user's calendars, colored by calendar.
-/// The Mac shows a grid of seven days by hour; the iPhone one day of the week at a time.
-struct CalendarWeekView: View {
-    @State private var model: CalendarWeekModel
-    @Environment(AppNavigator.self) private var navigator: AppNavigator?
-
-    init(commands: CommandLayer, calendarStore: any CalendarStore = AppDependencies.calendarStore) {
-        _model = State(initialValue: CalendarWeekModel(commands: commands, calendarStore: calendarStore))
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            WeekNavigationBar(model: model)
-            ColorRole.separator.color.frame(height: 1)
-            if let missingAccess = model.missingAccess {
-                CalendarAccessView(authorization: missingAccess) { _ = await model.requestAccess() }
-            } else {
-                if let message = model.errorMessage {
-                    Text(message)
-                        .font(TextRole.callout.font)
-                        .foregroundStyle(ColorRole.danger.color)
-                        .padding(Spacing.medium)
-                }
-                #if os(macOS)
-                WeekGridView(model: model)
-                #else
-                DayTimelineView(model: model)
-                #endif
-            }
-        }
-        #if os(iOS)
-        .navigationTitle("Calendar")
-        #endif
-        .task { await model.refresh() }
-        .task { await model.followChanges() }
-        .onAreaRequest(navigator) { navigator in
-            // Taken even while the editor is open, so the request does not linger.
-            guard navigator.take(.newEvent), model.editing == nil else { return }
-            if !model.canCreateEvents { await model.refresh() }
-            model.newEventOnShownDay()
-        }
-        .focusedSceneValue(\.calendarNavigation, model.editing == nil && model.pendingMove == nil ? navigation : nil)
-        .eventEditor($model.editing, commands: model.commands, calendars: Array(model.calendarsByID.values)) {
-            await model.refresh()
-        }
-        .recurrenceSpanDialog(
-            "Move “\(model.pendingMove?.event.title ?? "")”?",
-            presenting: $model.pendingMove
-        ) { move, span in
-            _Concurrency.Task { await model.move(move.event, to: move.start, span: span) }
-        }
-    }
-}
-
-extension CalendarWeekView {
-    /// The Go menu's Calendar items for this view.
-    private var navigation: CalendarNavigation {
-        let model = model
-        return CalendarNavigation(
-            unit: "Week",
-            showToday: { _Concurrency.Task { await model.showThisWeek() } },
-            showPrevious: { _Concurrency.Task { await model.showPreviousWeek() } },
-            showNext: { _Concurrency.Task { await model.showNextWeek() } }
-        )
-    }
-}
-
-/// The week's header: on the Mac the week's dates, on the iPhone its month (as the prototype's Day view).
-private struct WeekNavigationBar: View {
-    let model: CalendarWeekModel
-
-    var body: some View {
-        CalendarHeader(
-            title: title,
-            unit: "Week",
-            calendars: Array(model.calendarsByID.values),
-            canCreateEvents: model.canCreateEvents,
-            showPrevious: { _Concurrency.Task { await model.showPreviousWeek() } },
-            showToday: { _Concurrency.Task { await model.showThisWeek() } },
-            showNext: { _Concurrency.Task { await model.showNextWeek() } },
-            newEvent: { model.newEventOnShownDay() }
-        )
-    }
-
-    private var title: String {
-        #if os(macOS)
-        let lastDay = model.week.days.last?.start ?? model.week.start
-        return (model.week.start..<lastDay).formatted(.interval.day().month(.abbreviated).year())
-        #else
-        return model.week.start.formatted(.dateTime.month(.wide).year())
-        #endif
-    }
-}
-
-#if os(macOS)
-/// The Mac week grid (prototype `weekView`): day headers with today in a red circle, an all-day row and
-/// seven columns of hours with today's column tinted and the now line across it.
-private struct WeekGridView: View {
-    let model: CalendarWeekModel
-    @State private var targetedDay: CalendarDay.ID?
-    private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.macHourHeight)
+/// The Mac's week (prototype `.cal`): the days with today marked, the all-day Events, and seven columns of hours with
+/// the now line. A drag over the hours draws a new Event, a double click makes one of an hour.
+struct WeekGridView: View {
+    let model: CalendarModel
+    @State private var position = ScrollPosition(
+        y: CGFloat(CalendarLayout.firstShownHour) * CalendarTimeline.macHourHeight)
     private let layout = CalendarLayout.for(.mac)
 
     var body: some View {
         let days = model.days
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                Color.clear.frame(width: layout.hourLabelWidth, height: 1)
-                ForEach(days, id: \.day.id) { entry in
-                    dayHeader(entry.day, allDay: entry.schedule.allDay)
+        GeometryReader { geometry in
+            let narrowest = layout.hourLabelWidth + CalendarLayout.minDayWidth * CGFloat(days.count)
+            ScrollView(.horizontal) {
+                VStack(spacing: 0) {
+                    WeekHeader(model: model, days: days)
+                    hours(days)
                 }
+                .frame(width: max(geometry.size.width, narrowest), height: geometry.size.height)
             }
-            ColorRole.separator.color.frame(height: 1)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    HStack(alignment: .top, spacing: 0) {
-                        hourLabels
-                        ForEach(days, id: \.day.id) { entry in
-                            dayColumn(entry.day, entry.schedule)
-                        }
-                    }
-                }
-                .onAppear { proxy.scrollTo(8, anchor: .top) }
-            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .scrollIndicators(.never)
         }
         .background(ColorRole.background.color)
     }
 
-    private func dayHeader(_ day: CalendarDay, allDay: [Event]) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.tiny) {
-            HStack(spacing: Spacing.xSmall) {
-                Text(day.start.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(TextRole.callout.font)
-                    .foregroundStyle(ColorRole.textSecondary.color)
-                CalendarDayNumber(
-                    day.start.formatted(.dateTime.day()),
-                    style: CalendarDayNumberStyle(isToday: isToday(day), isInMonth: true, platform: .mac),
-                    diameter: layout.weekDayNumberDiameter,
-                    font: isToday(day) ? TextRole.body.font : TextRole.title3.font
-                )
+    private func hours(_ days: [(day: CalendarDay, schedule: DaySchedule)]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                HStack(alignment: .top, spacing: 0) {
+                    HourLabels()
+                    ForEach(days, id: \.day.id) { WeekDayColumn(model: model, day: $0.day, schedule: $0.schedule) }
+                }
             }
-            ForEach(allDay) { event in
-                EventBlock(
-                    title: event.shownTitle, isRecurring: event.isRecurring, calendarColor: model.color(of: event)
-                )
-                    .frame(height: layout.allDayEventHeight)
-                    .onTapGesture { model.edit(event) }
-                    .help(event.title)
+            // A scroller of its own width would push the columns away from their headers.
+            .scrollIndicators(.never)
+            .scrollPosition($position)
+            .onChange(of: model.reveal) {
+                guard let date = model.reveal?.date else { return }
+                proxy.scrollTo(Calendar.current.component(.hour, from: date))
             }
         }
-        .padding(.horizontal, Spacing.medium)
-        .padding(.vertical, Spacing.small)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// `.dh`: the names and numbers of the days, and under them the Events that take the whole day.
+private struct WeekHeader: View {
+    let model: CalendarModel
+    let days: [(day: CalendarDay, schedule: DaySchedule)]
+    private let layout = CalendarLayout.for(.mac)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            row { day, _ in
+                HStack(spacing: Spacing.xSmall) {
+                    Text(day.start.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(TextRole.callout.font)
+                        .foregroundStyle(ColorRole.textSecondary.color)
+                    CalendarDayNumber(
+                        day.start.formatted(.dateTime.day()),
+                        style: CalendarDayNumberStyle(isToday: model.isToday(day), isInMonth: true, platform: .mac),
+                        diameter: layout.weekDayNumberDiameter, font: Self.numberFont)
+                }
+                .padding(.horizontal, Spacing.medium)
+                .frame(maxWidth: .infinity, minHeight: 35, alignment: .leading)
+            }
+            if days.contains(where: { !$0.schedule.allDay.isEmpty }) {
+                row(label: "all-day") { _, schedule in
+                    VStack(spacing: layout.eventGap) {
+                        ForEach(schedule.allDay) { event in
+                            CalendarEventBlock(model: model, event: event)
+                                .frame(height: layout.allDayEventHeight)
+                        }
+                    }
+                    .padding(.leading, layout.eventLeading)
+                    .padding(.trailing, layout.eventTrailing)
+                    .frame(maxWidth: .infinity)
+                }
+                .padding(.bottom, Spacing.xSmall)
+            }
+        }
+        .padding(.bottom, 1)
+        .edgeLine(.bottom)
     }
 
-    private var hourLabels: some View {
+    private static let numberFont = FontSpec(textStyle: .callout, weight: .medium).font
+
+    private func row(
+        label: String = "", @ViewBuilder cell: @escaping (CalendarDay, DaySchedule) -> some View
+    ) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text(label)
+                .font(TextRole.caption2.font)
+                .foregroundStyle(ColorRole.textTertiary.color)
+                .padding(.top, Spacing.xSmall)
+                .padding(.trailing, layout.hourLabelGap)
+                .frame(width: layout.hourLabelWidth, alignment: .trailing)
+            ForEach(days, id: \.day.id) { entry in
+                // The line of the column goes on beside the hours only.
+                cell(entry.day, entry.schedule).padding(.leading, label.isEmpty ? 0 : 1)
+            }
+        }
+    }
+}
+
+/// `.hr`: each hour on its line. The one at the upper edge is hidden while the edge would cut it.
+private struct HourLabels: View {
+    private let layout = CalendarLayout.for(.mac)
+
+    var body: some View {
         VStack(spacing: 0) {
             ForEach(0..<24, id: \.self) { hour in
                 Text(hour == 0 ? "" : "\(hour):00")
-                    .font(TextRole.caption2.font.monospacedDigit())
+                    .font(TextRole.caption2.font)
+                    .monospacedDigit()
                     .foregroundStyle(ColorRole.textTertiary.color)
-                    .padding(.trailing, layout.hourLabelGap)
-                    .frame(width: layout.hourLabelWidth, height: timeline.hourHeight, alignment: .topTrailing)
+                    .visualEffect { content, geometry in
+                        content.opacity(geometry.frame(in: .scrollView).minY < 0 ? 0 : 1)
+                    }
                     .offset(y: -layout.hourLabelLift)
+                    .padding(.trailing, layout.hourLabelGap)
+                    .frame(
+                        width: layout.hourLabelWidth, height: CalendarTimeline.macHourHeight, alignment: .topTrailing)
                     .id(hour)
             }
         }
     }
+}
 
-    private func dayColumn(_ day: CalendarDay, _ schedule: DaySchedule) -> some View {
-        let today = isToday(day)
-        let surface: ColorRole = today ? .todayColumn : .background
-        return GeometryReader { geometry in
-            let column = geometry.size.width
+/// `.col`: the hours of one day with its Events.
+private struct WeekDayColumn: View {
+    let model: CalendarModel
+    let day: CalendarDay
+    let schedule: DaySchedule
+    @State private var isTargeted = false
+    private let timeline = CalendarTimeline(hourHeight: CalendarTimeline.macHourHeight)
+    private let layout = CalendarLayout.for(.mac)
+
+    var body: some View {
+        GeometryReader { geometry in
+            let column = geometry.size.width - 1  // Without the line beside it.
             ZStack(alignment: .topLeading) {
-                hourLines(line: today ? .todayColumnLine : .hourLine)
-                    .contentShape(Rectangle())
-                .onTapGesture(count: 2) { location in
-                    if model.canCreateEvents { model.newEvent(at: time(at: location.y, on: day)) }
-                }
+                background
                 ForEach(schedule.timed) { timed in
-                    EventBlock(
-                        title: timed.event.shownTitle,
-                        detail: timed.event.shownTimeSpan,
-                        isRecurring: timed.event.isRecurring,
-                        calendarColor: model.color(of: timed.event),
-                        surface: surface
-                    )
-                    .frame(width: layout.eventWidth(laneCount: timed.laneCount, columnWidth: column))
-                    .frame(height: height(of: timed))
-                    .onTapGesture { model.edit(timed.event) }
-                    .help(timed.event.title)
-                    .draggable(EventDragToken(timed.event.ref).text)
-                    .offset(
-                        x: layout.eventX(lane: timed.lane, laneCount: timed.laneCount, columnWidth: column),
-                        y: CGFloat(timed.startMinute) * timeline.hourHeight / 60
-                    )
+                    block(timed)
+                        .frame(
+                            width: layout.eventWidth(laneCount: timed.laneCount, columnWidth: column),
+                            height: layout.eventHeight(
+                                spanning: CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60))
+                        .offset(
+                            x: 1 + layout.eventX(lane: timed.lane, laneCount: timed.laneCount, columnWidth: column),
+                            y: CGFloat(timed.startMinute) * timeline.hourHeight / 60)
                 }
-                if today {
+                if model.isToday(day) {
                     TimelineView(.everyMinute) { context in
                         if let offset = timeline.nowLineOffset(now: context.date, onDayStarting: day.start) {
-                            NowLine().offset(y: offset - CalendarLayout.nowLineThickness / 2)
+                            NowLine().padding(.leading, 1).offset(y: offset)
                         }
                     }
                 }
             }
         }
         .frame(height: timeline.dayHeight)
-        .background(targetedDay == day.id ? ColorRole.calendarDropTarget.color : surface.color)
+        .frame(maxWidth: .infinity)
         .dropDestination(for: String.self) { items, location in
             // The Event starts where it is dropped, on the 15-minute mark above the pointer.
             guard let ref = items.first.flatMap(EventDragToken.init(text:))?.ref,
                   let event = model.events.first(where: { $0.ref == ref }) else { return false }
-            _Concurrency.Task { await model.move(event, to: time(at: location.y, on: day)) }
+            model.move(event, to: time(at: location.y))
             return true
-        } isTargeted: { isTargeted in
-            if isTargeted { targetedDay = day.id } else if targetedDay == day.id { targetedDay = nil }
-        }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .leading) { ColorRole.hourLine.color.frame(width: 1) }
+        } isTargeted: { isTargeted = $0 }
     }
 
-    private func hourLines(line: ColorRole) -> some View {
-        VStack(spacing: 0) {
-            ForEach(0..<24, id: \.self) { _ in
-                Rectangle()
-                    .fill(.clear)
-                    .frame(height: timeline.hourHeight)
-                    .overlay(alignment: .bottom) { line.color.frame(height: 1) }
+    /// The lines, and what the pointer does between the Events.
+    private var background: some View {
+        ZStack(alignment: .topLeading) {
+            isTargeted ? ColorRole.trackerHover.color : .clear
+            VStack(spacing: 0) {
+                ForEach(0..<24, id: \.self) { _ in
+                    Color.clear
+                        .frame(height: timeline.hourHeight)
+                        .overlay(alignment: .top) { ColorRole.hourLine.color.frame(height: 1) }
+                }
             }
         }
+        .edgeLine(.leading)
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 4)
+                .onChanged { model.drag(on: day, from: minute(at: $0.startLocation.y), to: minute(at: $0.location.y)) }
+                .onEnded {
+                    model.endDrag(on: day, from: minute(at: $0.startLocation.y), to: minute(at: $0.location.y))
+                })
+        .gesture(
+            SpatialTapGesture(count: 2)
+                .onEnded { model.startNewEvent(on: day, at: minute(at: $0.location.y)) }
+                .exclusively(before: TapGesture().onEnded {
+                    if model.newEvent == nil { model.close() } else {
+                        _Concurrency.Task { await model.leaveNewEvent() }
+                    }
+                }))
+        .accessibilityLabel(day.start.formatted(date: .complete, time: .omitted))
+        .accessibilityAction(named: AppAction.newEvent.title) { model.startNewEvent(on: day.start) }
     }
 
-    /// The time at `height` in a day column, rounded down to 15 minutes.
-    private func time(at height: CGFloat, on day: CalendarDay) -> Date {
-        let minute = min(max(Int(height / timeline.hourHeight * 60) / 15 * 15, 0), 24 * 60 - 15)
-        return Calendar.current.date(byAdding: .minute, value: minute, to: day.start) ?? day.start
+    @ViewBuilder
+    private func block(_ timed: TimedEvent) -> some View {
+        if timed.event.ref == NewEvent.ref {
+            EventBlock(
+                detail: timed.event.start.clockText(), isHighlighted: model.newEvent?.isDragged == false,
+                calendarColor: model.newEventColor
+            ) { NewEventTitle(model: model) }
+        } else {
+            // On the day after its start an Event has no time to show.
+            CalendarEventBlock(
+                model: model, event: timed.event,
+                detail: timed.event.start < day.start ? nil : timed.event.start.clockText()
+            )
+            .draggable(EventDragToken(timed.event.ref).text)
+        }
     }
 
-    private func height(of timed: TimedEvent) -> CGFloat {
-        layout.eventHeight(spanning: CGFloat(timed.endMinute - timed.startMinute) * timeline.hourHeight / 60)
-    }
+    private func minute(at height: CGFloat) -> Double { Double(height / timeline.hourHeight * 60) }
 
-    private func isToday(_ day: CalendarDay) -> Bool {
-        day.interval.contains(Date())
+    private func time(at height: CGFloat) -> Date {
+        let quarter = min(max(Int(minute(at: height)) / 15 * 15, 0), 24 * 60 - 15)
+        return Calendar.current.date(
+            bySettingHour: quarter / 60, minute: quarter % 60, second: 0, of: day.start) ?? day.start
     }
 }
-#endif
 
-/// What an Event chip carries while dragged in the week grid: its `EventRef` as JSON text.
-struct EventDragToken {
+/// An Event in the grid. A click opens its panel.
+private struct CalendarEventBlock: View {
+    let model: CalendarModel
+    let event: Event
+    var detail: String?
+
+    var body: some View {
+        EventBlock(
+            title: event.shownTitle, detail: detail, isRecurring: event.isRecurring,
+            isHighlighted: event.ref == model.highlightedRef, calendarColor: model.color(of: event)
+        )
+        .onTapGesture { model.open(event) }
+        .help(event.help(in: model.calendar(of: event)))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(event.ref == model.highlightedRef ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// What an Event carries while it is dragged in the week: its `EventRef` as JSON text.
+private struct EventDragToken {
     let ref: EventRef
 
     init(_ ref: EventRef) {
@@ -269,3 +269,4 @@ struct EventDragToken {
         return String(bytes: data, encoding: .utf8) ?? ""
     }
 }
+#endif

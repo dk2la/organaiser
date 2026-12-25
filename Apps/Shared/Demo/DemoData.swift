@@ -5,9 +5,29 @@ import OrganaiserCore
 /// The made-up data of `Demo`, created with commands on the days before today, so its dates never get old.
 enum DemoData {
     static let calendars = [
-        CalendarInfo(
-            id: "personal", title: "Personal", color: CalendarColor(red: 0.2, green: 0.5, blue: 0.95), isWritable: true)
+        CalendarInfo(id: "personal", title: "Personal", color: color(0x2b, 0x9a, 0x5a), isWritable: true),
+        CalendarInfo(id: "work", title: "Work", color: color(0x5e, 0x6a, 0xd2), isWritable: true)
     ]
+
+    /// The week of the redesign prototype, in the week of `now`: on its Tuesday, Thursday and Friday.
+    static func events(now: Date = Date()) -> [Event] {
+        let week = CalendarWeek(containing: now, timeZone: .current, firstWeekday: 2)
+        func event(_ title: String, in calendar: String, day: Int, from start: Double, to end: Double) -> Event {
+            let midnight = week.days[day].start
+            return Event(
+                ref: EventRef(eventID: "demo-\(day)"), calendarID: calendar, title: title,
+                start: midnight.addingTimeInterval(start * 3_600), end: midnight.addingTimeInterval(end * 3_600))
+        }
+        return [
+            event("Design review", in: "work", day: 1, from: 10, to: 11),
+            event("Lunch with Max", in: "personal", day: 3, from: 13, to: 14.5),
+            event("Run", in: "personal", day: 4, from: 17, to: 18)
+        ]
+    }
+
+    private static func color(_ red: Double, _ green: Double, _ blue: Double) -> CalendarColor {
+        CalendarColor(red: red / 255, green: green / 255, blue: blue / 255)
+    }
 
     /// The made-up repository the Project ORG is connected to; `records` fills it.
     static let gitHub = FakeGitHubClient()

@@ -76,6 +76,7 @@ extension CalendarModel {
         guard let event else { return }
         highlightedRef = event.ref
         if panel != nil { open(event) }
+        reveal(event.start)
     }
 
     /// The days with Events; each Event once, on the first day it shows.
