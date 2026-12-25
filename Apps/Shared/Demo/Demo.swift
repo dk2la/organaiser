@@ -8,9 +8,12 @@ import OrganaiserCore
 /// Launch arguments, on the Mac and the iPhone:
 /// - `--demo`: the made-up data of `DemoData`. Needed for all the others.
 /// - `--demo-empty`: no data at all.
+/// - `--demo-data=prototype`: the sample data of the redesign prototype (`DemoPrototype`) instead.
 /// - `--demo-more=<number>`: as many more Tasks in the Project ORG, to try long lists.
 /// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
+/// - `--demo-filter=<none|Project key>`: which Notes are listed.
+/// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
 ///
 /// On the Mac also:
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
@@ -42,6 +45,9 @@ struct Demo {
 
     @MainActor
     func openNote(in notes: NoteListModel) {
+        if let key = value("filter") {
+            notes.filter = notes.projects.first { $0.key == key }.map { .project(id: $0.id) } ?? .withoutProject
+        }
         guard let title = value("note") else { return }
         if title == "new" { notes.startNote() } else {
             notes.shownNotes.first { $0.title == title }.map { notes.open($0.id) }
@@ -59,15 +65,24 @@ struct Demo {
     }
 
     var adapters: AppAdapters {
-        let calendar = InMemoryCalendarStore(calendars: DemoData.calendars, defaultCalendarID: "personal")
+        let isPrototype = value("data") == "prototype"
+        let calendar = InMemoryCalendarStore(
+            calendars: isPrototype ? DemoPrototype.calendars : DemoData.calendars,
+            defaultCalendarID: isPrototype ? "work" : "personal")
         let isEmpty = arguments.contains("--demo-empty")
         let more = value("more").flatMap(Int.init) ?? 0
         return AppAdapters(
             trackerStore: isEmpty
-                ? InMemoryTrackerStore() : DemoTrackerStore(calendar: calendar, moreTasks: more),
+                ? InMemoryTrackerStore() : DemoTrackerStore {
+                    isPrototype
+                        ? try await DemoPrototype.records(calendar: calendar)
+                        : try await DemoData.records(calendar: calendar, moreTasks: more)
+                },
             calendarStore: calendar,
             ownChanges: InMemoryOwnChangeStore(),
             secrets: InMemorySecretStore(),
+            captureLLM: arguments.contains("--demo-nokey")
+                ? OpenRouterCaptureLLM(secrets: InMemorySecretStore()) : DemoCaptureLLM(),
             capturePreferences: InMemoryCapturePreferencesStore(),
             captureAudio: InMemoryCaptureAudioStore(),
             notifications: InMemoryNotificationScheduler(),
@@ -83,10 +98,8 @@ struct Demo {
 private actor DemoTrackerStore: TrackerStore {
     private let filled: _Concurrency.Task<InMemoryTrackerStore, any Error>
 
-    init(calendar: InMemoryCalendarStore, moreTasks: Int) {
-        filled = _Concurrency.Task {
-            InMemoryTrackerStore(records: try await DemoData.records(calendar: calendar, moreTasks: moreTasks))
-        }
+    init(records: @escaping @Sendable () async throws -> [TrackerRecord]) {
+        filled = _Concurrency.Task { InMemoryTrackerStore(records: try await records()) }
     }
 
     func load() async throws -> [TrackerRecord] { try await filled.value.load() }

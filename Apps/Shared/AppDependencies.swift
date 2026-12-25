@@ -45,7 +45,7 @@ enum AppDependencies {
     }
 
     private static let capturePipeline = CapturePipeline(
-        llm: OpenRouterCaptureLLM(secrets: adapters.secrets),
+        llm: adapters.captureLLM,
         preferences: adapters.capturePreferences,
         transcriber: makeSpeechTranscriber(),
         audio: adapters.captureAudio)
