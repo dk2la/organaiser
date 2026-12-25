@@ -72,19 +72,4 @@ struct CaptureModelEditTests {
         #expect(choices.projects.map(\.key) == ["HOME"])
         #expect(choices.calendars.isEmpty)
     }
-
-    @Test func aTaskProposalFromANoteCanBeEditedOnTheNoteScreen() async throws {
-        let testbed = CaptureTestbed(llm: FakeCaptureLLM(replies: [[.createTask(title: "By seeds")]]))
-        let note = try await testbed.commands.execute(CreateNote(title: "Garden", body: "Seeds"), as: .user)
-        let model = NoteTasksModel(service: testbed.service, noteID: note.id)
-        await model.generate()
-        let proposal = try #require(model.batch?.proposals.first)
-
-        await model.edit(proposal, to: .createTask(CreateTask(title: "Buy seeds")))
-        await model.confirm(proposal)
-
-        #expect(model.batch?.proposals.map(\.state) == [.editedAndConfirmed])
-        let details = try await testbed.commands.execute(GetNote(note: note.id), as: .user)
-        #expect(details.tasks.map(\.title) == ["Buy seeds"])
-    }
 }

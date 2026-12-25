@@ -30,6 +30,7 @@ private extension AppAction {
         case .undo: "arrow.uturn.backward"
         case .selectAll: "checkmark.circle"
         case .addSubtask: "arrow.turn.down.right"
+        case .findTasks: "sparkles"
         case .saveView: "plus.rectangle.on.rectangle"
         case .saveViewChanges: "checkmark"
         case .resetView: "arrow.counterclockwise"

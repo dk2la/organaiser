@@ -50,7 +50,8 @@ extension TaskActionsModel {
     func offers(_ action: AppAction) -> Bool {
         switch action {
         case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
-        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: false  // `ScreenActions` has them.
+        // `ScreenActions` has them.
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .findTasks: false
         case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }

@@ -10,6 +10,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case order
     case savedView
     case newTaskDialog
+    case notes
     case calendar
     case capture
 
@@ -25,6 +26,7 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .order: "Manual Order"
         case .savedView: "Saved Views"
         case .newTaskDialog: "New Task Dialog"
+        case .notes: "Notes"
         case .calendar: "Calendar"
         case .capture: "Capture"
         }
@@ -51,6 +53,7 @@ extension AppAction {
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: .savedView
         case .createTask: .newTaskDialog
+        case .findTasks: .notes
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext, .showWeek, .showMonth: .calendar
         case .makeProposals, .toggleRecording: .capture
@@ -69,6 +72,7 @@ extension AppAction {
         case .setParent: ["Make a Subtask of"]
         case .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf: ["Add Relation"]
         case .setSprint: ["Cycle"]
+        case .findTasks: ["Generate Tasks", "Add"]
         case .copyBranchName: ["Git", "GitHub"]
         case .switchLayout: ["Layout", "View"]
         case .displayOptions: ["Group", "Order", "Swimlanes", "View"]

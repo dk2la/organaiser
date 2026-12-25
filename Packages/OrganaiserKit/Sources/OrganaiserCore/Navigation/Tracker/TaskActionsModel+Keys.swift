@@ -44,6 +44,10 @@ extension TaskActionsModel {
         let isForControl = target == .control && Self.controlKeys.contains { key.combinations.contains($0) }
         guard target == .screen || target == .control, !isForControl, newTask == nil else {
             _ = matcher.press(key, in: keyPlace, isEditingText: true, at: time)  // Ends a started G then M.
+            if target == .text, newTask == nil, !hasOpenMenu, let action = shownScreen?.actionsWhileTyping.first(
+                where: { $0.menuKeys.map(key.combinations.contains) == true }) {
+                return isRepeat || perform(action)
+            }
             // From one field of the page to that for a subtask.
             guard target == .text, newTask == nil, activePage != nil, !hasOpenMenu,
                   let keys = AppAction.addSubtask.menuKeys, key.combinations.contains(keys) else { return false }

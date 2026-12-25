@@ -42,8 +42,15 @@ public enum AppRoute: Hashable, Sendable {
 public final class AppNavigator {
     public var selectedArea: Area?
     public private(set) var request: AreaRequest?
-    /// The Project the Notes are filtered by; the sidebar and the Notes screen share it.
-    public var noteProject: Project.ID?
+    /// Which Notes are shown; the sidebar and the Notes screen share it.
+    public var noteFilter = NoteFilter.allNotes
+    /// The Project the Notes are filtered by.
+    public var noteProject: Project.ID? {
+        get { noteFilter.projectID }
+        set { noteFilter = newValue.map { .project(id: $0) } ?? .allNotes }
+    }
+    /// The Note that was open last, to find it open again after a look elsewhere.
+    @ObservationIgnored public var lastNote: Note.ID?
     /// The screens over each Area, the one on top last.
     private var paths: [Area: [AppRoute]] = [:]
 

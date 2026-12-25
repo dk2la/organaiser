@@ -25,6 +25,7 @@ struct KeyboardShortcutTests {
         (.setRelated, ["M then R"]),
         (.setDuplicateOf, ["M then M"]),
         (.createTask, ["⌘↩"]),
+        (.findTasks, ["⌘↩"]),
         (.setDeadline, ["⇧D"]),
         (.setPlannedDate, ["D"]),
         (.moveToProject, ["⇧⌘M"]),

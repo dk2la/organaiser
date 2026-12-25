@@ -27,11 +27,11 @@ struct CaptureSyncTests {
         let mac = CaptureTestbed(llm: FakeCaptureLLM(replies: [[.createTask(title: "Buy seeds")]]))
         let iPhone = CaptureTestbed(llm: FakeCaptureLLM())
         let note = try await mac.commands.execute(CreateNote(title: "Garden", body: "Seeds"), as: .user)
-        _ = try await mac.service.generateTasks(fromNote: note.id)
+        _ = try await mac.service.findTasksAndEvents(inNote: note.id)
 
         await deliver(from: mac, to: iPhone)
 
-        let batches = try await iPhone.service.taskProposals(forNote: note.id)
+        let batches = try await iPhone.service.proposals(inNote: note.id)
         #expect(batches.first?.proposals.map(\.title) == ["Buy seeds"])
         #expect(try await iPhone.service.captures().isEmpty)
     }
