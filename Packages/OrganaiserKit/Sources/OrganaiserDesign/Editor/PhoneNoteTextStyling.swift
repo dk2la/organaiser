@@ -1,13 +1,6 @@
+#if canImport(UIKit)
 import SwiftUI
-#if canImport(AppKit)
-import AppKit
-typealias PlatformFont = NSFont
-typealias PlatformColor = NSColor
-#else
 import UIKit
-typealias PlatformFont = UIFont
-typealias PlatformColor = UIColor
-#endif
 
 /// Sets the first line of a Note as its title and the rest as text, while the user types.
 @MainActor
@@ -28,7 +21,7 @@ final class NoteTextStyling: NSObject, @preconcurrency NSTextStorageDelegate {
         paragraph.lineSpacing = lineSpacing
         paragraph.paragraphSpacing = after
         return [
-            .font: font.platformFont, .foregroundColor: PlatformColor(ColorRole.text.color), .paragraphStyle: paragraph
+            .font: font.platformFont, .foregroundColor: UIColor(ColorRole.text.color), .paragraphStyle: paragraph
         ]
     }
 
@@ -42,21 +35,12 @@ final class NoteTextStyling: NSObject, @preconcurrency NSTextStorageDelegate {
 
     /// Only the lines that changed are set again. The one after them may just have become, or stopped being, a part
     /// of the first one.
-    #if canImport(AppKit)
-    func textStorage(
-        _ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange,
-        changeInLength delta: Int
-    ) {
-        if mask.contains(.editedCharacters) { restyle(storage, around: range) }
-    }
-    #else
     func textStorage(
         _ storage: NSTextStorage, willProcessEditing mask: NSTextStorage.EditActions, range: NSRange,
         changeInLength delta: Int
     ) {
         if mask.contains(.editedCharacters) { restyle(storage, around: range) }
     }
-    #endif
 
     private func restyle(_ storage: NSTextStorage, around range: NSRange) {
         let text = storage.string as NSString
@@ -71,21 +55,16 @@ final class NoteTextStyling: NSObject, @preconcurrency NSTextStorageDelegate {
 }
 
 extension FontSpec {
-    /// The same font for AppKit and UIKit text; it follows Dynamic Type too.
-    @MainActor var platformFont: PlatformFont {
-        #if canImport(AppKit)
-        return MacType.font(size: macSize ?? MacType.size(of: textStyle), weight: weight, design: design)
-        #else
-        let font = PlatformFont.preferredFont(forTextStyle: platformTextStyle)
+    /// The same font for UIKit text; it follows Dynamic Type too.
+    @MainActor var platformFont: UIFont {
+        let font = UIFont.preferredFont(forTextStyle: platformTextStyle)
         guard let weight else { return font }
         let descriptor = font.fontDescriptor.addingAttributes(
             [.traits: [UIFontDescriptor.TraitKey.weight: weight.platformWeight]])
         return UIFont(descriptor: descriptor, size: 0)
-        #endif
     }
 
-    #if canImport(UIKit)
-    private var platformTextStyle: PlatformFont.TextStyle {
+    private var platformTextStyle: UIFont.TextStyle {
         switch textStyle {
         case .largeTitle: .largeTitle
         case .title: .title1
@@ -100,12 +79,10 @@ extension FontSpec {
         default: .body
         }
     }
-    #endif
 }
 
-#if canImport(UIKit)
 private extension Font.Weight {
-    var platformWeight: PlatformFont.Weight {
+    var platformWeight: UIFont.Weight {
         switch self {
         case .medium: .medium
         case .semibold: .semibold

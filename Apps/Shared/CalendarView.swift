@@ -78,7 +78,9 @@ struct CalendarView: View {
             case .month: MonthGridView(model: model)
             }
         }
+        .screenBackground()
         .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline)  // The month is the title.
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: mode) {

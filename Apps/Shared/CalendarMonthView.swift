@@ -277,6 +277,8 @@ private struct DayEventList: View {
                         .font(TextRole.subheadline.font.weight(.semibold))
                         .foregroundStyle(ColorRole.textSecondary.color)
                 }
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(ColorRole.separator.color)
             }
         }
         .listStyle(.plain)

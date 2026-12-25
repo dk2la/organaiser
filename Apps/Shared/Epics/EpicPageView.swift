@@ -119,8 +119,7 @@ struct EpicPageView: View {
                     if !showsSidebar {
                         EpicFields(model: model, isBesideText: false).padding(.top, Spacing.large)
                     }
-                    EpicDescription(text: $model.description.text, focus: $focus)
-                        .padding(.top, Spacing.large)
+                    description.padding(.top, Spacing.large)
                     EpicStages(model: model, focus: $focus, actions: actions)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
                         #if os(iOS)
@@ -160,6 +159,14 @@ struct EpicPageView: View {
             }
     }
 
+    @ViewBuilder private var description: some View {
+        #if os(macOS)
+        DescriptionEditor(text: $model.description.text, focus: $focus, field: .description)
+        #else
+        EpicDescription(text: $model.description.text, focus: $focus)
+        #endif
+    }
+
     /// Saves the field the user has just left. The fields of milestones save themselves. A new milestone stays in its
     /// field when that lost the focus because the user left the app.
     private func save(_ field: EpicPageField?) {
@@ -184,6 +191,7 @@ enum EpicPageField: Hashable {
     case newMilestone
 }
 
+#if os(iOS)
 /// The description: rendered Markdown that turns into its source while the user is in it.
 private struct EpicDescription: View {
     @Binding var text: String
@@ -219,3 +227,4 @@ private struct EpicDescription: View {
         _Concurrency.Task { focus.wrappedValue = .description }  // Once the field is there.
     }
 }
+#endif

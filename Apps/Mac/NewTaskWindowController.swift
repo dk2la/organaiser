@@ -97,6 +97,7 @@ struct NewTaskPanelView: View {
             }
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .top)
+        .showsEditorPanels()
         .onChange(of: model.newTask == nil) { _, isClosed in
             if isClosed { close() }
         }

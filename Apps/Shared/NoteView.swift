@@ -47,9 +47,8 @@ struct PlainNotePage: View {
             open: { row in _Concurrency.Task { await open(row) } }))
             .opensTask($openedTask, commands: page.commands)
             #if os(iOS)
-            .sheet(item: $openedEvent) { form in
-                EventEditorView(
-                    commands: page.commands, calendars: page.found.choices.calendars, onFinish: {}, form: form)
+            .eventEditor($openedEvent, commands: page.commands, calendars: page.found.choices.calendars) {
+                await page.found.refresh()
             }
             #endif
             .alert(
@@ -99,45 +98,31 @@ struct NotePageView: View {
     }
 
     var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    NoteProperties(page: page, handlers: handlers)
-                    NoteMessages(page: page)
-                    if page.isLoaded { editor }
-                    if page.dictation.isShowingTranscript, let transcript = page.dictation.transcript {
-                        NoteTranscriptView(transcript: transcript) { page.dictation.hideTranscript() }
-                            .id(Self.transcriptID)
+        GeometryReader { area in
+            ScrollViewReader { scroll in
+                ScrollView {
+                    content
+                        .frame(minHeight: area.size.height, alignment: .top)
+                        // A click beside or below the text starts writing.
+                        .contentShape(Rectangle())
+                        .onTapGesture { page.putCursorInText() }
+                }
+                .onChange(of: page.found.highlightedID) { old, row in
+                    guard let row else { return }
+                    // All of them when they appear, once they have their place.
+                    if old == nil {
+                        DispatchQueue.main.async { scroll.scrollTo(Self.findingsID) }
+                    } else {
+                        scroll.scrollTo(row)
                     }
-                    NoteFindingsView(page: page, handlers: handlers)
-                        .id(Self.findingsID)
-                    Color.clear.containerRelativeFrame(.vertical) { height, _ in height * 0.3 }
                 }
-                .padding(.horizontal, NoteStyle.for(.current).horizontalPadding)
-                .padding(.top, Self.topPadding)
-                .frame(maxWidth: NoteStyle.textWidth)
-                .frame(maxWidth: .infinity)
-            }
-            .onChange(of: page.found.highlightedID) { old, row in
-                guard let row else { return }
-                // All of them when they appear, once they have their place.
-                if old == nil {
-                    DispatchQueue.main.async { scroll.scrollTo(Self.findingsID) }
-                } else {
-                    scroll.scrollTo(row)
+                .onChange(of: page.dictation.isShowingTranscript) {
+                    guard page.dictation.isShowingTranscript else { return }
+                    DispatchQueue.main.async { scroll.scrollTo(Self.transcriptID) }
                 }
             }
-            .onChange(of: page.dictation.isShowingTranscript) {
-                guard page.dictation.isShowingTranscript else { return }
-                DispatchQueue.main.async { scroll.scrollTo(Self.transcriptID) }
-            }
         }
-        .background {
-            // Beside and below the text.
-            ColorRole.background.color
-                .onTapGesture { page.putCursorInText() }
-                .accessibilityHidden(true)
-        }
+        .background(ColorRole.background.color)
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
@@ -150,6 +135,25 @@ struct NotePageView: View {
         }
         #endif
         .task { await page.follow() }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NoteProperties(page: page, handlers: handlers)
+            NoteMessages(page: page)
+            if page.isLoaded { editor }
+            if page.dictation.isShowingTranscript, let transcript = page.dictation.transcript {
+                NoteTranscriptView(transcript: transcript) { page.dictation.hideTranscript() }
+                    .id(Self.transcriptID)
+            }
+            NoteFindingsView(page: page, handlers: handlers)
+                .id(Self.findingsID)
+            Color.clear.containerRelativeFrame(.vertical) { height, _ in height * 0.3 }
+        }
+        .padding(.horizontal, NoteStyle.for(.current).horizontalPadding)
+        .padding(.top, Self.topPadding)
+        .frame(maxWidth: NoteStyle.textWidth)
+        .frame(maxWidth: .infinity)
     }
 
     private var editor: some View {

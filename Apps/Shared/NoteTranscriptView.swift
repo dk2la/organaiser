@@ -25,6 +25,9 @@ struct NoteTranscriptView: View {
         }
         .foregroundStyle(ColorRole.textSecondary.color)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A click here is not one below the text of the Note, which starts writing.
+        .contentShape(Rectangle())
+        .onTapGesture {}
         .padding(.top, 13)
         .edgeLine(.top)
         .padding(.top, 28)
