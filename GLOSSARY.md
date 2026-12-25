@@ -153,7 +153,7 @@ The Comments on a Task and the changes to it in one list, oldest first. The chan
 _Avoid_: history, feed, activity
 
 **Note**:
-Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks may later be generated from it and link back to it.
+Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks and Events can be found in it: they stay with it as Proposals until the user adds them, and an added Task links back to it.
 _Avoid_: memo
 
 ### Capture
@@ -163,7 +163,7 @@ One voice recording by the user and its transcript, from which Events, Tasks, No
 _Avoid_: recording, dictation, voice note
 
 **Proposal**:
-A single change suggested from a Capture or a Note (e.g. "create Event"), shown as a card that the user confirms, edits or discards before it is applied.
+A single change suggested from a Capture or a Note (e.g. "create Event"), that the user confirms, edits or discards before it is applied. Under a Note it is a row that the user adds, edits or dismisses.
 _Avoid_: item, card (as a model term), suggestion, draft
 
 ### Agents

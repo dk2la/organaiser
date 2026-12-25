@@ -17,7 +17,7 @@ extension CaptureService {
     /// Replaces what a pending Proposal will run, e.g. after the user fixed a misheard title or
     /// changed its type. The LLM's original is kept, so confirming marks it edited-and-confirmed.
     /// The command layer checks the edited command when the Proposal is confirmed.
-    /// From a Note only Tasks are generated: they stay Tasks and keep their link to the Note.
+    /// What was found in a Note stays a Task, which keeps its link to the Note, or an Event.
     public func edit(
         _ proposalID: Proposal.ID, in captureID: Capture.ID, to command: ProposedCommand
     ) async throws(CaptureError) -> Capture {

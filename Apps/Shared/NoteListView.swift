@@ -2,39 +2,214 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The Notes area: one flat list of Notes, searchable and filterable by Project, and the open Note. On the Mac the
-/// Note is beside the list; on the iPhone it has its own screen.
+#if os(macOS)
+/// The Notes area (redesign prototype `.notes`): the list of Notes and beside it the open one. The keys and the command
+/// palette act on it through `NoteActions`.
 struct NoteListView: View {
-    @State private var model: NoteListModel
-    @Environment(AppNavigator.self) private var navigator: AppNavigator?
+    private let actions: TaskActionsModel
+    private let navigator: AppNavigator
+    @State private var screen: NoteActions
+    @FocusState private var isSearchFocused: Bool
 
-    init(commands: CommandLayer) {
-        #if os(macOS)
-        let keepsNoteOpen = true
-        #else
-        let keepsNoteOpen = false
-        #endif
-        _model = State(initialValue: NoteListModel(commands: commands, keepsNoteOpen: keepsNoteOpen))
+    private var model: NoteListModel { screen.notes }
+
+    init(actions: TaskActionsModel, navigator: AppNavigator) {
+        self.actions = actions
+        self.navigator = navigator
+        let notes = NoteListModel(
+            commands: actions.tracker.commands, keepsNoteOpen: true, openNote: navigator.lastNote,
+            filter: navigator.noteFilter)
+        _screen = State(initialValue: NoteActions(notes: notes, actions: actions))
     }
 
     var body: some View {
-        content
-            #if os(macOS)
-            .screenBar(barTitle)
-            .onChange(of: navigator?.noteProject, initial: true) { _, project in
-                model.filter = project.map { .project(id: $0) } ?? .allNotes
+        HStack(spacing: 0) {
+            list
+                .frame(width: NoteStyle.listColumnWidth)
+                .frame(maxHeight: .infinity)
+                .edgeLine(.trailing)
+            openNote.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(ColorRole.background.color)
+        .screenBar(barTitle)
+        .showsTrackerMessages(of: actions)
+        .onAppear { actions.screen = screen }
+        .task {
+            #if DEBUG
+            if let demo = Demo.current {
+                await model.refresh()
+                demo.openNote(in: model)
             }
-            #else
+            #endif
+            await model.follow()
+        }
+        .onChange(of: model.page?.isAbandoned) { model.closeAbandoned() }
+        .onChange(of: model.page?.noteID, initial: true) { navigator.lastNote = model.page?.noteID }
+        // The sidebar and this screen change the same filter.
+        .onChange(of: navigator.noteFilter) { model.filter = navigator.noteFilter }
+        .onChange(of: model.filter) { navigator.noteFilter = model.filter }
+        .onAreaRequest(navigator) { navigator in
+            if navigator.take(.newNote) { model.startNote() }
+            if let note = navigator.takeShownNote() { model.reveal(note) }
+        }
+    }
+
+    /// "Notes" or "Notes · Organaiser".
+    private var barTitle: String {
+        switch model.filter {
+        case .allNotes: "Notes"
+        case .withoutProject: "Notes · No Project"
+        case .project: model.filteredProject.map { "Notes · \($0.name)" } ?? "Notes"
+        }
+    }
+
+    // MARK: The open Note
+
+    @ViewBuilder private var openNote: some View {
+        if let page = model.page {
+            let id = page.noteID
+            NotePageView(page: page, handlers: NotePageView.Handlers(
+                leaveText: { model.leaveText() },
+                pickProject: { screen.pickProject(for: [id]) },
+                find: { screen.find(in: [id]) },
+                delete: { screen.moveToTrash([id]) },
+                addAll: { screen.addAll(page.found) },
+                open: { row in _Concurrency.Task { await screen.open(row) } },
+                isNotesScreen: true))
+                .id(id)
+        } else if model.isLoaded {
+            VStack(spacing: Spacing.mediumPlus) {
+                Text("Press C and start writing.")
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                    .frame(height: 21)
+                Button("New note") { model.startNote() }
+                    .buttonStyle(AppButtonStyle())
+            }
+        }
+    }
+
+    // MARK: The list
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            if model.isSearching { searchField }
+            if let message = model.errorMessage {
+                Text(message)
+                    .font(TextRole.callout.font)
+                    .foregroundStyle(ColorRole.danger.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.xLarge)
+                    .padding(.top, Spacing.medium)
+            }
+            if model.shownNotes.isEmpty { emptyList } else { rows }
+        }
+    }
+
+    private var emptyList: some View {
+        Text(model.isLoaded ? emptyText : "")
+            .foregroundStyle(ColorRole.textSecondary.color)
+            .multilineTextAlignment(.center)
+            .padding(Spacing.small)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyText: String {
+        model.searchText.isEmpty ? "No notes here. Press C to write one." : "No notes match “\(model.searchText)”."
+    }
+
+    private var rows: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(model.shownNotes) { row($0) }
+                }
+                .padding(Spacing.small)
+            }
+            .onChange(of: model.page?.noteID, initial: true) { _, id in
+                if let id { scroll.scrollTo(id) }
+            }
+        }
+    }
+
+    private func row(_ note: Note) -> some View {
+        NoteRow(
+            NoteRowContent(note, projectKey: model.project(of: note)?.key, now: .now, days: .current()),
+            isOpen: note.id == model.page?.noteID, isMarked: model.isMarked(note.id))
+            .onTapGesture {
+                let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+                if flags.contains(.command) { model.toggleMark(note.id) } else { model.choose(note.id) }
+            }
+            .contextMenu {
+                // For all that are marked, when this one is.
+                let ids = model.isMarked(note.id) ? model.target : [note.id]
+                Button(AppAction.moveToProject.title) { screen.pickProject(for: ids) }
+                Button(AppAction.findTasks.title) { screen.find(in: ids) }
+                Divider()
+                Button(AppAction.moveToTrash.title, role: .destructive) { screen.moveToTrash(ids) }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.choose(note.id) }
+    }
+
+    // MARK: Search
+
+    /// The prototype has no search in the list. The field is a quiet row on top of it, only while the user searches.
+    private var searchField: some View {
+        HStack(spacing: Spacing.medium) {
+            AppIcon(.search)
+                .foregroundStyle(ColorRole.textSecondary.color)
+            TextField("Search Notes", text: Bindable(model).searchText)
+                .textFieldStyle(.plain)
+                .focused($isSearchFocused)
+                .onKeyPress(.upArrow) { move(by: -1) }
+                .onKeyPress(.downArrow) { move(by: 1) }
+                .onKeyPress(.escape) {
+                    model.endSearch()
+                    return .handled
+                }
+                .onSubmit {
+                    model.openFirstFound()
+                    isSearchFocused = false
+                }
+        }
+        .padding(.horizontal, Spacing.mediumPlus)
+        .frame(height: 34)
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.control).strokeBorder(ColorRole.separator.color)
+        }
+        .padding([.horizontal, .top], Spacing.small)
+        .onAppear { isSearchFocused = true }
+        .onChange(of: model.searches) { isSearchFocused = true }
+    }
+
+    private func move(by step: Int) -> KeyPress.Result {
+        model.moveHighlight(by: step)
+        return .handled
+    }
+}
+#else
+/// The Notes area of the iPhone: the list of Notes, searchable and filterable by Project. An open Note has its own
+/// screen.
+struct NoteListView: View {
+    @State private var model: NoteListModel
+    /// The Note whose Project the user chooses after a swipe.
+    @State private var movedNote: Note?
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
+
+    init(commands: CommandLayer) {
+        _model = State(initialValue: NoteListModel(commands: commands, keepsNoteOpen: false))
+    }
+
+    var body: some View {
+        list
             .navigationTitle("Notes")
             .searchable(text: $model.searchText, prompt: "Search Notes")
             .toolbar {
                 ToolbarItem { filter }
                 ToolbarItem(placement: .primaryAction) {
                     Button(AppAction.newNote.title, systemImage: "square.and.pencil") { model.startNote() }
-                        .help(AppAction.newNote.tooltip)
                 }
             }
-            #endif
             .task {
                 #if DEBUG
                 if let demo = Demo.current {
@@ -47,13 +222,14 @@ struct NoteListView: View {
             .onChange(of: model.page?.isAbandoned) { model.closeAbandoned() }
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.newNote) { model.startNote() }
+                if let note = navigator.takeShownNote() { model.reveal(note) }
             }
     }
 
     private var filter: some View {
         Picker("Show", selection: $model.filter) {
             Text("All Notes").tag(NoteFilter.allNotes)
-            Text("Without Project").tag(NoteFilter.withoutProject)
+            Text("No Project").tag(NoteFilter.withoutProject)
             if !model.projects.isEmpty {
                 Divider()
                 ForEach(model.projects) { project in
@@ -64,139 +240,72 @@ struct NoteListView: View {
         .pickerStyle(.menu)
     }
 
-    private func delete(_ id: Note.ID) {
-        _Concurrency.Task { await model.delete(id) }
-    }
-
-    private var emptyText: String {
-        model.searchText.isEmpty ? "No Notes here." : "No Notes match “\(model.searchText)”."
-    }
-
-    @ViewBuilder private var errorText: some View {
-        if let message = model.errorMessage {
-            Text(message)
-                .font(TextRole.callout.font)
-                .foregroundStyle(ColorRole.danger.color)
-        }
-    }
-
-    #if os(macOS)
-    /// "Notes" or "Notes · Organaiser".
-    private var barTitle: String {
-        guard let id = navigator?.noteProject, let project = model.projects.first(where: { $0.id == id }) else {
-            return "Notes"
-        }
-        return "Notes · \(project.name)"
-    }
-
-    private var content: some View {
-        HStack(spacing: 0) {
-            list.frame(width: NoteStyle.listColumnWidth)
-            .edgeLine(.trailing)
-            Group {
-                if let page = model.page {
-                    NotePageView(page: page, onEscape: { model.leaveText() }, delete: { delete(page.noteID) })
-                        .id(page.noteID)
-                } else {
-                    noNote
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(ColorRole.background.color)
-    }
-
-    private var noNote: some View {
-        VStack(spacing: Spacing.mediumPlus) {
-            Text("Press C and start writing.")
-                .foregroundStyle(ColorRole.trackerTextSecondary.color)
-            Button(AppAction.newNote.title) { model.startNote() }
-        }
-    }
-
     private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                errorText.padding(Spacing.medium)
-                if model.shownNotes.isEmpty {
-                    Text(emptyText)
-                        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-                        .padding(Spacing.medium)
-                }
-                ForEach(model.shownNotes) { note in
-                    NoteListRow(
-                        note: note, project: model.project(of: note), isOpen: note.id == model.page?.noteID
-                    ) { model.open(note.id) }
-                        .contextMenu {
-                            Button("Move to Trash", role: .destructive) { delete(note.id) }
-                        }
-                }
-            }
-            .padding(Spacing.small)
-        }
-    }
-    #else
-    private var content: some View {
         List {
-            errorText
-            if model.shownNotes.isEmpty {
-                Text(emptyText)
-                    .foregroundStyle(ColorRole.trackerTextSecondary.color)
+            if let message = model.errorMessage {
+                Text(message)
+                    .font(TextRole.callout.font)
+                    .foregroundStyle(ColorRole.danger.color)
                     .listRowSeparator(.hidden)
             }
-            ForEach(model.shownNotes) { note in
-                Button { model.open(note.id) } label: {
-                    NoteRow(note: note, project: model.project(of: note))
-                }
-                .swipeActions { trashButton(note) }
-                .contextMenu { trashButton(note) }
+            if model.isLoaded, model.shownNotes.isEmpty {
+                Text(model.searchText.isEmpty ? "No notes here." : "No notes match “\(model.searchText)”.")
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
             }
+            ForEach(model.shownNotes) { row($0) }
         }
         .listStyle(.plain)
+        .confirmationDialog(
+            AppAction.moveToProject.name,
+            isPresented: Binding { movedNote != nil } set: { if !$0 { movedNote = nil } },
+            titleVisibility: .visible, presenting: movedNote, actions: projectButtons)
         .navigationDestination(item: Binding {
             model.page.map(OpenNote.init)
         } set: {
             if $0 == nil { model.close() }
         }) { open in
-            NotePageView(page: open.page, onEscape: { model.leaveText() }, delete: { delete(open.page.noteID) })
+            PlainNotePage(
+                page: open.page, leaveText: { model.leaveText() }, delete: { moveToTrash(open.page.noteID) })
+        }
+    }
+
+    private func row(_ note: Note) -> some View {
+        Button { model.open(note.id) } label: {
+            NoteRow(NoteRowContent(note, projectKey: model.project(of: note)?.key, now: .now, days: .current()))
+        }
+        .swipeActions {
+            trashButton(note)
+            Button("Project", systemImage: "folder") { movedNote = note }
+                .tint(ColorRole.accent.color)
+        }
+        .contextMenu {
+            Button(AppAction.moveToProject.title, systemImage: "folder") { movedNote = note }
+            trashButton(note)
         }
     }
 
     private func trashButton(_ note: Note) -> some View {
-        Button("Move to Trash", systemImage: "trash", role: .destructive) { delete(note.id) }
+        Button(AppAction.moveToTrash.title, systemImage: "trash", role: .destructive) { moveToTrash(note.id) }
     }
-    #endif
-}
 
-#if os(macOS)
-/// A row of the Mac list; the open Note is marked like the highlighted Task in the Tracker.
-private struct NoteListRow: View {
-    let note: Note
-    let project: Project?
-    let isOpen: Bool
-    let open: () -> Void
-    @State private var isHovered = false
+    @ViewBuilder private func projectButtons(_ note: Note) -> some View {
+        if note.projectID != nil { Button("No Project") { move(note, to: nil) } }
+        ForEach(model.projects.filter { $0.id != note.projectID }) { project in
+            Button("\(project.name) (\(project.key))") { move(note, to: project.key) }
+        }
+    }
 
-    var body: some View {
-        Button(action: open) {
-            NoteRow(note: note, project: project)
-                .padding(.horizontal, Spacing.mediumPlus)
-                .padding(.vertical, Spacing.xSmall)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .background {
-            if isOpen || isHovered {
-                RoundedRectangle(cornerRadius: Radius.control)
-                    .fill((isOpen ? ColorRole.trackerHighlight : .trackerHover).color)
-            }
-        }
-        .onHover { isHovered = $0 }
-        .accessibilityAddTraits(isOpen ? .isSelected : [])
+    private func move(_ note: Note, to key: String?) {
+        _Concurrency.Task { await model.setProject([note.id], key: key) }
+    }
+
+    private func moveToTrash(_ id: Note.ID) {
+        _Concurrency.Task { await model.moveToTrash([id]) }
     }
 }
-#else
+
 /// The Note on its own screen. It keeps the page while the screen slides away.
 private struct OpenNote: Hashable {
     let page: NotePageModel
@@ -205,36 +314,3 @@ private struct OpenNote: Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(page)) }
 }
 #endif
-
-/// One Note in a list (prototype `.n`): its title and when it changed, then its Project key and the start of its text
-/// on one line.
-struct NoteRow: View {
-    let note: Note
-    let project: Project?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.tiny) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-                Text(note.title.isEmpty ? AppAction.newNote.title : note.title)
-                    .font(TextRole.body.font.weight(.medium))
-                    .foregroundStyle(ColorRole.text.color)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(RelativeDays.current().moment(note.updatedAt))
-                    .font(Self.style.snippetFont.font)
-            }
-            Text(details)
-                .font(Self.style.snippetFont.font)
-        }
-        .foregroundStyle(ColorRole.trackerTextSecondary.color)
-        .lineLimit(1)
-        .padding(.vertical, Spacing.xSmall)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var details: String {
-        let snippet = NoteSnippet.text(of: note.body)
-        return [project?.key, snippet.isEmpty ? "No text yet" : snippet].compactMap(\.self).joined(separator: " · ")
-    }
-
-    private static let style = NoteStyle.for(.current)
-}

@@ -97,10 +97,10 @@ public actor CaptureService {
         try await run(DiscardProposal(capture: captureID, proposal: proposalID))
     }
 
-    /// Sends the Note's title and text to the LLM, offering only `create_task`, and keeps the Task
-    /// Proposals with the Note as their source. Like `capture`, a failed LLM call keeps the record
+    /// Sends the Note's title and text to the LLM, offering only `create_task` and `create_event`, and keeps
+    /// the Proposals with the Note as their source. Like `capture`, a failed LLM call keeps the record
     /// (status `failed`) for `retry`.
-    public func generateTasks(fromNote noteID: Note.ID) async throws(CaptureError) -> Capture {
+    public func findTasksAndEvents(inNote noteID: Note.ID) async throws(CaptureError) -> Capture {
         try Self.checked(try await run(GenerateTasksFromNote(note: noteID)))
     }
 
@@ -112,14 +112,14 @@ public actor CaptureService {
         }
     }
 
-    /// All Captures of the user's words, from every device, newest first (Task generations from Notes
-    /// are left out).
+    /// All Captures of the user's words, from every device, newest first (what was found in Notes
+    /// is left out).
     public func captures() async throws(CaptureError) -> [Capture] {
         try await run(ListCaptures())
     }
 
-    /// The Task generations from this Note, newest first.
-    public func taskProposals(forNote noteID: Note.ID) async throws(CaptureError) -> [Capture] {
+    /// What was found in this Note, newest first.
+    public func proposals(inNote noteID: Note.ID) async throws(CaptureError) -> [Capture] {
         try await run(ListCaptures(note: noteID))
     }
 

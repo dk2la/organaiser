@@ -71,6 +71,8 @@ public enum AppAction: Hashable, Sendable {
     case addSubtask
     /// The new-Task dialog: create the Task.
     case createTask
+    /// Look for Tasks and Events in a Note, or add all that were found.
+    case findTasks
     /// Change the place in the manual order.
     case moveUp
     case moveDown
@@ -104,7 +106,7 @@ public enum AppAction: Hashable, Sendable {
             .clearSelection, .openTask, .peek,
             .changeStatus, .setPriority, .setEstimate, .setLabels, .setAgent, .setDeadline, .setPlannedDate,
             .moveToProject, .setEpic, .setSprint, .moveToTrash, .copyBranchName,
-            .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask,
+            .setParent, .setBlockedBy, .setBlocks, .setRelated, .setDuplicateOf, .addSubtask, .createTask, .findTasks,
             .moveUp, .moveDown, .moveToTop, .moveToBottom, .switchLayout, .addFilter, .displayOptions,
             .search,
             .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
@@ -165,6 +167,7 @@ public enum AppAction: Hashable, Sendable {
         case .setDuplicateOf: "Mark as Duplicate of…"
         case .addSubtask: "Add Subtask"
         case .createTask: "Create Task"
+        case .findTasks: "Find Tasks and Events"
         case .moveUp: "Move Up"
         case .moveDown: "Move Down"
         case .moveToTop: "Move to Top"
@@ -214,13 +217,13 @@ public enum AppAction: Hashable, Sendable {
         case .highlightNext: return [.items(.downArrow), .items("j")]
         case .highlightPreviousColumn: return [.on([.board], .leftArrow)]
         case .highlightNextColumn: return [.on([.board], .rightArrow)]
-        case .toggleSelection: return [.overview("x")]
+        case .toggleSelection: return [.on([.list, .board, .notes], "x")]
         case .extendSelection: return [.overview("x", [.shift])]
         case .extendSelectionUp: return [.overview(.upArrow, [.shift])]
         case .extendSelectionDown: return [.overview(.downArrow, [.shift])]
         case .selectAll: return [.overview("a", [.command])]
-        case .clearSelection: return [.on([.list, .board, .openTask, .trackerPage, .elsewhere], .escape)]
-        case .openTask: return [.overview(.return)]
+        case .clearSelection: return [.on([.list, .board, .openTask, .trackerPage, .notes, .elsewhere], .escape)]
+        case .openTask: return [.on([.list, .board, .notes], .return)]
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
@@ -229,7 +232,7 @@ public enum AppAction: Hashable, Sendable {
         case .setAgent: return [.property("a")]
         case .setDeadline: return [.property("d", [.shift])]
         case .setPlannedDate: return [.property("d")]
-        case .moveToProject: return [.property("m", [.shift, .command])]
+        case .moveToProject: return [.on([.list, .board, .openTask, .dialog, .notes], "m", [.shift, .command])]
         case .setEpic: return [.property("p", [.shift])]
         case .setSprint: return [.property("c", [.shift])]
         case .moveToTrash:
@@ -242,12 +245,13 @@ public enum AppAction: Hashable, Sendable {
         case .setDuplicateOf: return [.tracker("m", then: "m")]
         case .addSubtask: return [.property("o", [.shift, .command])]
         case .createTask: return [.on([.dialog], .return, [.command])]
+        case .findTasks: return [.on([.notes], .return, [.command])]
         case .moveUp: return [.overview(.upArrow, [.option])]
         case .moveDown: return [.overview(.downArrow, [.option])]
         case .moveToTop: return [.overview(.upArrow, [.option, .shift])]
         case .moveToBottom: return [.overview(.downArrow, [.option, .shift])]
         case .switchLayout: return [.overview("b", [.command])]
-        case .addFilter: return [.overview("f")]
+        case .addFilter: return [.on([.list, .board, .notes], "f")]
         case .displayOptions: return [.overview("v", [.shift])]
         case .search: return [.trackerData("/")]
         case .saveView: return [.overview("v", [.option])]

@@ -9,6 +9,8 @@ struct AppAdapters: Sendable {
     var calendarStore: any CalendarStore
     var ownChanges: any OwnChangeStore
     var secrets: any SecretStore
+    /// Turns what is said or written into Proposals.
+    var captureLLM: any CaptureLLM
     var capturePreferences: any CapturePreferencesStore
     var captureAudio: any CaptureAudioStore
     var notifications: any NotificationScheduler
@@ -53,6 +55,7 @@ struct AppAdapters: Sendable {
             calendarStore: EventKitCalendarStore(),
             ownChanges: UserDefaultsOwnChangeStore(),
             secrets: KeychainSecretStore(),
+            captureLLM: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
             capturePreferences: UserDefaultsCapturePreferencesStore(),
             captureAudio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")),
             notifications: UserNotificationScheduler(),

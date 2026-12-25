@@ -30,10 +30,12 @@ extension CommandPaletteModel {
         hasSubject ? actions.taskActions().flatMap(\.self) : actions.shownScreen?.itemActions ?? []
     }
 
+    private var itemsTitle: String { hasSubject ? "Actions" : actions.shownScreen?.itemsTitle ?? "Actions" }
+
     private var screenActions: [AppAction] { actions.shownScreen?.screenActions ?? [] }
 
     private var allActions: [Section] {
-        [Section(id: "actions", title: "Actions", entries: itemActions.map(entry)),
+        [Section(id: "actions", title: itemsTitle, entries: itemActions.map(entry)),
          Section(id: "screen", title: actions.shownScreen?.area.title, entries: screenActions.map(entry))]
             + [ActionGroup.create, .goTo, .savedView, .general, .select].map { group in
                 Section(

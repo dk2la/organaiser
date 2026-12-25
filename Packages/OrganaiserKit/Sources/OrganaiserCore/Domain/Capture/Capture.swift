@@ -3,7 +3,7 @@ import Foundation
 /// One Capture: the user's transcript and the Proposals made from it.
 /// It also records which items its confirmed Proposals created.
 ///
-/// Generating Tasks from a Note uses the same record and Proposal flow: then `noteID` names the Note
+/// Finding Tasks and Events in a Note uses the same record and Proposal flow: then `noteID` names the Note
 /// (the source of the Proposals) and `transcript` holds the Note's text as it was sent.
 public struct Capture: Identifiable, Hashable, Codable, Sendable {
     public let id: UUID

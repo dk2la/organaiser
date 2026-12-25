@@ -260,7 +260,8 @@ public final class CommandPaletteModel {
         guard let entry = sections.lazy.flatMap(\.entries).first(where: { $0.id == id }) else { return }
         switch entry.target {
         case .action(let action):
-            if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
+            // The screen of another Area has its own way to choose, e.g. a Project for a Note.
+            if hasSubject, let property = EditableProperty.allCases.first(where: { $0.action == action }) {
                 highlight.set(id)  // Still there when the user comes back.
                 await openValues(of: property)
             } else {

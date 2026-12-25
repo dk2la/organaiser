@@ -1,7 +1,8 @@
 import OrganaiserCore
 import SwiftUI
 
-/// A screen whose Proposals can be edited: the Capture screen and a Note's Task Proposals.
+/// A screen whose Proposals can be edited: the Capture screen. What was found in a Note is edited in its row
+/// (`NoteFindingEditor`).
 @MainActor
 protocol ProposalEditing: AnyObject {
     func edit(_ proposal: Proposal, to command: ProposedCommand) async
@@ -9,7 +10,6 @@ protocol ProposalEditing: AnyObject {
 }
 
 extension CaptureModel: ProposalEditing {}
-extension NoteTasksModel: ProposalEditing {}
 
 /// Edits a pending Proposal before it is confirmed: its type and its fields. Changing the type
 /// carries over the shared fields (title, day, Project, notes). Saving keeps the Proposal pending;
@@ -17,32 +17,27 @@ extension NoteTasksModel: ProposalEditing {}
 struct ProposalEditor: View {
     let proposal: Proposal
     let model: any ProposalEditing
-    /// False for Tasks generated from a Note: they stay Tasks.
-    let allowsTypeChange: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var edited: ProposedCommand
     @State private var choices = ProposalEditingChoices()
 
-    init(proposal: Proposal, model: any ProposalEditing, allowsTypeChange: Bool = true) {
+    init(proposal: Proposal, model: any ProposalEditing) {
         self.proposal = proposal
         self.model = model
-        self.allowsTypeChange = allowsTypeChange
         _edited = State(initialValue: proposal.command)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if allowsTypeChange {
-                    Section {
-                        Picker("Type", selection: type) {
-                            ForEach(typeChoices, id: \.self) { type in
-                                Text(type.name).tag(type)
-                            }
+                Section {
+                    Picker("Type", selection: type) {
+                        ForEach(typeChoices, id: \.self) { type in
+                            Text(type.name).tag(type)
                         }
-                    } footer: {
-                        Text("Changing the type keeps the title, day, Project and notes; other fields are dropped.")
                     }
+                } footer: {
+                    Text("Changing the type keeps the title, day, Project and notes; other fields are dropped.")
                 }
                 fields
             }

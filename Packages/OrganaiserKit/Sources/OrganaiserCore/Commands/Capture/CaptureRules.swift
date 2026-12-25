@@ -1,11 +1,11 @@
 import Foundation
 
 extension Capture {
-    /// How the Activity log names the Capture: `Capture “Buy milk, call…”`, or for a Task generation
-    /// `Task Proposals from Note “Garden”`.
+    /// How the Activity log names the Capture: `Capture “Buy milk, call…”`, or what was found in a Note:
+    /// `Proposals from Note “Garden”`.
     public var readableName: String {
         let firstLine = transcript.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        if noteID != nil { return "Task Proposals from Note “\(firstLine)”" }
+        if noteID != nil { return "Proposals from Note “\(firstLine)”" }
         guard !transcript.isEmpty else { return "Capture (audio waiting to be transcribed)" }
         let shortened = transcript.count > 60 ? transcript.prefix(60) + "…" : transcript
         return "Capture “\(shortened)”"
@@ -40,13 +40,13 @@ extension Capture {
 }
 
 extension TrackerState {
-    /// The Capture (or Task generation from a Note) with this id.
+    /// The Capture (or what was found in a Note) with this id.
     func requireCapture(_ id: Capture.ID) throws(CommandError) -> Capture {
         guard let capture = captures[id] else { throw .capture(.captureNotFound) }
         return capture
     }
 
-    /// Captures of the user's words (`note` nil) or the Task generations from that Note, newest first.
+    /// Captures of the user's words (`note` nil) or what was found in that Note, newest first.
     func captures(fromNote note: Note.ID?) -> [Capture] {
         captures.values
             .filter { $0.noteID == note }

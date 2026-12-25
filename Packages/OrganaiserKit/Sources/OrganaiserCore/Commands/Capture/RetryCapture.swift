@@ -6,7 +6,7 @@ import Foundation
 public struct RetryCapture: PreparedCommand {
     public static let name = "retry_capture"
     public static let summary = """
-        Retry a Capture or a Task generation from a Note whose step failed or waits: transcribe its queued \
+        Retry a Capture or a search in a Note whose step failed or waits: transcribe its queued \
         audio (only possible on the device that recorded it) and make its Proposals, or make its Proposals \
         again. Pending Proposals that were not edited are replaced. The returned status tells what happened: \
         processed, queued (still no network), transcriptionFailed or failed (with the reason).

@@ -16,8 +16,8 @@ public final class NotePageModel: SavesTypedTexts {
     /// The Project of the Note, or the one a new Note will go into.
     public private(set) var project: Project?
     public private(set) var projects: [Project] = []
-    /// The Tasks generated from the Note.
-    public private(set) var tasks: [Task] = []
+    /// The Tasks and Events found in the text.
+    public let found: NoteFindingsModel
     /// Whether the text is here, so that the user can write.
     public private(set) var isLoaded: Bool
     /// Whether the Note went to Trash or was deleted.
@@ -29,11 +29,12 @@ public final class NotePageModel: SavesTypedTexts {
     /// The text as it was last loaded or saved.
     private var savedText = ""
     /// Whether the cursor is in the text.
-    private var isWriting = false
+    public private(set) var isWriting = false
     /// What someone else made of the Note while the user was writing.
     private var other: Other?
     private var stretch = Stretch()
-    private var isStored: Bool
+    /// Whether there is a stored Note, unlike a new one without a text.
+    private(set) var isStored: Bool
 
     @ObservationIgnored private let pause: Duration
     @ObservationIgnored private var pausing: _Concurrency.Task<Void, Never>?
@@ -58,7 +59,16 @@ public final class NotePageModel: SavesTypedTexts {
         self.commands = commands
         self.noteID = noteID
         self.pause = pause
+        found = NoteFindingsModel(commands: commands, noteID: noteID)
         (isNew, isStored, isLoaded, wantsCursor) = (false, true, false, false)
+    }
+
+    /// Opens a stored Note that was read just now, so that its text is there at once.
+    convenience init(commands: CommandLayer, note: Note, project: Project?, pause: Duration) {
+        self.init(commands: commands, noteID: note.id, pause: pause)
+        self.project = project
+        show(NoteText.text(of: note))
+        isLoaded = true
     }
 
     /// Opens an empty page for a new Note.
@@ -67,6 +77,7 @@ public final class NotePageModel: SavesTypedTexts {
         self.project = project
         self.pause = pause
         noteID = UUID()
+        found = NoteFindingsModel(commands: commands, noteID: noteID)
         (isNew, isStored, isLoaded, wantsCursor) = (true, false, true, true)
     }
 
@@ -86,8 +97,11 @@ public final class NotePageModel: SavesTypedTexts {
 
     public func cursorIsPlaced() { wantsCursor = false }
 
-    /// The cursor is in the text.
-    public func beginWriting() { isWriting = true }
+    /// The cursor is in the text, and so are the keys.
+    public func beginWriting() {
+        isWriting = true
+        found.leave()
+    }
 
     /// The user changed the text.
     public func type(_ text: String) {
@@ -136,6 +150,7 @@ public final class NotePageModel: SavesTypedTexts {
 
     /// As the Note closes. An empty one is not kept.
     public func saveTexts() async {
+        await found.saveEdit()
         await endWriting()
         await save().value
     }
@@ -193,7 +208,6 @@ public final class NotePageModel: SavesTypedTexts {
             isGone = false
             isStored = true
             project = details.project
-            tasks = details.tasks
             receive(details.note)
             isLoaded = true
         } catch .notFound, .inTrash {
@@ -202,6 +216,7 @@ public final class NotePageModel: SavesTypedTexts {
         } catch {
             errorMessage = error.localizedDescription
         }
+        if isStored { await found.refresh() }
     }
 
     /// Shows the Note and re-queries whenever the Tracker data changes, including changes synced from another device.
@@ -219,6 +234,14 @@ public final class NotePageModel: SavesTypedTexts {
         }
         let stored = NoteText.text(of: note)
         if isLoaded, isWriting || hasChanges { other = Other(text: stored) } else { show(stored) }
+    }
+
+    /// Looks for Tasks and Events in what is written by now. Returns nil while it is looking already.
+    @discardableResult
+    public func find() async -> NoteFindingsModel.Outcome? {
+        await saveTexts()
+        if isEmpty { return .nothing }
+        return hasChanges ? .failed : await found.find()  // The page says why it could not be saved.
     }
 
     /// Puts the Note into a Project, or takes it out of its Project.
