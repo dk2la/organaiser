@@ -13,7 +13,7 @@ public enum NoteFilter: Hashable, Sendable {
 @MainActor
 @Observable
 public final class NoteListModel {
-    public let commands: CommandLayer
+    private let commands: CommandLayer
 
     private var notes: [Note] = []
     public private(set) var projects: [Project] = []
@@ -93,19 +93,15 @@ public final class NoteListModel {
             let previous = notes
             notes = try await commands.execute(query, as: .user)
             await page?.refresh()
-            if let page, page.isGone, !page.hasChanges {
-                show(neighbor(of: page.noteID, in: previous))
-            } else if page == nil {
-                show(nil)
-            }
+            if page == nil { show(nil) } else { closeAbandoned(from: previous) }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    /// Re-queries whenever the Tracker data changes, including changes synced from another device.
-    public func followUpdates() async {
-        for await _ in await commands.updates() { await refresh() }
+    /// Shows the Notes and re-queries whenever the Tracker data changes, including changes synced from another device.
+    public func follow() async {
+        await commands.follow { await refresh() }
     }
 
     private var query: ListNotes {
@@ -121,7 +117,7 @@ public final class NoteListModel {
 
     /// Opens an empty page with the cursor in it. Nothing is stored before something is written.
     public func startNote() {
-        if let page, page.isNew, page.isEmpty {
+        if let page, page.isNew, page.isEmpty, page.project?.id == filteredProject?.id {
             page.putCursorInText()
         } else {
             show(NotePageModel(commands: commands, project: filteredProject, pause: pause))
@@ -130,7 +126,18 @@ public final class NoteListModel {
 
     public func open(_ id: Note.ID) {
         guard id != page?.noteID else { return }
-        show(NotePageModel(commands: commands, noteID: id, pause: pause))
+        show(storedPage(id))
+    }
+
+    private func storedPage(_ id: Note.ID) -> NotePageModel {
+        NotePageModel(commands: commands, noteID: id, pause: pause)
+    }
+
+    /// Closes the open Note when it is gone and the user has left its text.
+    public func closeAbandoned() { closeAbandoned(from: notes) }
+
+    private func closeAbandoned(from notes: [Note]) {
+        if let page, page.isAbandoned { show(neighbor(of: page.noteID, in: notes)) }
     }
 
     /// Goes back to the list.
@@ -167,20 +174,22 @@ public final class NoteListModel {
     private func neighbor(of id: Note.ID, in notes: [Note]) -> NotePageModel? {
         guard keepsNoteOpen, let index = notes.firstIndex(where: { $0.id == id }) else { return nil }
         let next = notes[(index + 1)...].first ?? notes[..<index].last
-        return next.map { NotePageModel(commands: commands, noteID: $0.id, pause: pause) }
+        return next.map { storedPage($0.id) }
     }
 
     /// Shows a page, or the first Note where one is always open, and saves the page that is left.
     private func show(_ new: NotePageModel?) {
         let old = page
         let first = notes.first { $0.id != old?.noteID }
-        page = new ?? (keepsNoteOpen ? first.map {
-            NotePageModel(commands: commands, noteID: $0.id, pause: pause)
-        } : nil)
+        page = new ?? (keepsNoteOpen ? first.map { storedPage($0.id) } : nil)
         guard old != nil || page != nil else { return }
         leaving = _Concurrency.Task { [previous = leaving, page] in
             await previous?.value
             await old?.saveTexts()
+            if let old, old.hasChanges, self.page?.hasChanges != true {
+                self.page = old  // It could not be saved: its text must not be lost.
+                return
+            }
             if let page, !page.isLoaded { await page.refresh() }
         }
     }

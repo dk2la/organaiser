@@ -29,12 +29,15 @@ struct NoteListView: View {
                 }
             }
             .task {
-                await model.refresh()
                 #if DEBUG
-                Demo.current?.openNote(in: model)
+                if let demo = Demo.current {
+                    await model.refresh()
+                    demo.openNote(in: model)
+                }
                 #endif
-                await model.followUpdates()
+                await model.follow()
             }
+            .onChange(of: model.page?.isAbandoned) { model.closeAbandoned() }
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.newNote) { model.startNote() }
             }

@@ -1,7 +1,8 @@
 import Foundation
 
 /// Saves what the user has written in a Note so far, as one text (see `NoteText`). A Note that is not there yet is
-/// created, and one without any text is not kept: it is removed without going to Trash.
+/// created, one that went to Trash meanwhile comes back, and one without any text is not kept: it is removed without
+/// going to Trash.
 ///
 /// Text is saved many times while the user writes. All saves of one `stretch` are one entry in the Activity log, which
 /// undoes them together. When someone else changed the Note in between, a new entry begins.
@@ -24,9 +25,8 @@ public struct WriteNote: Command {
         self.stretch = stretch
     }
 
-    public func execute(in context: inout CommandContext) throws(CommandError) -> WrittenNote {
+    public func execute(in context: inout CommandContext) -> WrittenNote {
         let stored = context.state.notes[note]
-        if stored?.isInTrash == true { _ = try context.state.requireNote(note) }
         let started = context.state.activityLog.last { $0.id == stretch }
         let change = started.flatMap { Self.change(of: note, in: $0) }
         var stretch = stretch
@@ -40,24 +40,28 @@ public struct WriteNote: Command {
         context.entryID = stretch
 
         let before = context.continuedEntry == nil ? stored : change?.before?.note
-        let written = try written(over: stored, before: before, in: context)
+        let written = written(over: stored, before: before, in: context)
         context.state.notes[note] = written
         return WrittenNote(note: written, stretch: stretch)
     }
 
     /// The Note with the text; nil when there is no text.
-    private func written(
-        over stored: Note?, before: Note?, in context: CommandContext
-    ) throws(CommandError) -> Note? {
+    private func written(over stored: Note?, before: Note?, in context: CommandContext) -> Note? {
         guard let (title, body) = NoteText.parts(of: text) else { return nil }
         // Back to what it was before this stretch: then nothing happened.
         if let before, before.title == title, before.body == body { return before }
-        guard var note = stored else {
+        guard var note = stored ?? before else {
             // The Project may be gone by now; the text must not be lost with it.
-            let project = projectID.flatMap { context.state.projects[$0] }.flatMap { $0.isInTrash ? nil : $0.id }
+            let project = projectID.flatMap { context.state.projects[$0]?.isInTrash == false ? $0 : nil }
             return Note(id: note, title: title, body: body, projectID: project, createdAt: context.now)
         }
-        guard note.title != title || note.body != body else { return note }
+        guard note.title != title || note.body != body || note.isInTrash else { return note }
+        if note.isInTrash {
+            // The Project may have gone to Trash with it.
+            note.projectID = note.projectID.flatMap { context.state.projects[$0]?.isInTrash == false ? $0 : nil }
+            note.deletedAt = nil
+            note.deletedWithProject = nil
+        }
         note.title = title
         note.body = body
         note.updatedAt = context.now

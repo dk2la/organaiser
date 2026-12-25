@@ -153,7 +153,7 @@ The Comments on a Task and the changes to it in one list, oldest first. The chan
 _Avoid_: history, feed, activity
 
 **Note**:
-Free-form text in the Tracker with an optional Project; Tasks may later be generated from it and link back to it.
+Free-form text in the Tracker with an optional Project. Its first line is its title, and one left without any text is not kept, not even in Trash. Tasks may later be generated from it and link back to it.
 _Avoid_: memo
 
 ### Capture

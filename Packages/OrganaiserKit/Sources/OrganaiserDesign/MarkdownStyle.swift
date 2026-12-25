@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A kind of Markdown block in a Note, as the design layer styles it.
+/// A kind of Markdown block, as the design layer styles it.
 public enum MarkdownElement: Hashable, Sendable {
     case paragraph
     /// A heading; `level` is the number of `#` marks, 1 to 6.
@@ -23,8 +23,8 @@ public struct MarkdownTextStyle: Hashable, Sendable {
     }
 }
 
-/// How a Note's Markdown is rendered (prototype `.md`): body text with roomy lines, bold headings that
-/// shrink with their level, quotes in secondary text beside a bar, code in monospace on the surface color.
+/// How Markdown is rendered, such as a Task's description (prototype `.md`): body text with roomy lines, bold headings
+/// that shrink with their level, quotes in secondary text beside a bar, code in monospace on the surface color.
 public enum MarkdownStyle {
     public static func text(for element: MarkdownElement) -> MarkdownTextStyle {
         switch element {

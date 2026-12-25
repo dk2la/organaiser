@@ -70,9 +70,8 @@ struct NotePageView: View {
         }
         #endif
         .task {
-            await page.refresh()
             if !page.isNew { await tasksModel.load() }
-            await page.followUpdates()
+            await page.follow()
         }
     }
 
@@ -90,6 +89,11 @@ struct NotePageView: View {
             Text(message)
                 .font(TextRole.callout.font)
                 .foregroundStyle(ColorRole.danger.color)
+        }
+        if page.isGone {
+            Text("This Note was deleted. Writing on brings it back.")
+                .font(TextRole.callout.font)
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
         }
         if page.changedElsewhere {
             HStack(spacing: Spacing.small) {

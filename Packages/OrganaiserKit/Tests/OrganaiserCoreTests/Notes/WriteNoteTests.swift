@@ -35,7 +35,8 @@ struct WriteNoteTests {
         #expect(NoteText.text(of: try await stored()) == text)
     }
 
-    @Test(arguments: ["Plan", "Plan\nBody", "Plan\n\nBody\n", "\nOnly a body", "\n\n# Heading\ntext", "\n---"])
+    @Test(arguments: ["Plan", "Plan\nBody", "Plan\n\nBody\n", "\nOnly a body", "\n\n# Heading\ntext", "\n---",
+                      "Roadmap\n# Roadmap\ntext", "Roadmap\n\n# Roadmap"])
     func aNoteOpensWithTheTextThatWasWritten(text: String) async throws {
         try await write(text, stretch: UUID())
 
@@ -111,11 +112,25 @@ struct WriteNoteTests {
         #expect(try await stored() == old)
     }
 
-    @Test func aNoteInTrashIsNotWritten() async throws {
-        try await write("Plan", stretch: UUID())
-        _ = try await commands.execute(DeleteNote(note: id), as: .user)
+    @Test func writingOnBringsANoteBackFromTrash() async throws {
+        let stretch = UUID()
+        try await write("Plan", stretch: stretch)
+        _ = try await commands.execute(DeleteNote(note: id), as: .agent(name: "Claude"))
+        try await write("Plan\nmore", stretch: stretch)
 
-        await #expect(throws: CommandError.self) { try await write("Plan\nmore", stretch: UUID()) }
+        #expect(try await stored().body == "more")
+        #expect(try await commands.execute(ListTrash(), as: .user).isEmpty)
+    }
+
+    @Test func aNoteEmptiedAndFilledAgainInOneStretchIsStillTheSame() async throws {
+        try await write("Plan", stretch: UUID())
+        let old = try await stored()
+        let stretch = UUID()
+        try await write("", stretch: stretch)
+        try await write("Roadmap", stretch: stretch)
+
+        #expect(try await stored().createdAt == old.createdAt)
+        #expect(try await log().map(\.summary) == ["Changed Note “Roadmap”", "Created Note “Plan”"])
     }
 
     @Test func theEntryOfAStretchIsStoredOnce() async throws {

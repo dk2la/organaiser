@@ -101,6 +101,10 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
 
     /// A text view does not keep a storage it was given.
     private var ownedStorage: NSTextStorage?
+    /// Of its own: the one of the window would undo typing in a Note that is no longer open.
+    private let undo = UndoManager()
+
+    func undoManager(for view: NSTextView) -> UndoManager? { undo }
 
     private func setUp() {
         delegate = self
@@ -110,7 +114,7 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
         drawsBackground = false
         textContainerInset = .zero
         textContainer?.lineFragmentPadding = 0
-        textContainer?.widthTracksTextView = true
+        textContainer?.widthTracksTextView = false  // See `height(for:)`.
         isVerticallyResizable = false
         // They would change what Markdown means by the characters.
         isAutomaticQuoteSubstitutionEnabled = false
@@ -125,18 +129,34 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
         guard text != string else { return }
         let cursor = selectedRange()
         string = text
-        undoManager?.removeAllActions(withTarget: self)
-        if let textStorage { undoManager?.removeAllActions(withTarget: textStorage) }
+        undo.removeAllActions()
         setSelectedRange(NSRange(location: min(cursor.location, (text as NSString).length), length: 0))
     }
 
     func height(for width: CGFloat) -> CGFloat {
         guard let textContainer, let layoutManager else { return NoteStyle.minimumTextHeight }
-        if textContainer.size.width != width {
-            textContainer.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+        // SwiftUI also asks about widths that the text does not get.
+        isMeasuring = true
+        setTextWidth(width)
+        defer {
+            isMeasuring = false
+            if bounds.width > 0 { setTextWidth(bounds.width) }
         }
         layoutManager.ensureLayout(for: textContainer)
         return max(layoutManager.usedRect(for: textContainer).maxY.rounded(.up), NoteStyle.minimumTextHeight)
+    }
+
+    private var isMeasuring = false
+
+    private func setTextWidth(_ width: CGFloat) {
+        guard let textContainer, textContainer.size.width != width else { return }
+        textContainer.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        // A new width of the text makes the view set its frame again.
+        if !isMeasuring { setTextWidth(size.width) }
     }
 
     // MARK: Cursor

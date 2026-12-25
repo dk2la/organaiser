@@ -93,9 +93,10 @@ struct NoteWritingTests {
         #expect(try await log() == ["Created Note “Old”"])
     }
 
-    @Test func anotherNewNoteWhileOneIsEmptyIsTheSame() throws {
+    @Test func anotherNewNoteWhileOneIsEmptyIsTheSame() async throws {
         let page = try start()
         page.cursorIsPlaced()
+        await page.endWriting()
         notes.startNote()
 
         #expect(notes.page === page)
@@ -121,6 +122,30 @@ struct NoteWritingTests {
         await page.saveTexts()
 
         #expect(try await commands.execute(ListNotes(projectKey: "ORG"), as: .user).map(\.title) == ["Plan"])
+    }
+
+    @Test func anEmptyPageStartedInAnotherProjectIsNotUsedAgain() async throws {
+        let project = try await commands.execute(CreateProject(name: "Organaiser", key: "ORG"), as: .user)
+        await notes.refresh()
+        _ = try start()
+        notes.filter = .project(id: project.id)
+        notes.startNote()
+
+        #expect(notes.page?.project == project)
+    }
+
+    @Test func aNoteEmptiedBeforeLeavingTheAppIsNotKept() async throws {
+        let page = try start()
+        page.type("x")
+        await page.saveChangedTexts()
+        page.type("")
+        await page.saveChangedTexts()
+        #expect(try await titles().isEmpty)
+        #expect(!page.isGone)
+
+        page.type("Plan")
+        await page.saveChangedTexts()
+        #expect(try await titles() == ["Plan"])
     }
 
     // MARK: Writing in a Note
@@ -208,6 +233,36 @@ struct NoteWritingTests {
         await notes.settle()
 
         #expect(notes.page?.noteID == first.noteID)
+    }
+
+    @Test func aNoteDeletedElsewhereStaysOpenWhileTheUserWritesAndComesBack() async throws {
+        _ = try await open("Other")
+        let page = try await open("Plan")
+        page.beginWriting()
+        _ = try await commands.execute(DeleteNote(note: page.noteID), as: .agent(name: "Claude"))
+        await notes.refresh()
+        #expect(notes.page === page)
+        #expect(page.isGone)
+
+        page.type("Plan\nmore")
+        notes.open(try #require(notes.shownNotes.first { $0.title == "Other" }).id)
+        await notes.settle()
+        #expect(try await commands.execute(GetNote(note: page.noteID), as: .user).note.body == "more")
+    }
+
+    @Test func theOtherVersionIsStillOfferedAfterTheUserLeftTheText() async throws {
+        let page = try await open("Plan", body: "mine")
+        page.beginWriting()
+        page.type("Plan\nmine too")
+        try await changeOnAnotherDevice(page.noteID, body: "theirs")
+        await page.refresh()
+        await page.endWriting()
+
+        #expect(page.text == "Plan\nmine too")
+        #expect(page.changedElsewhere)
+        page.takeOtherVersion()
+        await page.saveTexts()
+        #expect(try await commands.execute(GetNote(note: page.noteID), as: .user).note.body == "theirs")
     }
 
     @Test func aNoteDeletedWhileItIsWrittenGoesToTrashWithItsText() async throws {

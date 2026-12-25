@@ -74,10 +74,15 @@ public final class NotePageModel: SavesTypedTexts {
     var hasChanges: Bool { text != savedText }
     /// Whether someone else changed the Note while the user was writing.
     public var changedElsewhere: Bool { other != nil }
+    /// Whether the Note is gone and the user is not in the middle of writing, which would bring it back.
+    public var isAbandoned: Bool { isGone && !isWriting && !hasChanges }
 
     // MARK: Writing
 
-    public func putCursorInText() { wantsCursor = true }
+    /// Puts the cursor at the end of the text; one that is in the text already stays where it is.
+    public func putCursorInText() {
+        if !isWriting { wantsCursor = true }
+    }
 
     public func cursorIsPlaced() { wantsCursor = false }
 
@@ -93,7 +98,8 @@ public final class NotePageModel: SavesTypedTexts {
             try? await _Concurrency.Task.sleep(for: pause)
             guard !_Concurrency.Task.isCancelled else { return }
             self?.pausing = nil  // From here on it saves; typing on must not cancel that.
-            await self?.saveChangedTexts()
+            guard let self, !isEmpty else { return }  // The user may go on.
+            await save().value
         }
     }
 
@@ -105,8 +111,9 @@ public final class NotePageModel: SavesTypedTexts {
         stretch = Stretch()
         await save.value
         guard !isWriting else { return }
-        if let other, other.isStored, !hasChanges { show(other.text) }
-        other = nil
+        guard let other, other.isStored, !hasChanges else { return }
+        show(other.text)
+        self.other = nil
     }
 
     /// Replaces the user's text with what someone else wrote meanwhile.
@@ -124,11 +131,8 @@ public final class NotePageModel: SavesTypedTexts {
 
     // MARK: Saving
 
-    /// After a pause, or as the user leaves the app for a moment. An empty text waits: the user may go on.
-    public func saveChangedTexts() async {
-        guard !isEmpty else { return }
-        await save().value
-    }
+    /// As the user leaves the app for a moment, which may end meanwhile. The stretch of writing goes on.
+    public func saveChangedTexts() async { await save().value }
 
     /// As the Note closes. An empty one is not kept.
     public func saveTexts() async {
@@ -136,7 +140,10 @@ public final class NotePageModel: SavesTypedTexts {
         await save().value
     }
 
-    public var unsavedCommands: [any Command] { hasChanges ? [command(in: stretch)] : [] }
+    public var unsavedCommands: [any Command] {
+        // One that is still running is waited for by saving the same again.
+        hasChanges || runningSaves > 0 ? [command(in: stretch)] : []
+    }
 
     private func command(in stretch: Stretch) -> WriteNote {
         WriteNote(note: noteID, text: text, projectID: project?.id, stretch: stretch.id)
@@ -197,9 +204,9 @@ public final class NotePageModel: SavesTypedTexts {
         }
     }
 
-    /// Re-queries whenever the Tracker data changes, including changes synced from another device.
-    public func followUpdates() async {
-        for await _ in await commands.updates() { await refresh() }
+    /// Shows the Note and re-queries whenever the Tracker data changes, including changes synced from another device.
+    public func follow() async {
+        await commands.follow { await refresh() }
     }
 
     /// Takes over the stored text, unless the user is in the middle of writing.

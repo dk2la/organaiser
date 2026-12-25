@@ -6,9 +6,15 @@ public enum NoteText {
     /// The longest title made from the first words.
     private static let longestTitle = 50
 
+    /// Begins the body of a Note whose first line is empty. Markdown shows nothing for it, and it tells such a Note
+    /// from one that repeats its title in the text.
+    private static let emptyFirstLine = " \n"
+
     /// The text to write in for a stored Note.
     public static func text(of note: Note) -> String {
-        if note.title == firstWords(of: note.body) { return "\n" + note.body }
+        if note.body.hasPrefix(emptyFirstLine), note.title == firstWords(of: note.body) {
+            return "\n" + note.body.dropFirst(emptyFirstLine.count)
+        }
         let title = note.title.split(whereSeparator: \.isNewline).joined(separator: " ")
         return note.body.isEmpty ? title : title + "\n" + note.body
     }
@@ -19,7 +25,7 @@ public enum NoteText {
         let firstLine = String(text[..<(lineEnd ?? text.endIndex)]).trimmed
         let body = lineEnd.map { String(text[text.index(after: $0)...]) } ?? ""
         if !firstLine.isEmpty { return (firstLine, body) }
-        return firstWords(of: body).map { ($0, body) }
+        return firstWords(of: body).map { ($0, emptyFirstLine + body) }
     }
 
     /// The first line that says something, without its Markdown marks and cut after a whole word; nil when there is no
