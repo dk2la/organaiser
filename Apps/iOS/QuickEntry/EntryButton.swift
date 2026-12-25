@@ -45,12 +45,33 @@ struct EntryButton: View {
 extension View {
     /// Puts the button, or what looks like it, into its place above the tab bar.
     func inPlaceOfEntryButton() -> some View {
-        padding(.trailing, CaptureButtonStyle.floatingEdgeInset)
-            .padding(.bottom, CaptureButtonStyle.floatingBottomPadding)
+        padding(.trailing, EntryButtonPlace.floatingEdgeInset)
+            .padding(.bottom, EntryButtonPlace.floatingBottomPadding)
+    }
+
+    /// Takes the button away while the keyboard is open: it would float above it, over what the user writes.
+    func hiddenOverKeyboard() -> some View { modifier(HiddenOverKeyboard()) }
+}
+
+private struct HiddenOverKeyboard: ViewModifier {
+    @State private var isKeyboardOpen = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isKeyboardOpen ? 0 : 1)
+            .allowsHitTesting(!isKeyboardOpen)
+            .accessibilityHidden(isKeyboardOpen)
+            .animation(.easeOut(duration: 0.15), value: isKeyboardOpen)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                isKeyboardOpen = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                isKeyboardOpen = false
+            }
     }
 }
 
 extension EntryButton {
     /// How far above the safe area it ends, with some room.
-    static let clearance = CaptureButtonStyle.floatingBottomPadding + EntryButtonFace.diameter + Spacing.large
+    static let clearance = EntryButtonPlace.floatingBottomPadding + EntryButtonFace.diameter + Spacing.large
 }

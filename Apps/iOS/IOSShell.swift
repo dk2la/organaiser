@@ -45,6 +45,7 @@ struct IOSShell: View {
             EntryButton(model: entryButton)
                 .inPlaceOfEntryButton()
                 .ignoresSafeArea(.keyboard)
+                .hiddenOverKeyboard()
         }
         .showsToasts(of: actions, bottom: EntryButton.clearance)
         .onChange(of: mayDictate, initial: true) { startRequestedDictation() }

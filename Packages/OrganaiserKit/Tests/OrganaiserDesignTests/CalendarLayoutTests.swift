@@ -64,12 +64,12 @@ struct CalendarLayoutTests {
 /// The place of the button above the iPhone tab bar (prototype `.pcap`) and the room it needs.
 struct EntryButtonPlaceTests {
     @Test func itSits16PointsFromTheEdgeAndAboveThe49PointTabBar() {
-        #expect(CaptureButtonStyle.floatingEdgeInset == 16)
-        #expect(CaptureButtonStyle.floatingBottomPadding == 65)
+        #expect(EntryButtonPlace.floatingEdgeInset == 16)
+        #expect(EntryButtonPlace.floatingBottomPadding == 65)
     }
 
     @Test func scrollingContentEndsClearOfTheButton() {
-        let buttonTop = CaptureButtonStyle.floatingEdgeInset + EntryButtonFace.diameter
-        #expect(CaptureButtonStyle.floatingContentClearance > buttonTop)
+        let buttonTop = EntryButtonPlace.floatingEdgeInset + EntryButtonFace.diameter
+        #expect(EntryButtonPlace.floatingContentClearance > buttonTop)
     }
 }

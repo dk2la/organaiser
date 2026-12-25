@@ -22,6 +22,7 @@ struct PhoneSavedViewRows: View {
             }
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
         .onMove(perform: isPinned ? { actions.movePinnedViews(from: $0, to: $1) } : nil)
     }

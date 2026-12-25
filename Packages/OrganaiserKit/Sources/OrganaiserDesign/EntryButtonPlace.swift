@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The place of the button at the bottom of the iPhone, which writes and dictates (see `EntryButtonFace`).
-public enum CaptureButtonStyle {
+public enum EntryButtonPlace {
     /// The floating button's distance from the trailing edge and from the tab bar (prototype `.pcap`).
     public static let floatingEdgeInset = Spacing.xLarge
     /// The iPhone tab bar's height, which the floating button sits above.

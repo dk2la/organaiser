@@ -66,6 +66,7 @@ struct EpicsView: View {
             if let message = model.errorMessage {
                 SettingsErrorMessage(message) { model.errorMessage = nil }
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             rows(model.openEpics)
             if isAdding { newEpic }
@@ -91,6 +92,7 @@ struct EpicsView: View {
                 .contextMenu { menu(epic) }
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
         }
         .onMove { offsets, target in _Concurrency.Task { await model.move(epics, from: offsets, to: target) } }
     }
@@ -126,6 +128,7 @@ struct EpicsView: View {
         .frame(minHeight: TrackerMetrics.current.rowMinHeight)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
         .onAppear { isNaming = true }
         .onChange(of: isNaming) {
             // Left without a name; a name that is there stays, so that nothing typed is lost.

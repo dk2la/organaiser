@@ -18,6 +18,10 @@ import OrganaiserCore
 /// - `--demo-voice=<denied|offline>`: the app may not use the microphone, or there is no network for what is said.
 ///   Without this `DemoVoice` hears the same words every time.
 /// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
+/// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
+///   the Tracker; `views` is the list of all views on the iPhone.
+/// - `--demo-page=<epics.Project key>`, or `epic.<Project key>` for its first epic. On the Mac also a page of the
+///   settings and `settings.<Project key>`.
 /// - `--demo-task=<Task key>`: the Task to open.
 /// - `--demo-appearance=<light|dark>`.
 /// - `--demo-keys=<keys>`: what to press, on the Mac with `--demo-shot` only (see `Demo.press` of each platform).
@@ -29,13 +33,8 @@ import OrganaiserCore
 ///   `--demo-text=<text>` that is written in quick entry first.
 ///
 /// On the Mac also:
-/// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
-///   the Tracker.
 /// - `--demo-window=<width>x<height>`.
 /// - `--demo-shot=<file.png>`: a picture of the window (see `Demo.takePicture`).
-///
-/// On the iPhone also:
-/// - `--demo-newtask=yes`: the sheet for a new Task.
 ///
 /// `open -n Organaiser.app --args --demo --demo-view=ORG --demo-layout=board`
 struct Demo {

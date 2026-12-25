@@ -31,7 +31,7 @@ struct PhoneQuickEntry: View {
     /// Over the keyboard, over the button under the finger, or over the tab bar.
     private var bottomPadding: CGFloat {
         if entry.isHeld { return EntryButton.clearance }
-        return isTyping ? Spacing.medium : CaptureButtonStyle.tabBarHeight + Spacing.large
+        return isTyping ? Spacing.medium : EntryButtonPlace.tabBarHeight + Spacing.large
     }
 
     /// A tap beside the panel leaves it. A typed text stays for the next time, what was said is saved.

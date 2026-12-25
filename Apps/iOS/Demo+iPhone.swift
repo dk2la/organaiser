@@ -30,7 +30,7 @@ extension Demo {
     /// Opens what the launch arguments ask for.
     @MainActor
     func show(_ actions: TaskActionsModel) async {
-        if let key = value("task") { await actions.tracker.openTask(withKey: key) }
+        await openTracker(actions.tracker)
         if value("newtask") != nil { actions.startNewTask() }
         await setAppearance()
         guard let keys = value("keys") else { return }

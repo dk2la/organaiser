@@ -95,7 +95,7 @@ struct PhoneTaskPage: View {
             .padding(.horizontal, Spacing.xLarge)
             .padding(.top, Spacing.large)
         }
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
     }
 

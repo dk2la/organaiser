@@ -276,7 +276,7 @@ struct NoteListView: View {
                 .listRowSeparatorTint(ColorRole.separator.color)
         }
         .listStyle(.plain)
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         .screenBackground()
         .confirmationDialog(
             AppAction.moveToProject.name,

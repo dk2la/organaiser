@@ -57,7 +57,7 @@ struct PhoneTracker: View {
                     }
                 case .drafts:
                     DraftListView(commands: tracker.commands) { actions.open($0) }
-                        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+                        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
                         .navigationBarTitleDisplayMode(.inline)
                 case .epics(let project): PhoneEpics(actions: actions, projectID: project)
                 case .epic(let id): PhoneEpicPage(actions: actions, epicID: id)
@@ -159,7 +159,7 @@ struct PhoneTrackerViews: View {
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 0)
-            .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+            .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { PhoneTrackerMessages(actions: actions) }
         .navigationTitle("Tracker")
@@ -194,6 +194,7 @@ struct PhoneTrackerViews: View {
         .buttonStyle(TrackerRowButtonStyle())
         .listRowInsets(EdgeInsets())
         .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
     private var projectsHeader: some View {
@@ -244,6 +245,7 @@ struct PhoneTrackerSearch<Content: View>: View {
             if search.isSearching { results } else { content }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .screenBackground()
         .searchable(
             text: $search.text, placement: .navigationBarDrawer(displayMode: keepsField ? .always : .automatic),
             prompt: "Search Tasks or keys")
@@ -269,12 +271,13 @@ struct PhoneTrackerSearch<Content: View>: View {
                             .contextMenu { PhoneTaskActions(row: row, key: result.task.key, actions: actions) }
                             .listRowInsets(EdgeInsets())
                             .listRowSeparatorTint(ColorRole.separatorSecondary.color)
+                            .listRowBackground(Color.clear)
                     }
                 }
                 .listSectionSeparator(.hidden)
             }
             .listStyle(.plain)
-            .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+            .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         }
     }
 }
