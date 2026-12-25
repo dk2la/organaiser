@@ -6,15 +6,14 @@ import SwiftUI
 /// `QuickEntryModel`.
 struct QuickEntryView: View {
     @Bindable var entry: QuickEntryModel
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(spacing: 0) {
             EntryTextEditor(
-                text: $entry.text, prompt: prompt, isEditable: !entry.isListening,
+                text: $entry.text, prompt: entry.prompt, isEditable: !entry.isListening,
                 actions: EntryTextEditor.Actions(
                     save: { entry.save() }, find: { entry.save(finds: true) }, leave: { entry.close() }))
-            if let problem = entry.problem { problemLine(problem) }
+            QuickEntryProblem(entry: entry)
             PanelFooter {
                 if entry.isListening { listening } else if entry.canDictate { speakButton }
                 Spacer(minLength: 0)
@@ -39,10 +38,6 @@ struct QuickEntryView: View {
         .savesTypedTexts(of: entry)
     }
 
-    private var prompt: String {
-        entry.purpose == .event ? "Call with Anna tomorrow 15:00" : "Write a thought, or a few things at once"
-    }
-
     private var speakButton: some View {
         Button { entry.startDictation() } label: {
             AppIcon(.microphone)
@@ -57,30 +52,12 @@ struct QuickEntryView: View {
         Button { entry.stopDictation() } label: {
             HStack(spacing: Spacing.medium) {
                 ListeningWave()
-                Text(entry.isOffline ? "Listening. No network, the text follows" : "Listening")
+                Text(entry.listeningText)
                     .foregroundStyle(ColorRole.capture.color)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("Stop (\(AppAction.dictate.readableKeys.first ?? ""))")
-    }
-
-    /// Where the user turns microphone access back on.
-    private static let microphoneSettingsURL = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
-
-    private func problemLine(_ problem: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.medium) {
-            Text(problem).foregroundStyle(ColorRole.capture.color)
-            Spacer(minLength: 0)
-            if entry.isMicrophoneDenied, let url = Self.microphoneSettingsURL {
-                Button("Open System Settings…") { openURL(url) }
-                    .buttonStyle(ChipButtonStyle())
-            }
-        }
-        .font(ControlFont.small)
-        .padding(.horizontal, 18)
-        .padding(.bottom, Spacing.large)
     }
 }

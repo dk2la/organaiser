@@ -21,14 +21,6 @@ extension View {
                     .receive(on: DispatchQueue.main)
             ) { _ in _Concurrency.Task { await tracker.refresh() } }
     }
-
-    /// Takes back `notice`, which this view shows, after five seconds.
-    func goesAway(_ notice: String, of actions: TaskActionsModel) -> some View {
-        task(id: notice) {
-            try? await _Concurrency.Task.sleep(for: .seconds(5))
-            if !_Concurrency.Task.isCancelled { actions.notice = nil }
-        }
-    }
 }
 
 /// What a view without Tasks shows.

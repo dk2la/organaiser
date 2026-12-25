@@ -13,12 +13,19 @@ struct NoteView: View {
     }
 
     var body: some View {
-        PlainNotePage(page: page) {
-            _Concurrency.Task { if await page.delete() { close() } }
-        }
         #if os(macOS)
-        .screenBar("Note")
+        PlainNotePage(page: page, delete: delete)
+            .screenBar("Note")
+        #else
+        PlainNotePage(
+            page: page, openNote: { page = NotePageModel(commands: page.commands, noteID: $0) }, leave: close,
+            delete: delete)
+            .id(ObjectIdentifier(page))
         #endif
+    }
+
+    private func delete() {
+        _Concurrency.Task { if await page.delete() { close() } }
     }
 }
 
@@ -27,6 +34,12 @@ struct PlainNotePage: View {
     let page: NotePageModel
     /// Escape was pressed in the text.
     var leaveText: () -> Void = {}
+    #if os(iOS)
+    /// Shows another Note in place of this one.
+    let openNote: (Note.ID) -> Void
+    /// Closes the Note, when it covers the tabs, to go to the Tracker.
+    var leave: () -> Void = {}
+    #endif
     let delete: () -> Void
     @State private var openedTask: OpenedTask?
     /// An Event that was to be opened and is gone.
@@ -34,6 +47,7 @@ struct PlainNotePage: View {
     #if os(macOS)
     @Environment(AppNavigator.self) private var navigator
     #else
+    @Environment(TaskActionsModel.self) private var actions: TaskActionsModel?
     @State private var openedEvent: EventForm?
     #endif
 
@@ -70,10 +84,14 @@ struct PlainNotePage: View {
             #endif
         #if os(macOS)
         case .note(let id, _)?: navigator.open(note: id)
+        case .project?: break
         #else
-        case .note?: break
+        case .note(let id, _)?: openNote(id)
+        case .project(let id, _)?:
+            leave()
+            actions?.showProject(id)
         #endif
-        case .project?, nil: break
+        case nil: break
         }
     }
 }

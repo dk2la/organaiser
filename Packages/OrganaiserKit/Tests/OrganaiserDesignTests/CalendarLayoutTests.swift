@@ -61,15 +61,15 @@ struct CalendarLayoutTests {
     }
 }
 
-/// The floating Capture button above the iPhone tab bar (prototype `.pcap`) and the room it needs.
-struct FloatingCaptureButtonTests {
+/// The place of the button above the iPhone tab bar (prototype `.pcap`) and the room it needs.
+struct EntryButtonPlaceTests {
     @Test func itSits16PointsFromTheEdgeAndAboveThe49PointTabBar() {
         #expect(CaptureButtonStyle.floatingEdgeInset == 16)
         #expect(CaptureButtonStyle.floatingBottomPadding == 65)
     }
 
     @Test func scrollingContentEndsClearOfTheButton() {
-        let buttonTop = CaptureButtonStyle.floatingEdgeInset + 50
+        let buttonTop = CaptureButtonStyle.floatingEdgeInset + EntryButtonFace.diameter
         #expect(CaptureButtonStyle.floatingContentClearance > buttonTop)
     }
 }

@@ -4,7 +4,7 @@ import Observation
 /// A link that starts something in the app from outside, e.g. `organaiser://capture`. The iPhone Home Screen widgets
 /// open them.
 public struct LaunchLink: Hashable, Sendable {
-    /// Starts a Capture.
+    /// Starts dictating a Note.
     public static let capture = LaunchLink(host: "capture")
     /// Opens the dialog for a new Task.
     public static let newTask = LaunchLink(host: "new-task")
@@ -22,9 +22,9 @@ public struct LaunchLink: Hashable, Sendable {
     }
 }
 
-/// Starts a Capture or the dialog for a new Task from outside its screen: by the iPhone App Intent (Siri, Action
-/// Button, Control Center) or the link of the widget. The request waits until the screen takes it with
-/// `takePendingStart()` or `TaskActionsModel.startNewTask(ifRequestedBy:)`, so one made while the app is still
+/// Starts a dictation or the dialog for a new Task from outside the app: by the iPhone App Intent (Siri, Action
+/// Button, Control Center) or the link of the widget. The request waits until the app takes it with
+/// `TaskActionsModel.startDictation(ifRequestedBy:)` or `startNewTask(ifRequestedBy:)`, so one made while it is still
 /// launching is not lost.
 @MainActor
 @Observable

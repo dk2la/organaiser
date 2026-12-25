@@ -2,20 +2,34 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The iPhone screen: a tab bar with Calendar, Tracker, Notes and More (Activity log, Trash and the settings), plus
-/// a prominent button to dictate from any tab. In the Tracker the button for a new Task is beside it.
+/// The iPhone screen: a tab bar with the Areas of `Area.iPhoneTabs` and More (the other Areas and the settings), and
+/// one button over it that writes when it is tapped and dictates while it is held.
 struct IOSShell: View {
     let commands: CommandLayer
     let notificationSettings: NotificationSettingsModel
     let actions: TaskActionsModel
-    @State private var selectedTab = IOSTab.start
-    private let captureLauncher = Launcher.capture
+    @State private var entryButton: EntryButtonModel
+    @Environment(\.scenePhase) private var scenePhase
+    private let dictationLauncher = Launcher.capture
     private let newTaskLauncher = Launcher.newTask
 
+    init(commands: CommandLayer, notificationSettings: NotificationSettingsModel, actions: TaskActionsModel) {
+        self.commands = commands
+        self.notificationSettings = notificationSettings
+        self.actions = actions
+        _entryButton = State(initialValue: EntryButtonModel(actions: actions))
+    }
+
     private var tracker: TrackerModel { actions.tracker }
+    private var navigator: AppNavigator { tracker.navigator }
+
+    /// The tab of the Area the navigator is in, so that a dictation can go to its Note.
+    private var selectedTab: Binding<IOSTab> {
+        Binding { IOSTab(showing: navigator.selectedArea) } set: { navigator.selectedArea = $0.area }
+    }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: selectedTab) {
             ForEach(Area.iPhoneTabs) { area in
                 screen(of: area)
                     .tabItem { Label(area.title, systemImage: area.systemImage) }
@@ -27,20 +41,37 @@ struct IOSShell: View {
             .tabItem { Label("More", systemImage: "ellipsis.circle") }
             .tag(IOSTab.more)
         }
-        .overlay(alignment: .bottomTrailing) { floatingButtons.ignoresSafeArea(.keyboard) }
-        // A dictation started from the button, Siri, the Action Button, a widget or Control Center belongs to Notes.
-        .onChange(of: captureLauncher.hasPendingStart, initial: true) {
-            guard captureLauncher.hasPendingStart else { return }
-            actions.newTask?.leave()  // It would cover the recording. Its text stays.
-            selectedTab = .area(.notes)
+        .overlay(alignment: .bottomTrailing) {
+            EntryButton(model: entryButton)
+                .inPlaceOfEntryButton()
+                .ignoresSafeArea(.keyboard)
         }
+        .showsToasts(of: actions, bottom: EntryButton.clearance)
+        .onChange(of: mayDictate, initial: true) { startRequestedDictation() }
         // A new Task asked for from Siri, the Action Button, a widget or Control Center: the dialog opens over
         // whatever is on the screen.
         .onChange(of: newTaskLauncher.hasPendingStart, initial: true) {
             actions.startNewTask(ifRequestedBy: newTaskLauncher)
         }
         .newTaskDialog(Bindable(actions).newTask)
+        .showsQuickEntry(actions.quickEntry)
+        .savesDictationInBackground(actions.quickEntry)
         .keepsUpToDate(tracker)
+        .environment(navigator)
+        .environment(actions)
+        #if DEBUG
+        .task { await Demo.current?.use(entryButton, of: actions) }
+        #endif
+    }
+
+    /// Changes when a dictation asked for from Siri, the Action Button, a widget or Control Center may start.
+    private var mayDictate: [Bool] {
+        [dictationLauncher.hasPendingStart, scenePhase == .active, actions.newTask == nil]
+    }
+
+    private func startRequestedDictation() {
+        // iOS lets an app start the microphone only in the foreground.
+        if scenePhase == .active { actions.startDictation(ifRequestedBy: dictationLauncher) }
     }
 
     @ViewBuilder
@@ -54,19 +85,51 @@ struct IOSShell: View {
             }
         }
     }
+}
 
-    private var floatingButtons: some View {
-        // 16 pt from the edge and above the tab bar, as in the prototype's `.pcap`.
-        HStack(spacing: Spacing.large) {
-            if selectedTab == .area(.tracker) {
-                NewTaskButton { actions.startNewTask(in: tracker.shownColumnForNewTask) }
+private extension View {
+    /// The iPhone does not let the app listen in the background, nor after it locked itself: what was said until the
+    /// user leaves is saved, and the screen stays on while they speak.
+    func savesDictationInBackground(_ entry: QuickEntryModel) -> some View {
+        modifier(BackgroundDictationSaver(entry: entry))
+    }
+}
+
+private struct BackgroundDictationSaver: ViewModifier {
+    let entry: QuickEntryModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: entry.isListening) { _, isListening in
+                UIApplication.shared.isIdleTimerDisabled = isListening
             }
-            CaptureButton(placement: .floating) { captureLauncher.requestStart() }
+            .onChange(of: scenePhase) { if scenePhase == .background { save() } }
+    }
+
+    /// The last words take a moment, in which iOS must not suspend the app.
+    private func save() {
+        let time = BackgroundTime(for: "Save the dictation")
+        _Concurrency.Task {
+            await entry.leaveApp()
+            time.end()
         }
-        // Like the tab bar, they do not grow with the largest text sizes, which would cover the content.
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .padding(.trailing, CaptureButtonStyle.floatingEdgeInset)
-        .padding(.bottom, CaptureButtonStyle.floatingBottomPadding)
+    }
+}
+
+/// Some seconds of work after the user left the app. iOS ends an app that does not give them back.
+@MainActor
+private final class BackgroundTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init(for name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { self.end() }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 
@@ -112,10 +175,18 @@ enum IOSTab: Hashable {
     case area(Area)
     case more
 
+    /// The tab that shows `area`, or leads to it.
+    init(showing area: Area?) {
+        self = area.flatMap { Area.iPhoneTabs.contains($0) ? .area($0) : nil } ?? .more
+    }
+
+    /// nil for More.
+    var area: Area? { if case .area(let area) = self { area } else { nil } }
+
     /// The tab a fresh start opens.
     static var start: IOSTab {
         #if DEBUG
-        if let area = Demo.current?.area { return Area.iPhoneTabs.contains(area) ? .area(area) : .more }
+        if let area = Demo.current?.area { return IOSTab(showing: area) }
         #endif
         return .area(Area.iPhoneTabs[0])
     }

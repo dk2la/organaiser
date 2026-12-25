@@ -63,9 +63,16 @@ extension TaskActionsModel {
     var openProject: Project.ID? {
         switch navigator.selectedArea {
         case .notes: navigator.noteProject
-        case .tracker: if case .project(let id) = tracker.view { id } else { nil }
+        case .tracker: if case .project(let id) = tracker.view, !tracker.showsViewList { id } else { nil }
         default: nil
         }
+    }
+
+    /// Shows a Project in the Tracker, wherever the user is.
+    public func showProject(_ id: Project.ID) {
+        tracker.open(.project(id))
+        tracker.showsViewList = false
+        navigator.show(.tracker)
     }
 
     // MARK: Messages
