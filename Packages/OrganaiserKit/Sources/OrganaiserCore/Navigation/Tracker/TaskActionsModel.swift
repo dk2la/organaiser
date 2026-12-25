@@ -49,6 +49,8 @@ public final class TaskActionsModel {
     public internal(set) var dropMark: DropMark?
     /// The message at the bottom of the window: why an action did nothing, or what it did.
     public let toasts = ToastModel()
+    /// What `⌘Z` takes back in the Calendar.
+    public let eventHistory = EventHistory()
     /// The text of that message.
     public var notice: String? {
         get { toasts.toast?.text }
@@ -203,6 +205,8 @@ public final class TaskActionsModel {
         if ![.commandPalette, .clearSelection, .undo, .quickEntry, .dictate].contains(action) { closeOverlay() }
         if row == nil, !palette.isOpen, let screen = shownScreen, screen.perform(action) { return true }
         if row == nil, isInOtherArea, action.isForTrackerItems { return false }
+        // The Calendar has its own; what it leaves alone is not for the Tracker behind it.
+        if keyPlace == .calendar, overlay == nil, action == .undo || action == .clearSelection { return false }
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }

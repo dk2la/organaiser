@@ -27,6 +27,9 @@ public enum AppAction: Hashable, Sendable {
     case showNext
     case showWeek
     case showMonth
+    /// Change the highlighted Event.
+    case changeEventDate
+    case deleteEvent
     /// Capture screen buttons.
     case makeProposals
     case toggleRecording
@@ -107,7 +110,8 @@ public enum AppAction: Hashable, Sendable {
             .showArea(.notes), .showArea(.calendar), .showArea(.tracker), .goToToday, .showArea(.capture),
             .showArea(.activityLog), .showArea(.trash), .showShortcuts, .commandPalette,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
-            .makeProposals, .toggleRecording, .undoEntry, .restore, .deletePermanently, .emptyTrash,
+            .changeEventDate, .deleteEvent, .makeProposals, .toggleRecording,
+            .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
@@ -140,6 +144,8 @@ public enum AppAction: Hashable, Sendable {
         case .showNext: "Next"
         case .showWeek: "Show Week"
         case .showMonth: "Show Month"
+        case .changeEventDate: "Move to Another Date…"
+        case .deleteEvent: "Delete Event"
         case .makeProposals: "Make Proposals"
         case .toggleRecording: "Record"
         case .undoEntry: "Undo This Change"
@@ -221,23 +227,27 @@ public enum AppAction: Hashable, Sendable {
         case .showNext: return [.on([.calendar], .rightArrow, [.command]), .on([.calendar], "j")]
         case .showWeek: return [.on([.calendar], "w")]
         case .showMonth: return [.on([.calendar], "m")]
+        case .changeEventDate: return [.on([.calendar], "d")]
+        case .deleteEvent: return [.on([.calendar], .delete, [.command])]
         case .makeProposals: return [.on([.capture], .return, [.command])]
         case .toggleRecording: return [.on([.capture], "r", [.command])]
         case .undoEntry: return [.on([.elsewhere], "u")]
         case .restore: return [.on([.elsewhere], "r")]
         case .deletePermanently: return [.on([.elsewhere], .delete, [.command])]
         case .emptyTrash: return []
-        case .highlightPrevious: return [.items(.upArrow), .items("k")]
-        case .highlightNext: return [.items(.downArrow), .items("j")]
-        case .highlightPreviousColumn: return [.on([.board], .leftArrow)]
-        case .highlightNextColumn: return [.on([.board], .rightArrow)]
+        // In the Calendar J and K go to another week, and the arrows from Event to Event.
+        case .highlightPrevious: return [.on([.list, .board, .notes, .calendar, .elsewhere], .upArrow), .items("k")]
+        case .highlightNext: return [.on([.list, .board, .notes, .calendar, .elsewhere], .downArrow), .items("j")]
+        case .highlightPreviousColumn: return [.on([.board, .calendar], .leftArrow)]
+        case .highlightNextColumn: return [.on([.board, .calendar], .rightArrow)]
         case .toggleSelection: return [.on([.list, .board, .notes], "x")]
         case .extendSelection: return [.overview("x", [.shift])]
         case .extendSelectionUp: return [.overview(.upArrow, [.shift])]
         case .extendSelectionDown: return [.overview(.downArrow, [.shift])]
         case .selectAll: return [.overview("a", [.command])]
-        case .clearSelection: return [.on([.list, .board, .openTask, .trackerPage, .notes, .elsewhere], .escape)]
-        case .openTask: return [.on([.list, .board, .notes], .return)]
+        case .clearSelection:
+            return [.on([.list, .board, .openTask, .trackerPage, .notes, .calendar, .elsewhere], .escape)]
+        case .openTask: return [.on([.list, .board, .notes, .calendar], .return)]
         case .peek: return [.overview(.space)]
         case .changeStatus: return [.property("s")]
         case .setPriority: return [.property("p")]
@@ -271,7 +281,7 @@ public enum AppAction: Hashable, Sendable {
         case .saveView: return [.overview("v", [.option])]
         case .pinView: return [.overview("f", [.option])]
         case .saveViewChanges, .resetView, .editView, .duplicateView, .moveViewUp, .moveViewDown, .deleteView: return []
-        case .undo: return [.trackerData("z", [.command])]
+        case .undo: return [.on([.list, .board, .openTask, .trackerPage, .notes, .calendar], "z", [.command])]
         }
     }
 }
@@ -328,72 +338,5 @@ private extension Area {
         case .tracker: "t"
         case .capture, .activityLog, .trash: nil
         }
-    }
-}
-
-extension ActionShortcut {
-    fileprivate static func on(
-        _ places: Set<ShortcutPlace>, _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        ActionShortcut(KeySequence(KeyCombination(key, modifiers)), in: places)
-    }
-
-    fileprivate static func anywhere(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on(Set(ShortcutPlace.allCases), key, modifiers)
-    }
-
-    /// Single keys and two-key shortcuts that work wherever the user is not typing.
-    fileprivate static func outsideDialogs(
-        _ first: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = [],
-        then second: KeyCombination.Key? = nil
-    ) -> ActionShortcut {
-        ActionShortcut(
-            KeySequence(KeyCombination(first, modifiers), second.map { KeyCombination($0) }),
-            in: Set(ShortcutPlace.allCases).subtracting([.dialog]))
-    }
-
-    /// On every screen that lists something to move through.
-    fileprivate static func items(_ key: KeyCombination.Key) -> ActionShortcut {
-        on([.list, .board, .notes, .elsewhere], key)
-    }
-
-    /// On every page of the Tracker and in Notes, which are kept and undone together.
-    fileprivate static func trackerData(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on([.list, .board, .openTask, .trackerPage, .notes], key, modifiers)
-    }
-
-    /// On the list and the board.
-    fileprivate static func overview(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on([.list, .board], key, modifiers)
-    }
-
-    /// On the list, the board and an open Task.
-    fileprivate static func tracker(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on([.list, .board, .openTask], key, modifiers)
-    }
-
-    /// On every screen but Notes and the Calendar, which create something else.
-    fileprivate static func whereNothingElseIsCreated(_ key: KeyCombination.Key) -> ActionShortcut {
-        on([.list, .board, .openTask, .trackerPage, .capture, .elsewhere], key)
-    }
-
-    /// Two keys, one after the other.
-    fileprivate static func tracker(_ first: KeyCombination.Key, then second: KeyCombination.Key) -> ActionShortcut {
-        ActionShortcut(KeySequence(KeyCombination(first), KeyCombination(second)), in: [.list, .board, .openTask])
-    }
-
-    /// Everywhere a property of a Task can be set, the dialog for a new Task included.
-    fileprivate static func property(
-        _ key: KeyCombination.Key, _ modifiers: Set<KeyCombination.Modifier> = []
-    ) -> ActionShortcut {
-        on([.list, .board, .openTask, .dialog], key, modifiers)
     }
 }
