@@ -29,6 +29,7 @@ struct MCPContractTests {
 
         let schema = createTask.inputSchema.objectValue
         #expect(schema?["required"] == ["title"])
+        #expect(schema?["additionalProperties"] == false)
         #expect(schema?["properties"]?.objectValue?["title"]?.objectValue?["type"] == "string")
         #expect(createTask.annotations.readOnlyHint == false)
         await client.disconnect()
@@ -38,9 +39,9 @@ struct MCPContractTests {
     @Test func queriesAreMarkedReadOnly() async throws {
         let (client, server) = try await connectAgent(to: makeCommandLayer())
 
-        let listBoard = try #require(try await client.listTools().tools.first { $0.name == "list_board" })
+        let listTasks = try #require(try await client.listTools().tools.first { $0.name == "list_tasks" })
 
-        #expect(listBoard.annotations.readOnlyHint == true)
+        #expect(listTasks.annotations.readOnlyHint == true)
         await client.disconnect()
         await server.stop()
     }
@@ -60,16 +61,80 @@ struct MCPContractTests {
         await server.stop()
     }
 
+    @Test func anAgentAddsAStatusToACategoryAndCancelsATask() async throws {
+        let commands = makeCommandLayer()
+        _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
+        let (client, server) = try await connectAgent(to: commands)
+        let tool = try #require(try await client.listTools().tools.first { $0.name == "create_status" })
+        let category = tool.inputSchema.objectValue?["properties"]?.objectValue?["category"]?.objectValue
+        #expect(category?["enum"] == ["backlog", "unstarted", "started", "completed", "canceled"])
+
+        let created = try await client.callTool(
+            name: "create_status", arguments: ["name": "Dropped", "category": "canceled"])
+        let status = try JSONDecoder().decode(Status.self, from: Data((created.text ?? "").utf8))
+        let moved = try await client.callTool(
+            name: "move_task", arguments: ["task": "T-1", "statusID": .string(status.id.uuidString)])
+
+        #expect(status.category == .canceled)
+        #expect(!moved.isError)
+        #expect(try await commands.execute(GetTask(task: "T-1"), as: .user).task.canceledAt != nil)
+        await client.disconnect()
+        await server.stop()
+    }
+
+    @Test func anAgentReadsADateInWords() async throws {
+        let (client, server) = try await connectAgent(to: makeCommandLayer())
+        let tool = try #require(try await client.listTools().tools.first { $0.name == "read_date" })
+        #expect(tool.inputSchema.objectValue?["required"] == ["text"])
+        #expect(tool.annotations.readOnlyHint == true)
+
+        let result = try await client.callTool(name: "read_date", arguments: ["text": "25 декабря 2028"])
+        let nothing = try await client.callTool(name: "read_date", arguments: ["text": "milk"])
+
+        #expect(!result.isError)
+        let matches = try JSONDecoder().decode([DateMatch].self, from: Data((result.text ?? "").utf8))
+        #expect(matches == [DateMatch(day: Day(year: 2028, month: 12, day: 25), label: "Mon, Dec 25, 2028")])
+        #expect(!nothing.isError)
+        #expect(try JSONDecoder().decode([DateMatch].self, from: Data((nothing.text ?? "").utf8)).isEmpty)
+        await client.disconnect()
+        await server.stop()
+    }
+
+    @Test func anAgentWorksWithTheStatusesOfAProject() async throws {
+        let commands = makeCommandLayer()
+        let (client, server) = try await connectAgent(to: commands)
+        _ = try await client.callTool(name: "create_project", arguments: ["name": "Work", "key": "WORK"])
+        _ = try await client.callTool(name: "create_task", arguments: ["title": "Plan", "projectKey": "WORK"])
+        _ = try await client.callTool(
+            name: "create_status", arguments: ["name": "Doing", "category": "started", "projectKey": "WORK"])
+
+        let listed = try await client.callTool(name: "list_statuses", arguments: ["projectKey": "WORK"])
+        let refused = try await client.callTool(
+            name: "move_task", arguments: ["task": "WORK-1", "statusID": .string(Status.defaults[2].id.uuidString)])
+        let moved = try await client.callTool(
+            name: "move_task", arguments: ["task": "WORK-1", "category": "completed"])
+
+        let statuses = try JSONDecoder().decode([Status].self, from: Data((listed.text ?? "").utf8))
+        #expect(statuses.map(\.name) == ["Backlog", "To Do", "In Progress", "Doing", "Done", "Canceled"])
+        #expect(refused.isError)
+        #expect(refused.text?.contains("projectKey WORK") == true)
+        #expect(!moved.isError)
+        #expect(try await commands.execute(GetTask(task: "WORK-1"), as: .user).status == statuses[4])
+        await client.disconnect()
+        await server.stop()
+    }
+
     @Test func queryResultsAreJSON() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
         let (client, server) = try await connectAgent(to: commands)
 
-        let result = try await client.callTool(name: "list_board")
+        let result = try await client.callTool(
+            name: "list_tasks", arguments: ["grouping": "status", "showsEmptyGroups": true])
 
         let json = try JSONSerialization.jsonObject(with: Data((result.text ?? "").utf8)) as? [String: Any]
-        let columns = json?["columns"] as? [[String: Any]]
-        #expect(columns?.count == Status.defaults.count)
+        let groups = json?["groups"] as? [[String: Any]]
+        #expect(groups?.count == Status.defaults.count)
         await client.disconnect()
         await server.stop()
     }
@@ -85,8 +150,8 @@ struct MCPContractTests {
 
         #expect(!undo.isError)
         #expect(!filtered.isError)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.allSatisfy { $0.tasks.isEmpty })
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.allSatisfy { $0.tasks.isEmpty })
         await client.disconnect()
         await server.stop()
     }
@@ -149,7 +214,8 @@ struct MCPErrorTests {
         let result = try await client.callTool(name: "list_activity_log", arguments: ["actor": "robot"])
 
         #expect(result.isError)
-        #expect(result.text == "Invalid arguments for list_activity_log: “actor” must be one of: user, agent.")
+        #expect(result.text
+            == "Invalid arguments for list_activity_log: “actor” must be one of: user, agent, automatic.")
         await client.disconnect()
         await server.stop()
     }

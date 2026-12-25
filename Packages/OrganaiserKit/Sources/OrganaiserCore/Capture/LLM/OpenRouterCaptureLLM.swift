@@ -1,7 +1,7 @@
 import Foundation
 
 /// The production `CaptureLLM`: one OpenRouter chat completion with the create commands as
-/// function tools (ADR 0003). The API key is read from the `SecretStore` at call time and never logged.
+/// function tools. The API key is read from the `SecretStore` at call time and never logged.
 /// Not unit-tested over the network; the request and answer formats are (`urlRequest`, `toolCalls`).
 public struct OpenRouterCaptureLLM: CaptureLLM {
     public static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
@@ -80,6 +80,13 @@ public struct OpenRouterCaptureLLM: CaptureLLM {
 
     /// An `ArgumentSchema` as a JSON Schema object for a function tool's `parameters`.
     static func jsonSchema(_ schema: ArgumentSchema) -> [String: Any] {
+        var result = inlineJSONSchema(schema)
+        let definitions = schema.definitions
+        if !definitions.isEmpty { result["$defs"] = definitions.mapValues(inlineJSONSchema) }
+        return result
+    }
+
+    private static func inlineJSONSchema(_ schema: ArgumentSchema) -> [String: Any] {
         switch schema {
         case .string(let format):
             var result: [String: Any] = ["type": "string"]
@@ -89,16 +96,18 @@ public struct OpenRouterCaptureLLM: CaptureLLM {
         case .number: return ["type": "number"]
         case .boolean: return ["type": "boolean"]
         case .oneOf(let values): return ["type": "string", "enum": values]
-        case .array(let items): return ["type": "array", "items": jsonSchema(items)]
+        case .array(let items): return ["type": "array", "items": inlineJSONSchema(items)]
         case .object(let properties):
             return objectSchema(properties)
+        case .definition(let name, _), .reference(let name):
+            return ["$ref": "#/$defs/\(name)"]
         }
     }
 
     private static func objectSchema(_ properties: [ArgumentProperty]) -> [String: Any] {
         var byName: [String: Any] = [:]
         for property in properties {
-            var propertySchema = jsonSchema(property.schema)
+            var propertySchema = inlineJSONSchema(property.schema)
             if let description = property.description { propertySchema["description"] = description }
             byName[property.name] = propertySchema
         }

@@ -24,7 +24,7 @@ public struct ConfirmProposal: Command {
 
     public func execute(in context: inout CommandContext) async throws(CommandError) -> Capture {
         let pending = try context.state.requireCapture(capture).pendingProposal(proposal)
-        let item = try await pending.command.apply(in: &context)
+        let item = try await pending.command.fitted(to: context.state).apply(in: &context)
         var decided = try context.state.requireCapture(capture)
         decided.updateProposal(proposal) { proposal in
             proposal.state = proposal.isEdited ? .editedAndConfirmed : .confirmed
@@ -32,6 +32,17 @@ public struct ConfirmProposal: Command {
         }
         context.state.captures[decided.id] = decided
         return decided
+    }
+}
+
+private extension ProposedCommand {
+    /// The command with the labels its Task can have now: a label may be gone since the Proposal was made, or the
+    /// user chose another Project.
+    func fitted(to state: TrackerState) -> ProposedCommand {
+        guard case .createTask(var command) = self, let labels = command.labels else { return self }
+        let project = command.projectKey.flatMap(state.project(withKey:))?.id
+        command.labels = state.labelIDs(labels, forTasksIn: project).map(\.uuidString)
+        return .createTask(command)
     }
 }
 

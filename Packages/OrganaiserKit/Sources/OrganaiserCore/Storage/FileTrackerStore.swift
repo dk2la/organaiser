@@ -19,6 +19,7 @@ public actor FileTrackerStore: TrackerStore {
         for change in changes {
             switch change {
             case .save(let record): updated[record.id] = record
+            case .saveProvisional(let record): updated[record.id] = updated[record.id] ?? record
             case .delete(let id): updated[id] = nil
             }
         }
@@ -27,19 +28,20 @@ public actor FileTrackerStore: TrackerStore {
     }
 
     /// Nothing arrives from elsewhere: this store does not sync.
-    public func remoteChanges() async -> AsyncStream<[TrackerChange]> {
+    public func remoteChanges() async -> AsyncStream<RemoteChanges> {
         AsyncStream { _ in }
+    }
+
+    /// The records in a file this store wrote; nil when there is no file.
+    public static func records(in file: URL) throws -> [TrackerRecord]? {
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
+        return try JSONDecoder().decode([TrackerRecord].self, from: Data(contentsOf: file))
     }
 
     private func loadedRecords() throws -> [TrackerRecordID: TrackerRecord] {
         if let records { return records }
         var loaded: [TrackerRecordID: TrackerRecord] = [:]
-        if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
-            let data = try Data(contentsOf: file)
-            for record in try JSONDecoder().decode([TrackerRecord].self, from: data) {
-                loaded[record.id] = record
-            }
-        }
+        for record in try Self.records(in: file) ?? [] { loaded[record.id] = record }
         records = loaded
         return loaded
     }

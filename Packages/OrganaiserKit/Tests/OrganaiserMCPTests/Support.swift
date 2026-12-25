@@ -2,6 +2,7 @@ import Foundation
 import MCP
 import OrganaiserCore
 @testable import OrganaiserMCP
+import Testing
 
 func makeCommandLayer() -> CommandLayer {
     CommandLayer(store: InMemoryTrackerStore(), clock: FixedWallClock(now: Date(timeIntervalSince1970: 1_800_000_000)))
@@ -19,6 +20,16 @@ func connectAgent(
     let client = Client(name: name, version: "1.0.0")
     try await client.connect(transport: clientTransport)
     return (client, server)
+}
+
+extension Client {
+    /// The text a tool answers; a tool error fails the test.
+    @discardableResult
+    func call(_ name: String, _ arguments: [String: Value] = [:]) async throws -> String {
+        let result = try await callTool(name: name, arguments: arguments)
+        #expect(!result.isError, "\(name): \(result.text ?? "")")
+        return result.text ?? ""
+    }
 }
 
 extension CallTool.Result {

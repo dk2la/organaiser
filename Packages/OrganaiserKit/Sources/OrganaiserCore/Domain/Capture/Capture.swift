@@ -135,9 +135,6 @@ public enum ProposalState: String, Hashable, Codable, Sendable {
     case editedAndConfirmed
     case discarded
 
-    /// True once the Proposal was applied, edited or not.
-    public var isConfirmed: Bool { self == .confirmed || self == .editedAndConfirmed }
-
     /// How the state reads in a sentence, e.g. "edited and confirmed".
     public var readableName: String {
         switch self {
@@ -251,11 +248,6 @@ public enum CreatedItem: Hashable, Codable, Sendable {
         case .note(_, let title): "Note “\(title)”"
         case .project(_, let key): "Project \(key)"
         }
-    }
-
-    /// What confirming did, shown on the card, e.g. "Created Task T-3".
-    public var confirmation: String {
-        "Created \(label)"
     }
 }
 

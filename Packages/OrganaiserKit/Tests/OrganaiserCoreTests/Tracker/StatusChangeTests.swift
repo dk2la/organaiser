@@ -4,31 +4,24 @@ import Testing
 
 /// Renaming, reordering and deleting Statuses.
 struct StatusChangeTests {
-    static let backlog = Status.defaults[0].id
-    static let toDo = Status.defaults[1].id
-    static let inProgress = Status.defaults[2].id
-    static let onHold = Status.defaults[3].id
-    static let done = Status.defaults[4].id
-
     // MARK: Rename
 
-    @Test func backlogAndDoneCanBeRenamedAndKeepTheirRoles() async throws {
+    @Test func aRenamedStatusKeepsItsCategory() async throws {
         let commands = makeCommandLayer()
 
-        _ = try await commands.execute(RenameStatus(statusID: Self.backlog, name: "Inbox"), as: .user)
-        _ = try await commands.execute(RenameStatus(statusID: Self.done, name: "Shipped"), as: .user)
-        _ = try await commands.execute(RenameStatus(statusID: Self.toDo, name: "Next"), as: .user)
+        _ = try await commands.execute(RenameStatus(statusID: Status.backlog.id, name: "Inbox"), as: .user)
+        _ = try await commands.execute(RenameStatus(statusID: Status.done.id, name: "Shipped"), as: .user)
+        _ = try await commands.execute(RenameStatus(statusID: Status.toDo.id, name: "Next"), as: .user)
 
         let statuses = try await commands.execute(ListStatuses(), as: .user)
-        #expect(statuses.map(\.name) == ["Inbox", "Next", "In Progress", "On Hold", "Shipped"])
-        #expect(statuses.first?.role == .backlog)
-        #expect(statuses.last?.role == .done)
+        #expect(statuses.map(\.name) == ["Inbox", "Next", "In Progress", "Shipped", "Canceled"])
+        #expect(statuses.map(\.category) == [.backlog, .unstarted, .started, .completed, .canceled])
     }
 
     @Test func aStatusCanKeepItsNameInAnotherCase() async throws {
         let commands = makeCommandLayer()
 
-        let renamed = try await commands.execute(RenameStatus(statusID: Self.toDo, name: "To do"), as: .user)
+        let renamed = try await commands.execute(RenameStatus(statusID: Status.toDo.id, name: "To do"), as: .user)
 
         #expect(renamed.name == "To do")
     }
@@ -37,7 +30,7 @@ struct StatusChangeTests {
         let commands = makeCommandLayer()
 
         let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(RenameStatus(statusID: Self.toDo, name: "done"), as: .user)
+            try await commands.execute(RenameStatus(statusID: Status.toDo.id, name: "done"), as: .user)
         }
 
         #expect(error?.field == "name")
@@ -55,7 +48,7 @@ struct StatusChangeTests {
 
     @Test func aRenameIsLoggedAndCanBeUndone() async throws {
         let commands = makeCommandLayer()
-        _ = try await commands.execute(RenameStatus(statusID: Self.toDo, name: "Next"), as: .agent(name: "Claude"))
+        _ = try await commands.execute(RenameStatus(statusID: Status.toDo.id, name: "Next"), as: .agent(name: "Claude"))
         let entry = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
         #expect(entry.commandName == "rename_status")
         #expect(entry.actor == .agent(name: "Claude"))
@@ -68,48 +61,41 @@ struct StatusChangeTests {
 
     // MARK: Reorder
 
-    @Test func aStatusMovesToAnotherPlace() async throws {
+    @Test func aStatusMovesToAnotherPlaceInItsCategory() async throws {
         let commands = makeCommandLayer()
+        let review = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
 
-        _ = try await commands.execute(MoveStatus(statusID: Self.onHold, position: 1), as: .user)
+        _ = try await commands.execute(MoveStatus(statusID: review.id, position: 0), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.map(\.status.name) == ["Backlog", "On Hold", "To Do", "In Progress", "Done"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.map(\.name) == ["Backlog", "To Do", "Review", "In Progress", "Done", "Canceled"])
     }
 
-    @Test(arguments: [0, 4])
-    func aStatusCannotMoveBeforeBacklogOrAfterDone(position: Int) async throws {
+    @Test(arguments: [-1, 2])
+    func aStatusCannotLeaveItsCategoryByMoving(position: Int) async throws {
         let commands = makeCommandLayer()
+        let review = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
 
         let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(MoveStatus(statusID: Self.toDo, position: position), as: .user)
+            try await commands.execute(MoveStatus(statusID: review.id, position: position), as: .user)
         }
 
         #expect(error?.field == "position")
     }
 
-    @Test(arguments: [backlog, done])
-    func backlogAndDoneCannotMove(statusID: Status.ID) async throws {
-        let commands = makeCommandLayer()
-
-        let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(MoveStatus(statusID: statusID, position: 2), as: .user)
-        }
-
-        #expect(error?.field == "statusID")
-    }
-
     @Test func aReorderIsLoggedAndCanBeUndone() async throws {
         let commands = makeCommandLayer()
-        _ = try await commands.execute(MoveStatus(statusID: Self.onHold, position: 1), as: .user)
+        let review = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
+        let before = try await commands.execute(ListStatuses(), as: .user)
+        _ = try await commands.execute(MoveStatus(statusID: review.id, position: 0), as: .user)
         let entry = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
         #expect(entry.commandName == "move_status")
         #expect(entry.actor == .user)
-        #expect(entry.summary == "Moved Status “On Hold”")
+        #expect(entry.summary == "Moved Status “Review”")
 
         try await commands.execute(UndoChange(entryID: entry.id), as: .user)
 
-        #expect(try await commands.execute(ListStatuses(), as: .user) == Status.defaults)
+        #expect(try await commands.execute(ListStatuses(), as: .user) == before)
         let undo = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
         #expect(undo.summary == "Undo: reordered Statuses")
     }
@@ -117,43 +103,49 @@ struct StatusChangeTests {
     @Test func movingAStatusToItsOwnPlaceChangesNothing() async throws {
         let commands = makeCommandLayer()
 
-        _ = try await commands.execute(MoveStatus(statusID: Self.toDo, position: 1), as: .user)
+        _ = try await commands.execute(MoveStatus(statusID: Status.done.id, position: 0), as: .user)
 
         #expect(try await commands.execute(ListActivityLog(), as: .user).isEmpty)
     }
 
     // MARK: Delete
 
-    @Test(arguments: [backlog, done])
-    func backlogAndDoneCannotBeDeleted(statusID: Status.ID) async throws {
+    @Test(arguments: Status.defaults)
+    func theOnlyStatusInACategoryCannotBeDeleted(status: Status) async throws {
         let commands = makeCommandLayer()
-        _ = try await commands.execute(RenameStatus(statusID: Self.done, name: "Shipped"), as: .user)
 
         let error = await #expect(throws: CommandError.self) {
-            try await commands.execute(DeleteStatus(statusID: statusID), as: .user)
+            try await commands.execute(DeleteStatus(statusID: status.id), as: .user)
         }
 
-        guard case .protectedStatus(let name, let role) = error else {
-            Issue.record("Expected a protected Status error, got \(String(describing: error))")
-            return
-        }
-        #expect(role == (statusID == Self.backlog ? .backlog : .done))
-        #expect(name == (statusID == Self.backlog ? "Backlog" : "Shipped"))
-        #expect(error?.localizedDescription.contains("cannot be deleted") == true)
+        #expect(error == .onlyStatusInCategory(name: status.name, category: status.category))
         #expect(try await commands.execute(ListStatuses(), as: .user).count == 5)
     }
 
-    @Test func deletingAStatusMovesItsTasksToBacklog() async throws {
+    @Test func deletingAStatusMovesItsTasksToTheFirstRemainingOneOfItsCategory() async throws {
         let commands = makeCommandLayer()
+        _ = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
+        _ = try await commands.execute(CreateStatus(name: "Testing", category: .started), as: .user)
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        _ = try await commands.execute(CreateTask(title: "Call Anna"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "T-1", statusID: Self.inProgress), as: .user)
+        _ = try await commands.execute(CreateTask(title: "Call Anna", statusID: Status.inProgress.id), as: .user)
 
-        try await commands.execute(DeleteStatus(statusID: Self.inProgress), as: .user)
+        try await commands.execute(DeleteStatus(statusID: Status.inProgress.id), as: .user)
 
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.map(\.status.name) == ["Backlog", "To Do", "On Hold", "Done"])
-        #expect(board.columns.first?.tasks.map(\.title) == ["Buy milk", "Call Anna"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.map(\.name) == ["Backlog", "To Do", "Review", "Testing", "Done", "Canceled"])
+        #expect(board.groups.map { $0.tasks.map(\.title) } == [["Buy milk"], [], ["Call Anna"], [], [], []])
+    }
+
+    @Test func tasksOfADeletedCompletedStatusStayCompleted() async throws {
+        let commands = makeCommandLayer()
+        let released = try await commands.execute(CreateStatus(name: "Released", category: .completed), as: .user)
+        let task = try await commands.execute(CreateTask(title: "Ship", statusID: released.id), as: .user)
+
+        try await commands.execute(DeleteStatus(statusID: released.id), as: .user)
+
+        let details = try await commands.execute(GetTask(task: "T-1"), as: .user)
+        #expect(details.status == Status.done)
+        #expect(details.task.doneAt == task.doneAt)
     }
 
     @Test func deletingAnUnknownStatusIsRejected() async throws {
@@ -168,9 +160,9 @@ struct StatusChangeTests {
 
     @Test func undoingADeletionRestoresTheStatusAndPutsItsTasksBack() async throws {
         let commands = makeCommandLayer()
-        _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        _ = try await commands.execute(MoveTask(task: "T-1", statusID: Self.inProgress), as: .user)
-        try await commands.execute(DeleteStatus(statusID: Self.inProgress), as: .agent(name: "Claude"))
+        let review = try await commands.execute(CreateStatus(name: "Review", category: .started), as: .user)
+        _ = try await commands.execute(CreateTask(title: "Buy milk", statusID: Status.inProgress.id), as: .user)
+        try await commands.execute(DeleteStatus(statusID: Status.inProgress.id), as: .agent(name: "Claude"))
         let entry = try #require(try await commands.execute(ListActivityLog(), as: .user).first)
         #expect(entry.commandName == "delete_status")
         #expect(entry.actor == .agent(name: "Claude"))
@@ -178,38 +170,37 @@ struct StatusChangeTests {
 
         try await commands.execute(UndoChange(entryID: entry.id), as: .user)
 
-        #expect(try await commands.execute(ListStatuses(), as: .user) == Status.defaults)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.column(Self.inProgress)?.tasks.map(\.title) == ["Buy milk"])
-        #expect(board.column(Self.backlog)?.tasks.isEmpty == true)
+        let names = try await commands.execute(ListStatuses(), as: .user).map(\.name)
+        #expect(names == ["Backlog", "To Do", "In Progress", "Review", "Done", "Canceled"])
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.column(Status.inProgress.id)?.tasks.map(\.title) == ["Buy milk"])
+        #expect(board.column(review.id)?.tasks.isEmpty == true)
     }
 
     // MARK: New Tasks
 
-    @Test func newTasksStillLandInBacklogAfterStatusesAreRenamedOrReordered() async throws {
+    @Test func newTasksLandInTheFirstBacklogStatus() async throws {
         let commands = makeCommandLayer()
-        _ = try await commands.execute(RenameStatus(statusID: Self.backlog, name: "Inbox"), as: .user)
-        _ = try await commands.execute(MoveStatus(statusID: Self.onHold, position: 1), as: .user)
-        _ = try await commands.execute(CreateStatus(name: "Ideas", position: 1), as: .user)
-        try await commands.execute(DeleteStatus(statusID: Self.toDo), as: .user)
+        let inbox = try await commands.execute(
+            CreateStatus(name: "Inbox", category: .backlog, position: 0), as: .user)
 
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
 
-        #expect(task.statusID == Self.backlog)
-        let board = try await commands.execute(ListBoard(), as: .user)
-        #expect(board.columns.first?.status.name == "Inbox")
-        #expect(board.columns.first?.tasks.map(\.title) == ["Buy milk"])
+        #expect(task.statusID == inbox.id)
+        let board = try await commands.execute(ListTasks(.board()), as: .user)
+        #expect(board.groups.first?.name == "Inbox")
+        #expect(board.groups.first?.id == board.column(inbox.id)?.id)
     }
 
     @Test func statusChangesSurviveARestart() async throws {
         let store = InMemoryTrackerStore()
         let first = makeCommandLayer(store: store)
-        _ = try await first.execute(CreateStatus(name: "Review"), as: .user)
-        _ = try await first.execute(RenameStatus(statusID: Self.toDo, name: "Next"), as: .user)
-        try await first.execute(DeleteStatus(statusID: Self.onHold), as: .user)
+        _ = try await first.execute(CreateStatus(name: "Review", category: .started), as: .user)
+        _ = try await first.execute(RenameStatus(statusID: Status.toDo.id, name: "Next"), as: .user)
+        try await first.execute(DeleteStatus(statusID: Status.inProgress.id), as: .user)
 
         let names = try await makeCommandLayer(store: store).execute(ListStatuses(), as: .user).map(\.name)
 
-        #expect(names == ["Backlog", "Next", "In Progress", "Review", "Done"])
+        #expect(names == ["Backlog", "Next", "Review", "Done", "Canceled"])
     }
 }

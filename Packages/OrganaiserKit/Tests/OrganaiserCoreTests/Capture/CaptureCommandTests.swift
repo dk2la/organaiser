@@ -2,7 +2,7 @@ import Foundation
 import OrganaiserCore
 import Testing
 
-/// Capture through the command layer (ADR 0002): every step is a command, so the Agent can do it over MCP
+/// Capture through the command layer: every step is a command, so the Agent can do it over MCP
 /// and every change is in the Activity log with its Actor and can be undone.
 struct CaptureCommandTests {
     @Test func theCaptureStepsAreCommandsInTheCatalog() {

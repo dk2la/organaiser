@@ -1,6 +1,6 @@
 import Foundation
 
-/// The offline queue (ADR 0003): audio recorded without a network waits on the device that recorded it,
+/// The offline queue: audio recorded without a network waits on the device that recorded it,
 /// is transcribed when the speech recognition service can be reached, and is deleted right after the
 /// transcript is kept. The queued Capture itself syncs, so other devices show it as queued.
 extension CaptureService {

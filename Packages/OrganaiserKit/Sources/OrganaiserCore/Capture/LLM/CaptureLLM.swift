@@ -1,6 +1,6 @@
 import Foundation
 
-/// The LLM boundary of Capture (ADR 0003): one call that turns a transcript into tool calls.
+/// The LLM boundary of Capture: one call that turns a transcript into tool calls.
 /// Production: `OpenRouterCaptureLLM`; tests and previews: `FakeCaptureLLM`.
 public protocol CaptureLLM: Sendable {
     func propose(_ request: ProposalRequest) async throws -> [LLMToolCall]

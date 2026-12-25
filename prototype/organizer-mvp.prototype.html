@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PROTOTYPE · Organaiser — iteration 3 (MVP model)</title>
+<title>PROTOTYPE · Organaiser — iteration 4 (Mac, iPhone, dark theme, app icon)</title>
 <!--
   PROTOTYPE: throwaway code, not for production.
   Iteration 3 (issue #4, spec #3). Question: "Do the MVP flows hang together before app work starts?"
@@ -15,148 +15,426 @@
     - Notes in one flat list with an optional Project; Generate Tasks from a Note as Proposals.
     - Capture: scripted transcripts, the "LLM" is a fake returning scripted Proposals (confirm, edit, discard, change type).
     - Trash and the Activity log (every change with its Actor, undoable).
+  Iteration 4 (issue #45, spec #44, ADR 0004): the prototype becomes the design the apps must match.
+    - Keeps iteration 3's Mac look; adds iPhone screens (Calendar, Tracker, Notes) with a tab bar and a floating
+      red Capture button above it. The iPhone Tracker shows one Status at a time (Status chips over a single column).
+    - A dark theme for every screen, Mac and iPhone ("Appearance" in the prototype bar; starts from the system setting).
+    - Every color is a CSS custom property named by its role (see "Design tokens" below); OrganaiserDesign reads them.
+    - The app icon for macOS and iOS (also exported as prototype/app-icon.svg).
   Everything is in memory; reloading resets it. Keys: 1-6 switch areas, Alt+Space starts a Capture, Esc closes.
 -->
 <style>
+/* ================= Design tokens =================
+   Every color the design uses, named by its role, not its value. The light values are iteration 3's look;
+   the dark values follow the macOS and iOS dark system colors. OrganaiserDesign (SwiftUI) reads its color
+   set straight off this list: one token here = one named color there, with a light and a dark variant.
+   Calendar colors (Events) and Project colors are user data, not tokens. */
+:root{color-scheme:light;
+  /* surfaces */
+  --color-background:#fff;                       /* window content, lists, the Task detail pane */
+  --color-sidebar:rgba(240,240,245,.96);         /* Mac sidebar */
+  --color-sidebar-selected:#dcdce3;              /* selected area in the sidebar */
+  --color-sidebar-selected-secondary:#e6e6ec;    /* selected Project in the sidebar */
+  --color-surface:#f5f5f7;                       /* the soft background behind cards: board, transcript strip */
+  --color-column:#ebebef;                        /* Status column on the board */
+  --color-drop-target:#dde8fb;                   /* Status column under a dragged Task */
+  --color-calendar-drop-target:#eaf2ff;          /* calendar day under a dragged Event */
+  --color-card:#fff;                             /* Task card, Proposal card */
+  --color-sheet:#fff;                            /* sheets (Event editor, Edit Statuses, Project settings) */
+  --color-spotlight:rgba(250,250,252,.98);       /* the Capture sheet */
+  --color-control:#fff;                          /* push buttons */
+  --color-field:#fff;                            /* text fields and pop-up buttons */
+  --color-field-new:#f8f8fa;                     /* the "+ New Task" field in Backlog */
+  --color-segment:#ececf0;                       /* segmented control track */
+  --color-segment-selected:#fff;                 /* selected segment */
+  --color-segment-text:#555;
+  --color-segment-selected-text:#000;
+  --color-row-hover:#f7f9ff;                     /* list row under the pointer */
+  --color-hour-line:#f0f0f2;                     /* hour lines and day borders in the Calendar */
+  --color-today-column:#fafbff;                  /* today's column in the week view */
+  --color-today-column-line:#eef0f5;
+  --color-note-selected:#fbe9a8;                 /* selected Note in the list */
+  --color-note-paper:#fffefa;                    /* Note editor background */
+  --color-overlay:rgba(0,0,0,.18);               /* dims the window behind a sheet */
+  --color-toast:#1d1d1f;
+  --color-on-toast:#fff;
+  --color-window-edge:rgba(0,0,0,.12);
+  --color-sheet-edge:rgba(0,0,0,.1);
+  --shadow-card:rgba(0,0,0,.08);
+  --shadow-window:rgba(0,0,0,.25);
+  --shadow-sheet:rgba(0,0,0,.3);
+  /* text */
+  --color-text:#1d1d1f;                          /* primary text */
+  --color-text-secondary:#86868b;                /* secondary text, field labels, counts */
+  --color-text-tertiary:#aeaeb2;                 /* hour labels, completed Checklist items */
+  --color-text-quaternary:#c7c7cc;               /* days outside the month */
+  --color-text-label:#555;                       /* legend, Proposal details */
+  --color-text-transcript:#444;                  /* Capture transcript */
+  --color-task-key:#6e6e73;                      /* monospace Task key */
+  --color-accent:#0a84ff;                        /* system accent: selection, primary buttons, links */
+  --color-on-accent:#fff;
+  --color-danger:#d70015;                        /* destructive buttons, errors */
+  /* separators and borders */
+  --color-separator:#e5e5ea;
+  --color-separator-secondary:#f0f0f2;           /* row separators inside lists */
+  --color-control-border:#d2d2d7;
+  --color-field-border-dashed:#c7c7cc;
+  /* Organaiser identity */
+  --color-capture:#ff3b30;                       /* the red Capture button, the recording wave */
+  --color-on-capture:#fff;
+  --color-capture-shadow:rgba(255,59,48,.35);    /* glow under the floating iPhone Capture button */
+  --color-today:#ff3b30;                         /* today's red circle */
+  --color-on-today:#fff;
+  --color-now-line:#ff3b30;                      /* the current-time line */
+  --color-processing:#af52de;                    /* "Turning your Capture into Proposals" spinner */
+  --color-untriaged:#c7c7cc;                     /* dot for Tasks without a Project */
+  --event-fill:13.3%;                            /* an Event's fill = this share of its calendar color; the edge is the full color */
+  --color-event-text:#1d1d1f;
+  /* pills */
+  --pill-neutral-bg:#f2f2f7;      --pill-neutral-text:#555;       /* Deadline far away, Checklist count, Scheduled, You */
+  --pill-overdue-bg:#ffe5e3;      --pill-overdue-text:#d70015;    /* overdue Deadline */
+  --pill-due-soon-bg:#fff1dc;     --pill-due-soon-text:#b25000;   /* Deadline within 2 days; queued Capture */
+  --pill-planned-bg:#e5f0ff;      --pill-planned-text:#0060df;    /* Planned date; transcribed Capture */
+  --pill-success-bg:#e3f7e8;      --pill-success-text:#1b7f35;    /* confirmed Proposal, processed Capture */
+  --pill-agent-bg:#f4eefe;        --pill-agent-text:#6b3fa0;      /* Agent Actor, Recurring Event, made from a Capture */
+  /* priority (the glyph next to the Task key) */
+  --priority-high:#ff3b30;
+  --priority-medium:#ff9f0a;
+  --priority-low:#8e8e93;
+  --priority-none:#aeaeb2;
+  /* Proposals */
+  --proposal-event:#30b0c7;                      /* type tint: the card's left edge */
+  --proposal-task:#0a84ff;
+  --proposal-note:#ffcc00;
+  --proposal-project:#af52de;
+  --color-proposal-confirmed:#34c759;            /* confirmed or edited Proposal: border */
+  --color-proposal-confirmed-bg:#f3fbf5;
+  --color-chip:#f2f2f7;                          /* Proposal type switch */
+  --color-chip-text:#666;
+  --color-chip-selected:#1d1d1f;
+  --color-on-chip-selected:#fff;
+  /* iPhone */
+  --color-phone-background:#fff;                 /* iOS systemBackground */
+  --color-bar:rgba(249,249,249,.94);             /* tab bar */
+  --color-tab-inactive:#8e8e93;
+  --color-grouped-background:#f2f2f7;            /* iOS grouped list background */
+  --color-grouped-cell:#fff;
+  /* prototype desk (not part of the design) */
+  --desk-top:#e4e9f3; --desk-bottom:#c6ccd8; --desk-label:#555;
+}
+:root[data-theme=dark]{color-scheme:dark;
+  --color-background:#1e1e1e;
+  --color-sidebar:rgba(40,40,43,.96);
+  --color-sidebar-selected:rgba(255,255,255,.14);
+  --color-sidebar-selected-secondary:rgba(255,255,255,.08);
+  --color-surface:#161617;
+  --color-column:#262628;
+  --color-drop-target:#1d3150;
+  --color-calendar-drop-target:#1a2a42;
+  --color-card:#2c2c2e;
+  --color-sheet:#2a2a2c;
+  --color-spotlight:rgba(38,38,40,.98);
+  --color-control:#3a3a3c;
+  --color-field:#232325;
+  --color-field-new:#2a2a2d;
+  --color-segment:#2c2c2e;
+  --color-segment-selected:#5b5b5f;
+  --color-segment-text:#c7c7cc;
+  --color-segment-selected-text:#fff;
+  --color-row-hover:#24282f;
+  --color-hour-line:#2c2c2e;
+  --color-today-column:#212329;
+  --color-today-column-line:#2e3038;
+  --color-note-selected:#5c4c17;
+  --color-note-paper:#1f1e1b;
+  --color-overlay:rgba(0,0,0,.45);
+  --color-toast:#3a3a3c;
+  --color-on-toast:#fff;
+  --color-window-edge:rgba(255,255,255,.14);
+  --color-sheet-edge:rgba(255,255,255,.12);
+  --shadow-card:rgba(0,0,0,.4);
+  --shadow-window:rgba(0,0,0,.6);
+  --shadow-sheet:rgba(0,0,0,.6);
+  --color-text:#f5f5f7;
+  --color-text-secondary:#98989d;
+  --color-text-tertiary:#6e6e73;
+  --color-text-quaternary:#48484a;
+  --color-text-label:#aeaeb2;
+  --color-text-transcript:#d1d1d6;
+  --color-task-key:#a1a1a6;
+  --color-accent:#0a84ff;
+  --color-on-accent:#fff;
+  --color-danger:#ff6961;
+  --color-separator:#38383a;
+  --color-separator-secondary:#2c2c2e;
+  --color-control-border:#4a4a4d;
+  --color-field-border-dashed:#545458;
+  --color-capture:#ff453a;
+  --color-on-capture:#fff;
+  --color-capture-shadow:rgba(255,69,58,.45);
+  --color-today:#ff453a;
+  --color-on-today:#fff;
+  --color-now-line:#ff453a;
+  --color-processing:#bf5af2;
+  --color-untriaged:#636366;
+  --event-fill:32%;
+  --color-event-text:#f5f5f7;
+  --pill-neutral-bg:#3a3a3c;               --pill-neutral-text:#c7c7cc;
+  --pill-overdue-bg:rgba(255,69,58,.22);   --pill-overdue-text:#ff6961;
+  --pill-due-soon-bg:rgba(255,159,10,.2);  --pill-due-soon-text:#ffb340;
+  --pill-planned-bg:rgba(10,132,255,.24);  --pill-planned-text:#64a8ff;
+  --pill-success-bg:rgba(48,209,88,.2);    --pill-success-text:#5fd97a;
+  --pill-agent-bg:rgba(191,90,242,.22);    --pill-agent-text:#d49cf5;
+  --priority-high:#ff453a;
+  --priority-medium:#ff9f0a;
+  --priority-low:#98989d;
+  --priority-none:#636366;
+  --proposal-event:#40c8e0;
+  --proposal-task:#0a84ff;
+  --proposal-note:#ffd60a;
+  --proposal-project:#bf5af2;
+  --color-proposal-confirmed:#30d158;
+  --color-proposal-confirmed-bg:#1b2a20;
+  --color-chip:#3a3a3c;
+  --color-chip-text:#c7c7cc;
+  --color-chip-selected:#f5f5f7;
+  --color-on-chip-selected:#1d1d1f;
+  --color-phone-background:#000;
+  --color-bar:rgba(22,22,23,.94);
+  --color-tab-inactive:#8e8e93;
+  --color-grouped-background:#000;
+  --color-grouped-cell:#1c1c1e;
+  --desk-top:#2a2e37; --desk-bottom:#101114; --desk-label:#a1a1a6;
+}
+/* iOS surfaces differ from macOS: systemBackground is black in dark mode and cards sit on grouped cells. */
+.phone{--color-background:var(--color-phone-background)}
+:root[data-theme=dark] .phone{--color-card:#1c1c1e;--color-surface:#000;--color-sheet:#1c1c1e;--color-spotlight:rgba(28,28,30,.98)}
+
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
-body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;background:radial-gradient(1400px 700px at 20% 0%,#e4e9f3,#c6ccd8);color:#1d1d1f;-webkit-font-smoothing:antialiased}
-#stage{display:flex;justify-content:center;padding:40px 28px 120px;width:max-content;margin:0 auto}
+body{font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;background:radial-gradient(1400px 700px at 20% 0%,var(--desk-top),var(--desk-bottom));background-attachment:fixed;color:var(--color-text);-webkit-font-smoothing:antialiased}
+#stage{display:flex;flex-direction:column;align-items:center;gap:70px;padding:40px 28px 120px;width:max-content;margin:0 auto}
 .dev{position:relative}
-.label{position:absolute;top:-24px;left:4px;font-size:11px;color:#555;text-transform:uppercase;letter-spacing:.08em}
+.label{position:absolute;top:-24px;left:4px;font-size:11px;color:var(--desk-label);text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
 button{font:inherit;cursor:pointer;color:inherit}
 button:disabled{cursor:not-allowed;opacity:.4}
 input,textarea,select{font:inherit;color:inherit}
-.muted{color:#86868b}
-.btn{border:1px solid #d2d2d7;background:#fff;border-radius:7px;padding:4px 10px;white-space:nowrap}
-.btn.primary{background:#0a84ff;border-color:#0a84ff;color:#fff}
-.btn.danger{color:#d70015}
+.muted{color:var(--color-text-secondary)}
+.btn{border:1px solid var(--color-control-border);background:var(--color-control);border-radius:7px;padding:4px 10px;white-space:nowrap}
+.btn.primary{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-on-accent)}
+.btn.danger{color:var(--color-danger)}
 .btn.sm{padding:2px 7px;font-size:11px}
-.seg{display:inline-flex;background:#ececf0;border-radius:7px;padding:2px}.seg span{padding:3px 12px;border-radius:5px;color:#555;cursor:pointer}.seg span.on{background:#fff;color:#000;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.seg{display:inline-flex;background:var(--color-segment);border-radius:7px;padding:2px}.seg span{padding:3px 12px;border-radius:5px;color:var(--color-segment-text);cursor:pointer}.seg span.on{background:var(--color-segment-selected);color:var(--color-segment-selected-text);box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-.pill{font-size:11px;padding:1px 7px;border-radius:10px;background:#f2f2f7;color:#555;white-space:nowrap}
-.pill.red{background:#ffe5e3;color:#d70015}.pill.orange{background:#fff1dc;color:#b25000}.pill.blue{background:#e5f0ff;color:#0060df}.pill.green{background:#e3f7e8;color:#1b7f35}.pill.purple{background:#f4eefe;color:#6b3fa0}
-.key{font:600 11px ui-monospace,Menlo,monospace;color:#6e6e73}
-.link{color:#0a84ff;cursor:pointer}
+.pill{font-size:11px;padding:1px 7px;border-radius:10px;background:var(--pill-neutral-bg);color:var(--pill-neutral-text);white-space:nowrap}
+.pill.red{background:var(--pill-overdue-bg);color:var(--pill-overdue-text)}.pill.orange{background:var(--pill-due-soon-bg);color:var(--pill-due-soon-text)}.pill.blue{background:var(--pill-planned-bg);color:var(--pill-planned-text)}.pill.green{background:var(--pill-success-bg);color:var(--pill-success-text)}.pill.purple{background:var(--pill-agent-bg);color:var(--pill-agent-text)}
+.key{font:600 11px ui-monospace,Menlo,monospace;color:var(--color-task-key)}
+.link{color:var(--color-accent);cursor:pointer}
 .ml{margin-left:auto}
 
 /* Mac shell */
-.mac{width:1240px;height:760px;background:#fff;border-radius:12px;box-shadow:0 30px 80px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.12);overflow:hidden;display:flex;position:relative}
-.nav{width:210px;background:rgba(240,240,245,.96);border-right:1px solid #e0e0e5;padding:14px 10px;display:flex;flex-direction:column;gap:2px;flex:none;overflow:auto}
+.mac{width:1240px;height:760px;background:var(--color-background);border-radius:12px;box-shadow:0 30px 80px var(--shadow-window),0 0 0 1px var(--color-window-edge);overflow:hidden;display:flex;position:relative}
+.nav{width:210px;background:var(--color-sidebar);border-right:1px solid var(--color-separator);padding:14px 10px;display:flex;flex-direction:column;gap:2px;flex:none;overflow:auto}
 .lights{display:flex;gap:8px;margin:0 0 16px 6px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
 .lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
-.capbtn{display:flex;align-items:center;gap:8px;background:#ff3b30;color:#fff;border:0;border-radius:9px;padding:8px 10px;margin-bottom:14px;font-weight:600}
+.capbtn{display:flex;align-items:center;gap:8px;background:var(--color-capture);color:var(--color-on-capture);border:0;border-radius:9px;padding:8px 10px;margin-bottom:14px;font-weight:600}
 .capbtn span{margin-left:auto;font-weight:400;opacity:.75;font-size:11px}
 .nav .it{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;cursor:pointer}
 .nav .it .ic{width:20px;text-align:center;font-size:14px}
-.nav .it.on{background:#dcdce3;font-weight:600}
-.nav .it .n,.nav .subit .n{margin-left:auto;color:#86868b;font-size:12px;font-weight:400}
+.nav .it.on{background:var(--color-sidebar-selected);font-weight:600}
+.nav .it .n,.nav .subit .n{margin-left:auto;color:var(--color-text-secondary);font-size:12px;font-weight:400}
 .nav .subit{padding:4px 9px 4px 14px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:center}
-.nav .subit.on{background:#e6e6ec;font-weight:600}
-.nav h6{margin:16px 9px 4px;font-size:11px;color:#86868b;font-weight:600}
-.nav .foot{margin-top:auto;padding:8px 9px 0;font-size:11px;color:#86868b}
+.nav .subit.on{background:var(--color-sidebar-selected-secondary);font-weight:600}
+.nav h6{margin:16px 9px 4px;font-size:11px;color:var(--color-text-secondary);font-weight:600}
+.nav .foot{margin-top:auto;padding:8px 9px 0;font-size:11px;color:var(--color-text-secondary)}
 .main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
-.toolbar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid #e5e5ea;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--color-separator);flex:none}
 .toolbar .t{font-size:17px;font-weight:700;margin-right:6px}
-.toolbar input[type=search]{border:1px solid #d2d2d7;border-radius:7px;padding:4px 8px;width:220px}
-.toolbar select{border:1px solid #d2d2d7;border-radius:7px;padding:3px 6px;background:#fff}
+.toolbar input[type=search]{border:1px solid var(--color-control-border);border-radius:7px;padding:4px 8px;width:220px;background:var(--color-field)}
+.toolbar select{border:1px solid var(--color-control-border);border-radius:7px;padding:3px 6px;background:var(--color-field)}
 .body{flex:1;display:flex;min-height:0}
 
 /* calendar */
 .calwrap{flex:1;display:flex;flex-direction:column;min-width:0}
-.calhead{display:grid;grid-template-columns:48px repeat(7,1fr);border-bottom:1px solid #e5e5ea}
-.calhead div{padding:6px 8px;font-size:12px;color:#86868b;display:flex;align-items:center;gap:4px}
-.calhead b{font-size:17px;color:#1d1d1f;font-weight:500}
-.calhead b.today{background:#ff3b30;color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:14px}
+.calhead{display:grid;grid-template-columns:48px repeat(7,1fr);border-bottom:1px solid var(--color-separator)}
+.calhead div{padding:6px 8px;font-size:12px;color:var(--color-text-secondary);display:flex;align-items:center;gap:4px}
+.calhead b{font-size:17px;color:var(--color-text);font-weight:500}
+.calhead b.today{background:var(--color-today);color:var(--color-on-today);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:14px}
 .grid{flex:1;overflow:auto;display:grid;grid-template-columns:48px repeat(7,1fr);align-items:start}
-.hours div{height:36px;font-size:10px;color:#aeaeb2;text-align:right;padding-right:6px;transform:translateY(-6px)}
-.col{position:relative;border-left:1px solid #f0f0f2;background:repeating-linear-gradient(#fff 0 35px,#f0f0f2 35px 36px)}
-.col.todaycol{background:repeating-linear-gradient(#fafbff 0 35px,#eef0f5 35px 36px)}
-.col.over{background:#eaf2ff}
-.blk{position:absolute;left:3px;right:3px;border-radius:5px;padding:3px 6px;font-size:11px;overflow:hidden;cursor:pointer;line-height:1.25}
-.nowline{position:absolute;left:0;right:0;height:2px;background:#ff3b30;z-index:5;pointer-events:none}
+.hours div{height:36px;font-size:10px;color:var(--color-text-tertiary);text-align:right;padding-right:6px;transform:translateY(-6px)}
+.col{position:relative;border-left:1px solid var(--color-hour-line);background:repeating-linear-gradient(var(--color-background) 0 35px,var(--color-hour-line) 35px 36px)}
+.col.todaycol{background:repeating-linear-gradient(var(--color-today-column) 0 35px,var(--color-today-column-line) 35px 36px)}
+.col.over{background:var(--color-calendar-drop-target)}
+.blk{position:absolute;left:3px;right:3px;border-radius:5px;padding:3px 6px;font-size:11px;overflow:hidden;cursor:pointer;line-height:1.25;color:var(--color-event-text);background:color-mix(in srgb,var(--cal) var(--event-fill),transparent);border-left:3px solid var(--cal)}
+.nowline{position:absolute;left:0;right:0;height:2px;background:var(--color-now-line);z-index:5;pointer-events:none}
 .mgrid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:24px repeat(6,1fr);min-height:0}
-.mgrid .h{font-size:11px;color:#86868b;padding:4px 8px;border-bottom:1px solid #e5e5ea}
-.mgrid .c{border-left:1px solid #f0f0f2;border-bottom:1px solid #f0f0f2;padding:4px 6px;overflow:hidden;font-size:11px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
-.mgrid .c .d{font-size:12px;margin-bottom:2px}.mgrid .c.out .d{color:#c7c7cc}
-.mgrid .c .d.today{background:#ff3b30;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px}
+.mgrid .h{font-size:11px;color:var(--color-text-secondary);padding:4px 8px;border-bottom:1px solid var(--color-separator)}
+.mgrid .c{border-left:1px solid var(--color-hour-line);border-bottom:1px solid var(--color-hour-line);padding:4px 6px;overflow:hidden;font-size:11px;display:flex;flex-direction:column;gap:2px;cursor:pointer}
+.mgrid .c .d{font-size:12px;margin-bottom:2px}.mgrid .c.out .d{color:var(--color-text-quaternary)}
+.mgrid .c .d.today{background:var(--color-today);color:var(--color-on-today);border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px}
 .mev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:4px;align-items:center}
-.legend{display:flex;gap:10px;font-size:11px;color:#555;align-items:center}
+.legend{display:flex;gap:10px;font-size:11px;color:var(--color-text-label);align-items:center}
 .denied{margin:80px auto;max-width:420px;text-align:center;line-height:1.5}
 
 /* tracker */
-.board{flex:1;display:flex;gap:12px;padding:14px;background:#f5f5f7;min-height:0;min-width:0;overflow:auto}
-.colb{background:#ebebef;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;width:205px;flex:none}
-.colb.over{background:#dde8fb}
+.board{flex:1;display:flex;gap:12px;padding:14px;background:var(--color-surface);min-height:0;min-width:0;overflow:auto}
+.colb{background:var(--color-column);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;width:205px;flex:none}
+.colb.over{background:var(--color-drop-target)}
 .colb h4{margin:2px 4px 4px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
-.colb h4 small{font-weight:400;color:#86868b}
-.card{background:#fff;border-radius:8px;padding:8px 10px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:pointer;display:flex;flex-direction:column;gap:5px}
-.card.sel{outline:2px solid #0a84ff}
+.colb h4 small{font-weight:400;color:var(--color-text-secondary)}
+.card{background:var(--color-card);border-radius:8px;padding:8px 10px;box-shadow:0 1px 2px var(--shadow-card);cursor:pointer;display:flex;flex-direction:column;gap:5px}
+.card.sel{outline:2px solid var(--color-accent)}
 .card .top{display:flex;gap:6px;align-items:center}
 .card .meta{display:flex;gap:4px;flex-wrap:wrap}
-.colb input{border:1px dashed #c7c7cc;border-radius:7px;padding:6px;background:#f8f8fa}
+.colb input{border:1px dashed var(--color-field-border-dashed);border-radius:7px;padding:6px;background:var(--color-field-new)}
 .prio{font-size:11px;font-weight:700}
 .list{flex:1;overflow:auto;padding:0 16px}
 .list table{width:100%;border-collapse:collapse}
-.list th{position:sticky;top:0;background:#fff;text-align:left;font-weight:500;color:#86868b;font-size:11px;padding:8px 10px;border-bottom:1px solid #e5e5ea}
-.list td{padding:7px 10px;border-bottom:1px solid #f0f0f2;vertical-align:top}
-.list tr.row{cursor:pointer}.list tr.row:hover td{background:#f7f9ff}
-.detail{width:350px;border-left:1px solid #e5e5ea;display:flex;flex-direction:column;flex:none;background:#fff;overflow:auto}
-.detail .hd{padding:10px 14px;border-bottom:1px solid #eee;display:flex;gap:8px;align-items:center}
-.detail .ttl{border:0;outline:0;font-size:17px;font-weight:700;width:100%;padding:12px 14px 4px}
+.list th{position:sticky;top:0;background:var(--color-background);text-align:left;font-weight:500;color:var(--color-text-secondary);font-size:11px;padding:8px 10px;border-bottom:1px solid var(--color-separator)}
+.list td{padding:7px 10px;border-bottom:1px solid var(--color-separator-secondary);vertical-align:top}
+.list tr.row{cursor:pointer}.list tr.row:hover td{background:var(--color-row-hover)}
+.detail{width:350px;border-left:1px solid var(--color-separator);display:flex;flex-direction:column;flex:none;background:var(--color-background);overflow:auto}
+.detail .hd{padding:10px 14px;border-bottom:1px solid var(--color-separator);display:flex;gap:8px;align-items:center}
+.detail .ttl{border:0;outline:0;font-size:17px;font-weight:700;width:100%;padding:12px 14px 4px;background:transparent}
 .fld{display:grid;grid-template-columns:100px 1fr;align-items:center;padding:4px 14px;font-size:12px;gap:6px}
-.fld label{color:#86868b}
-.fld select,.fld input{border:1px solid #e5e5ea;background:#fff;border-radius:6px;padding:3px 4px;min-width:0}
-.fld .hint{grid-column:2;font-size:11px;color:#86868b}
-.detail textarea{margin:6px 14px;border:1px solid #ececf0;border-radius:8px;padding:8px;min-height:70px;resize:vertical;outline:0}
-.sec{padding:10px 14px 4px;font-size:11px;color:#86868b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center}
+.fld label{color:var(--color-text-secondary)}
+.fld select,.fld input{border:1px solid var(--color-separator);background:var(--color-field);border-radius:6px;padding:3px 4px;min-width:0}
+.fld .hint{grid-column:2;font-size:11px;color:var(--color-text-secondary)}
+.detail textarea{margin:6px 14px;border:1px solid var(--color-separator);border-radius:8px;padding:8px;min-height:70px;resize:vertical;outline:0;background:transparent}
+.sec{padding:10px 14px 4px;font-size:11px;color:var(--color-text-secondary);font-weight:600;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center}
 .cli{display:flex;gap:6px;align-items:center;padding:2px 14px}
-.cli input[type=text]{flex:1;border:1px solid transparent;border-radius:5px;padding:2px 4px;min-width:0}.cli input[type=text]:hover{border-color:#e5e5ea}
-.cli.done input[type=text]{text-decoration:line-through;color:#aeaeb2}
-.cli button{border:0;background:none;padding:0 3px;color:#86868b}
-.addrow{padding:4px 14px}.addrow input{width:100%;border:1px dashed #d2d2d7;border-radius:6px;padding:4px 6px}
+.cli input[type=text]{flex:1;border:1px solid transparent;border-radius:5px;padding:2px 4px;min-width:0;background:transparent}.cli input[type=text]:hover{border-color:var(--color-separator)}
+.cli.done input[type=text]{text-decoration:line-through;color:var(--color-text-tertiary)}
+.cli button{border:0;background:none;padding:0 3px;color:var(--color-text-secondary)}
+.addrow{padding:4px 14px}.addrow input{width:100%;border:1px dashed var(--color-control-border);border-radius:6px;padding:4px 6px;background:transparent}
 .linkrow{padding:3px 14px;font-size:12px;display:flex;gap:6px;align-items:center}
 
 /* notes */
-.nlist{width:290px;border-right:1px solid #ececf0;display:flex;flex-direction:column;flex:none}
-.nlist .flt{padding:10px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #f0f0f2}
-.nlist .flt input,.nlist .flt select{border:1px solid #d2d2d7;border-radius:7px;padding:4px 6px;background:#fff}
-.nli{padding:10px 14px;border-bottom:1px solid #f0f0f2;cursor:pointer}.nli.on{background:#fbe9a8}
-.nli .s{color:#86868b;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-.ned{flex:1;display:flex;flex-direction:column;padding:14px 26px;min-width:0;background:#fffefa;gap:8px;overflow:auto}
+.nlist{width:290px;border-right:1px solid var(--color-separator);display:flex;flex-direction:column;flex:none}
+.nlist .flt{padding:10px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--color-separator-secondary)}
+.nlist .flt input,.nlist .flt select{border:1px solid var(--color-control-border);border-radius:7px;padding:4px 6px;background:var(--color-field)}
+.nli{padding:10px 14px;border-bottom:1px solid var(--color-separator-secondary);cursor:pointer}.nli.on{background:var(--color-note-selected)}
+.nli .s{color:var(--color-text-secondary);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ned{flex:1;display:flex;flex-direction:column;padding:14px 26px;min-width:0;background:var(--color-note-paper);gap:8px;overflow:auto}
 .ned input.nt{border:0;outline:0;font-size:22px;font-weight:700;background:none}
 .ned textarea{flex:1;min-height:240px;border:0;outline:0;resize:none;background:none;line-height:1.6;font:14px/1.6 ui-monospace,Menlo,monospace}
+.ned select{border:1px solid var(--color-separator);border-radius:6px;padding:3px;background:var(--color-field)}
 .md{line-height:1.6;font-size:14px}.md h1{font-size:20px;margin:4px 0}.md h2{font-size:16px;margin:4px 0}.md ul{margin:4px 0;padding-left:20px}
-.src{background:#f4eefe;border-radius:8px;padding:8px 10px;font-size:12px;color:#6b3fa0}
+.src{background:var(--pill-agent-bg);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--pill-agent-text)}
 
 /* modal + capture overlay */
-.overlay{position:absolute;inset:0;background:rgba(0,0,0,.18);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding-top:60px}
-.sheet{width:520px;max-height:640px;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.1)}
-.sheet .hd{padding:14px 16px;border-bottom:1px solid #eee;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
-.sheet .ft{padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #eee}
+.overlay{position:absolute;inset:0;background:var(--color-overlay);z-index:50;display:flex;justify-content:center;align-items:flex-start;padding-top:60px}
+.sheet{width:520px;max-height:640px;overflow:auto;background:var(--color-sheet);border-radius:14px;box-shadow:0 20px 60px var(--shadow-sheet);border:1px solid var(--color-sheet-edge)}
+.sheet .hd{padding:14px 16px;border-bottom:1px solid var(--color-separator);font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.sheet .ft{padding:12px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--color-separator)}
 .sheet .fld{padding:6px 16px}
 .srow{display:flex;gap:6px;align-items:center;padding:5px 16px}
-.srow input{flex:1;border:1px solid #e5e5ea;border-radius:6px;padding:4px 6px}
-.spot{width:680px;max-height:640px;overflow:auto;background:rgba(250,250,252,.98);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.3);border:1px solid rgba(0,0,0,.1)}
-.spot .top{display:flex;gap:12px;align-items:center;padding:14px 16px;font-size:15px;border-bottom:1px solid #e5e5ea}
-.transcript{padding:10px 16px;font-size:13px;color:#444;background:#f5f5f7;border-bottom:1px solid #e5e5ea;line-height:1.5}
-.wave{display:inline-flex;gap:2px;align-items:center;height:22px;flex:none}.wave i{width:3px;background:#ff3b30;border-radius:2px;animation:w .8s ease-in-out infinite}
+.srow input{flex:1;border:1px solid var(--color-separator);border-radius:6px;padding:4px 6px;background:var(--color-field)}
+.spot{width:680px;max-height:640px;overflow:auto;background:var(--color-spotlight);border-radius:14px;box-shadow:0 20px 60px var(--shadow-sheet);border:1px solid var(--color-sheet-edge)}
+.spot .top{display:flex;gap:12px;align-items:center;padding:14px 16px;font-size:15px;border-bottom:1px solid var(--color-separator)}
+.transcript{padding:10px 16px;font-size:13px;color:var(--color-text-transcript);background:var(--color-surface);border-bottom:1px solid var(--color-separator);line-height:1.5}
+.wave{display:inline-flex;gap:2px;align-items:center;height:22px;flex:none}.wave i{width:3px;background:var(--color-capture);border-radius:2px;animation:w .8s ease-in-out infinite}
 .wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.25s}.wave i:nth-child(4){animation-delay:.4s}.wave i:nth-child(5){animation-delay:.15s}
 @keyframes w{0%,100%{height:4px}50%{height:20px}}
-.spin{width:16px;height:16px;border-radius:50%;border:2px solid #d2d2d7;border-top-color:#af52de;animation:s .7s linear infinite;flex:none}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--color-control-border);border-top-color:var(--color-processing);animation:s .7s linear infinite;flex:none}
 @keyframes s{to{transform:rotate(360deg)}}
 .pcards{display:flex;flex-direction:column;gap:8px;padding:12px}
-.pcard{background:#fff;border:1px solid #e5e5ea;border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:5px 10px}
-.pcard.confirmed,.pcard.edited{border-color:#34c759;background:#f3fbf5}.pcard.discarded{opacity:.45}
-.ptyp{display:flex;gap:4px;grid-column:1;align-items:center}.ptyp span{font-size:11px;padding:1px 8px;border-radius:10px;background:#f2f2f7;color:#666;cursor:pointer}.ptyp span.on{background:#1d1d1f;color:#fff}
+.pcard{background:var(--color-card);border:1px solid var(--color-separator);border-left:3px solid var(--ptint,var(--color-separator));border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:1fr auto;gap:5px 10px}
+.pcard.t-event{--ptint:var(--proposal-event)}.pcard.t-task{--ptint:var(--proposal-task)}.pcard.t-note{--ptint:var(--proposal-note)}.pcard.t-project{--ptint:var(--proposal-project)}
+.pcard.confirmed,.pcard.edited{border-color:var(--color-proposal-confirmed);background:var(--color-proposal-confirmed-bg)}.pcard.discarded{opacity:.45}
+.ptyp{display:flex;gap:4px;grid-column:1;align-items:center}.ptyp span{font-size:11px;padding:1px 8px;border-radius:10px;background:var(--color-chip);color:var(--color-chip-text);cursor:pointer}.ptyp span.on{background:var(--color-chip-selected);color:var(--color-on-chip-selected)}
 .ptitle{font-weight:600;font-size:14px;grid-column:1}
-.pmeta{grid-column:1;display:flex;gap:6px;align-items:center;color:#555;font-size:12px;flex-wrap:wrap}
+.pmeta{grid-column:1;display:flex;gap:6px;align-items:center;color:var(--color-text-label);font-size:12px;flex-wrap:wrap}
 .pedit{grid-column:1 / span 2;display:grid;grid-template-columns:90px 1fr;gap:5px 8px;align-items:center;font-size:12px;padding-top:4px}
-.pedit label{color:#86868b}.pedit input,.pedit select,.pedit textarea{border:1px solid #d2d2d7;border-radius:6px;padding:3px 5px;background:#fff}
-.perr{grid-column:1 / span 2;color:#d70015;font-size:12px}
+.pedit label{color:var(--color-text-secondary)}.pedit input,.pedit select,.pedit textarea{border:1px solid var(--color-control-border);border-radius:6px;padding:3px 5px;background:var(--color-field)}
+.perr{grid-column:1 / span 2;color:var(--color-danger);font-size:12px}
 .pact{grid-column:2;grid-row:1 / span 3;display:flex;flex-direction:column;gap:5px;justify-content:center;align-items:stretch;font-size:12px}
 .ra{display:flex;justify-content:flex-end;gap:8px;padding:0 12px 12px}
-.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;background:#1d1d1f;color:#fff;border-radius:12px;padding:10px 14px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);width:max-content;max-width:80%;white-space:pre-line}
+.toast{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;background:var(--color-toast);color:var(--color-on-toast);border-radius:12px;padding:10px 14px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);width:max-content;max-width:80%;white-space:pre-line}
+
+/* iPhone shell */
+.phones{display:flex;gap:46px}
+.phone{width:393px;height:852px;border-radius:55px;background:var(--color-background);position:relative;overflow:hidden;display:flex;flex-direction:column;font-size:15px;line-height:1.3;
+  box-shadow:0 0 0 11px #0c0c0d,0 0 0 12.5px #3a3a3c,0 30px 80px var(--shadow-window)}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000;z-index:70}
+.sbar{height:54px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:4px 30px 0 46px;font-weight:600;font-size:16px}
+.sbar svg{height:13px;fill:currentColor}
+.pnav{flex:none;padding:0 16px 8px}
+.pnav .row{display:flex;align-items:center;gap:12px;height:40px;font-size:17px}
+.pnav h1{font-size:34px;font-weight:700;margin:0;letter-spacing:.01em;line-height:1.2}
+.plink{color:var(--color-accent);cursor:pointer;white-space:nowrap}
+.pnav .seg span{padding:4px 14px;font-size:13px}
+.pselect{border:0;background:transparent;color:var(--color-accent);font-size:15px;text-align:right;max-width:170px}
+.pbody{flex:1;overflow:auto;min-height:0;padding-bottom:150px}
+.pbody.grouped{background:var(--color-grouped-background)}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:83px;border-top:.5px solid var(--color-separator);background:var(--color-bar);display:flex;justify-content:space-around;padding:7px 20px 0;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);z-index:30}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--color-tab-inactive);width:90px;cursor:pointer}
+.tab.on{color:var(--color-accent)}.tab svg{width:28px;height:28px}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--color-text);z-index:80}
+.pcap{position:absolute;right:16px;bottom:99px;height:50px;padding:0 20px;border-radius:25px;background:var(--color-capture);color:var(--color-on-capture);border:0;font-weight:600;font-size:17px;box-shadow:0 6px 18px var(--color-capture-shadow),0 1px 3px rgba(0,0,0,.2);z-index:40}
+.poverlay{position:absolute;inset:0;background:var(--color-overlay);z-index:60;display:flex;align-items:flex-end}
+.phone .spot{width:100%;max-height:calc(100% - 60px);border-radius:14px 14px 0 0;border-width:1px 0 0;padding-bottom:30px}
+.phone .spot .top{flex-wrap:wrap;gap:8px 12px}
+.phone .pcard{grid-template-columns:1fr}
+.phone .pact{grid-column:1;grid-row:auto;flex-direction:row;justify-content:flex-start;flex-wrap:wrap}
+.phone .pedit{grid-column:1}
+.phone .btn.sm{padding:4px 10px;font-size:13px}
+.gh{padding:18px 32px 6px;font-size:13px;color:var(--color-text-secondary);text-transform:uppercase;display:flex}
+.grp{margin:0 16px;background:var(--color-grouped-cell);border-radius:10px;overflow:hidden}
+.grp .r{display:flex;align-items:center;gap:10px;padding:0 16px;min-height:44px;border-bottom:.5px solid var(--color-separator)}
+.grp .r:last-child{border-bottom:0}
+.grp .r .v,.grp .r select{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--color-text-secondary)}
+.grp .r select{border:0;background:transparent;font-size:15px;text-align:right}
+.grp .cl.done span{text-decoration:line-through;color:var(--color-text-tertiary)}
+.grp .cl input{width:20px;height:20px;margin:0}
+.grp .nrow{padding:10px 16px;cursor:pointer}
+.grp .nrow .s{color:var(--color-text-secondary);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;margin-top:2px}
+.chev{margin-left:auto;color:var(--color-text-quaternary);font-size:20px}
+.ptitle2{font-size:22px;font-weight:700;padding:6px 16px 2px}
+.psearch{width:100%;margin-top:8px;border:0;border-radius:10px;padding:8px 10px;background:var(--color-segment);font-size:16px}
+.pfoot{text-align:center;padding:14px;font-size:13px}
+/* iPhone Calendar */
+.wstrip{display:grid;grid-template-columns:repeat(7,1fr);padding:0 8px 8px}
+.wstrip div{text-align:center;font-size:11px;color:var(--color-text-secondary);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+.wstrip b{font-size:19px;font-weight:400;color:var(--color-text);width:36px;height:36px;line-height:36px;border-radius:50%}
+.wstrip b.today{color:var(--color-today);font-weight:600}.wstrip b.sel{background:var(--color-text);color:var(--color-background);font-weight:600}.wstrip b.sel.today{background:var(--color-today);color:var(--color-on-today)}
+.pdate{padding:8px 16px;font-size:15px;font-weight:600;border-top:.5px solid var(--color-separator);border-bottom:.5px solid var(--color-separator)}
+.ptl{position:relative;margin:10px 10px 0 0}
+.phr{position:absolute;left:52px;right:0;border-top:.5px solid var(--color-separator)}
+.phr span{position:absolute;left:-46px;top:-8px;font-size:11px;color:var(--color-text-tertiary);width:40px;text-align:right}
+.phone .blk{left:56px;right:2px;font-size:13px;border-radius:6px;padding:4px 8px;cursor:default}
+.phone .nowline{left:48px}.phone .nowline::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--color-now-line)}
+.pmh{display:grid;grid-template-columns:repeat(7,1fr);padding:0 8px;font-size:11px;color:var(--color-text-secondary);text-align:center}
+.pmg{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 8px 8px;border-bottom:.5px solid var(--color-separator)}
+.pmc{height:50px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;border-top:.5px solid var(--color-separator-secondary);padding-top:4px}
+.pmc b{font-weight:400;font-size:17px;width:30px;height:30px;line-height:30px;text-align:center;border-radius:50%}
+.pmc.out b{color:var(--color-text-quaternary)}.pmc b.today{color:var(--color-today);font-weight:600}.pmc b.sel{background:var(--color-text);color:var(--color-background)}.pmc b.sel.today{background:var(--color-today);color:var(--color-on-today)}
+.pdots{display:flex;gap:2px;height:5px}.pdots i{width:5px;height:5px;border-radius:50%}
+.pev{display:flex;gap:10px;padding:10px 16px;border-bottom:.5px solid var(--color-separator-secondary)}
+.pev .bar{width:4px;border-radius:2px;flex:none}
+/* iPhone Tracker: one Status at a time */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;scrollbar-width:none}
+.chip{padding:6px 12px;border-radius:16px;background:var(--color-segment);font-size:14px;white-space:nowrap;cursor:pointer;display:flex;gap:6px;align-items:center}
+.chip small{color:var(--color-text-secondary);font-size:13px}
+.chip.on{background:var(--color-accent);color:var(--color-on-accent)}.chip.on small{color:var(--color-on-accent);opacity:.8}
+.pcol{padding:12px 16px 150px;display:flex;flex-direction:column;gap:8px;background:var(--color-surface);min-height:100%}
+.pcol.pbody{padding-bottom:150px}
+.phone .card{padding:10px 12px;border-radius:10px;font-size:15px;gap:6px}
+.phone .card .key{font-size:12px}
+.pnew{border:1px dashed var(--color-field-border-dashed);border-radius:10px;padding:10px 12px;background:var(--color-field-new);font-size:15px}
+.chips,.wstrip,.pdate{flex:none}
+.phone .key{white-space:nowrap}
+.pager{display:flex;justify-content:center;gap:6px;padding:6px 0 2px}.pager i{width:7px;height:7px;border-radius:50%;background:var(--color-text-quaternary)}.pager i.on{background:var(--color-text)}
+
+/* app icon */
+.iconpanel{background:var(--color-background);border-radius:14px;box-shadow:0 20px 60px var(--shadow-window),0 0 0 1px var(--color-window-edge);display:flex;gap:56px;padding:28px 36px;align-items:flex-end}
+.iconpanel h5{margin:0 0 14px;font-size:12px;color:var(--color-text-secondary);font-weight:600}
+.irow{display:flex;gap:22px;align-items:flex-end}
+.irow figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--color-text-secondary)}
+.ios-icon{display:block;border-radius:22.37%;overflow:hidden}
+.homescreen{width:220px;height:150px;border-radius:18px;background:linear-gradient(160deg,#6a8dff,#c86dd7 60%,#ffa36c);display:flex;align-items:center;justify-content:center}
+.homescreen figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;font-size:11px;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.dock{width:220px;height:96px;border-radius:22px;background:rgba(128,128,140,.25);border:1px solid var(--color-window-edge);display:flex;align-items:center;justify-content:center;gap:4px}
 
 /* prototype chrome (not part of the design) */
 #switcher{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;border-radius:999px;display:flex;align-items:center;gap:4px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:1000;font-size:12px;outline:2px dashed #ff2d55;outline-offset:4px}
@@ -169,7 +447,8 @@ input,textarea,select{font:inherit;color:inherit}
 <body>
 <div id="stage"></div>
 <div id="switcher">
-  <span class="tag">PROTOTYPE · ITERATION 3</span>
+  <span class="tag">PROTOTYPE · ITERATION 4</span>
+  <button data-act="theme" id="themeBtn" title="Switch every screen between the light and the dark theme">Appearance: Light</button>
   <button data-act="agent" title="An Agent (Claude) makes a change through MCP; it shows up in the Activity log">Simulate Agent change</button>
   <button data-act="offline" id="offlineBtn" title="Captures made offline are queued">Offline: no</button>
   <button data-act="calperm" id="calpermBtn" title="Show the Calendar without calendar permission">Calendar access: granted</button>
@@ -202,7 +481,7 @@ let clockMin=11*60+20;
 const clock=()=>{clockMin++;return `Today ${Math.floor(clockMin/60)}:${pad(clockMin%60)}`};
 
 const CALS={personal:{name:'Personal (iCloud)',color:'#0a84ff'},work:{name:'Work (Google)',color:'#ff9f0a'},family:{name:'Family (iCloud)',color:'#34c759'}};
-const PRIO={none:['','#aeaeb2','None'],low:['↓','#8e8e93','Low'],med:['=','#ff9f0a','Medium'],high:['↑','#ff3b30','High']};
+const PRIO={none:['','var(--priority-none)','None'],low:['↓','var(--priority-low)','Low'],med:['=','var(--priority-medium)','Medium'],high:['↑','var(--priority-high)','High']};
 const ACTOR={user:'You',agent:'Claude (Agent)'};
 
 /* ================= data (stands in for the command layer + storage) ================= */
@@ -259,8 +538,9 @@ function seed(){
 }
 let state=seed();
 const ui={area:'tracker',filter:'all',q:'',taskId:null,calMode:'week',weekStart:mondayOf(TODAY),month:TODAY.slice(0,8)+'01',
-  noteId:'n1',nq:'',nfilter:'all',nmode:'preview',actFilter:'all',modal:null,toast:null,offline:false,calDenied:false,showState:false};
-let capture=null; // {phase, transcript, typed, proposals, captureId, noteId, sample}
+  noteId:'n1',nq:'',nfilter:'all',nmode:'preview',actFilter:'all',modal:null,toast:null,offline:false,calDenied:false,showState:false,
+  theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'};
+let capture=null; // {phase, transcript, typed, proposals, captureId, noteId, sample, dev: 'mac' or the index of an iPhone}
 let agentStep=0;
 
 const proj=id=>state.projects.find(p=>p.id===id);
@@ -421,10 +701,10 @@ const SAMPLES=[
 ];
 let sampleIdx=0,timer=null;
 function mkProposals(list){return list.map(p=>({id:nid('pr'),type:p.type,f:{...p.f},st:'pending',editing:false,err:null}))}
-function startCapture(){
+function startCapture(dev='mac'){
   if(capture)return;
   const s=SAMPLES[sampleIdx++%SAMPLES.length];
-  capture={phase:'listening',sample:s,typed:'',proposals:[],captureId:null,noteId:null};
+  capture={phase:'listening',sample:s,typed:'',proposals:[],captureId:null,noteId:null,dev};
   const words=s.text.split(' ');let i=0;
   timer=setInterval(()=>{if(!capture||capture.phase!=='listening'){clearInterval(timer);return}
     if(i<words.length){capture.typed=words.slice(0,++i).join(' ');render()}else clearInterval(timer)},110);
@@ -441,12 +721,12 @@ function stopCapture(){
 }
 function openReview(cid){
   const c=state.captures.find(x=>x.id===cid); c.status='processed';
-  capture={phase:'review',sample:{text:c.transcript},typed:c.transcript,proposals:c.pending,captureId:c.id,noteId:null};
+  capture={phase:'review',sample:{text:c.transcript},typed:c.transcript,proposals:c.pending,captureId:c.id,noteId:null,dev:'mac'};
 }
-function generateFromNote(n){
+function generateFromNote(n,dev='mac'){
   const lines=n.body.split('\n').map(l=>l.match(/^\s*[-*]\s+(?:\[ \]\s+)?(.+)$/)).filter(Boolean).map(m=>m[1].trim());
   if(!lines.length){toast('This Note has no list lines to turn into Tasks.');return}
-  capture={phase:'review',sample:{text:''},typed:'',captureId:null,noteId:n.id,
+  capture={phase:'review',sample:{text:''},typed:'',captureId:null,noteId:n.id,dev,
     proposals:mkProposals(lines.map(l=>({type:'task',f:{title:l,project:n.project&&!proj(n.project)?.trashedAt?n.project:null,deadline:null,planned:null}})))};
 }
 function retype(p,type){ // re-map the shared fields
@@ -530,7 +810,7 @@ function nav(){
     ${AREAS.map(([id,ic,l],i)=>`<div class="it ${ui.area===id?'on':''}" data-act="area" data-a="${id}" title="Key ${i+1}"><span class="ic">${ic}</span>${l}<span class="n">${n[id]??''}</span></div>`).join('')}
     <h6>Projects</h6>
     ${liveProjects().map(p=>`<div class="subit ${ui.area==='tracker'&&ui.filter===p.id?'on':''}" data-act="pfilter" data-p="${p.id}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}<span class="n">${p.key}</span></div>`).join('')}
-    <div class="subit ${ui.area==='tracker'&&ui.filter==='untriaged'?'on':''}" data-act="pfilter" data-p="untriaged"><span class="dot" style="background:#c7c7cc"></span>Untriaged<span class="n">${liveTasks().filter(t=>!t.project&&!isDone(t)).length}</span></div>
+    <div class="subit ${ui.area==='tracker'&&ui.filter==='untriaged'?'on':''}" data-act="pfilter" data-p="untriaged"><span class="dot" style="background:var(--color-untriaged)"></span>Untriaged<span class="n">${liveTasks().filter(t=>!t.project&&!isDone(t)).length}</span></div>
     <div class="subit muted" data-act="newproject">+ New Project</div>
     <div class="foot">MCP server: on (localhost only)<br>Agents act as Actor “Claude (Agent)”.</div>
   </div>`;
@@ -557,7 +837,7 @@ function weekView(){
   const hours=`<div class="hours">${[...Array(H1-H0)].map((_,i)=>`<div>${i?H0+i+':00':''}</div>`).join('')}</div>`;
   const cols=days.map(d=>`<div class="col ${d===TODAY?'todaycol':''}" data-drop="day" data-day="${d}" style="height:${(H1-H0)*HPX}px">
     ${occurrences(d).map(e=>{const c=CALS[e.cal].color, t=e.taskId&&task(e.taskId);
-      return `<div class="blk" draggable="true" data-drag="event" data-id="${e.id}" data-day="${d}" data-act="openevent" style="top:${(e.start-H0)*HPX}px;height:${Math.max(18,(e.end-e.start)*HPX-2)}px;background:${c}22;border-left:3px solid ${c}">
+      return `<div class="blk" draggable="true" data-drag="event" data-id="${e.id}" data-day="${d}" data-act="openevent" style="--cal:${c};top:${(e.start-H0)*HPX}px;height:${Math.max(18,(e.end-e.start)*HPX-2)}px">
         <b>${esc(e.title)}</b>${e.repeat!=='none'?' ↻':''}<br><span class="muted">${fmtH(e.start)}–${fmtH(e.end)}${t?` · linked to ${t.key}`:''}</span></div>`}).join('')}
     ${d===TODAY?`<div class="nowline" style="top:${(NOW_H-H0)*HPX}px"></div>`:''}</div>`).join('');
   return `<div class="calwrap">${head}<div class="grid" id="calgrid">${hours}${cols}</div></div>`;
@@ -601,9 +881,10 @@ function trackerView(){
   const content=ui.q.trim()?searchView():boardView();
   return tb+`<div class="body">${content}${ui.taskId&&task(ui.taskId)?taskDetail(task(ui.taskId)):''}</div>`;
 }
-function card(t){
+function card(t,ph){ // ph: the iPhone showing the card (no drag; opens the iPhone Task screen)
   const done=t.checklist.filter(c=>c.done).length;
-  return `<div class="card ${ui.taskId===t.id?'sel':''}" draggable="true" data-drag="task" data-id="${t.id}" data-act="opentask">
+  const act=ph==null?`draggable="true" data-drag="task" data-id="${t.id}" data-act="opentask"`:`data-act="ppush" data-ph="${ph}" data-kind="task" data-id="${t.id}"`;
+  return `<div class="card ${ph==null&&ui.taskId===t.id?'sel':''}" ${act}>
     <div class="top"><span class="key">${t.key}</span>${prioTag(t)}<span class="ml" style="font-size:11px;display:flex;gap:4px;align-items:center">${t.project?projTag(t.project):'<span class="muted">Untriaged</span>'}</span></div>
     <div>${esc(t.title)}</div>
     <div class="meta">${deadlinePill(t)}${plannedPill(t)}${t.checklist.length?`<span class="pill">☑ ${done}/${t.checklist.length}</span>`:''}${t.eventIds.length?'<span class="pill" title="Scheduled in the Calendar">▦ Scheduled</span>':''}</div></div>`;
@@ -615,7 +896,7 @@ function boardView(){
     if(s.role==='done')col=col.filter(t=>t.doneAt&&diffDays(TODAY,t.doneAt)<=7);
     return `<div class="colb" data-drop="status" data-s="${s.id}"><h4><span>${esc(s.name)} <small>${col.length}</small></span>${s.role==='done'?'<small>last 7 days</small>':''}</h4>
       ${s.role==='backlog'?`<input id="newtask" placeholder="+ New Task (Enter)">`:''}
-      ${col.map(card).join('')}</div>`}).join('')}</div>`;
+      ${col.map(t=>card(t)).join('')}</div>`}).join('')}</div>`;
 }
 function searchView(){
   const q=ui.q.trim().toLowerCase();
@@ -672,7 +953,7 @@ function projectModal(m){
     <div class="fld"><label>Name</label><input data-mf="name" value="${esc(m.f.name)}" placeholder="Project name"></div>
     <div class="fld"><label>Project key</label><input data-mf="key" value="${esc(m.f.key)}" placeholder="e.g. ORG" style="text-transform:uppercase">
       <span class="hint">${p?'Changing the key gives every Task of this Project a new Task key; the old keys stay as aliases.':'Task keys are built from it: KEY-1, KEY-2, …'}</span></div>
-    ${m.err?`<div class="fld"><span></span><span style="color:#d70015">${esc(m.err)}</span></div>`:''}
+    ${m.err?`<div class="fld"><span></span><span style="color:var(--color-danger)">${esc(m.err)}</span></div>`:''}
     <div class="ft">${p?'<button class="btn danger" data-act="trashproject">Move to Trash</button><span class="ml"></span>':''}<button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="saveproject">Save</button></div></div>`;
 }
 
@@ -687,7 +968,7 @@ function notesView(){
       <select data-act-change="nfilter">${opt('all','All Notes',ui.nfilter)}${liveProjects().map(p=>opt(p.id,p.name,ui.nfilter)).join('')}${opt('none','No Project',ui.nfilter)}</select></div>
     <div style="overflow:auto">${list.map(x=>`<div class="nli ${n&&x.id===n.id?'on':''}" data-act="opennote" data-id="${x.id}"><b>${esc(x.title)}</b><div class="s">${x.project?esc(proj(x.project)?.name)+' · ':''}${esc(x.body.replace(/[#*\-\n]+/g,' ').trim())}</div></div>`).join('')||'<p class="muted" style="padding:14px">No Notes match.</p>'}</div></div>
   ${n?`<div class="ned">
-    <div style="display:flex;gap:8px;align-items:center"><select data-nf="project" style="border:1px solid #e5e5ea;border-radius:6px;padding:3px">${projOptions(n.project)}</select>
+    <div style="display:flex;gap:8px;align-items:center"><select data-nf="project">${projOptions(n.project)}</select>
       <div class="seg"><span class="${ui.nmode==='edit'?'on':''}" data-act="nmode" data-m="edit">Edit</span><span class="${ui.nmode==='preview'?'on':''}" data-act="nmode" data-m="preview">Preview</span></div>
       <span class="ml"></span><button class="btn" data-act="gentasks">Generate Tasks</button><button class="btn danger" data-act="trashnote">Move to Trash</button></div>
     <input class="nt" data-nf="title" value="${esc(n.title)}">
@@ -751,7 +1032,7 @@ function proposalCard(p,i){
     ?(p.editing?`<button class="btn sm primary" data-act="psave" data-i="${i}">Save and confirm</button><button class="btn sm" data-act="pedit" data-i="${i}">Cancel</button>`
       :`<button class="btn sm primary" data-act="pconfirm" data-i="${i}">Confirm</button><button class="btn sm" data-act="pedit" data-i="${i}">Edit</button><button class="btn sm" data-act="pdiscard" data-i="${i}">Discard</button>`)
     :`<span class="pill ${p.st==='discarded'?'':'green'}">${p.st==='discarded'?'Discarded':p.st==='edited'?'Edited and confirmed':'Confirmed'}</span>`;
-  return `<div class="pcard ${p.st}"><div class="ptyp">${types}</div><div class="ptitle">${esc(p.f.title)}</div><div class="pmeta">${proposalMeta(p)}</div>
+  return `<div class="pcard ${p.st} t-${p.type}"><div class="ptyp">${types}</div><div class="ptitle">${esc(p.f.title)}</div><div class="pmeta">${proposalMeta(p)}</div>
     <div class="pact">${acts}</div>${p.editing&&p.st==='pending'?`<div class="pedit">${proposalEdit(p,i)}</div>`:''}${p.err?`<div class="perr">${esc(p.err)}</div>`:''}</div>`;
 }
 function captureSheet(){
@@ -768,24 +1049,179 @@ function captureSheet(){
     <div class="ra">${left?'<button class="btn" data-act="pconfirmall">Confirm all remaining</button>':''}<button class="btn ${left?'':'primary'}" data-act="closecap">${left?'Review later':'Done'}</button></div></div>`;
 }
 
+/* ================= iPhone (Calendar, Tracker, Notes with a tab bar) ================= */
+// Three iPhones share the same data as the Mac; each starts on a different tab and can be used on its own.
+const newPhone=tab=>({tab,push:null,day:TODAY,calMode:'day',status:'s-todo',filter:'all',q:''});
+let phones=['calendar','tracker','notes'].map(newPhone);
+const TABS=[['calendar','Calendar'],['tracker','Tracker'],['notes','Notes']];
+const TAB_ICON={
+  calendar:'<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="6" width="20" height="18" rx="4"/><path d="M4 11.5h20M9.5 3.5v4M18.5 3.5v4"/><circle cx="14" cy="17.5" r="2" fill="currentColor" stroke="none"/></svg>',
+  tracker:'<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="6" height="18" rx="2"/><rect x="11" y="5" width="6" height="12" rx="2"/><rect x="18.5" y="5" width="6" height="15" rx="2"/></svg>',
+  notes:'<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h10l5 5v16H7z"/><path d="M17 3.5v5h5M11 14h7M11 18.5h7"/></svg>',
+};
+const STATUS_ICONS='<svg viewBox="0 0 18 12" style="width:18px"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>'
+  +'<svg viewBox="0 0 16 12" style="width:16px;margin-left:5px"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.3 10.3 0 0 0 8 .4 10.3 10.3 0 0 0 .8 3.3L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.5c1.4 0 2.6.5 3.6 1.4l1.2-1.3A7 7 0 0 0 8 3.9a7 7 0 0 0-4.8 1.9l1.2 1.3c1-.9 2.2-1.4 3.6-1.4zM8 9.2l2-2a2.9 2.9 0 0 0-4 0z"/></svg>'
+  +'<svg viewBox="0 0 27 12" style="width:27px;margin-left:5px"><rect x=".5" y=".5" width="23" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="8" rx="2"/><path d="M25 4v4a2 2 0 0 0 0-4z" opacity=".4"/></svg>';
+const PHPX=48; // one hour in the iPhone day view
+function phone(i){
+  const P=phones[i], pt=P.push&&P.push.kind==='task'&&task(P.push.id), pn=P.push&&P.push.kind==='note'&&note(P.push.id);
+  const screen=pt&&!pt.trashedAt?phoneTask(i,pt):pn&&!pn.trashedAt?phoneNote(i,pn):{calendar:phoneCalendar,tracker:phoneTracker,notes:phoneNotes}[P.tab](i);
+  const sheet=capture&&capture.dev===i?`<div class="poverlay">${captureSheet()}</div>`:'';
+  return `<div class="phone"><div class="island"></div><div class="sbar"><span>9:41</span><span>${STATUS_ICONS}</span></div>
+    ${screen}
+    <button class="pcap" data-act="pcap" data-ph="${i}" title="Start a Capture">● Capture</button>
+    <div class="tabbar">${TABS.map(([id,l])=>`<div class="tab ${P.tab===id?'on':''}" data-act="ptab" data-ph="${i}" data-t="${id}">${TAB_ICON[id]}${l}</div>`).join('')}</div>
+    <div class="homebar"></div>${sheet}</div>`;
+}
+function phoneCalendar(i){
+  const P=phones[i], d=P.day, day=P.calMode==='day';
+  const seg=`<div class="seg">${[['day','Day'],['month','Month']].map(([k,l])=>`<span class="${P.calMode===k?'on':''}" data-act="pcalmode" data-ph="${i}" data-m="${k}">${l}</span>`).join('')}</div>`;
+  const nav=`<div class="pnav"><div class="row"><span class="plink" data-act="pcalnav" data-ph="${i}" data-d="-1">‹</span><span class="plink" data-act="pday" data-ph="${i}" data-day="${TODAY}">Today</span><span class="plink" data-act="pcalnav" data-ph="${i}" data-d="1">›</span><span class="ml"></span>${seg}</div>
+    <h1>${parseD(d).toLocaleDateString('en-US',{month:'long',year:'numeric'})}</h1></div>`;
+  const occ=occurrences(d);
+  if(day){
+    const ws=mondayOf(d);
+    const strip=`<div class="wstrip">${[...Array(7)].map((_,k)=>{const x=addDays(ws,k);
+      return `<div data-act="pday" data-ph="${i}" data-day="${x}">${DOW[k][0]}<b class="${x===TODAY?'today':''} ${x===d?'sel':''}">${parseD(x).getDate()}</b></div>`}).join('')}</div>`;
+    const tl=`<div class="ptl" style="height:${(H1-H0)*PHPX}px">${[...Array(H1-H0)].map((_,k)=>`<div class="phr" style="top:${k*PHPX}px"><span>${k?H0+k+':00':''}</span></div>`).join('')}
+      ${occ.map(e=>{const t=e.taskId&&task(e.taskId);
+        return `<div class="blk" style="--cal:${CALS[e.cal].color};top:${(e.start-H0)*PHPX}px;height:${Math.max(24,(e.end-e.start)*PHPX-2)}px"><b>${esc(e.title)}</b>${e.repeat!=='none'?' ↻':''}<br><span class="muted">${fmtH(e.start)}–${fmtH(e.end)}${t?` · linked to ${t.key}`:''}</span></div>`}).join('')}
+      ${d===TODAY?`<div class="nowline" style="top:${(NOW_H-H0)*PHPX}px"></div>`:''}</div>`;
+    return nav+strip+`<div class="pdate">${parseD(d).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div>
+      <div class="pbody" id="pcal-${i}" data-scroll="${(8-H0)*PHPX}">${tl}</div>`;
+  }
+  const first=d.slice(0,8)+'01', start=mondayOf(first), mo=parseD(first).getMonth();
+  const grid=`<div class="pmh">${DOW.map(x=>`<span>${x[0]}</span>`).join('')}</div><div class="pmg">${[...Array(42)].map((_,k)=>{const x=addDays(start,k);
+    return `<div class="pmc ${parseD(x).getMonth()!==mo?'out':''}" data-act="pday" data-ph="${i}" data-day="${x}"><b class="${x===TODAY?'today':''} ${x===d?'sel':''}">${parseD(x).getDate()}</b>
+      <span class="pdots">${occurrences(x).slice(0,3).map(e=>`<i style="background:${CALS[e.cal].color}"></i>`).join('')}</span></div>`}).join('')}</div>`;
+  const agenda=occ.map(e=>`<div class="pev"><span class="bar" style="background:${CALS[e.cal].color}"></span><div><b>${esc(e.title)}</b>${e.repeat!=='none'?' ↻':''}<div class="muted">${fmtH(e.start)}–${fmtH(e.end)} · ${CALS[e.cal].name}</div></div></div>`).join('')
+    ||'<div class="pev muted">No Events</div>';
+  return nav+`<div class="pbody" id="pmon-${i}" data-scroll="0">${grid}<div class="gh" style="padding-left:16px">${fmtDay(d)}</div>${agenda}</div>`;
+}
+function phoneColumn(P,s){
+  let col=liveTasks().filter(t=>t.status===s.id&&(P.filter==='all'||(P.filter==='untriaged'?!t.project:t.project===P.filter)));
+  if(s.role==='done')col=col.filter(t=>t.doneAt&&diffDays(TODAY,t.doneAt)<=7);
+  return col;
+}
+function phoneTracker(i){
+  const P=phones[i]; if(!status(P.status))P.status=state.statuses[0].id;
+  const s=status(P.status), col=phoneColumn(P,s), at=state.statuses.indexOf(s);
+  const filter=`<select class="pselect" data-act-change="pfilter" data-ph="${i}">${opt('all','All Projects',P.filter)}${liveProjects().map(p=>opt(p.id,p.name,P.filter)).join('')}${opt('untriaged','Untriaged',P.filter)}</select>`;
+  return `<div class="pnav"><div class="row"><span class="ml"></span>${filter}</div><h1>Tracker</h1></div>
+    <div class="chips">${state.statuses.map(x=>`<span class="chip ${x.id===s.id?'on':''}" data-act="pstatus" data-ph="${i}" data-s="${x.id}">${esc(x.name)} <small>${phoneColumn(P,x).length}</small></span>`).join('')}</div>
+    <div class="pcol pbody" id="ptr-${i}" data-scroll="0">
+      <div class="pager">${state.statuses.map((x,k)=>`<i class="${k===at?'on':''}"></i>`).join('')}</div>
+      ${s.role==='backlog'?`<input class="pnew" id="pnewtask-${i}" data-ph="${i}" placeholder="+ New Task (Return)">`:''}
+      ${col.map(t=>card(t,i)).join('')||'<p class="muted" style="text-align:center">No Tasks in this Status.</p>'}
+      ${s.role==='done'?'<p class="muted" style="text-align:center;font-size:13px">Done shows the last 7 days. Search on the Mac finds older Tasks.</p>':''}
+      <div style="display:flex;justify-content:space-between;font-size:15px;padding-top:4px">
+        ${at>0?`<span class="plink" data-act="pstatus" data-ph="${i}" data-s="${state.statuses[at-1].id}">‹ ${esc(state.statuses[at-1].name)}</span>`:'<span></span>'}
+        ${at<state.statuses.length-1?`<span class="plink" data-act="pstatus" data-ph="${i}" data-s="${state.statuses[at+1].id}">${esc(state.statuses[at+1].name)} ›</span>`:''}</div>
+    </div>`;
+}
+function phoneTask(i,t){
+  const done=t.checklist.filter(c=>c.done).length, n=t.noteId&&note(t.noteId), c=t.captureId&&state.captures.find(x=>x.id===t.captureId);
+  const back=phones[i].tab==='notes'?'Notes':'Tracker';
+  return `<div class="pnav"><div class="row"><span class="plink" data-act="pback" data-ph="${i}">‹ ${back}</span><span class="ml"></span><span class="key" style="font-size:13px">${t.key}</span></div></div>
+  <div class="pbody grouped" id="ptask-${i}" data-scroll="0">
+    <div class="ptitle2">${prioTag(t)} ${esc(t.title)}</div>
+    ${t.aliases.length?`<div class="muted" style="padding:0 16px;font-size:13px">also ${t.aliases.join(', ')}</div>`:''}
+    <div class="gh"></div>
+    <div class="grp">
+      <div class="r"><span>Status</span><select data-tf="status" data-tid="${t.id}">${state.statuses.map(s=>opt(s.id,s.name,t.status)).join('')}</select></div>
+      <div class="r"><span>Project</span><span class="v">${projTag(t.project)}</span></div>
+      <div class="r"><span>Priority</span><select data-tf="prio" data-tid="${t.id}">${Object.entries(PRIO).map(([k,v])=>opt(k,v[2],t.prio)).join('')}</select></div>
+      <div class="r"><span>Deadline</span><span class="v">${deadlinePill(t)||'None'}</span></div>
+      <div class="r"><span>Planned date</span><span class="v">${plannedPill(t)||'None'}</span></div>
+    </div>
+    <div class="gh">Checklist<span class="ml">${done}/${t.checklist.length}</span></div>
+    <div class="grp">${t.checklist.map((x,k)=>`<label class="r cl ${x.done?'done':''}"><input type="checkbox" data-cl="done" data-i="${k}" data-tid="${t.id}" ${x.done?'checked':''}><span>${esc(x.text)}</span></label>`).join('')||'<div class="r muted">No Checklist items</div>'}</div>
+    ${t.desc?`<div class="gh">Description</div><div class="grp"><div class="r" style="padding:10px 16px">${esc(t.desc)}</div></div>`:''}
+    ${n||c?`<div class="gh">Origin</div><div class="grp">${n?`<div class="r">✎ From Note ${esc(n.title)}</div>`:''}${c?`<div class="r" style="padding:10px 16px">● From a Capture: “${esc(c.transcript)}”</div>`:''}</div>`:''}
+  </div>`;
+}
+function phoneNotes(i){
+  const P=phones[i], q=P.q.trim().toLowerCase();
+  const list=liveNotes().filter(n=>!q||(n.title+' '+n.body).toLowerCase().includes(q));
+  return `<div class="pnav"><div class="row"><span class="ml"></span><span class="plink" data-act="pnewnote" data-ph="${i}">New Note</span></div><h1>Notes</h1>
+    <input type="search" class="psearch" id="pnq-${i}" data-phq="${i}" placeholder="Search Notes" value="${esc(P.q)}"></div>
+  <div class="pbody grouped" id="pnotes-${i}" data-scroll="0"><div class="gh"></div>
+    ${list.length?`<div class="grp">${list.map(n=>`<div class="r nrow" data-act="ppush" data-ph="${i}" data-kind="note" data-id="${n.id}"><div style="min-width:0"><b>${esc(n.title)}</b>
+      <div class="s">${n.project&&proj(n.project)?`<span class="dot" style="background:${proj(n.project).color}"></span> ${esc(proj(n.project).name)} · `:''}${esc(n.body.replace(/[#*\-\n]+/g,' ').trim())}</div></div><span class="chev">›</span></div>`).join('')}</div>`:''}
+    <div class="pfoot muted">${list.length?`${list.length} Note${list.length===1?'':'s'}`:'No Notes match.'}</div></div>`;
+}
+function phoneNote(i,n){
+  const gen=liveTasks().filter(t=>t.noteId===n.id);
+  return `<div class="pnav"><div class="row"><span class="plink" data-act="pback" data-ph="${i}">‹ Notes</span><span class="ml"></span><span class="plink" data-act="pgentasks" data-ph="${i}">Generate Tasks</span></div></div>
+  <div class="pbody" id="pnote-${i}" data-scroll="0" style="background:var(--color-note-paper)">
+    <div class="ptitle2">${esc(n.title)}</div>
+    <div style="padding:2px 16px 6px;font-size:13px;display:flex;gap:6px;align-items:center">${projTag(n.project)}</div>
+    <div class="md" style="padding:0 16px;font-size:16px">${md(n.body)}</div>
+    ${n.captureId?'<div class="src" style="margin:8px 16px">● Created from a Capture</div>':''}
+    <div class="gh" style="padding-left:16px">Tasks from this Note</div>
+    ${gen.length?gen.map(t=>`<div class="linkrow" style="padding:4px 16px;font-size:15px" data-act="ppush" data-ph="${i}" data-kind="task" data-id="${t.id}"><span class="key">${t.key}</span><span class="link">${esc(t.title)}</span><span class="muted ml">${esc(status(t.status)?.name)}</span></div>`).join('')
+      :'<div class="muted" style="padding:0 16px">None yet. “Generate Tasks” turns list lines into Proposals.</div>'}
+  </div>`;
+}
+
+/* ================= App icon (macOS and iOS) ================= */
+// One artwork: a white page with the week (today in red), two Tasks and the red Capture button, on the accent blue.
+// iOS uses it full bleed (the system rounds the corners); macOS puts it in the 824 pt rounded square with a shadow.
+// The same artwork is exported as prototype/app-icon.svg.
+let iconN=0;
+function iconArt(id){
+  return `<defs><linearGradient id="${id}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b93ff"/><stop offset="1" stop-color="#1449d1"/></linearGradient>
+    <linearGradient id="${id}red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a60"/><stop offset="1" stop-color="#e3241a"/></linearGradient>
+    <filter id="${id}sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#06205e" flood-opacity=".35"/></filter></defs>
+  <rect width="1024" height="1024" fill="url(#${id}bg)"/>
+  <rect x="192" y="212" width="640" height="600" rx="110" fill="#fff" filter="url(#${id}sh)"/>
+  ${[0,1,2,3,4,5,6].map(k=>k===3?`<circle cx="512" cy="316" r="36" fill="url(#${id}red)"/>`:`<circle cx="${272+80*k}" cy="316" r="20" fill="#d3d8e2"/>`).join('')}
+  <rect x="252" y="384" width="520" height="8" rx="4" fill="#e6e9ef"/>
+  <rect x="262" y="450" width="68" height="68" rx="20" fill="#0a84ff"/><path d="M279 486l14 14 22-30" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="368" y="466" width="330" height="36" rx="18" fill="#c5ccd8"/>
+  <rect x="267" y="565" width="58" height="58" rx="17" fill="none" stroke="#c5ccd8" stroke-width="10"/><rect x="368" y="576" width="270" height="36" rx="18" fill="#dbe0e8"/>
+  <rect x="267" y="675" width="58" height="58" rx="17" fill="none" stroke="#c5ccd8" stroke-width="10"/><rect x="368" y="686" width="170" height="36" rx="18" fill="#dbe0e8"/>
+  <circle cx="768" cy="768" r="150" fill="#fff" filter="url(#${id}sh)"/><circle cx="768" cy="768" r="116" fill="url(#${id}red)"/>`;
+}
+function appIcon(kind,size){
+  const id=`oi${iconN++}`;
+  if(kind==='ios')return `<svg class="ios-icon" width="${size}" height="${size}" viewBox="0 0 1024 1024" role="img" aria-label="Organaiser app icon">${iconArt(id)}</svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024" role="img" aria-label="Organaiser app icon"><defs><clipPath id="${id}clip"><rect width="1024" height="1024" rx="230"/></clipPath>
+    <filter id="${id}mac" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".3"/></filter></defs>
+    <g filter="url(#${id}mac)"><g transform="translate(100 100) scale(.8047)"><g clip-path="url(#${id}clip)">${iconArt(id)}</g></g></g></svg>`;
+}
+function iconPanel(){
+  return `<div class="dev"><div class="label">App icon · macOS and iOS</div><div class="iconpanel">
+    <div><h5>macOS</h5><div class="irow">${[128,64,32].map(s=>`<figure>${appIcon('mac',s)}${s} pt</figure>`).join('')}<div class="dock">${appIcon('mac',80)}</div></div></div>
+    <div><h5>iOS</h5><div class="irow">${[120,60,40].map(s=>`<figure>${appIcon('ios',s)}${s} pt</figure>`).join('')}
+      <div class="homescreen"><figure>${appIcon('ios',64)}Organaiser</figure></div></div></div>
+  </div></div>`;
+}
+
 /* ================= render ================= */
 function mac(){
   const views={calendar:calendarView,tracker:trackerView,notes:notesView,captures:capturesView,trash:trashView,activity:activityView};
   let overlay='';
-  if(capture)overlay=`<div class="overlay">${captureSheet()}</div>`;
+  if(capture&&capture.dev==='mac')overlay=`<div class="overlay">${captureSheet()}</div>`;
   else if(ui.modal)overlay=`<div class="overlay">${ui.modal.kind==='event'?eventModal(ui.modal):ui.modal.kind==='statuses'?statusesModal():projectModal(ui.modal)}</div>`;
   return `<div class="mac">${nav()}<div class="main">${views[ui.area]()}</div>${overlay}${ui.toast?`<div class="toast">${esc(ui.toast)}</div>`:''}</div>`;
 }
 function render(){
   const ae=document.activeElement, fid=ae&&ae.id, sel=fid&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;
   const g=document.getElementById('calgrid'), scroll=g?g.scrollTop:null;
-  document.getElementById('stage').innerHTML=`<div class="dev"><div class="label">macOS · Organaiser</div>${mac()}</div>`;
+  const scrolls={}; document.querySelectorAll('#stage [data-scroll][id]').forEach(x=>scrolls[x.id]=x.scrollTop);
+  document.documentElement.dataset.theme=ui.theme; iconN=0;
+  document.getElementById('stage').innerHTML=`<div class="dev"><div class="label">macOS · Organaiser</div>${mac()}</div>
+    <div class="phones">${phones.map((P,i)=>`<div class="dev"><div class="label">iPhone · ${TABS.find(t=>t[0]===P.tab)[1]}</div>${phone(i)}</div>`).join('')}</div>
+    ${iconPanel()}`;
   const g2=document.getElementById('calgrid'); if(g2)g2.scrollTop=scroll??(8-H0)*HPX;
+  document.querySelectorAll('#stage [data-scroll][id]').forEach(x=>x.scrollTop=scrolls[x.id]??+x.dataset.scroll);
+  document.getElementById('themeBtn').textContent=`Appearance: ${ui.theme==='dark'?'Dark':'Light'}`;document.getElementById('themeBtn').classList.toggle('on',ui.theme==='dark');
   if(fid){const el=document.getElementById(fid);if(el){el.focus();if(sel)try{el.setSelectionRange(...sel)}catch(_){}}}
   document.getElementById('offlineBtn').textContent=`Offline: ${ui.offline?'yes':'no'}`;document.getElementById('offlineBtn').classList.toggle('on',ui.offline);
   document.getElementById('calpermBtn').textContent=`Calendar access: ${ui.calDenied?'denied':'granted'}`;document.getElementById('calpermBtn').classList.toggle('on',ui.calDenied);
   const p=document.getElementById('statepanel');p.hidden=!ui.showState;if(ui.showState)p.textContent=JSON.stringify({ui,capture,...state},null,1);
-  document.getElementById('stage').style.zoom=Math.min(1,(innerWidth-20)/1300).toFixed(3);
+  document.getElementById('stage').style.zoom=Math.min(1,(innerWidth-20)/1340).toFixed(3);
 }
 
 /* ================= events ================= */
@@ -799,7 +1235,19 @@ document.addEventListener('click',e=>{
   if(el.closest('#stage')&&e.target.closest('input,select,textarea')&&el.tagName!=='INPUT')return;
   const d=el.dataset, t=ui.taskId&&task(ui.taskId);
   switch(d.act){
-    case 'reset':state=seed();capture=null;ui.modal=null;ui.taskId=null;ui.toast=null;agentStep=0;sampleIdx=0;clockMin=11*60+20;break;
+    case 'reset':state=seed();capture=null;ui.modal=null;ui.taskId=null;ui.toast=null;agentStep=0;sampleIdx=0;clockMin=11*60+20;phones=['calendar','tracker','notes'].map(newPhone);break;
+    case 'theme':ui.theme=ui.theme==='dark'?'light':'dark';break;
+    /* iPhone */
+    case 'ptab':{const P=phones[d.ph];P.tab=d.t;P.push=null;break}
+    case 'ppush':phones[d.ph].push={kind:d.kind,id:d.id};break;
+    case 'pback':phones[d.ph].push=null;break;
+    case 'pday':phones[d.ph].day=d.day;break;
+    case 'pcalmode':phones[d.ph].calMode=d.m;break;
+    case 'pcalnav':{const P=phones[d.ph];if(P.calMode==='day')P.day=addDays(P.day,7*(+d.d));else{const m=parseD(P.day);m.setDate(1);m.setMonth(m.getMonth()+(+d.d));P.day=ymd(m)}break}
+    case 'pstatus':phones[d.ph].status=d.s;break;
+    case 'pcap':startCapture(+d.ph);return;
+    case 'pgentasks':generateFromNote(note(phones[d.ph].push.id),+d.ph);break;
+    case 'pnewnote':{let n;mutate('user','Created Note “Untitled Note”',()=>{n={id:nid('n'),title:'Untitled Note',body:'',project:null,captureId:null,trashedAt:null,trashedWith:null};state.notes.unshift(n)});phones[d.ph].push={kind:'note',id:n.id};break}
     case 'showstate':ui.showState=!ui.showState;break;
     case 'agent':agentChange();break;
     case 'offline':ui.offline=!ui.offline;
@@ -888,14 +1336,15 @@ function saveProject(){
 document.addEventListener('change',e=>{
   const el=e.target, d=el.dataset;
   if(d.actChange==='filter'){ui.filter=el.value;ui.taskId=null}
+  else if(d.actChange==='pfilter'){phones[d.ph].filter=el.value}
   else if(d.actChange==='nfilter'){ui.nfilter=el.value}
-  else if(d.tf){const t=task(ui.taskId),v=el.value;
+  else if(d.tf){const t=task(d.tid||ui.taskId),v=el.value;
     const labels={title:'title',status:'Status',project:'Project',prio:'priority',deadline:'Deadline',planned:'Planned date',desc:'description'};
     if(d.tf==='status')mutate('user',`Moved ${t.key} to ${status(v).name}`,()=>setTaskStatus(t,v));
     else if(d.tf==='project'){const old=t.key;mutate('user','',()=>moveTaskToProject(t,v));if(state.activity[0]&&!state.activity[0].text)state.activity[0].text=`Moved ${old} to ${v?proj(v).name:'no Project'}: now ${t.key}, ${old} kept as an alias`;}
     else mutate('user',`Changed ${labels[d.tf]} of ${t.key}${['deadline','planned'].includes(d.tf)?` to ${v?fmtDate(v):'none'}`:''}`,()=>{t[d.tf]=v||(d.tf==='desc'||d.tf==='title'?'':null);if(d.tf==='title'&&!v)t.title='Untitled Task'});
   }
-  else if(d.cl){const t=task(ui.taskId),c=t.checklist[d.i];
+  else if(d.cl){const t=task(d.tid||ui.taskId),c=t.checklist[d.i];
     if(d.cl==='done')mutate('user',`${el.checked?'Ticked':'Unticked'} “${c.text}” in ${t.key}`,()=>c.done=el.checked);
     else mutate('user',`Edited Checklist item of ${t.key}`,()=>c.text=el.value);}
   else if(d.sf){const s=status(d.id),v=el.value.trim();if(v&&v!==s.name)mutate('user',`Renamed Status “${s.name}” to “${v}”`,()=>s.name=v)}
@@ -909,6 +1358,7 @@ document.addEventListener('input',e=>{
   const el=e.target,d=el.dataset;
   if(el.id==='q'){ui.q=el.value;render()}
   else if(el.id==='nq'){ui.nq=el.value;render()}
+  else if(d.phq!==undefined){phones[d.phq].q=el.value;render()}
   else if(d.mf){ui.modal.f[d.mf]=el.value}
   else if(d.pf){capture.proposals[d.i].f[d.pf]=el.value||(['project','deadline','planned'].includes(d.pf)?null:'')}
 });
@@ -920,6 +1370,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&el.id==='newcl'&&el.value.trim()){const t=task(ui.taskId),text=el.value.trim();
     mutate('user',`Added Checklist item “${text}” to ${t.key}`,()=>t.checklist.push({id:nid('k'),text,done:false}));render();document.getElementById('newcl').focus();return}
   if(e.key==='Enter'&&el.id==='newstatus'){addStatus();return}
+  if(e.key==='Enter'&&el.id.startsWith('pnewtask-')&&el.value.trim()){
+    const title=el.value.trim(),P=phones[el.dataset.ph],p=proj(P.filter)?P.filter:null;let t;
+    mutate('user','',()=>{t=createTask({title,project:p})});state.activity[0].text=`Created Task ${t.key} “${t.title}”`;render();document.getElementById(el.id).focus();return}
   if(e.code==='Space'&&e.altKey){e.preventDefault();startCapture();return}
   if(e.key==='Escape'){if(capture)closeCapture();else if(ui.modal)ui.modal=null;else ui.taskId=null;render();return}
   if(typing||e.metaKey||e.ctrlKey)return;

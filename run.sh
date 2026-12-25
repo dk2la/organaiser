@@ -23,7 +23,8 @@ usage() {
 Usage: ./run.sh <subcommand> [<subcommand> ...]
 
 Checks (run before every pull request; CI runs them on ubuntu-latest):
-  lint         SwiftLint in strict mode
+  lint         The design guard rail (checked against Tools/lint-fixtures first), the tests of
+               the release signing checks, then SwiftLint in strict mode
   actionlint   Lint the GitHub Actions workflows
   secrets      Scan the repository and its history for secrets (gitleaks)
   prechecks    lint + actionlint + secrets
@@ -40,7 +41,8 @@ Release (the Release workflow uses it; it builds nothing):
   version      Print MARKETING_VERSION from project.yml (fails unless it is X.Y.Z)
 
 Run locally:
-  run-mac      Build and launch the macOS app
+  run-mac      Build and launch the macOS app (signed Debug when Config/Signing.local.xcconfig
+               sets DEVELOPMENT_TEAM, otherwise unsigned)
   run-ios      Build and launch the iOS app in a simulator
 
   help         Show this help
@@ -81,7 +83,27 @@ sys.exit("error: no matching iOS simulator (set IOS_SIMULATOR to a name or UDID)
 ' "$wanted"
 }
 
+# The design guard rail: no raw Color(...), UIColor(...) or NSColor(...) initializer
+# (no_raw_color) and no .system(size:) font (no_fixed_size_font) in code outside
+# Sources/OrganaiserDesign/.
+# Tools/design_lint.py checks it, not a SwiftLint custom rule: CI's Linux SwiftLint has no
+# SourceKit and skips custom rules. It first checks itself against Tools/lint-fixtures
+# (a line that must be flagged ends with "// lint-expect: <rule>"), then lints the paths
+# that .swiftlint.yml includes.
+cmd_design_lint() {
+    python3 Tools/design_lint.py fixtures Tools/lint-fixtures
+    python3 Tools/design_lint.py lint .swiftlint.yml
+}
+
+# Tests of the checks the Release workflow runs on the signed Mac app, on made-up profiles and
+# apps. They run here because nothing else tests them before a release.
+cmd_signing_tests() {
+    python3 Tools/mac_signing_test.py
+}
+
 cmd_lint() {
+    cmd_design_lint
+    cmd_signing_tests
     require swiftlint "brew install swiftlint"
     swiftlint lint --strict --quiet
 }
@@ -155,9 +177,50 @@ cmd_version() {
     echo "$versions"
 }
 
+# The team that Config/Signing.local.xcconfig (gitignored) names, or nothing.
+signing_team() {
+    sed -n 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*\([A-Z0-9]*\).*/\1/p' \
+        "$ROOT/Config/Signing.local.xcconfig" 2>/dev/null | head -n 1
+}
+
+# The SHA-1 of the keychain's Apple Development identity that belongs to team $1.
+development_identity() {
+    local hash name
+    while read -r hash name; do
+        name="${name#\"}"
+        name="${name%\"}"
+        if security find-certificate -c "$name" -p 2>/dev/null |
+            openssl x509 -noout -subject 2>/dev/null | grep -q "OU *= *$1"; then
+            echo "$hash"
+            return
+        fi
+    done < <(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) \("Apple Development: .*"\)$/\1 \2/p')
+    echo "error: no Apple Development certificate for team $1 in the keychain" >&2
+    exit 1
+}
+
+# run-mac signs the Debug build with the Apple Development certificate when a team is set:
+# macOS keeps calendar and microphone permissions only for a signed app. It builds unsigned,
+# as CI does, then signs the app with Config/OrganaiserMac.entitlements and no provisioning
+# profile, so it has no iCloud entitlement and Tracker data stays in a local file.
 cmd_run_mac() {
     cmd_build_mac
-    open "$DERIVED_DATA/Build/Products/Debug/Organaiser.app"
+    local app="$DERIVED_DATA/Build/Products/Debug/Organaiser.app"
+    local team
+    team="$(signing_team)"
+    if [[ -n "$team" ]]; then
+        local identity nested
+        identity="$(development_identity "$team")"
+        while IFS= read -r nested; do
+            codesign --force --timestamp=none --sign "$identity" "$nested"
+        done < <(find "$app/Contents" -depth \( -name '*.dylib' -o -name '*.bundle' -o -name '*.framework' \) -print)
+        codesign --force --timestamp=none --options runtime --sign "$identity" \
+            --entitlements "$ROOT/Config/OrganaiserMac.entitlements" "$app"
+    else
+        echo "warning: no DEVELOPMENT_TEAM in Config/Signing.local.xcconfig; the app is unsigned." >&2
+        echo "warning: macOS will not keep calendar or microphone permissions." >&2
+    fi
+    open "$app"
 }
 
 cmd_run_ios() {

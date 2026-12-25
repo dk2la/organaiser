@@ -1,52 +1,83 @@
+import OrganaiserDesign
 import SwiftUI
 
 /// Renders Markdown text: headings, bullet and numbered lists, task list items, quotes, code blocks,
 /// rules and paragraphs, with inline styles (bold, italic, code, links) inside each block.
 struct MarkdownView: View {
     let markdown: String
+    /// Leaves clicks to what is behind the text, except in blocks with links. The text cannot be selected then.
+    var letsClicksThrough = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        if letsClicksThrough {
+            blocks
+        } else {
+            blocks.textSelection(.enabled)
+        }
+    }
+
+    private var blocks: some View {
+        VStack(alignment: .leading, spacing: MarkdownStyle.blockSpacing) {
             ForEach(Array(MarkdownBlock.parse(markdown).enumerated()), id: \.offset) { _, block in
                 view(for: block)
+                    .fixedSize(horizontal: false, vertical: true)  // Never cut off with "…".
+                    .allowsHitTesting(!letsClicksThrough || hasLink(block))
             }
         }
-        .textSelection(.enabled)
+        .lineSpacing(MarkdownStyle.lineSpacing)
     }
 
     @ViewBuilder
     private func view(for block: MarkdownBlock) -> some View {
         switch block {
         case .heading(let level, let text):
-            Text(inline(text))
-                .font(level == 1 ? .title : level == 2 ? .title2 : .title3)
-                .bold()
-                .padding(.top, 4)
+            styled(Text(inline(text)), as: .heading(level: level))
+                .padding(.top, Spacing.xSmall)
         case .paragraph(let text):
-            Text(inline(text))
+            styled(Text(inline(text)), as: .paragraph)
         case .listItem(let marker, let indent, let text):
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
                 Text(marker).monospacedDigit()
                 Text(inline(text))
             }
-            .padding(.leading, CGFloat(indent) * 16)
+            .font(MarkdownStyle.text(for: .listItem).font.font)
+            .foregroundStyle(MarkdownStyle.text(for: .listItem).color.color)
+            .padding(.leading, CGFloat(indent) * MarkdownStyle.listIndent)
         case .quote(let text):
-            Text(inline(text))
-                .italic()
-                .foregroundStyle(.secondary)
-                .padding(.leading, 10)
+            styled(Text(inline(text)), as: .quote)
+                .padding(.leading, MarkdownStyle.quoteInset)
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(.tertiary).frame(width: 3)
+                    Rectangle().fill(MarkdownStyle.quoteBar.color).frame(width: MarkdownStyle.quoteBarWidth)
                 }
         case .code(let text):
-            Text(text)
-                .font(.body.monospaced())
-                .padding(8)
+            styled(Text(text), as: .code)
+                .padding(Spacing.medium)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+                .background(
+                    MarkdownStyle.codeBackground.color,
+                    in: RoundedRectangle(cornerRadius: MarkdownStyle.codeRadius)
+                )
         case .rule:
             Divider()
         }
+    }
+
+    private func hasLink(_ block: MarkdownBlock) -> Bool {
+        switch block {
+        case .heading(_, let text), .paragraph(let text), .listItem(_, _, let text), .quote(let text):
+            inline(text).runs.contains { $0.link != nil }
+        case .code, .rule:
+            false
+        }
+    }
+
+    /// `text` in the design layer's style for `element`.
+    private func styled(_ text: Text, as element: MarkdownElement) -> some View {
+        let style = MarkdownStyle.text(for: element)
+        return text
+            .font(style.font.font)
+            .italic(style.isItalic)
+            .foregroundStyle(style.color.color)
     }
 
     private func inline(_ text: String) -> AttributedString {

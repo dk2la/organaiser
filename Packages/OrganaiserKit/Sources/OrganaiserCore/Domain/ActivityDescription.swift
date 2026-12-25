@@ -5,7 +5,7 @@ extension ActivityEntry {
     /// Built from the record changes, so every command gets one without extra code.
     public var summary: String {
         let parts = promotedChecklistItemSummary ?? movedChecklistItemSummary
-            ?? movedStatusSummary + changesProjectsFirst.compactMap(\.summary)
+            ?? movedStatusSummary + recordSummaries
             + shownEventChanges.compactMap(\.summary)
         let shown = parts.prefix(3)
         var text = shown.joined(separator: ", ")
@@ -13,17 +13,73 @@ extension ActivityEntry {
         if text.isEmpty, changes.contains(where: \.isStatusChange) { text = "Reordered Statuses" }
         if text.isEmpty, let decision = captureDecisionSummary { text = decision }
         if text.isEmpty { text = commandName.replacingOccurrences(of: "_", with: " ").capitalizedFirstLetter }
-        guard commandName == UndoChange.name else { return text }
-        return "Undo: " + text.lowercasedFirstLetter
+        return isUndo ? "Undo: " + text.lowercasedFirstLetter : text
     }
+
+    var isUndo: Bool { [UndoChange.name, UndoLastChange.name].contains(commandName) }
 }
 
 extension ActivityEntry {
-    /// The record changes with Projects first, so deleting a Project reads "Moved Project … to Trash, …".
-    private var changesProjectsFirst: [RecordChange] {
-        changes.enumerated().sorted { lhs, rhs in
-            let isProject = { (change: RecordChange) in (change.after ?? change.before)?.id.kind == .project }
-            return (isProject(lhs.element) ? 0 : 1, lhs.offset) < (isProject(rhs.element) ? 0 : 1, rhs.offset)
+    private var recordSummaries: [String] {
+        let along = subtasksAlong
+        let told = along.values.reduce(into: Set<Task.ID>()) { $0.formUnion($1) }
+        return shownChanges.compactMap { change in
+            let task = (change.after ?? change.before)?.task?.id
+            if let task, told.contains(task) { return nil }
+            guard let text = summary(of: change) else { return nil }
+            guard let count = task.flatMap({ along[$0]?.count }) else { return text }
+            return "\(text) with \(count) subtask\(count == 1 ? "" : "s")"
+        }
+    }
+
+    /// The change in words, with the Task that the record belongs to.
+    private func summary(of change: RecordChange) -> String? {
+        if let text = relationSummary(of: change) ?? gitHubSummary(of: change) ?? parentSummary(of: change) {
+            return text
+        }
+        if let text = sprintSummary(of: change) { return text }
+        guard let text = change.summary, let taskID = (change.after ?? change.before)?.ownerTaskID else {
+            return change.summary
+        }
+        let own = changes.lazy.compactMap { ($0.after ?? $0.before)?.task }.first { $0.id == taskID }?.key
+        guard let key = own ?? relatedTasks?.first(where: { $0.id == taskID })?.key else { return text }
+        return "\(text) on Task \(key)"
+    }
+
+    /// The record changes without what comes and goes with another record: the Statuses and labels of a Project,
+    /// what belongs to a Task, the draft a Task was created from. Projects come first, so deleting a Project reads
+    /// "Moved Project … to Trash, …", and links last, because they say why a Task moved.
+    private var shownChanges: [RecordChange] {
+        let addedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
+            (change.after ?? change.before)?.project?.id
+        })
+        let tasksAddedOrRemoved = Set(changes.filter { $0.before == nil || $0.after == nil }.compactMap { change in
+            (change.after ?? change.before)?.task?.id
+        })
+        let toldByOwner = changes.toldByTheirOwner
+        let shown = changes.filter { change in
+            let record = change.after ?? change.before
+            if let id = record?.id, toldByOwner.contains(id) { return false }
+            if let taskIDs = record?.taskIDs, !taskIDs.isEmpty { return tasksAddedOrRemoved.isDisjoint(with: taskIDs) }
+            if isToldByDuplicate(change) { return false }
+            // Worth telling only when nothing came of the first read.
+            if change.onlyNotesRepositoryID { return changes.count == 1 }
+            // A draft goes when its Task is created, and comes back when that is undone.
+            if record?.taskDraft != nil { return tasksAddedOrRemoved.isEmpty }
+            guard let projectID = record?.status?.projectID ?? record?.label?.projectID
+                    ?? record?.sprintPlan?.projectID ?? record?.sprintResult?.projectID
+                    ?? record?.repository?.projectID ?? record?.statusRule?.projectID else { return true }
+            return !addedOrRemoved.contains(projectID)
+        }
+        return shown.enumerated().sorted { lhs, rhs in
+            let rank = { (change: RecordChange) in
+                switch (change.after ?? change.before)?.id.kind {
+                case .project: 0
+                case .gitHubLink: 2
+                default: 1
+                }
+            }
+            return (rank(lhs.element), lhs.offset) < (rank(rhs.element), rhs.offset)
         }.map(\.element)
     }
 
@@ -107,25 +163,41 @@ extension ActivityEntry {
 extension RecordChange {
     var isStatusChange: Bool { (after ?? before)?.id.kind == .status }
 
+    /// Whether the record went to Trash or came back, and nothing else changed.
+    var isOnlyTrashChange: Bool {
+        guard let before, let after else { return false }
+        return before.isInTrash != after.isInTrash && before.withoutTrashFields == after.withoutTrashFields
+    }
+
     /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the record; nil for bookkeeping records
     /// and for Statuses that only changed place because another Status was added, moved or deleted.
     var summary: String? {
         switch (before, after) {
         case (nil, let after?): after.readableName.map { "Created \($0)" }
-        case (let before?, let after?) where before.isInTrash != after.isInTrash
-            && before.withoutTrashFields == after.withoutTrashFields:
+        case (_?, let after?) where isOnlyTrashChange:
             after.readableName.map { after.isInTrash ? "Moved \($0) to Trash" : "Restored \($0) from Trash" }
         case (let before?, nil) where before.isInTrash:
             before.readableName.map { "Deleted \($0) permanently" }
         case (.status(let before)?, .status(let after)?) where before.repositionedOnly(to: after): nil
+        case (.status(let before)?, .status(let after)?) where before.recategorizedOnly(to: after):
+            "Changed the category of Status “\(after.name)” to \(after.category.name)"
+        // The Task was completed, canceled or reopened because its Status changed category.
+        case (.task(let before)?, .task(let after)?) where before.closedOrReopenedOnly(to: after): nil
         // What a Capture step did is told by the items it created, or by `captureDecisionSummary`.
         case (.capture?, .capture?): nil
+        case (.task(let before)?, .task(let after)?) where before.reorderedOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Reordered \($0)" }
         case (.task(let before)?, .task(let after)?) where before.movedOnly(to: after):
             TrackerRecord.task(after).readableName.map { "Moved \($0)" }
+        case (.task(let before)?, .task(let after)?) where before.relabeledOnly(to: after):
+            TrackerRecord.task(after).readableName.map { "Changed the labels of \($0)" }
         case (.task(let before)?, .task(let after)?) where before.key != after.key:
             before.rekeyedSummary(to: after)
         case (.project(let before)?, .project(let after)?) where before.key != after.key:
             "Changed the key of Project \(before.key) “\(after.name)” to \(after.key)"
+        case (.project(let before)?, .project(let after)?) where before.withSettings(of: after) == after
+            && before != after:
+            "Changed the settings of Project \(after.key) “\(after.name)”"
         case (.task(let before)?, .task(let after)?) where before.checklistChangeSummary(to: after) != nil:
             before.checklistChangeSummary(to: after)
         case (.task(let before)?, .task(let after)?) where before.relinkedOnly(to: after):
@@ -133,6 +205,8 @@ extension RecordChange {
                 (after.eventLinks?.count ?? 0) > (before.eventLinks?.count ?? 0)
                     ? "Scheduled \(name)" : "Unscheduled \(name)"
             }
+        case (_?, _?) where reorderedEpicSummary != nil: reorderedEpicSummary
+        case (.savedView(let before)?, .savedView(let after)?): before.changeSummary(to: after)
         case (_?, let after?): after.readableName.map { "Changed \($0)" }
         case (let before?, nil): before.readableName.map { "Removed \($0)" }
         case (nil, nil): nil
@@ -140,35 +214,14 @@ extension RecordChange {
     }
 }
 
-extension EventChange {
-    /// `Created …`, `Moved …`, `Changed …` or `Removed …` plus the Event's title, and for an occurrence of a
-    /// recurring Event which occurrences changed.
-    var summary: String? {
-        guard let text = action else { return nil }
-        guard before?.isRecurring == true else { return text }
-        switch span {
-        case .thisOccurrence: return text + " (this occurrence)"
-        case .futureOccurrences: return text + " (this and future occurrences)"
-        }
-    }
-
-    private var action: String? {
-        switch (before, after) {
-        case (nil, let after?): "Created \(after.readableName)"
-        case (let before?, let after?):
-            before.details.withTimes(of: after) == after.details
-                ? "Moved \(after.readableName)" : "Changed \(after.readableName)"
-        case (let before?, nil): "Removed \(before.readableName)"
-        case (nil, nil): nil
-        }
-    }
-}
-
-extension Event {
-    var readableName: String { "Event “\(title)”" }
-}
-
 private extension Task {
+    /// Whether `other` is this Task with other labels and nothing else changed.
+    func relabeledOnly(to other: Task) -> Bool {
+        var relabeled = self
+        relabeled.labelIDs = other.labelIDs
+        return labelIDs != other.labelIDs && relabeled == other
+    }
+
     /// Whether `other` is this Task with other Event links (scheduled or unscheduled) and nothing else changed.
     func relinkedOnly(to other: Task) -> Bool {
         var relinked = self
@@ -176,34 +229,50 @@ private extension Task {
         return eventLinks != other.eventLinks && relinked == other
     }
 
-    /// Whether `other` is this Task in another Status and nothing else changed.
+    /// Whether `other` is this Task in the same Status with only its completion or cancel time changed.
+    func closedOrReopenedOnly(to other: Task) -> Bool {
+        var changed = self
+        changed.doneAt = other.doneAt
+        changed.canceledAt = other.canceledAt
+        return self != other && changed == other
+    }
+}
+
+extension Task {
+    /// Whether `other` is this Task in another Status, and so maybe at another place in the Manual order, and
+    /// nothing else changed.
     func movedOnly(to other: Task) -> Bool {
         var moved = self
         moved.statusID = other.statusID
         moved.doneAt = other.doneAt
+        moved.canceledAt = other.canceledAt
+        moved.manualOrder = other.manualOrder
         return statusID != other.statusID && moved == other
     }
-}
 
-private extension Task {
     /// How the checklist changed when `other` is this Task with only one checklist change, e.g.
     /// `Ticked Checklist item “A” of Task T-1`; nil when anything else changed.
-    func checklistChangeSummary(to other: Task) -> String? {
+    fileprivate func checklistChangeSummary(to other: Task) -> String? {
         var unchanged = self
         unchanged.checklist = other.checklist
         guard unchanged == other else { return nil }
+        return checklistChange(to: other).map { "\($0.text) \($0.link) Task \(other.key)" }
+    }
+
+    /// The one change that makes the checklist that of `other`, e.g. "Ticked Checklist item “A”", with the word
+    /// that links it to the Task; nil when there are several.
+    func checklistChange(to other: Task) -> (text: String, link: String)? {
         let old = checklistItems
         let new = other.checklistItems
         let oldIDs = Set(old.map(\.id))
         let newIDs = Set(new.map(\.id))
-        let task = "Task \(other.key)"
         if new.count == old.count + 1, oldIDs.isSubset(of: newIDs),
            let added = new.first(where: { !oldIDs.contains($0.id) }) {
-            return "Added \(added.readableName) to \(task)"
+            return ("Added \(added.readableName)", "to")
         }
         if old.count == new.count + 1, newIDs.isSubset(of: oldIDs),
            let removed = old.first(where: { !newIDs.contains($0.id) }) {
-            return "Removed \(removed.readableName) from \(task)"
+            return ("Removed \(removed.readableName)", "from")
         }
         guard oldIDs == newIDs, old.count == new.count else { return nil }
         guard old.map(\.id) == new.map(\.id) else {
@@ -212,20 +281,35 @@ private extension Task {
             let moved = new.first { item in
                 old.map(\.id).filter { $0 != item.id } == new.map(\.id).filter { $0 != item.id }
             }
-            return moved.map { "Moved \($0.readableName) in \(task)" }
+            return moved.map { ("Moved \($0.readableName)", "in") }
         }
         let changed = zip(old, new).filter { $0 != $1 }
         guard changed.count == 1, let (before, after) = changed.first else { return nil }
-        if before.title != after.title { return "Changed \(after.readableName) of \(task)" }
-        return "\(after.isDone ? "Ticked" : "Unticked") \(before.readableName) of \(task)"
+        if before.title != after.title { return ("Changed \(after.readableName)", "of") }
+        return ("\(after.isDone ? "Ticked" : "Unticked") \(before.readableName)", "of")
     }
 
     /// `Moved Task ORG-3 “…” to Project WORK as WORK-1`, or `Changed the key of Task ORG-3 “…” to OGR-3`.
-    func rekeyedSummary(to other: Task) -> String {
+    fileprivate func rekeyedSummary(to other: Task) -> String {
         let name = "Task \(key) “\(other.title)”"
         if projectID == other.projectID { return "Changed the key of \(name) to \(other.key)" }
         if other.projectID == nil { return "Moved \(name) out of its Project as \(other.key)" }
         return "Moved \(name) to Project \(other.key.prefix) as \(other.key)"
+    }
+}
+
+private extension Project {
+    func withSettings(of other: Project) -> Project {
+        var result = self
+        result.closesParents = other.closesParents
+        result.closesSubtasks = other.closesSubtasks
+        result.usesEstimates = other.usesEstimates
+        result.estimateScale = other.estimateScale
+        result.extendsEstimates = other.extendsEstimates
+        result.allowsZeroEstimates = other.allowsZeroEstimates
+        result.countsUnestimated = other.countsUnestimated
+        result.startsWithBranchName = other.startsWithBranchName
+        return result
     }
 }
 
@@ -240,28 +324,13 @@ private extension Status {
         moved.position = other.position
         return position != other.position && moved == other
     }
-}
 
-private extension EventDetails {
-    func withTimes(of event: Event) -> EventDetails {
-        var result = self
-        result.start = event.start
-        result.end = event.end
-        return result
-    }
-}
-
-extension TrackerRecord {
-    /// How the record is named in the Activity log; nil for records the user never sees.
-    var readableName: String? {
-        switch self {
-        case .status(let status): "Status “\(status.name)”"
-        case .task(let task): "Task \(task.key) “\(task.title)”"
-        case .project(let project): "Project \(project.key) “\(project.name)”"
-        case .note(let note): "Note “\(note.title)”"
-        case .capture(let capture): capture.readableName
-        case .taskKeyCounter, .activityEntry: nil
-        }
+    /// Whether `other` is this Status in another category (and at its place there) and nothing else changed.
+    func recategorizedOnly(to other: Status) -> Bool {
+        var moved = self
+        moved.category = other.category
+        moved.position = other.position
+        return category != other.category && moved == other
     }
 }
 
@@ -272,7 +341,9 @@ private extension TrackerRecord {
         case .task(let task): task.isInTrash
         case .note(let note): note.isInTrash
         case .project(let project): project.isInTrash
-        case .status, .taskKeyCounter, .activityEntry, .capture: false
+        case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
+             .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .statusRule,
+             .connectedAgent, .savedView, .taskDraft: false
         }
     }
 
@@ -282,6 +353,7 @@ private extension TrackerRecord {
         case .task(var task):
             task.deletedAt = nil
             task.deletedWithProject = nil
+            task.deletedWithTask = nil
             return .task(task)
         case .note(var note):
             note.deletedAt = nil
@@ -290,13 +362,15 @@ private extension TrackerRecord {
         case .project(var project):
             project.deletedAt = nil
             return .project(project)
-        case .status, .taskKeyCounter, .activityEntry, .capture:
+        case .status, .label, .epic, .milestone, .sprintPlan, .sprintResult, .taskKeyCounter, .activityEntry, .capture,
+             .comment, .relation, .gitHubLink, .gitHubLinkRemoval, .gitHubIssue, .repository, .statusRule,
+             .connectedAgent, .savedView, .taskDraft:
             return self
         }
     }
 }
 
-private extension String {
+extension String {
     var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
     var lowercasedFirstLetter: String { prefix(1).lowercased() + dropFirst() }
 }

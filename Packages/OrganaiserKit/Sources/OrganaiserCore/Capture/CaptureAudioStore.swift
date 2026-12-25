@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the audio of queued Captures waits on this device until it is transcribed
-/// (ADR 0003: deleted right after transcription). Production: `FileCaptureAudioStore`;
+/// (deleted right after transcription). Production: `FileCaptureAudioStore`;
 /// tests: `InMemoryCaptureAudioStore`. Audio is 16 kHz mono 16-bit PCM (`AudioFormat`).
 public protocol CaptureAudioStore: Sendable {
     func save(_ audio: Data, for captureID: Capture.ID) async throws

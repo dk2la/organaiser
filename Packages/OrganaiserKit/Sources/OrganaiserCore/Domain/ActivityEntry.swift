@@ -16,6 +16,9 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
     /// Every Event the command created, changed or deleted in the external calendar, in order.
     /// Undo writes the `before` values back through the calendar boundary.
     public var eventChanges: [EventChange]
+    /// The Tasks that changed records belong to, such as the Task of a Comment, with their key at that time;
+    /// nil when there are none. Those that changed themselves are in `changes`.
+    public var relatedTasks: [RelatedTask]?
 
     public init(
         id: UUID,
@@ -24,7 +27,8 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
         commandName: String,
         arguments: String,
         changes: [RecordChange],
-        eventChanges: [EventChange] = []
+        eventChanges: [EventChange] = [],
+        relatedTasks: [RelatedTask]? = nil
     ) {
         self.id = id
         self.time = time
@@ -33,10 +37,11 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
         self.arguments = arguments
         self.changes = changes
         self.eventChanges = eventChanges
+        self.relatedTasks = relatedTasks
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, time, actor, commandName, arguments, changes, eventChanges
+        case id, time, actor, commandName, arguments, changes, eventChanges, relatedTasks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -49,6 +54,18 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
         changes = try container.decode([RecordChange].self, forKey: .changes)
         // Entries saved before Events were logged have no event changes.
         eventChanges = try container.decodeIfPresent([EventChange].self, forKey: .eventChanges) ?? []
+        relatedTasks = try container.decodeIfPresent([RelatedTask].self, forKey: .relatedTasks)
+    }
+}
+
+/// How an Activity log entry names a Task that did not change itself.
+public struct RelatedTask: Identifiable, Hashable, Codable, Sendable {
+    public let id: Task.ID
+    public var key: TaskKey
+
+    public init(id: Task.ID, key: TaskKey) {
+        self.id = id
+        self.key = key
     }
 }
 

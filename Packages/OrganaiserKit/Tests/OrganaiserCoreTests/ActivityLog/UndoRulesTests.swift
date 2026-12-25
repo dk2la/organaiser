@@ -3,12 +3,8 @@ import OrganaiserCore
 import Testing
 
 struct UndoRulesTests {
-    private func latestEntry(_ commands: CommandLayer) async throws -> ActivityEntry {
-        try #require(try await commands.execute(ListActivityLog(), as: .user).first)
-    }
-
     private func taskTitles(_ commands: CommandLayer) async throws -> [String] {
-        try await commands.execute(ListBoard(), as: .user).columns.flatMap(\.tasks).map(\.title)
+        try await commands.execute(ListTasks(.board()), as: .user).groups.flatMap(\.tasks).map(\.title)
     }
 
     @Test func anyCommandIsUndoneWithoutUndoCodeOfItsOwn() async throws {
@@ -16,7 +12,7 @@ struct UndoRulesTests {
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
         try await commands.execute(RetitleTask(taskID: task.id, title: "Buy oat milk"), as: .agent(name: nil))
 
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
         #expect(try await taskTitles(commands) == ["Buy milk"])
     }
@@ -24,7 +20,7 @@ struct UndoRulesTests {
     @Test func aChangeToAnItemThatChangedLaterCannotBeUndone() async throws {
         let commands = makeCommandLayer()
         let task = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        let creation = try await latestEntry(commands)
+        let creation = try await commands.lastEntry()
         try await commands.execute(RetitleTask(taskID: task.id, title: "Buy oat milk"), as: .user)
 
         let error = await #expect(throws: CommandError.self) {
@@ -43,7 +39,7 @@ struct UndoRulesTests {
     @Test func aChangeCannotBeUndoneTwice() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        let creation = try await latestEntry(commands)
+        let creation = try await commands.lastEntry()
         try await commands.execute(UndoChange(entryID: creation.id), as: .user)
 
         await #expect(throws: CommandError.self) {
@@ -54,9 +50,9 @@ struct UndoRulesTests {
     @Test func undoingAnUndoBringsTheChangeBack() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
         #expect(try await taskTitles(commands) == ["Buy milk"])
     }
@@ -64,7 +60,7 @@ struct UndoRulesTests {
     @Test func taskKeyNumbersAreNotReusedAfterAnUndo() async throws {
         let commands = makeCommandLayer()
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
         let next = try await commands.execute(CreateTask(title: "Buy bread"), as: .user)
 
@@ -87,7 +83,7 @@ struct UndoRulesTests {
         let commands = CommandLayer(store: store, clock: clock)
         _ = try await commands.execute(CreateTask(title: "Buy milk"), as: .user)
         clock.advance(by: 60)
-        try await commands.execute(UndoChange(entryID: try await latestEntry(commands).id), as: .user)
+        try await commands.execute(UndoChange(entryID: try await commands.lastEntry().id), as: .user)
 
         let restarted = CommandLayer(store: store, clock: clock)
 

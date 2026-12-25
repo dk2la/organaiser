@@ -1,38 +1,32 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
-/// Edits the board's Statuses: add, rename, reorder and delete. Backlog and Done can only be renamed.
+/// The Statuses of a Project, or of the Tasks without a Project, as a sheet. The settings of a Project show its
+/// Statuses too (`ProjectSettingsView`).
 struct StatusEditorView: View {
     @State private var model: StatusEditorModel
     @Environment(\.dismiss) private var dismiss
 
-    init(commands: CommandLayer) {
-        _model = State(initialValue: StatusEditorModel(commands: commands))
+    /// `projectID` is the Project to show first; nil for the Tasks without a Project.
+    init(commands: CommandLayer, projectID: Project.ID?) {
+        _model = State(initialValue: StatusEditorModel(commands: commands, projectID: projectID))
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if let message = model.errorMessage {
-                    Section {
-                        Text(message).foregroundStyle(.red)
-                    }
-                }
                 Section {
-                    ForEach(model.statuses) { status in
-                        StatusRow(status: status, model: model)
+                    Picker("Statuses of", selection: $model.projectID) {
+                        Text("Tasks without a Project").tag(Project.ID?.none)
+                        ForEach(model.projects) { project in
+                            Text("\(project.name) (\(project.key))").tag(Optional(project.id))
+                        }
                     }
                 } footer: {
-                    Text("Backlog and Done can be renamed but not deleted. Tasks of a deleted Status move to Backlog.")
+                    Text("Each Project has its own Statuses, and so do the Tasks without a Project.")
                 }
-                Section("New Status") {
-                    HStack {
-                        TextField("Name", text: $model.newStatusName)
-                            .onSubmit { _Concurrency.Task { await model.createStatus() } }
-                        Button("Add Status") { _Concurrency.Task { await model.createStatus() } }
-                            .disabled(model.newStatusName.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                }
+                StatusSetSection(model: model)
             }
             .formStyle(.grouped)
             .navigationTitle("Statuses")
@@ -41,48 +35,14 @@ struct StatusEditorView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .task { await model.refresh() }
+            .savesTypedTexts(of: model)
+            .task(id: model.projectID) {
+                await model.saveTexts()  // Those of the Project shown until now.
+                await model.refresh()
+            }
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 420)
         #endif
-    }
-}
-
-/// One Status: its name (edited in place) and buttons to move or delete it.
-private struct StatusRow: View {
-    let status: Status
-    let model: StatusEditorModel
-
-    @State private var name = ""
-
-    var body: some View {
-        HStack {
-            TextField("Name", text: $name)
-                .onSubmit(rename)
-                .onAppear { name = status.name }
-                .onChange(of: status.name) { name = status.name }
-            if let role = status.role {
-                Text(role == .backlog ? "Backlog" : "Done")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Button("Move Up", systemImage: "chevron.up") { _Concurrency.Task { await model.move(status, by: -1) } }
-                .disabled(!model.canMove(status, by: -1))
-            Button("Move Down", systemImage: "chevron.down") {
-                _Concurrency.Task { await model.move(status, by: 1) }
-            }
-            .disabled(!model.canMove(status, by: 1))
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                _Concurrency.Task { await model.delete(status) }
-            }
-            .disabled(status.role != nil)
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-    }
-
-    private func rename() {
-        _Concurrency.Task { await model.rename(status, to: name) }
     }
 }

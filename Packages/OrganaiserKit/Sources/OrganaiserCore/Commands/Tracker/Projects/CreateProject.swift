@@ -1,11 +1,12 @@
 import Foundation
 
-/// Creates a Project with a name and a unique Project key.
+/// Creates a Project with a name, a unique Project key and the default Statuses.
 public struct CreateProject: Command, Hashable {
     public static let name = "create_project"
     public static let summary = """
         Create a Project. Its Project key (2 to 10 letters A–Z, stored uppercase, unique among Projects) \
-        becomes the prefix of its Tasks' keys, e.g. ORG-1 (change it later with change_project_key).
+        becomes the prefix of its Tasks' keys, e.g. ORG-1 (change it later with change_project_key). \
+        It starts with its own Statuses Backlog, To Do, In Progress, Done and Canceled.
         """
     public static let argumentDescriptions = [
         "name": "The Project's name.",
@@ -32,21 +33,19 @@ public struct CreateProject: Command, Hashable {
         let key = try Project.validKey(key)
         if let existing = context.state.project(withKey: key) { throw .projectKeyInUse(existing.key) }
 
-        let titles = (starterTasks ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let titles = (starterTasks ?? []).map(\.trimmed)
         guard !titles.contains(where: \.isEmpty) else {
             throw .validation(field: "starterTasks", message: "A Task needs a title.")
         }
-        let backlog = context.state.backlog
-        if !titles.isEmpty, backlog == nil { throw .notFound("The Backlog Status") }
-
         let project = Project(id: context.newID(), name: name, key: key, createdAt: context.now)
         context.state.projects[project.id] = project
+        for status in Status.defaults(of: project.id) { context.state.statuses[status.id] = status }
+        let backlog = try context.state.backlog(of: project.id)
         for title in titles {
-            guard let backlog else { break }
             let task = Task(
                 id: context.newID(), key: context.state.nextTaskKey(prefix: key), title: title,
                 statusID: backlog.id, createdAt: context.now, projectID: project.id)
-            context.state.tasks[task.id] = task
+            _ = context.state.add(task)
         }
         return project
     }
@@ -58,14 +57,14 @@ extension Project {
 
     /// `name` trimmed, or a validation error when it is empty.
     static func validName(_ name: String) throws(CommandError) -> String {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = name.trimmed
         guard !name.isEmpty else { throw .validation(field: "name", message: "A Project needs a name.") }
         return name
     }
 
     /// `key` trimmed and uppercased, or a validation error when it is not 2 to 10 letters A–Z.
     static func validKey(_ key: String) throws(CommandError) -> String {
-        let key = key.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let key = key.trimmed.uppercased()
         let lettersOnly = key.unicodeScalars.allSatisfy { ("A"..."Z").contains($0) }
         guard lettersOnly, keyLength.contains(key.count), key != TaskKey.noProjectPrefix else {
             throw .validation(

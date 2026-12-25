@@ -13,7 +13,7 @@ configFiles:
 
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     GENERATE_INFOPLIST_FILE: YES
@@ -45,20 +45,29 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.dk2la.organaiser.task-link
             CFBundleURLSchemes: [organaiser]
+        # Tasks dragged inside the Tracker (#100).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.dk2la.organaiser.task-drag
+            UTTypeDescription: Tasks
+            UTTypeConformsTo: [public.data]
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
       - package: OrganaiserKit
         product: OrganaiserCloudKit
-      # The MCP server for Agents (ADR 0001) is Mac-only: keep it out of the iOS target.
+      # The MCP server for Agents is Mac-only: keep it out of the iOS target.
       - package: OrganaiserKit
         product: OrganaiserMCP
+      - package: OrganaiserKit
+        product: OrganaiserDesign
       - package: KeyboardShortcuts
     settings:
       base:
         PRODUCT_NAME: Organaiser
         PRODUCT_BUNDLE_IDENTIFIER: com.dk2la.organaiser
         INFOPLIST_KEY_CFBundleDisplayName: Organaiser
+        # The app icon from prototype iteration 4 (#45): Apps/Mac/Assets.xcassets.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         ENABLE_HARDENED_RUNTIME: YES
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
@@ -67,12 +76,19 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) $(ORGANAISER_CLOUDKIT_CONDITION)"
       configs:
-        # CloudKit sync (#7): the same entitlements plus iCloud and push. The Developer ID release
-        # is signed without the provisioning profile the iCloud entitlement needs, so for now only
-        # Debug builds sync (see docs/plan.md, "CloudKit sync is not in the Mac release yet").
+        # CloudKit sync (#7, #81): the same entitlements plus iCloud and push, with Development
+        # values for Debug and Production values for Release. Unsigned builds do not sync
+        # (Config/Base.xcconfig).
         Debug:
           CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac-CloudKit.entitlements
           ORGANAISER_CLOUDKIT: YES
+        # The Release workflow passes the Developer ID profile's UUID as ORGANAISER_MAC_PROFILE.
+        # Passing PROVISIONING_PROFILE_SPECIFIER itself would also apply to the package targets,
+        # which take no profile.
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Config/OrganaiserMac-Release.entitlements
+          ORGANAISER_CLOUDKIT: YES
+          PROVISIONING_PROFILE_SPECIFIER: "$(ORGANAISER_MAC_PROFILE)"
 
   OrganaiserIOS:
     type: application
@@ -96,7 +112,9 @@ targets:
         product: OrganaiserCore
       - package: OrganaiserKit
         product: OrganaiserCloudKit
-      # The Capture widget and Control Center control (#32), embedded in the app.
+      - package: OrganaiserKit
+        product: OrganaiserDesign
+      # The widgets and Control Center controls (#32, #102), embedded in the app.
       - target: OrganaiserWidgets
     settings:
       base:
@@ -115,9 +133,14 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Organaiser shows, creates and changes the Events of your calendars."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Organaiser listens while you Capture by voice and sends the audio to your speech-to-text service to write down what you say."
+      configs:
+        # Production values of iCloud and push; the Release workflow passes the profile's UUID.
+        Release:
+          CODE_SIGN_ENTITLEMENTS: Config/OrganaiserIOS-Release.entitlements
+          PROVISIONING_PROFILE_SPECIFIER: "$(ORGANAISER_IOS_PROFILE)"
 
-  # iPhone widget extension: the Capture widget (Home and Lock Screen) and the Capture control
-  # (Control Center, Lock Screen, Action Button). Its intent runs in the app (openAppWhenRun).
+  # iPhone widget extension: a widget (Home and Lock Screen) and a control (Control Center, Lock Screen,
+  # Action Button) each for a Capture and for a new Task. Their intents run in the app (openAppWhenRun).
   OrganaiserWidgets:
     type: app-extension
     platform: iOS
@@ -132,12 +155,17 @@ targets:
     dependencies:
       - package: OrganaiserKit
         product: OrganaiserCore
+      - package: OrganaiserKit
+        product: OrganaiserDesign
     settings:
       base:
         PRODUCT_NAME: OrganaiserWidgets
         PRODUCT_BUNDLE_IDENTIFIER: com.dk2la.organaiser.widgets
         INFOPLIST_KEY_CFBundleDisplayName: Organaiser
         TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: "$(ORGANAISER_WIDGETS_PROFILE)"
 
 schemes:
   OrganaiserMac:
@@ -149,6 +177,7 @@ schemes:
         - package: OrganaiserKit/OrganaiserCoreTests
         - package: OrganaiserKit/OrganaiserCloudKitTests
         - package: OrganaiserKit/OrganaiserMCPTests
+        - package: OrganaiserKit/OrganaiserDesignTests
   OrganaiserIOS:
     build:
       targets:
@@ -157,3 +186,4 @@ schemes:
       targets:
         - package: OrganaiserKit/OrganaiserCoreTests
         - package: OrganaiserKit/OrganaiserCloudKitTests
+        - package: OrganaiserKit/OrganaiserDesignTests

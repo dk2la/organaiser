@@ -1,4 +1,5 @@
 import AppKit
+import OrganaiserDesign
 import OrganaiserMCP
 import SwiftUI
 
@@ -15,7 +16,7 @@ struct AgentAccessSettingsView: View {
                 ))
                 statusRow
             } header: {
-                Text("MCP server")
+                SectionHeader("MCP server")
             } footer: {
                 Text("""
                     Agents such as Claude can then do everything you can do by hand. Their changes apply \
@@ -24,21 +25,20 @@ struct AgentAccessSettingsView: View {
                     """)
             }
 
-            Section("Connect Claude Code") {
-                LabeledContent("Endpoint") {
-                    Text(access.endpointText).textSelection(.enabled).monospaced()
+            Section {
+                FieldRow("Endpoint") {
+                    Text(access.endpointText).textSelection(.enabled).font(TextRole.code.font)
                 }
                 HStack {
                     Text(access.claudeCodeCommand)
                         .textSelection(.enabled)
-                        .monospaced()
+                        .font(TextRole.code.font)
                         .lineLimit(2)
                     Spacer()
-                    Button("Copy") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(access.claudeCodeCommand, forType: .string)
-                    }
+                    Button("Copy") { Clipboard.copy(access.claudeCodeCommand) }
                 }
+            } header: {
+                SectionHeader("Connect Claude Code")
             }
         }
         .formStyle(.grouped)
@@ -47,11 +47,12 @@ struct AgentAccessSettingsView: View {
     @ViewBuilder private var statusRow: some View {
         switch access.status {
         case .off:
-            Label("Off", systemImage: "circle").foregroundStyle(.secondary)
+            Label("Off", systemImage: "circle").foregroundStyle(ColorRole.textSecondary.color)
         case .listening:
-            Label("On: listening on \(access.endpointText)", systemImage: "circle.fill").foregroundStyle(.green)
+            Label("On: listening on \(access.endpointText)", systemImage: "circle.fill")
+                .foregroundStyle(ColorRole.pillSuccessText.color)
         case .failed(let message):
-            Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(ColorRole.pillDueSoonText.color)
         }
     }
 }
