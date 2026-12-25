@@ -10,7 +10,7 @@ import OrganaiserCore
 /// - `--demo-empty`: no data at all.
 /// - `--demo-data=prototype`: the sample data of the redesign prototype (`DemoPrototype`) instead.
 /// - `--demo-more=<number>`: as many more Tasks in the Project ORG, to try long lists.
-/// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
+/// - `--demo-area=<calendar|tracker|notes|activityLog|trash>`: the Area to start in.
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
 /// - `--demo-filter=<none|Project key>`: which Notes are listed.
 /// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
@@ -18,10 +18,15 @@ import OrganaiserCore
 /// - `--demo-voice=<denied|offline>`: the app may not use the microphone, or there is no network for what is said.
 ///   Without this `DemoVoice` hears the same words every time.
 /// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
-///
 /// - `--demo-task=<Task key>`: the Task to open.
 /// - `--demo-appearance=<light|dark>`.
 /// - `--demo-keys=<keys>`: what to press, on the Mac with `--demo-shot` only (see `Demo.press` of each platform).
+///
+/// On the iPhone also:
+/// - `--demo-newtask=yes`: opens the sheet for a new Task.
+/// - `--demo-entry=<tap|hold|held|speak|outside>`: uses the button at the bottom: taps it, holds it, lets go of it
+///   after some seconds, dictates without holding it as VoiceOver does, or asks for a dictation as Siri does. With
+///   `--demo-text=<text>` that is written in quick entry first.
 ///
 /// On the Mac also:
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of

@@ -28,7 +28,7 @@ struct CommandPaletteTests {
                 + "Mark as Related to…, Mark as Duplicate of…, Add Subtask, "
                 + "Move Up, Move Down, Move to Top, Move to Bottom, Copy Branch Name, Move to Trash",
             "Create: New Note, New Event, New Task, New Project, Quick entry",
-            "Go to: Notes, Calendar, Tracker, Go to Today, Capture, Activity log, Trash, Keyboard shortcuts",
+            "Go to: Notes, Calendar, Tracker, Go to Today, Activity log, Trash, Keyboard shortcuts",
             "Saved Views: Save as View",
             "General: Switch Between List and Board, Filter…, Display Options, Search, Undo, Settings…",
             "Select: Select All",

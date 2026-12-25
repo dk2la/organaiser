@@ -139,7 +139,7 @@ public actor CapturePipeline {
         } catch {
             return .failed(reason: error.localizedDescription)
         }
-        guard !heard.isEmpty else { return .failed(reason: "Nothing was heard in the Capture’s audio.") }
+        guard !heard.isEmpty else { return .failed(reason: "Nothing was heard in the audio.") }
         return .heard(heard.text)
     }
 
@@ -165,10 +165,9 @@ public actor CapturePipeline {
 private extension TrackerState {
     /// The titles of the Tasks and Events the user added from a Note, for the LLM not to propose them again.
     func titlesAdded(fromNote id: Note.ID) -> [String] {
-        let tasks = tasks.values.filter { $0.noteID == id && !$0.isInTrash }.sorted { $0.createdAt < $1.createdAt }
         let events = captures(fromNote: id).reversed().flatMap(\.createdItems).compactMap { item in
             if case .event(_, let title) = item { title } else { nil }
         }
-        return tasks.map(\.title) + events
+        return tasks(fromNote: id).map(\.title) + events
     }
 }

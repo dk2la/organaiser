@@ -26,7 +26,7 @@ extension ScreenActions {
         case .notes: "This note"
         case .calendar: "This event"
         case .activityLog: "This change"
-        case .trash, .tracker, .capture: "This item"
+        case .trash, .tracker: "This item"
         }
     }
 }

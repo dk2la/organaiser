@@ -4,15 +4,16 @@ import Foundation
 /// transcript yet (only on the device that recorded it), then makes its Proposals; otherwise makes its
 /// Proposals again. Pending Proposals the user did not edit are replaced; decided and edited ones stay.
 ///
-/// Of a dictated Note (`SaveDictation`, `QueueDictation`) it also cleans up the text, once. The transcript keeps the
-/// words as they were said, and a Note that the user changed meanwhile stays as it is.
+/// It also cleans up the text of the Note that was made of the words, once. The transcript keeps them as they were
+/// said, and a Note that the user changed meanwhile stays as it is.
 public struct RetryCapture: PreparedCommand {
     public static let name = "retry_capture"
     public static let summary = """
         Retry a Capture or a search in a Note whose step failed or waits: transcribe its queued \
         audio (only possible on the device that recorded it) and make its Proposals, or make its Proposals \
-        again. Pending Proposals that were not edited are replaced. The returned status tells what happened: \
-        processed, queued (still no network), transcriptionFailed or failed (with the reason).
+        again. What was dictated is also cleaned up in its Note, unless the user changed it there. Pending \
+        Proposals that were not edited are replaced. The returned status tells what happened: processed, \
+        queued (still no network), transcriptionFailed or failed (with the reason).
         """
     public static let argumentDescriptions = ["capture": "The id of the Capture, as list_captures returns it."]
 
@@ -48,8 +49,7 @@ public struct RetryCapture: PreparedCommand {
     public func prepared(in context: PreparationContext) async throws(CommandError) -> Self {
         var found = try context.state.requireCapture(capture)
         let pipeline = try context.requireCapture()
-        // The text of a Note that is gone or in Trash would have nowhere to go: its audio stays.
-        let note = try found.noteID.map { id throws(CommandError) in try context.state.requireNote(id) }
+        let note = try context.state.noteToWrite(of: found)
         let text = note.map(NoteText.text) ?? ""
         var result = self
         var heard: String?
@@ -70,7 +70,7 @@ public struct RetryCapture: PreparedCommand {
         } else if found.isDictation, let note {
             found.transcript = CaptureTools.noteText(note)
         }
-        let cleans = found.isDictation && found.status != .processed
+        let cleans = found.isDictation && note != nil && found.status != .processed
             && (heard != nil || DictationText.isAsSaid(words, in: text))
         let modelsWork = found
         async let cleaning = cleans ? await pipeline.cleaned(words) : nil
@@ -95,7 +95,7 @@ public struct RetryCapture: PreparedCommand {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> Capture {
         var current = try context.state.requireCapture(capture)
-        let note = try current.noteID.map { id throws(CommandError) in try context.state.requireNote(id) }
+        let note = try context.state.noteToWrite(of: current)
         let entry = unfinishedEntry(of: current, in: context)
         switch step {
         case .proposals(let outcome):
@@ -141,12 +141,23 @@ public struct RetryCapture: PreparedCommand {
     /// The entry of a dictation that was saved just now and is as it was left: this work is a part of it, so undoing it
     /// takes back all.
     private func unfinishedEntry(of capture: Capture, in context: CommandContext) -> ActivityEntry? {
-        guard capture.isDictation, !capture.isLeft(at: context.now) else { return nil }
+        guard capture.noteID == capture.id, !capture.isLeft(at: context.now) else { return nil }
         let records = [context.state.notes[capture.id].map(TrackerRecord.note), .capture(capture)].compactMap(\.self)
         return context.state.activityLog.last { entry in
             entry.actor == context.actor && entry.changes.count == records.count && records.allSatisfy { record in
                 entry.changes.contains { $0.before == nil && $0.after?.isSame(as: record) == true }
             }
         }
+    }
+}
+
+private extension TrackerState {
+    /// The Note of a Capture. Without it the text of waiting audio would have nowhere to go: the audio stays then. A
+    /// Capture that has its words and names no Note can do without.
+    func noteToWrite(of capture: Capture) throws(CommandError) -> Note? {
+        if capture.noteID == nil, !capture.status.needsTranscription {
+            return notes[capture.id].flatMap { $0.isInTrash ? nil : $0 }
+        }
+        return try requireNote(capture.noteID ?? capture.id)
     }
 }

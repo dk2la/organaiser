@@ -86,7 +86,7 @@ final class WindowKeysView: NSView {
     private var isDemoKey = false
 
     private func target(of event: NSEvent) -> TaskActionsModel.KeyTarget {
-        // The Capture window, Settings, a sheet and an open menu are windows of their own.
+        // The dialog for a new Task over other apps, a sheet and an open menu are windows of their own.
         guard let window, event.window === window, window.isKeyWindow || isDemoKey, window.attachedSheet == nil else {
             return .elsewhere
         }

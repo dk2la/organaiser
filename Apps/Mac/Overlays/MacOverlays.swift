@@ -8,11 +8,6 @@ extension View {
     func showsPanels(of actions: TaskActionsModel) -> some View {
         overlay { PanelHost(actions: actions) }
     }
-
-    /// Shows the message of what an action did over everything else in the window.
-    func showsToasts(of actions: TaskActionsModel) -> some View {
-        overlay(alignment: .bottom) { ToastHost(actions: actions) }
-    }
 }
 
 /// `.veil` with `.pop`: the window goes dim, and the panel that is open stands in its upper part. Escape and a click
@@ -55,59 +50,5 @@ private struct PanelHost: View {
         case .newProject: if let project = actions.newProject { NewProjectView(project: project) }
         case .shortcuts: ShortcutListView(mostHeight: mostHeight)
         }
-    }
-}
-
-/// `#toast`
-private struct ToastHost: View {
-    let actions: TaskActionsModel
-    private var tracker: TrackerModel { actions.tracker }
-
-    var body: some View {
-        Group {
-            if let toast = actions.toasts.toast {
-                ToastView(toast.text, button: toast.canUndo ? "Undo ⌘Z" : nil) { actions.undoToast() }
-                    .id(toast.id)
-                    .task {
-                        AccessibilityNotification.Announcement(toast.text).post()
-                        try? await _Concurrency.Task.sleep(for: .seconds(4.5))
-                        if !_Concurrency.Task.isCancelled { actions.toasts.close(toast) }
-                    }
-            } else if let message = tracker.errorMessage {
-                // Stays until the user has read it.
-                ToastView(message, button: "Close") { tracker.errorMessage = nil }
-            }
-        }
-        .padding(.horizontal, Spacing.xxLarge)
-        .padding(.bottom, 18)
-    }
-}
-
-private struct ToastView: View {
-    let text: String
-    let button: String?
-    let action: () -> Void
-
-    init(_ text: String, button: String?, action: @escaping () -> Void) {
-        self.text = text
-        self.button = button
-        self.action = action
-    }
-
-    var body: some View {
-        HStack(spacing: Spacing.largePlus) {
-            Text(text).foregroundStyle(ColorRole.text.color)
-            if let button {
-                Button(button, action: action)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(ColorRole.accent.color)
-                    .fixedSize()
-            }
-        }
-        .font(TextRole.body.font)
-        .frame(minHeight: 21)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 9)
-        .popSurface(radius: 9)
     }
 }

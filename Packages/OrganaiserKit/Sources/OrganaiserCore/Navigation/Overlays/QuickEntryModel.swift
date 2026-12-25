@@ -21,6 +21,10 @@ public final class QuickEntryModel {
     @ObservationIgnored private var projectID: Project.ID?
     /// The dictation that goes on in the panel; a finished one settles its last words on its own.
     private var dictation: Dictation?
+    /// The one that waits for the microphone.
+    private var starting: Dictation?
+    /// Whether the user holds the button of the iPhone: it records until they let go.
+    public private(set) var isHeld = false
 
     @ObservationIgnored private let tools: QuickEntryTools
     @ObservationIgnored private unowned let actions: TaskActionsModel
@@ -37,11 +41,14 @@ public final class QuickEntryModel {
     // MARK: Opening and closing
 
     /// Opens the panel with the text that was left in it.
-    func open(dictating: Bool = false) {
-        if !isOpen {
+    /// - Parameter fixed: what it creates, wherever the user is; without it that depends on the screen.
+    func open(dictating: Bool = false, for fixed: Purpose? = nil) {
+        if isOpen {
+            if let fixed { purpose = fixed }
+        } else {
             guard actions.clearForOverlay() else { return }
             let isInCalendar = actions.navigator.selectedArea == .calendar && actions.navigator.path.isEmpty
-            purpose = isInCalendar ? .event : .note
+            purpose = fixed ?? (isInCalendar ? .event : .note)
             projectID = actions.openProject
             problem = nil
             isOpen = true
@@ -49,10 +56,17 @@ public final class QuickEntryModel {
         if dictating { startDictation() }
     }
 
+    /// The hotkey that works in every app, and the menu bar icon: opens the panel for a Note and listens. While it
+    /// listens they save what was said, so a dictation is one press to start and one to finish.
+    public func toggleDictation() {
+        if isListening { save() } else { open(dictating: true, for: .note) }
+    }
+
     /// Escape or a click beside the panel. The text stays for the next time; what was dictated is saved as a Note.
     public func close() {
         guard isOpen else { return }
         if isListening { return save(as: .note) }
+        isHeld = false
         endDictation()
         isOpen = false
     }
@@ -88,6 +102,8 @@ public final class QuickEntryModel {
 
     public var canDictate: Bool { tools.recorder != nil && tools.transcriber != nil }
     public var isListening: Bool { dictation?.isRecording ?? false }
+    /// Whether it is about to listen: the microphone is being asked for or switched on.
+    public var isStarting: Bool { starting != nil && starting === dictation && !isListening }
     /// Whether the user turned microphone access off: the panel offers a way to the system setting.
     public var isMicrophoneDenied: Bool { problem != nil && dictation?.isMicrophoneDenied == true }
     /// Whether there is no network for the dictation that goes on: its words come later.
@@ -105,15 +121,21 @@ public final class QuickEntryModel {
             problem = error.localizedDescription
         }
         self.dictation = dictation
+        starting = dictation
+        let isHeld = isHeld
         enqueue { [self] in
+            defer { if starting === dictation { starting = nil } }
             guard isOpen, self.dictation === dictation else { return }
             let error = await dictation.start()
             if isOpen, self.dictation === dictation {
                 // The panel has a button that leads to the settings.
                 problem = error == .microphoneDenied ? Self.microphoneDeniedMessage : error?.localizedDescription
-            } else {
-                _ = await dictation.stop()  // The panel was closed while the system asked for the microphone.
+                // The user let go meanwhile, as when the system asked for the microphone: it listens only while they
+                // hold. The panel stays, to write or to speak without holding.
+                guard isHeld, !self.isHeld, error == nil else { return }
+                self.dictation = nil
             }
+            _ = await dictation.stop()  // Also when the panel was closed while the system asked.
         }
     }
 
@@ -126,10 +148,38 @@ public final class QuickEntryModel {
             switch outcome {
             case .heard(let text): keepHeard(text)
             case .offline(let audio): await saveOffline(audio, after: take())
-            case .nothing: problem = CaptureModel.nothingHeardMessage
+            case .nothing: problem = Self.nothingHeardMessage
             case nil: break  // `onFailure` told why.
             }
         }
+    }
+
+    // MARK: Dictating on the iPhone
+
+    /// Holding the button: records a Note until `letGo()`.
+    func hold() {
+        guard !isListening else { return }
+        isHeld = true
+        open(dictating: true, for: .note)
+        if !isOpen { isHeld = false }
+    }
+
+    /// Letting go saves what was said. When nothing was recorded yet, the panel stays.
+    func letGo() {
+        guard isHeld else { return }
+        if isListening { save() } else { isHeld = false }
+    }
+
+    /// Records a Note until the user ends it, wherever they are. A dictation that goes on is not disturbed.
+    func dictateNote() {
+        if !isListening { open(dictating: true, for: .note) }
+    }
+
+    /// The app goes to the background, where the iPhone does not let it listen: what was said is saved as if the user
+    /// had ended it. Returns when that is done.
+    public func leaveApp() async {
+        if isListening { save() } else if isStarting { close() }
+        await work?.value
     }
 
     private func keepHeard(_ words: String) {
@@ -148,17 +198,21 @@ public final class QuickEntryModel {
     /// Nothing written just closes the panel.
     public func save(finds: Bool = false) {
         guard isOpen else { return }
-        if finds { save(as: .note, shows: true) } else { save(as: purpose) }
+        let isDictated = isListening || written.words != nil
+        let shows = finds || isDictated && tools.showsDictations
+        save(as: finds ? .note : purpose, shows: shows)
     }
 
     private func save(as purpose: Purpose, shows: Bool = false) {
         let spoken = isListening ? dictation : nil
+        let wasHeld = isHeld
         dictation = nil
+        isHeld = false
         let text = take()
         isOpen = false
         if let spoken {
             actions.toasts.show("Saving the dictation…")
-            enqueue { [self] in await save(spoken, after: text, as: purpose, shows: shows) }
+            enqueue { [self] in await save(spoken, after: text, as: purpose, shows: shows, onlyWithWords: wasHeld) }
         } else if !text.text.trimmed.isEmpty {
             enqueue { [self] in
                 switch purpose {
@@ -175,15 +229,21 @@ public final class QuickEntryModel {
         return written
     }
 
-    private func save(_ dictation: Dictation, after text: QuickEntryText, as purpose: Purpose, shows: Bool) async {
+    /// - Parameter onlyWithWords: when nothing was heard, `text` is not saved but left for the next time. The button of
+    ///   the iPhone is easily held by accident.
+    private func save(
+        _ dictation: Dictation, after text: QuickEntryText, as purpose: Purpose, shows: Bool, onlyWithWords: Bool
+    ) async {
         var failure: String?
         dictation.onFailure = { failure = $0.localizedDescription }
         let outcome = await dictation.stop() ?? dictation.outcome  // Stopped already if ⇧Q was pressed before Return.
         if case .offline(let audio) = outcome { return await saveOffline(audio, after: text) }
         var all = text
         all.add(dictation.transcript.text)
-        guard !all.text.trimmed.isEmpty else {
-            return actions.toasts.show(failure ?? CaptureModel.nothingHeardMessage)
+        guard !all.text.trimmed.isEmpty, !onlyWithWords || !dictation.transcript.isEmpty else {
+            written.putBack(text)
+            keepUnfinished()
+            return actions.toasts.show(failure ?? Self.nothingHeardMessage)
         }
         switch purpose {
         case .note: await saveNote(all, shows: shows)
@@ -272,6 +332,7 @@ public final class QuickEntryModel {
     /// Waits until what was asked for is done.
     func settle() async { await work?.value }
 
+    static let nothingHeardMessage = "Nothing was heard. Try again a little closer to the microphone."
     private static let microphoneDeniedMessage = "Organaiser may not use the microphone."
 }
 

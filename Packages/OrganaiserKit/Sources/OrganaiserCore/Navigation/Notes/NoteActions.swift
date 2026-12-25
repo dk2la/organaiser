@@ -121,7 +121,9 @@ public final class NoteActions: ScreenActions {
             } else {
                 actions.notice = "“\(title)” is no longer in your calendars."
             }
-        case .note, .project, nil: break
+        case .note(let id, _)?: actions.navigator.open(note: id)
+        case .project(let id, _)?: actions.showProject(id)
+        case nil: break
         }
     }
 

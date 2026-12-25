@@ -15,11 +15,10 @@ struct OrganaiserMacApp: App {
     @State private var captureSettings = AppDependencies.makeCaptureSettings()
     @State private var agentAccess: AgentAccessModel
     @State private var notificationSettings: NotificationSettingsModel
-    /// The Spotlight-style Capture window, opened by the global hotkey and the menu bar icon.
-    @State private var captureWindow: CaptureWindowController
     /// The dialog for a new Task over other apps, opened by the global hotkey and the menu bar icon.
     @State private var newTaskWindow: NewTaskWindowController
     @State private var hotkeys: HotkeysModel
+    @State private var mainWindow: MainWindow
 
     init() {
         let commands = AppDependencies.makeCommandLayer()
@@ -42,15 +41,14 @@ struct OrganaiserMacApp: App {
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
         _notificationSettings = State(initialValue: NotificationSettingsModel(notifier: notifier))
         _Concurrency.Task { await notifier.run() }
-        let captureWindow = CaptureWindowController(
-            model: CaptureWindowModel(capture: AppDependencies.makeCaptureModel(commands: commands)))
-        _captureWindow = State(initialValue: captureWindow)
+        let mainWindow = MainWindow()
+        _mainWindow = State(initialValue: mainWindow)
         let newTaskWindow = NewTaskWindowController(model: NewTaskWindowModel(actions: actions))
         _newTaskWindow = State(initialValue: newTaskWindow)
         let hotkeys = HotkeysModel(system: AppAdapters.makeHotkeys())
         hotkeys.start { hotkey in
             switch hotkey {
-            case .capture: captureWindow.hotkeyPressed()
+            case .capture: actions.quickEntry.toggleDictation(in: mainWindow)
             case .newTask: newTaskWindow.open()
             }
         }
@@ -89,44 +87,57 @@ struct OrganaiserMacApp: App {
         }
         MenuBarExtra {
             MenuBarIconMenu(
-                captureWindow: captureWindow, newTaskWindow: newTaskWindow, hotkeys: hotkeys, navigator: navigator)
+                quickEntry: actions.quickEntry, newTaskWindow: newTaskWindow, hotkeys: hotkeys, navigator: navigator,
+                mainWindow: mainWindow)
         } label: {
-            Image(systemName: captureWindow.model.capture.isRecording ? "waveform.circle.fill" : "waveform")
-                .accessibilityLabel("Organaiser")
+            MenuBarIcon(quickEntry: actions.quickEntry, mainWindow: mainWindow)
         }
     }
 }
 
-/// The menu bar icon's menu: start a Capture or write a Task from any app, or bring Organaiser forward.
-private struct MenuBarIconMenu: View {
-    let captureWindow: CaptureWindowController
-    let newTaskWindow: NewTaskWindowController
-    let hotkeys: HotkeysModel
-    let navigator: AppNavigator
+private extension QuickEntryModel {
+    /// The global hotkey and the menu bar icon: Quick entry listens over the main window, and saves what was said the
+    /// next time, wherever the user is then.
+    func toggleDictation(in mainWindow: MainWindow) {
+        if !isListening { mainWindow.show() }
+        toggleDictation()
+    }
+}
+
+private struct MenuBarIcon: View {
+    let quickEntry: QuickEntryModel
+    let mainWindow: MainWindow
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button(captureWindow.model.capture.isRecording ? "Stop Capture" : "New Capture") {
-            captureWindow.hotkeyPressed()
+        Image(systemName: quickEntry.isListening ? "waveform.circle.fill" : "waveform")
+            .accessibilityLabel(quickEntry.isListening ? "Organaiser, listening" : "Organaiser")
+            .onAppear { mainWindow.openAgain = { openWindow(id: MacScene.main) } }
+    }
+}
+
+/// The menu bar icon's menu: dictate a Note or write a Task from any app, or bring Organaiser forward.
+private struct MenuBarIconMenu: View {
+    let quickEntry: QuickEntryModel
+    let newTaskWindow: NewTaskWindowController
+    let hotkeys: HotkeysModel
+    let navigator: AppNavigator
+    let mainWindow: MainWindow
+
+    var body: some View {
+        Button(quickEntry.isListening ? "Save Dictation" : GlobalHotkey.capture.title) {
+            quickEntry.toggleDictation(in: mainWindow)
         }
         .keyboardShortcut(hotkeys.keys(for: .capture)?.shortcut.toSwiftUI)
         Button("New Task…") { newTaskWindow.open() }
             .keyboardShortcut(hotkeys.keys(for: .newTask)?.shortcut.toSwiftUI)
-        Button("Open Organaiser", action: openMainWindow)
+        Button("Open Organaiser", action: mainWindow.show)
         Button(AppAction.showSettings.title) {
             navigator.open(settings: navigator.settingsPage ?? .hotkeys)
-            openMainWindow()
+            mainWindow.show()
         }
         Divider()
         Button("Quit Organaiser") { NSApp.terminate(nil) }
-    }
-
-    private func openMainWindow() {
-        // The main window may have been closed; the Capture panel is not a main window.
-        if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-            openWindow(id: MacScene.main)
-        }
-        NSApp.activate()
     }
 }
 

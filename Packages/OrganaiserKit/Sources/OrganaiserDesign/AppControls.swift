@@ -37,14 +37,20 @@ public struct IconButtonStyle: ButtonStyle {
 
 /// `.chip` and `.props button`: an icon with a value, which can be changed.
 public struct ChipButtonStyle: ButtonStyle {
-    public init() {}
+    private let height: CGFloat
+
+    /// - Parameter height: `touchHeight` where a finger has to hit it.
+    public init(height: CGFloat = 26) { self.height = height }
+
+    /// The least a finger needs.
+    public static let touchHeight: CGFloat = 44
 
     public func makeBody(configuration: Configuration) -> some View {
         HoverSurface(isPressed: configuration.isPressed) {
             HStack(spacing: 6) { configuration.label }
                 .font(ControlFont.small)
                 .padding(.horizontal, 8)
-                .frame(minHeight: 26)  // More with a large text size of the iPhone.
+                .frame(minHeight: height)
         }
     }
 }
@@ -52,18 +58,23 @@ public struct ChipButtonStyle: ButtonStyle {
 /// `.btn`: the main thing a panel does. `isQuiet` is `.btn.sub`, one with a frame only.
 public struct AppButtonStyle: ButtonStyle {
     private let isQuiet: Bool
+    private let height: CGFloat
     @Environment(\.isEnabled) private var isEnabled
 
-    public init(isQuiet: Bool = false) { self.isQuiet = isQuiet }
+    /// - Parameter height: `ChipButtonStyle.touchHeight` where a finger has to hit it.
+    public init(isQuiet: Bool = false, height: CGFloat = 28) {
+        self.isQuiet = isQuiet
+        self.height = height
+    }
 
     public func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
+        let shape = RoundedRectangle(cornerRadius: height > 28 ? 9 : 6)
         configuration.label
             .font(ControlFont.smallMedium)
             .foregroundStyle((isQuiet ? ColorRole.textSecondary : .onAccent).color)
             .lineLimit(1)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
+            .padding(.horizontal, height > 28 ? 14 : 10)
+            .frame(minHeight: height)
             .background { if !isQuiet { shape.fill(ColorRole.accent.color) } }
             .overlay { if isQuiet { shape.strokeBorder(ColorRole.separator.color) } }
             .contentShape(shape)

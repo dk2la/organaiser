@@ -4,14 +4,14 @@ import Testing
 struct KeyboardShortcutTests {
     @Test func commandAndANumberSwitchToTheAreasInSidebarOrder() {
         let shortcuts = Area.allCases.compactMap { AppAction.showArea($0).readableKeys.first }
-        #expect(shortcuts == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5", "⌘6"])
+        #expect(shortcuts == ["⌘1", "⌘2", "⌘3", "⌘4", "⌘5"])
     }
 
     @Test func gAndALetterGoToNotesTheCalendarAndTheTracker() {
         #expect(AppAction.showArea(.notes).readableKeys.last == "G then N")
         #expect(AppAction.showArea(.calendar).readableKeys.last == "G then C")
         #expect(AppAction.showArea(.tracker).readableKeys.last == "G then T")
-        #expect(AppAction.showArea(.trash).readableKeys == ["⌘6"])
+        #expect(AppAction.showArea(.trash).readableKeys == ["⌘5"])
     }
 
     /// The keys of the spec (issue #76, "Keyboard and palette") for the features that exist so far.

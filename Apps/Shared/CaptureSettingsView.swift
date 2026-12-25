@@ -2,8 +2,7 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// Capture settings: API keys, the LLM model and the STT provider. Used by the Mac Settings
-/// window and the iPhone Settings tab.
+/// "Voice and AI": API keys, the LLM model and the STT provider. Used by the settings of both apps.
 struct CaptureSettingsView: View {
     @Bindable var settings: CaptureSettingsModel
 
