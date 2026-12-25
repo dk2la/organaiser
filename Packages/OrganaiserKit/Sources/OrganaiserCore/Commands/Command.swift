@@ -62,6 +62,9 @@ public struct CommandContext: Sendable {
     /// The id of the Activity log entry, for a command that must not be logged twice when two devices run it at the
     /// same moment; nil for a new one.
     var entryID: UUID?
+    /// The Activity log entry this command goes on with instead of adding one, such as that of a stretch of writing;
+    /// nil for a new one. It then tells what both did, and is gone when nothing is left of that.
+    var continuedEntry: ActivityEntry?
 
     /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
     mutating func sprints() -> SprintIndex {

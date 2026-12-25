@@ -80,6 +80,23 @@ public struct RecordChange: Hashable, Codable, Sendable {
     }
 }
 
+extension [RecordChange] {
+    /// These changes and the `later` ones as one: each record from before the first to after the last. A record that is
+    /// back to what it was is left out.
+    func continued(by later: [RecordChange]) -> [RecordChange] {
+        var changes = self
+        for change in later {
+            let id = (change.after ?? change.before)?.id
+            if let index = changes.firstIndex(where: { ($0.after ?? $0.before)?.id == id }) {
+                changes[index].after = change.after
+            } else {
+                changes.append(change)
+            }
+        }
+        return changes.filter { $0.before != $0.after }
+    }
+}
+
 /// An Event before and after a command; `nil` means it did not exist (created) or no longer exists
 /// (deleted). Events live in the external calendar, so undo writes `before` back through the
 /// calendar boundary.

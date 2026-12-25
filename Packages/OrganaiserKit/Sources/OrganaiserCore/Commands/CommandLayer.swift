@@ -83,10 +83,11 @@ public actor CommandLayer {
             actor: C.automaticRule.map { .automatic(rule: $0) } ?? actor,
             commandName: C.name,
             arguments: Self.arguments(of: command),
-            changes: changes,
+            changes: context.continuedEntry?.changes.continued(by: changes) ?? changes,
             eventChanges: context.eventChanges,
             relatedTasks: context.state.relatedTasks(of: changes)
         )
+        let isLogged = context.continuedEntry == nil || !entry.changes.isEmpty
         let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:
         // apply this command's changes on top of them instead of replacing them. If the data was
@@ -99,19 +100,21 @@ public actor CommandLayer {
                 updated.setRecord(change.after, for: id)
             }
             updated.unsavedStatuses.subtract(unsavedStatuses.map(\.id))
-            updated.log.append(entry)
+            if context.continuedEntry != nil { updated.log.remove(entry.id) }
+            if isLogged { updated.log.append(entry) }
             // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
             state = updated
         }
         do {
             try await store.apply(
                 unsavedStatuses.map { .saveProvisional(.status($0)) }
-                    + changes.map(Self.storeChange) + [.save(.activityEntry(entry))])
+                    + changes.map(Self.storeChange)
+                    + [isLogged ? .save(.activityEntry(entry)) : .delete(TrackerRecord.activityEntry(entry).id)])
         } catch {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
-        remember(ownChanges: context.ownChanges + (entry.isOwnTrackerChange ? [entry.id] : []))
+        remember(ownChanges: context.ownChanges + (isLogged && entry.isOwnTrackerChange ? [entry.id] : []))
         notifyUpdate()
         return output
     }

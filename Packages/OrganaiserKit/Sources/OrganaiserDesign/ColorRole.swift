@@ -49,10 +49,6 @@ public enum ColorRole: String, CaseIterable, Sendable {
     /// Today's column in the week view.
     case todayColumn = "color-today-column"
     case todayColumnLine = "color-today-column-line"
-    /// Selected Note in the list.
-    case noteSelected = "color-note-selected"
-    /// Note editor background.
-    case notePaper = "color-note-paper"
     /// Dims the window behind a sheet.
     case overlay = "color-overlay"
     case toast = "color-toast"

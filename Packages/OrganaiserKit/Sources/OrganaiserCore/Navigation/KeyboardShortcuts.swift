@@ -19,9 +19,6 @@ public enum AppAction: Hashable, Sendable {
     case showToday
     case showPrevious
     case showNext
-    /// Screen buttons: a Note's Edit and Save.
-    case editNote
-    case saveNote
     /// Capture screen buttons.
     case makeProposals
     case toggleRecording
@@ -92,7 +89,7 @@ public enum AppAction: Hashable, Sendable {
         Area.allCases.map(AppAction.showArea) + [
             .newTask, .newNote, .newEvent, .commandPalette, .showShortcuts, .goToToday,
             .showToday, .showPrevious, .showNext,
-            .editNote, .saveNote, .makeProposals, .toggleRecording,
+            .makeProposals, .toggleRecording,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
             .clearSelection, .openTask, .peek,
@@ -119,8 +116,6 @@ public enum AppAction: Hashable, Sendable {
         case .showToday: "Today"
         case .showPrevious: "Previous"
         case .showNext: "Next"
-        case .editNote: "Edit"
-        case .saveNote: "Save"
         case .makeProposals: "Make Proposals"
         case .toggleRecording: "Record"
         case .highlightPrevious: "Previous Task"
@@ -182,7 +177,7 @@ public enum AppAction: Hashable, Sendable {
             let number = (Area.allCases.firstIndex(of: area) ?? 0) + 1
             return [.anywhere(.character(Character(String(number))), [.command])]
         case .newTask: return [.anywhere("n", [.command]), .trackerArea("c")]
-        case .newNote: return [.anywhere("n", [.shift, .command])]
+        case .newNote: return [.anywhere("n", [.shift, .command]), .on([.notes], "c")]
         case .newEvent: return [.anywhere("n", [.option, .command])]
         case .commandPalette: return [.anywhere("k", [.command])]
         case .showShortcuts: return [.outsideDialogs("?")]
@@ -190,8 +185,6 @@ public enum AppAction: Hashable, Sendable {
         case .showToday: return [.on([.calendar], "t", [.command])]
         case .showPrevious: return [.on([.calendar], .leftArrow, [.command])]
         case .showNext: return [.on([.calendar], .rightArrow, [.command])]
-        case .editNote: return [.on([.notes], "e", [.command])]
-        case .saveNote: return [.on([.notes], "s", [.command])]
         case .makeProposals: return [.on([.capture], .return, [.command])]
         case .toggleRecording: return [.on([.capture], "r", [.command])]
         case .highlightPrevious: return [.overview(.upArrow), .overview("k")]
@@ -269,7 +262,7 @@ extension AppAction {
     public var hasMenuItem: Bool {
         switch self {
         case .showArea, .newTask, .newNote, .newEvent, .commandPalette, .showToday, .showPrevious, .showNext,
-             .editNote, .saveNote, .makeProposals, .toggleRecording, .switchLayout: true
+             .makeProposals, .toggleRecording, .switchLayout: true
         default: false
         }
     }

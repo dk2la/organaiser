@@ -63,7 +63,7 @@ extension TaskActionsModel {
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false
         // Buttons of a screen or a dialog, which `perform` does not reach.
-        case .showToday, .showPrevious, .showNext, .editNote, .saveNote, .makeProposals, .toggleRecording,
+        case .showToday, .showPrevious, .showNext, .makeProposals, .toggleRecording,
              .createTask: false
         }
     }

@@ -10,6 +10,7 @@ import OrganaiserCore
 /// - `--demo-empty`: no data at all.
 /// - `--demo-more=<number>`: as many more Tasks in the Project ORG, to try long lists.
 /// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
+/// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
 ///
 /// On the Mac also:
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
@@ -37,6 +38,14 @@ struct Demo {
     }
 
     var area: Area? { value("area").flatMap(Area.init(rawValue:)) }
+
+    @MainActor
+    func openNote(in notes: NoteListModel) {
+        guard let title = value("note") else { return }
+        if title == "new" { notes.startNote() } else {
+            notes.shownNotes.first { $0.title == title }.map { notes.open($0.id) }
+        }
+    }
 
     /// Reads made-up pull requests, and only when the user asks.
     private var gitHub: GitHubReader? {

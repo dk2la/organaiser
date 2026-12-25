@@ -11,7 +11,6 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
     case savedView
     case newTaskDialog
     case calendar
-    case notes
     case capture
 
     public var title: String {
@@ -27,7 +26,6 @@ public enum ActionGroup: Hashable, Sendable, CaseIterable {
         case .savedView: "Saved Views"
         case .newTaskDialog: "New Task Dialog"
         case .calendar: "Calendar"
-        case .notes: "Notes"
         case .capture: "Capture"
         }
     }
@@ -55,7 +53,6 @@ extension AppAction {
         case .createTask: .newTaskDialog
         case .moveUp, .moveDown, .moveToTop, .moveToBottom: .order
         case .showToday, .showPrevious, .showNext: .calendar
-        case .editNote, .saveNote: .notes
         case .makeProposals, .toggleRecording: .capture
         }
     }

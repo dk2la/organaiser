@@ -1,28 +1,38 @@
 import CoreGraphics
 
-/// How Notes are set per platform (prototype `.nli .s`, `.ned`): the Note list snippet (12 pt Mac,
-/// 13 pt iPhone), the 22 pt bold Note title and the paper margin. Plain data.
+/// How Notes are set per platform (redesign prototype `.n p`, `.b.title`, `#ed`, `.in`): the second line of a row in
+/// the list, and the first line and the rest of an open Note. Plain data.
 public struct NoteStyle: Hashable, Sendable {
     public var snippetFont: FontSpec
+    /// The first line, which is the title.
     public var titleFont: FontSpec
-    /// The Note's paper margin: 26 pt in the prototype on the Mac, 16 pt on the iPhone.
+    public var bodyFont: FontSpec
+    /// Left and right of the text.
     public var horizontalPadding: CGFloat
 
-    /// The Mac Note list column (prototype `.nlist`).
+    /// The Mac Note list column.
     public static let listColumnWidth: CGFloat = 290
+    /// The widest a line of a Note gets.
+    public static let textWidth: CGFloat = 700
+    /// Between the title and the text.
+    public static let titleSpacing: CGFloat = Spacing.mediumPlus
+    /// The text takes at least this much, so that a click below the last line starts writing.
+    public static let minimumTextHeight: CGFloat = 240
 
     public static func `for`(_ platform: DesignPlatform) -> NoteStyle {
         switch platform {
         case .mac:
             NoteStyle(
                 snippetFont: TextRole.callout.spec,
-                titleFont: FontSpec(textStyle: .title, weight: .bold),
-                horizontalPadding: Spacing.xxLarge
+                titleFont: FontSpec(textStyle: .largeTitle, weight: .semibold),
+                bodyFont: TextRole.title3.spec,
+                horizontalPadding: 36
             )
         case .iPhone:
             NoteStyle(
                 snippetFont: TextRole.footnote.spec,
-                titleFont: FontSpec(textStyle: .title2, weight: .bold),
+                titleFont: FontSpec(textStyle: .title, weight: .semibold),
+                bodyFont: TextRole.body.spec,
                 horizontalPadding: Spacing.xLarge
             )
         }
