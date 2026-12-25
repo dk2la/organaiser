@@ -76,8 +76,8 @@ struct CaptureNotesTests {
 
     @Test(arguments: ["", " \n "])
     func aCaptureWithoutWordsGetsNone(_ transcript: String) async throws {
-        let commands = makeCommandLayer(
-            store: InMemoryTrackerStore(records: [.capture(Self.capture(transcript, status: .failed(reason: "Empty")))]))
+        let capture = Self.capture(transcript, status: .failed(reason: "Empty"))
+        let commands = makeCommandLayer(store: InMemoryTrackerStore(records: [.capture(capture)]))
         #expect(try await notes(commands).isEmpty)
     }
 

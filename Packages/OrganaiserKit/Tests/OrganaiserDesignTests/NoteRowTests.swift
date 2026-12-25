@@ -78,6 +78,17 @@ struct NoteRowTests {
         #expect(finding(.createTask(CreateTask(title: "Call")), in: nil).detail == "Task")
     }
 
+    /// A Capture from before dictated Notes can have proposed them.
+    @Test func aNoteAndAProjectSayWhatTheyAre() {
+        #expect(finding(.createNote(CreateNote(title: "Call", projectKey: "ORG"))).detail == "Note")
+        #expect(finding(.createNote(CreateNote(title: "Call", projectKey: "HOME"))).detail == "Note · HOME")
+        #expect(finding(.createProject(CreateProject(name: "Call", key: "CALL"))).detail == "New Project · CALL")
+        let one = CreateProject(name: "Call", key: "CALL", starterTasks: ["Dial"])
+        #expect(finding(.createProject(one)).detail == "New Project · CALL · 1 Task")
+        let two = CreateProject(name: "Call", key: "CALL", starterTasks: ["Dial", "Talk"])
+        #expect(finding(.createProject(two)).detail == "New Project · CALL · 2 Tasks")
+    }
+
     @Test func whatIsAddedSaysOnlyThat() {
         let item = CreatedItem.task(id: UUID(), key: TaskKey(prefix: "ORG", number: 4))
         let row = finding(.createTask(CreateTask(title: "Call")), item: item)

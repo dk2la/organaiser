@@ -2,7 +2,7 @@ import Foundation
 import OrganaiserCore
 import Testing
 
-/// The Events the open Task was scheduled in, and the Capture it came from.
+/// The Events the open Task was scheduled in, and the Note of the Capture it came from.
 @MainActor
 struct TaskPageEventsTests {
     private static let holidays = CalendarInfo(
@@ -52,9 +52,9 @@ struct TaskPageEventsTests {
         #expect(page.model.writableCalendars.isEmpty)
     }
 
-    @Test func theCaptureTheTaskCameFromIsShown() async throws {
+    @Test func theNoteOfTheCaptureTheTaskCameFromIsShown() async throws {
         let page = try await TaskPageTestbed()
-        #expect(page.model.captureSource == nil)
+        #expect(page.model.details?.note == nil)
         let key = try await page.stored().key
         let capture = Capture(
             id: UUID(), transcript: "Buy milk tomorrow", createdAt: day(0), status: .processed,
@@ -65,6 +65,7 @@ struct TaskPageEventsTests {
 
         let model = TaskPageModel(commands: makeCommandLayer(store: page.store), taskID: page.id)
         await model.refresh()
-        #expect(model.captureSource?.transcript == "Buy milk tomorrow")
+        #expect(model.details?.note?.id == capture.id)
+        #expect(model.details?.note?.title == "Buy milk tomorrow")
     }
 }

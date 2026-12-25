@@ -5,7 +5,7 @@ extension Capture {
     /// `Proposals from Note “Garden”`.
     public var readableName: String {
         let shortened = transcript.count > 60 ? transcript.prefix(60) + "…" : transcript
-        if isDictation { return transcript.isEmpty ? "Dictation (audio waiting)" : "Dictation “\(shortened)”" }
+        if noteID == id { return transcript.isEmpty ? "Dictation (audio waiting)" : "Dictation “\(shortened)”" }
         let firstLine = transcript.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         if noteID != nil { return "Proposals from Note “\(firstLine)”" }
         guard !transcript.isEmpty else { return "Capture (audio waiting to be transcribed)" }
@@ -47,10 +47,28 @@ extension TrackerState {
         return capture
     }
 
-    /// Captures of the user's words (`note` nil) or what was found in that Note, newest first.
+    /// Captures of the user's words that name no Note (`note` nil), or the one that Note was made of and what was found
+    /// in it, newest first.
     func captures(fromNote note: Note.ID?) -> [Capture] {
         captures.values
-            .filter { $0.noteID == note }
+            .filter { $0.noteID == note || $0.noteID == nil && $0.id == note }
             .sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+    }
+
+    /// The Tasks that came from a Note (not in Trash), oldest first: those that name it, and those from Proposals of a
+    /// Capture that names no Note, which do not.
+    func tasks(fromNote note: Note.ID) -> [Task] {
+        let created = Set(captures[note]?.createdItems.compactMap(\.itemID) ?? [])
+        return tasks.values
+            .filter { ($0.noteID == note || created.contains($0.id)) && !$0.isInTrash }
+            .sorted { ($0.createdAt, $0.key.number) < ($1.createdAt, $1.key.number) }
+    }
+
+    /// The Note that a Task came from; nil when it has none, or the Note is gone or in Trash.
+    func sourceNote(of task: Task) -> Note? {
+        let id = task.noteID ?? captures.values.first { capture in
+            capture.noteID == nil && capture.createdItems.contains { $0.itemID == task.id }
+        }?.id
+        return id.flatMap { notes[$0] }.flatMap { $0.isInTrash ? nil : $0 }
     }
 }

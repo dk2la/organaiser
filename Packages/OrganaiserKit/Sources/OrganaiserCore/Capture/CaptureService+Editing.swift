@@ -12,7 +12,7 @@ public struct ProposalEditingChoices: Hashable, Sendable {
     }
 }
 
-/// Editing a Proposal before it is confirmed: its fields or its type.
+/// Editing a Proposal before it is confirmed.
 extension CaptureService {
     /// Replaces what a pending Proposal will run, e.g. after the user fixed a misheard title or
     /// changed its type. The LLM's original is kept, so confirming marks it edited-and-confirmed.
@@ -22,15 +22,6 @@ extension CaptureService {
         _ proposalID: Proposal.ID, in captureID: Capture.ID, to command: ProposedCommand
     ) async throws(CaptureError) -> Capture {
         try await run(EditProposal(capture: captureID, proposal: proposalID, command: command))
-    }
-
-    /// Changes a pending Proposal's type, e.g. a Task instead of an Event: the shared fields
-    /// (title, day, Project, notes) carry over and the rest is dropped. An Event made from a
-    /// Proposal without a day is all-day today.
-    public func changeType(
-        of proposalID: Proposal.ID, in captureID: Capture.ID, to type: ProposalType
-    ) async throws(CaptureError) -> Capture {
-        try await run(ChangeProposalType(capture: captureID, proposal: proposalID, type: type))
     }
 
     /// What the Proposal editor offers: the existing Projects (Capture never invents one) and the

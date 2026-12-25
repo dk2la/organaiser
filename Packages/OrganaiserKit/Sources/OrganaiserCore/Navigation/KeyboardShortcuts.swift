@@ -30,9 +30,6 @@ public enum AppAction: Hashable, Sendable {
     /// Change the highlighted Event.
     case changeEventDate
     case deleteEvent
-    /// Capture screen buttons.
-    case makeProposals
-    case toggleRecording
     /// The highlighted change in the Activity log, and the highlighted item in Trash.
     case undoEntry
     case restore
@@ -110,10 +107,10 @@ public enum AppAction: Hashable, Sendable {
         // In the order the palette and the shortcut list show them.
         [
             .newNote, .newEvent, .newTask, .newProject, .quickEntry, .dictate,
-            .showArea(.notes), .showArea(.calendar), .showArea(.tracker), .goToToday, .showArea(.capture),
+            .showArea(.notes), .showArea(.calendar), .showArea(.tracker), .goToToday,
             .showArea(.activityLog), .showArea(.trash), .showShortcuts, .commandPalette,
             .showToday, .showPrevious, .showNext, .showWeek, .showMonth,
-            .changeEventDate, .deleteEvent, .makeProposals, .toggleRecording,
+            .changeEventDate, .deleteEvent,
             .undoEntry, .restore, .deletePermanently, .emptyTrash,
             .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
             .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .selectAll,
@@ -150,8 +147,6 @@ public enum AppAction: Hashable, Sendable {
         case .showMonth: "Show Month"
         case .changeEventDate: "Move to Another Date…"
         case .deleteEvent: "Delete Event"
-        case .makeProposals: "Make Proposals"
-        case .toggleRecording: "Record"
         case .undoEntry: "Undo This Change"
         case .restore: "Restore"
         case .deletePermanently: "Delete Permanently…"
@@ -237,8 +232,6 @@ extension AppAction {
         case .showMonth: return [.on([.calendar], "m")]
         case .changeEventDate: return [.on([.calendar], "d")]
         case .deleteEvent: return [.on([.calendar], .delete, [.command])]
-        case .makeProposals: return [.on([.capture], .return, [.command])]
-        case .toggleRecording: return [.on([.capture], "r", [.command])]
         case .undoEntry: return [.on([.elsewhere], "u")]
         case .restore: return [.on([.elsewhere], "r")]
         case .deletePermanently: return [.on([.elsewhere], .delete, [.command])]
@@ -302,7 +295,7 @@ extension AppAction {
     public var hasMenuItem: Bool {
         switch self {
         case .showArea, .newTask, .newNote, .newEvent, .newProject, .commandPalette, .showToday, .showPrevious,
-             .showNext, .makeProposals, .toggleRecording, .switchLayout: true
+             .showNext, .switchLayout: true
         default: false
         }
     }
@@ -324,7 +317,7 @@ private extension Area {
         case .notes: "n"
         case .calendar: "c"
         case .tracker: "t"
-        case .capture, .activityLog, .trash: nil
+        case .activityLog, .trash: nil
         }
     }
 }

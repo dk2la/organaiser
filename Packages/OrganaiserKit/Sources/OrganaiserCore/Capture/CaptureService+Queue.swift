@@ -4,15 +4,8 @@ import Foundation
 /// is transcribed when the speech recognition service can be reached, and is deleted right after the
 /// transcript is kept. The queued Capture itself syncs, so other devices show it as queued.
 extension CaptureService {
-    /// Keeps audio recorded without a network as a queued Capture. The audio is saved before the
+    /// Keeps a dictation recorded without a network as a Note that gets its text later. The audio is saved before the
     /// Capture, so a queued Capture always has its audio on this device.
-    public func queue(audio recorded: Data) async throws(CaptureError) -> Capture {
-        let id = UUID()
-        try await save(recorded, for: id)
-        return try await run(QueueCapture(capture: id))
-    }
-
-    /// Keeps a dictation recorded without a network as a Note that gets its text later.
     func queue(audio recorded: Data, of dictation: QueueDictation) async throws(CaptureError) -> Capture {
         try await save(recorded, for: dictation.note)
         return try await run(dictation)

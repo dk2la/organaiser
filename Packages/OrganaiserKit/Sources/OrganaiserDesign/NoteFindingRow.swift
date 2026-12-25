@@ -2,12 +2,13 @@ import Foundation
 import OrganaiserCore
 import SwiftUI
 
-/// What a row under a Note shows (redesign prototype `.found .row`): a Task or an Event that was found in it, as text.
+/// What a row under a Note shows (redesign prototype `.found .row`): a Task or an Event that was found in it, as text,
+/// or a Note or a Project that an old Capture proposed.
 public struct NoteFindingContent: Hashable, Sendable {
-    /// The SF Symbol of a Task or an Event.
+    /// The SF Symbol of the type.
     public var systemImage: String
     public var title: String
-    /// "Tomorrow 15:00" for an Event, "Task · Tomorrow" for a Task, and "Added" for both once they are.
+    /// "Tomorrow 15:00" for an Event, "Task · Tomorrow" for a Task, and "Added" for any that is.
     public var detail: String
     public var isAdded: Bool
 
@@ -22,15 +23,23 @@ public struct NoteFindingContent: Hashable, Sendable {
     private static func detail(
         of command: ProposedCommand?, noteProjectKey: String?, days: RelativeDays
     ) -> String {
-        switch command {
-        case .createEvent(let event): time(of: event, days: days)
+        func project(_ key: String?) -> String? { key == noteProjectKey ? nil : key ?? "No Project" }
+        let parts: [String?] = switch command {
+        case .createEvent(let event): [time(of: event, days: days)]
         case .createTask(let task):
             [
-                "Task", task.projectKey == noteProjectKey ? nil : task.projectKey ?? "No Project",
-                task.plannedDate.map(days.short), task.deadline.map { "due \(days.short($0))" }
-            ].compactMap(\.self).joined(separator: " · ")
-        case .createNote, .createProject, nil: ""
+                ProposalType.task.style.label, project(task.projectKey), task.plannedDate.map(days.short),
+                task.deadline.map { "due \(days.short($0))" }
+            ]
+        case .createNote(let note): [ProposalType.note.style.label, project(note.projectKey)]
+        case .createProject(let project):
+            [
+                ProposalType.project.style.label, project.key,
+                project.starterTasks.map { $0.count == 1 ? "1 Task" : "\($0.count) Tasks" }
+            ]
+        case nil: []
         }
+        return parts.compactMap(\.self).joined(separator: " · ")
     }
 
     private static func time(of event: CreateEvent, days: RelativeDays) -> String {

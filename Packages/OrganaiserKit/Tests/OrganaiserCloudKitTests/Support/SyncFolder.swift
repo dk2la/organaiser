@@ -22,6 +22,14 @@ struct SyncFolder {
         CommandLayer(store: FileTrackerStore(file: localFile), clock: FixedWallClock(now: now))
     }
 
+    /// A Capture that waits in the file of the builds that did not sync. Call it before the app reads the file.
+    func addQueuedCapture() async throws -> Capture {
+        let capture = Capture(
+            id: UUID(), transcript: "", createdAt: Date(timeIntervalSince1970: 1_800_000_000), status: .queued)
+        try await FileTrackerStore(file: localFile).apply([.save(.capture(capture))])
+        return capture
+    }
+
     /// Starts the app with sync; call it again to restart.
     /// `queue`: what the engine saved in its own state as still to upload.
     func appWithSync(

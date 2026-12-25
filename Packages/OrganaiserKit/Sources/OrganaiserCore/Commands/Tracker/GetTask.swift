@@ -28,7 +28,6 @@ public struct GetTask: Query {
     public func execute(in context: inout CommandContext) throws(CommandError) -> TaskDetails {
         let task = try context.state.task(referencedBy: task)
         guard let status = context.state.status(of: task) else { throw .notFound("The Task’s Status") }
-        let note = task.noteID.flatMap { context.state.notes[$0] }.flatMap { $0.isInTrash ? nil : $0 }
         let subtasks = context.state.subtasks(of: task.id)
         let sprints = context.sprints()
         return TaskDetails(
@@ -39,7 +38,7 @@ public struct GetTask: Query {
             estimate: context.state.estimate(of: task), estimateSettings: context.state.estimateSettings(for: task),
             parent: context.state.parent(of: task).flatMap(context.state.summary(of:)),
             subtasks: subtasks.compactMap(context.state.summary(of:)),
-            progress: context.state.progress(of: subtasks), note: note,
+            progress: context.state.progress(of: subtasks), note: context.state.sourceNote(of: task),
             relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
             links: context.state.links(of: task.id), issue: context.state.issue(of: task.id),
             timeline: context.state.timeline(
