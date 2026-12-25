@@ -34,8 +34,17 @@ public enum ShortcutList {
                     .map { Row(title: $0.name, keys: $0.readableKeys) },
                 note: group == .newTaskDialog ? newTaskNote : nil)
         }
-        return [Section(title: nil, rows: main)] + others.filter { !$0.rows.isEmpty }
+        return [Section(title: nil, rows: main)] + others.filter { !$0.rows.isEmpty } + [text]
     }()
+
+    /// What the editor of Notes and descriptions does; it is no `AppAction`, because it needs the cursor in a text.
+    private static let text = Section(title: "Text", rows: [
+        Row(title: "Kinds of blocks", keys: ["/"]),
+        Row(title: "Bold", keys: [KeyCombination("b", [.command]).description]),
+        Row(title: "Italic", keys: [KeyCombination("i", [.command]).description]),
+        Row(title: "Link", keys: [KeyCombination("k", [.shift, .command]).description]),
+        Row(title: "Tick the checkbox", keys: [KeyCombination("u", [.shift, .command]).description])
+    ])
 
     private static let main: [Row] = [
         Row(title: "Commands", keys: [main(.commandPalette)]),

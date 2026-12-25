@@ -153,6 +153,7 @@ struct KeyboardShortcutTests {
             "Write in the note: ↩", "Leave the text: Esc", "Select: X", "Move to Project: ⇧⌘M", "Find Tasks: ⌘↩",
             "Move to Trash: ⌘⌫", "Undo: ⌘Z", "Go to Notes, Calendar, Tracker: G then N C T", "This list: ?"
         ])
+        #expect(ShortcutList.sections.last?.rows.map(\.keys) == [["/"], ["⌘B"], ["⌘I"], ["⇧⌘K"], ["⇧⌘U"]])
         let others = ShortcutList.sections.dropFirst().flatMap(\.rows)
         #expect(Set(others.map(\.title)).count == others.count)
         for action in AppAction.allCases where !action.shortcuts.isEmpty && !ShortcutList.mainActions.contains(action) {

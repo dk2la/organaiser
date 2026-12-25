@@ -16,9 +16,6 @@ public struct NoteStyle: Hashable, Sendable {
     public static let textWidth: CGFloat = 700
     /// Between the title and the text.
     public static let titleSpacing: CGFloat = Spacing.mediumPlus
-    /// The text takes at least this much, so that a click below the last line starts writing.
-    public static let minimumTextHeight: CGFloat = 240
-
     public static func `for`(_ platform: DesignPlatform) -> NoteStyle {
         switch platform {
         case .mac:

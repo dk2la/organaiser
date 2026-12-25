@@ -60,15 +60,11 @@ enum DemoPrototype {
         clock.advance(by: min(time(16, on: today).addingTimeInterval(4 * 60), now).timeIntervalSince(clock.now))
         try await run(CreateNote(title: "How notes should feel", body: """
             Open the page and write. No title field, no Save.
-
             ## What annoys me
-
             - [x] Six steps to write one line
             - [ ] Losing the cursor after Save
             - [ ] A form for something that is just text
-
             > The first line is the title. That is the whole rule.
-
             Try it here: type `#`, `-`, `[]` or `/` at the start of a line.
             """, projectKey: "ORG"))
         return try await store.load()

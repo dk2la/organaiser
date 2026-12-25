@@ -117,7 +117,7 @@ private struct NoteTextRepresentable: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: NoteTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: max(fitting.height.rounded(.up), NoteStyle.minimumTextHeight))
+        return CGSize(width: width, height: fitting.height.rounded(.up))
     }
 }
 #endif

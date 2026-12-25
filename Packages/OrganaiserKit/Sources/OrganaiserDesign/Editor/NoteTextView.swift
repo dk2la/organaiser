@@ -9,12 +9,9 @@ struct EditorKind: Hashable, Sendable {
     var placeholder: String
     /// What VoiceOver calls the text.
     var name: String
-    var minimumHeight: CGFloat
 
-    static let note = EditorKind(
-        hasTitle: true, placeholder: "Start writing", name: "Note", minimumHeight: NoteStyle.minimumTextHeight)
-    static let description = EditorKind(
-        hasTitle: false, placeholder: "Add description…", name: "Description", minimumHeight: 0)
+    static let note = EditorKind(hasTitle: true, placeholder: "Start writing", name: "Note")
+    static let description = EditorKind(hasTitle: false, placeholder: "Add description…", name: "Description")
 }
 
 /// The editor on the Mac. The text in it is the Markdown that is stored; `EditorLayoutManager` leaves out the marks and
@@ -110,7 +107,7 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
     // MARK: Size
 
     func height(for width: CGFloat) -> CGFloat {
-        guard let textContainer else { return kind.minimumHeight }
+        guard let textContainer else { return 0 }
         // SwiftUI also asks about widths that the text does not get.
         isMeasuring = true
         setTextWidth(width)
@@ -119,7 +116,7 @@ final class NoteTextView: NSTextView, NSTextViewDelegate {
             if bounds.width > 0 { setTextWidth(bounds.width) }
         }
         layout.ensureLayout(for: textContainer)
-        return max(layout.usedRect(for: textContainer).maxY.rounded(.up), kind.minimumHeight)
+        return layout.usedRect(for: textContainer).maxY.rounded(.up)
     }
 
     private func setTextWidth(_ width: CGFloat) {
