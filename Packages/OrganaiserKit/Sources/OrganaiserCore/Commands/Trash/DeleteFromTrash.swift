@@ -59,7 +59,7 @@ extension TrackerState {
             removeRecords(about: deleted)
             // Of a Task deleted on its own it stays, so that the issue does not become a Task again.
             gitHubIssues = gitHubIssues.filter { !deleted.contains($0.value.taskID) }
-            tasks = tasks.filter { $0.value.projectID != entry.id }
+            tasks.removeAll { $0.projectID == entry.id }
             notes = notes.filter { $0.value.projectID != entry.id }
             statuses = statuses.filter { $0.value.projectID != entry.id }
             labels = labels.filter { $0.value.projectID != entry.id }

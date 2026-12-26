@@ -7,7 +7,7 @@ import Foundation
 /// cannot forget to log or to save.
 public struct TrackerState: Sendable, Equatable {
     public internal(set) var statuses: [Status.ID: Status] = [:]
-    public internal(set) var tasks: [Task.ID: Task] = [:] {
+    public internal(set) var tasks = TaskTable() {
         didSet { lastInOrder = LastInOrder() }  // Without `oldValue`, so that a change does not copy the Tasks.
     }
     /// The last place in the Manual order, while `add` knows it: looking for it reads every Task.
@@ -64,6 +64,7 @@ public struct TrackerState: Sendable, Equatable {
             }
         }
         log = ActivityLog(entries)
+        tasks.settle()
     }
 
     /// Projects not in Trash, sorted by name, then key.
@@ -83,28 +84,8 @@ public struct TrackerState: Sendable, Equatable {
     /// Every record except Activity log entries and connected Agents, keyed by ID: what commands change and undo
     /// restores.
     var undoableRecords: [TrackerRecordID: TrackerRecord] {
-        var result: [TrackerRecordID: TrackerRecord] = [:]
-        for status in statuses.values { insert(.status(status), into: &result) }
-        for task in tasks.values { insert(.task(task), into: &result) }
-        for project in projects.values { insert(.project(project), into: &result) }
-        for note in notes.values { insert(.note(note), into: &result) }
-        for label in labels.values { insert(.label(label), into: &result) }
-        for epic in epics.values { insert(.epic(epic), into: &result) }
-        for milestone in milestones.values { insert(.milestone(milestone), into: &result) }
-        for plan in sprintPlans.values { insert(.sprintPlan(plan), into: &result) }
-        for sprint in sprintResults.values { insert(.sprintResult(sprint), into: &result) }
-        for comment in comments.values { insert(.comment(comment), into: &result) }
-        for relation in relations.values { insert(.relation(relation), into: &result) }
-        for link in gitHubLinks.values { insert(.gitHubLink(link), into: &result) }
-        for removal in gitHubLinkRemovals.values { insert(.gitHubLinkRemoval(removal), into: &result) }
-        for issue in gitHubIssues.values { insert(.gitHubIssue(issue), into: &result) }
-        for repository in repositories.values { insert(.repository(repository), into: &result) }
-        for rule in statusRules.values { insert(.statusRule(rule), into: &result) }
-        for counter in taskKeyCounters.values { insert(.taskKeyCounter(counter), into: &result) }
-        for capture in captures.values { insert(.capture(capture), into: &result) }
-        for draft in taskDrafts.values { insert(.taskDraft(draft), into: &result) }
-        for view in savedViews.values { insert(.savedView(view), into: &result) }
-        return result
+        let records = changes(since: TrackerState(records: [])).compactMap(\.after)
+        return Dictionary(uniqueKeysWithValues: records.map { ($0.id, $0) })
     }
 
     /// Puts `record` in place of the record with `id`, or removes that record when `record` is nil.
@@ -115,8 +96,9 @@ public struct TrackerState: Sendable, Equatable {
         switch id.kind {
         case .status: Self.set(&statuses, name: id.name, to: record?.status)
         case .task:
-            Self.set(&tasks, name: id.name, to: record?.task)
-            if let task = UUID(uuidString: id.name) { storedClosingTimes[task] = nil }
+            guard let task = UUID(uuidString: id.name) else { return }
+            tasks[task] = record?.task
+            storedClosingTimes[task] = nil
         case .project: Self.set(&projects, name: id.name, to: record?.project)
         case .note:
             Self.set(&notes, name: id.name, to: record?.note)
@@ -163,20 +145,69 @@ public struct TrackerState: Sendable, Equatable {
         values[key] = value
     }
 
-    private func insert(_ record: TrackerRecord, into records: inout [TrackerRecordID: TrackerRecord]) {
-        records[record.id] = record
+    /// The record changes that turn `old` into `self` (Activity log excluded).
+    ///
+    /// It runs after every command, so it looks closely only at the kinds of records that something was written to, and
+    /// makes records only of what changed.
+    func changes(since old: TrackerState) -> [RecordChange] {
+        var changes: [RecordChange] = []
+        for id in tasks.ids(changedSince: old.tasks) {
+            let (before, after) = (old.tasks[id], tasks[id])
+            guard before != after else { continue }
+            changes.append(RecordChange(before: before.map(TrackerRecord.task), after: after.map(TrackerRecord.task)))
+        }
+        func add<ID: Hashable, Value: Equatable>(
+            _ values: KeyPath<TrackerState, [ID: Value]>, _ record: (Value) -> TrackerRecord
+        ) {
+            let (before, after) = (old[keyPath: values], self[keyPath: values])
+            // Quick for a dictionary that is still the same one.
+            guard before != after else { return }
+            for (id, value) in after where before[id] != value {
+                changes.append(RecordChange(before: before[id].map(record), after: record(value)))
+            }
+            for (id, value) in before where after[id] == nil {
+                changes.append(RecordChange(before: record(value), after: nil))
+            }
+        }
+        add(\.statuses, TrackerRecord.status)
+        add(\.projects, TrackerRecord.project)
+        add(\.notes, TrackerRecord.note)
+        add(\.labels, TrackerRecord.label)
+        add(\.epics, TrackerRecord.epic)
+        add(\.milestones, TrackerRecord.milestone)
+        add(\.sprintPlans, TrackerRecord.sprintPlan)
+        add(\.sprintResults, TrackerRecord.sprintResult)
+        add(\.comments, TrackerRecord.comment)
+        add(\.relations, TrackerRecord.relation)
+        add(\.gitHubLinks, TrackerRecord.gitHubLink)
+        add(\.gitHubLinkRemovals, TrackerRecord.gitHubLinkRemoval)
+        add(\.gitHubIssues, TrackerRecord.gitHubIssue)
+        add(\.repositories, TrackerRecord.repository)
+        add(\.statusRules, TrackerRecord.statusRule)
+        add(\.taskKeyCounters, TrackerRecord.taskKeyCounter)
+        add(\.captures, TrackerRecord.capture)
+        add(\.taskDrafts, TrackerRecord.taskDraft)
+        add(\.savedViews, TrackerRecord.savedView)
+        return changes.map { change in
+            let id = (change.after ?? change.before)?.id
+            return (kind: id?.kind.rawValue ?? "", name: id?.name ?? "", change: change)
+        }.sorted { ($0.kind, $0.name) < ($1.kind, $1.name) }.map(\.change)
     }
 
-    /// The record changes that turn `old` into `self` (Activity log excluded).
-    func changes(since old: TrackerState) -> [RecordChange] {
-        // Quick for data nothing was written to, as after most refreshes from GitHub.
-        guard self != old else { return [] }
-        let before = old.undoableRecords
-        let after = undoableRecords
-        return Set(before.keys).union(after.keys)
-            .filter { before[$0] != after[$0] }
-            .sorted { ($0.kind.rawValue, $0.name) < ($1.kind.rawValue, $1.name) }
-            .map { RecordChange(before: before[$0], after: after[$0]) }
+    /// Takes over what a command did to a copy of the data, which can have changed since: its changes, the Statuses
+    /// that are saved with them and its Activity log entry (nil for none), in place of the one it went on with.
+    mutating func take(
+        _ changes: [RecordChange], saving saved: [Status], entry: ActivityEntry?, insteadOf earlier: ActivityEntry.ID?
+    ) {
+        for change in changes {
+            // A change always has a before or an after value.
+            guard let id = (change.after ?? change.before)?.id else { continue }
+            setRecord(change.after, for: id)
+        }
+        unsavedStatuses.subtract(saved.map(\.id))
+        if let earlier { log.remove(earlier) }
+        if let entry { log.append(entry) }
+        tasks.settle()
     }
 
     /// The Tasks that records of `changes` belong to, and the parents that Tasks got or lost, that did not change
