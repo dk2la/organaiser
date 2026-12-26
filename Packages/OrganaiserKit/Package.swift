@@ -49,6 +49,8 @@ let package = Package(
         // The design layer: tokens and shared styles for both apps and the widgets.
         // Uses OrganaiserCore only for domain types; imports no CloudKit, MCP or EventKit.
         .target(name: "OrganaiserDesign", dependencies: ["OrganaiserCore"]),
-        .testTarget(name: "OrganaiserDesignTests", dependencies: ["OrganaiserDesign"])
+        .testTarget(name: "OrganaiserDesignTests", dependencies: ["OrganaiserDesign"]),
+        // Measures time, processor, memory and disk on a year of data; runs only with ./run.sh bench.
+        .testTarget(name: "OrganaiserBenchmarks", dependencies: ["OrganaiserCore", "OrganaiserCloudKit"])
     ]
 )

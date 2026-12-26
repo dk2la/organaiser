@@ -38,7 +38,7 @@ struct CaptureCommandTests {
 
         let log = try await testbed.commands.execute(ListActivityLog(), as: .user)
         #expect(log.map(\.commandName) == ["capture_transcript"])
-        #expect(log.map(\.summary) == ["Created Capture “Buy milk”"])
+        #expect(log.map(\.summary) == ["Created Note “Buy milk”"])
     }
 
     @Test func theAgentListsCapturesAndDecidesProposals() async throws {

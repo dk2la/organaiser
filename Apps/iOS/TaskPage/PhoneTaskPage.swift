@@ -27,7 +27,7 @@ struct PhoneTaskPage: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(ColorRole.background.color)
+            .pageBackground()
             .navigationTitle(model.details?.task.key.description ?? "Task")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
@@ -55,7 +55,7 @@ struct PhoneTaskPage: View {
         case .loading: Color.clear
         case .shown: page
         case .inTrash: TaskPageInTrash(model: model)
-        case .gone: ContentUnavailableView("This Task no longer exists", systemImage: "questionmark.square.dashed")
+        case .gone: EmptyMessage("This Task no longer exists.")
         }
     }
 
@@ -95,7 +95,7 @@ struct PhoneTaskPage: View {
             .padding(.horizontal, Spacing.xLarge)
             .padding(.top, Spacing.large)
         }
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
     }
 

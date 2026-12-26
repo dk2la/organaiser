@@ -26,7 +26,7 @@ struct AgentAccessSettingsView: View {
             }
 
             Section {
-                FieldRow("Endpoint") {
+                LabeledContent("Endpoint") {
                     Text(access.endpointText).textSelection(.enabled).font(TextRole.code.font)
                 }
                 HStack {
@@ -41,7 +41,7 @@ struct AgentAccessSettingsView: View {
                 SectionHeader("Connect Claude Code")
             }
         }
-        .formStyle(.grouped)
+        .pageForm()
     }
 
     @ViewBuilder private var statusRow: some View {

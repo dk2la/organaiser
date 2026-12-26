@@ -35,7 +35,7 @@ public struct PrepareNewTask: Query {
             status: status, milestone: task.fields.milestone.flatMap(state.milestoneSummary),
             sprint: created.flatMap { scratch.sprints().sprint(of: $0) },
             projects: state.orderedProjects, statuses: statuses, labels: state.labels(forTasksIn: project?.id),
-            agents: state.agentNames,
+            agents: context.derived?.agentNames(in: state) ?? state.agentNames,
             epics: project.map { state.epics(of: $0.id).map(EpicSummary.init) } ?? [],
             sprints: project.map { scratch.sprints().plannable(in: $0.id) } ?? [])
     }

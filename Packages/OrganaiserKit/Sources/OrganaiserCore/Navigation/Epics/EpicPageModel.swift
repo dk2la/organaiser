@@ -110,7 +110,7 @@ public final class EpicPageModel: SavesTypedTexts, CommandRunning {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        await commands.follow { await refresh() }
+        await commands.follow(ignoring: .besideTasks) { await refresh() }
     }
 
     /// Takes up the new milestone that was being typed when the app ended, once.

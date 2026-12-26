@@ -41,10 +41,8 @@ public struct SprintDetails: Hashable, Codable, Sendable, Identifiable {
 
 extension CommandContext {
     func sprints(of project: Project) -> ProjectSprints {
-        var state = state
         // The command may have just ended a sprint.
-        _ = state.rollOverSprints(at: now)
-        let index = SprintIndex(state, now: now)
+        let (state, index) = state.rolledOver(at: now, since: derived?.lastRolledOver)
         let own = state.tasks.values.filter { $0.projectID == project.id && $0.sprintID != nil && !$0.isInTrash }
         let members = Dictionary(grouping: own) { index.entry(of: $0)?.sprint.id }
         let shown = index.timelines[project.id]?.shown(with: Set(members.keys.compactMap(\.self))) ?? []

@@ -21,7 +21,7 @@ struct TaskPageChecklist: View {
     }
 
     private var newItem: some View {
-        HStack(alignment: .firstTextBaseline, spacing: TrackerMetrics.current.iconSpacing) {
+        HStack(spacing: TrackerMetrics.current.iconSpacing) {
             TaskPropertyIconView(.symbol("plus"))
             TextField("Add Checklist item…", text: $model.newItem)
                 .textFieldStyle(.plain)
@@ -45,17 +45,19 @@ private struct TaskPageChecklistRow: View {
     @State private var isHovered = false
 
     static let verticalPadding = Spacing.small
+    /// Of the square and the button, which stand beside the first line.
+    private static let lineHeight: CGFloat = 20
 
     private var style: ChecklistItemStyle { ChecklistItemStyle(isDone: item.isDone) }
     private var showsStruckText: Bool { style.isStruckThrough && focus.wrappedValue != .item(item.id) }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: TrackerMetrics.current.iconSpacing) {
+        HStack(alignment: .top, spacing: TrackerMetrics.current.iconSpacing) {
             Button {
                 _Concurrency.Task { await model.setDone(item.id, !item.isDone) }
             } label: {
-                Image(systemName: style.systemImage)
-                    .foregroundStyle(style.tickUsesAccent ? AnyShapeStyle(.tint) : AnyShapeStyle(style.tickColor.color))
+                CheckBox(isDone: item.isDone)
+                    .frame(width: 16, height: Self.lineHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -67,6 +69,7 @@ private struct TaskPageChecklistRow: View {
             )
             .textFieldStyle(.plain)
             .font(TrackerMetrics.current.titleFont.font)
+            .padding(.vertical, Spacing.tiny)
             // A field cannot strike its text through: while a done item is not edited, a text stands in for it. The
             // field stays, clear, and takes the clicks.
             .foregroundStyle(showsStruckText ? AnyShapeStyle(.clear) : AnyShapeStyle(style.textColor.color))
@@ -76,6 +79,7 @@ private struct TaskPageChecklistRow: View {
                         .font(TrackerMetrics.current.titleFont.font)
                         .strikethrough()
                         .foregroundStyle(style.textColor.color)
+                        .padding(.vertical, Spacing.tiny)
                         .fixedSize(horizontal: false, vertical: true)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -84,11 +88,8 @@ private struct TaskPageChecklistRow: View {
             .focused(focus, equals: .item(item.id))
             .onSubmit { focus.wrappedValue = .newItem }
             .leavesOnEscape(focus)
-            Menu("Actions", systemImage: "ellipsis") { TaskPageChecklistActions(item: item.id, model: model) }
-                .labelStyle(.iconOnly)
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
+            ActionsMenu("Actions") { TaskPageChecklistActions(item: item.id, model: model) }
+                .frame(height: Self.lineHeight)
                 .showsOnHover(isHovered)
         }
         .padding(.vertical, Self.verticalPadding)

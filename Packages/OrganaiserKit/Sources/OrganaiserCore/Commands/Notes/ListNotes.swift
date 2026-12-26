@@ -34,7 +34,8 @@ public struct ListNotes: Query {
                 field: "withoutProject", message: "Filter Notes by a Project or by Notes without a Project, not both.")
         }
         let project = try projectKey.map { key throws(CommandError) in try context.state.requireProject(withKey: key) }
-        let words = (text ?? "").split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = (text ?? "").foldedWords
+        let texts = context.searchTexts
 
         return context.state.notes.values
             .filter { !$0.isInTrash }
@@ -42,8 +43,17 @@ public struct ListNotes: Query {
                 if let project { return note.projectID == project.id }
                 return !onlyWithoutProject || note.projectID == nil
             }
-            .filter { $0.contains(every: words) }
+            .filter { words.isEmpty || texts.texts(of: $0).contains(every: words) }
             .sorted(by: Note.mostRecentlyChangedFirst)
+    }
+}
+
+/// How many Notes `ListNotes` would list, for the sidebar. It is not in `CommandCatalog`.
+struct CountNotes: Query {
+    static let name = "count_notes"
+
+    func execute(in context: inout CommandContext) throws(CommandError) -> Int {
+        context.state.notes.values.count { !$0.isInTrash }
     }
 }
 
@@ -51,13 +61,5 @@ extension Note {
     /// Orders Notes by their last change, newest first.
     static func mostRecentlyChangedFirst(_ lhs: Note, _ rhs: Note) -> Bool {
         (lhs.updatedAt, lhs.createdAt, lhs.id.uuidString) > (rhs.updatedAt, rhs.createdAt, rhs.id.uuidString)
-    }
-}
-
-extension Note {
-    /// Whether the title or body contains each of `words`, ignoring case and accents.
-    func contains(every words: [String]) -> Bool {
-        let searchable = title + "\n" + body
-        return words.allSatisfy { searchable.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
     }
 }

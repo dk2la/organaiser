@@ -42,6 +42,15 @@ public final class TaskSelectionModel {
         }
     }
 
+    /// Whether one row is highlighted, for the view of that row alone.
+    @MainActor
+    @Observable
+    fileprivate final class Mark {
+        var isHighlighted: Bool
+
+        init(isHighlighted: Bool) { self.isHighlighted = isHighlighted }
+    }
+
     /// A stretch of selected rows: from `start` to `end`, on top of the Tasks selected before it.
     private struct Range {
         let start: Row
@@ -51,7 +60,18 @@ public final class TaskSelectionModel {
 
     public private(set) var groups: [TaskGroupRows] = []
     public private(set) var layout: ViewLayout = .list
-    public private(set) var highlight: Row?
+    public private(set) var highlight: Row? {
+        didSet {
+            guard highlight != oldValue else { return }
+            highlighted = highlight
+            oldValue.map { marks[$0]?.isHighlighted = false }
+            highlight.map { marks[$0]?.isHighlighted = true }
+        }
+    }
+    /// The same, for `isHighlighted`: whoever reads this hears nothing of its changes.
+    @ObservationIgnored private var highlighted: Row?
+    /// Those of the rows that were on the screen.
+    @ObservationIgnored private var marks: [Row: Mark] = [:]
     private var selected: Set<Task.ID> = []
     private var range: Range?
 
@@ -62,6 +82,14 @@ public final class TaskSelectionModel {
 
     public func isSelected(_ task: Task.ID) -> Bool {
         selected.contains(task)
+    }
+
+    /// The same as asking `highlight`, but a view that does this is drawn again only when it is about its own row.
+    /// Moving the highlight then changes two rows on the screen instead of all.
+    public func isHighlighted(_ row: Row) -> Bool {
+        let mark = marks[row] ?? Mark(isHighlighted: highlighted == row)
+        marks[row] = mark
+        return mark.isHighlighted
     }
 
     /// The Tasks an action applies to, in the order shown: the selected ones, otherwise the highlighted one.
@@ -78,24 +106,18 @@ public final class TaskSelectionModel {
     /// swimlane, or in the closest one when there is none. It stops at the ends.
     public func moveHighlight(_ direction: Direction) {
         guard let current = highlight, let place = place(of: current) else {
-            highlight = direction == .up && layout == .list ? rows.last : rows.first
+            let isLast = direction == .up && layout == .list
+            let group = isLast ? groups.last { !$0.tasks.isEmpty } : groups.first { !$0.tasks.isEmpty }
+            highlight = group.flatMap { row(isLast ? $0.tasks.count - 1 : 0, in: $0) }
             return
         }
         switch (layout, direction) {
         case (.list, .left), (.list, .right):
             break
-        case (.list, .up):
-            highlight = rows.prefix { $0 != current }.last ?? current
-        case (.list, .down):
-            highlight = rows.drop { $0 != current }.dropFirst().first ?? current
-        case (.board, .up):
-            let above = groups[..<place.group].last { $0.column == groups[place.group].column && !$0.tasks.isEmpty }
-            highlight = row(place.row - 1, in: groups[place.group]) ?? above.flatMap { row($0.tasks.count - 1, in: $0) }
-                ?? current
-        case (.board, .down):
-            let below = groups[place.group...].dropFirst()
-                .first { $0.column == groups[place.group].column && !$0.tasks.isEmpty }
-            highlight = row(place.row + 1, in: groups[place.group]) ?? below.flatMap { row(0, in: $0) } ?? current
+        case (_, .up):
+            highlight = row(place, movedBy: -1) ?? current
+        case (_, .down):
+            highlight = row(place, movedBy: 1) ?? current
         case (.board, .left):
             highlight = nearest(to: place, in: groups[..<place.group].reversed()) ?? current
         case (.board, .right):
@@ -199,6 +221,29 @@ public final class TaskSelectionModel {
         guard let group = groups.firstIndex(where: { $0.id == row.group }),
               let index = groups[group].tasks.firstIndex(of: row.task) else { return nil }
         return (group, index)
+    }
+
+    /// The rows around the highlighted one, those that moving up and down goes through: from `first` before it to
+    /// `last` after it. nil for those beyond the ends.
+    func rows(aroundHighlight first: Int, _ last: Int) -> [Row?] {
+        guard let place = highlight.flatMap(place(of:)) else { return [] }
+        return (first...last).map { row(place, movedBy: $0) }
+    }
+
+    /// The row so many below `place`, or above it: in a list also in other groups, on a board only in its column.
+    private func row(_ place: (group: Int, row: Int), movedBy count: Int) -> Row? {
+        let column = groups[place.group].column
+        var (group, index) = (place.group, place.row + count)
+        while !groups[group].tasks.indices.contains(index) {
+            let isAbove = index < 0
+            if !isAbove { index -= groups[group].tasks.count }
+            repeat {
+                group += isAbove ? -1 : 1
+                guard groups.indices.contains(group) else { return nil }
+            } while layout == .board && groups[group].column != column
+            if isAbove { index += groups[group].tasks.count }
+        }
+        return row(index, in: groups[group])
     }
 
     private func row(_ index: Int, in group: TaskGroupRows) -> Row? {

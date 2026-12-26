@@ -19,10 +19,10 @@ struct NewTaskDialog: View {
     private static let mostTextHeight: CGFloat = 420
     static let inset: CGFloat = Spacing.xLarge
 
-    /// On the iPhone that of the other sheets, which stands out from the black screen in dark mode.
+    /// That of the other panels and sheets, which stands out from the screen below.
     private static var background: ColorRole {
         #if os(macOS)
-        .background
+        .sheet
         #else
         .card
         #endif
@@ -104,10 +104,7 @@ enum NewTaskFocus: Hashable {
 extension View {
     /// The width, the edge and the shadow of the dialog over other content.
     func floats() -> some View {
-        clipShape(RoundedRectangle(cornerRadius: Radius.sheet))
-            .overlay { RoundedRectangle(cornerRadius: Radius.sheet).strokeBorder(ColorRole.sheetEdge.color) }
-            .shadow(color: ColorRole.shadowSheet.color, radius: Spacing.xxLarge, y: Spacing.medium)
-            .frame(maxWidth: NewTaskDialog.width)
+        popSurface().frame(maxWidth: NewTaskDialog.width)
     }
 }
 #endif

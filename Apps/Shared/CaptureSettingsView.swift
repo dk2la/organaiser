@@ -2,8 +2,7 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// Capture settings: API keys, the LLM model and the STT provider. Used by the Mac Settings
-/// window and the iPhone Settings tab.
+/// "Voice and AI": API keys, the LLM model and the STT provider. Used by the settings of both apps.
 struct CaptureSettingsView: View {
     @Bindable var settings: CaptureSettingsModel
 
@@ -20,13 +19,8 @@ struct CaptureSettingsView: View {
             }
 
             Section {
-                FieldRow("Model") {
-                    Picker("Model", selection: $settings.llmModelID) {
-                        ForEach(settings.availableModels) { model in
-                            Text(model.name).tag(model.id)
-                        }
-                    }
-                    .labelsHidden()
+                ChoiceRow("Model", valueName: modelName, selection: $settings.llmModelID) {
+                    ForEach(settings.availableModels) { Text($0.name).tag($0.id) }
                 }
                 if let warning = settings.freeModelWarning {
                     Label(warning, systemImage: "exclamationmark.triangle")
@@ -37,21 +31,20 @@ struct CaptureSettingsView: View {
             }
 
             Section {
-                FieldRow("Provider") {
-                    Picker("Provider", selection: $settings.sttProvider) {
-                        ForEach(STTProvider.allCases) { provider in
-                            Text(provider.title).tag(provider)
-                        }
-                    }
-                    .labelsHidden()
+                ChoiceRow("Provider", valueName: settings.sttProvider.title, selection: $settings.sttProvider) {
+                    ForEach(STTProvider.allCases) { Text($0.title).tag($0) }
                 }
             } header: {
                 SectionHeader("Speech to text")
             }
         }
-        .formStyle(.grouped)
+        .pageForm()
         .navigationTitle("Settings")
         .task { await settings.loadModels(from: OpenRouterModelCatalog()) }
+    }
+
+    private var modelName: String {
+        settings.availableModels.first { $0.id == settings.llmModelID }?.name ?? settings.llmModelID
     }
 }
 
@@ -67,19 +60,19 @@ private struct APIKeyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             if let masked = settings.maskedKey(for: secret), !isEditing {
-                FieldRow(secret.title) {
-                    Text(masked).font(TextRole.code.font)
+                LabeledContent(secret.title) {
+                    HStack(spacing: Spacing.medium) {
+                        Text(masked).font(TextRole.code.font)
+                        Button("Replace") { isEditing = true }
+                        Button("Remove", role: .destructive) { perform { try settings.removeKey(for: secret) } }
+                    }
+                    .rowButtons()
                 }
-                HStack {
-                    Button("Replace") { isEditing = true }
-                    Button("Remove", role: .destructive) { perform { try settings.removeKey(for: secret) } }
-                }
-                .buttonStyle(.borderless)
             } else {
-                SecureField(secret.title, text: $enteredKey)
-                    .textContentType(.password)
-                    .onSubmit(save)
-                HStack {
+                HStack(spacing: Spacing.medium) {
+                    SecureField(secret.title, text: $enteredKey, prompt: .prompt(secret.title))
+                        .textContentType(.password)
+                        .onSubmit(save)
                     Button("Save", action: save)
                         .disabled(enteredKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isEditing {
@@ -89,7 +82,7 @@ private struct APIKeyRow: View {
                         }
                     }
                 }
-                .buttonStyle(.borderless)
+                .rowButtons()
             }
             if let errorMessage {
                 Text(errorMessage)

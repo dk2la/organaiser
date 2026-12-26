@@ -46,6 +46,7 @@ struct AccountChangeTests {
         _ = try await first.commands.execute(CreateTask(title: "New"), as: .user)
 
         try await first.store.signOut(of: "A")
+        await first.store.close()
 
         // The old Tasks belong to no account; what was made since waits for account A.
         let signedOut = folder.appWithSync()
@@ -53,6 +54,7 @@ struct AccountChangeTests {
 
         try await signedOut.store.signIn(to: "A")
         try await signedOut.store.sync(with: iCloudOfA)
+        await signedOut.store.close()
 
         let everything = ["Edited", "New", "Old 2"]
         let restarted = folder.appWithSync()
@@ -73,6 +75,7 @@ struct AccountChangeTests {
         _ = try await app.commands.execute(CreateTask(title: "Unsent"), as: .user)
 
         try await app.store.signOut(of: "A")
+        await app.store.close()
         let ofB = folder.appWithSync()
         #expect(try await titles(ofB.commands).isEmpty)
         try await ofB.store.signIn(to: "B")
@@ -141,6 +144,7 @@ struct AccountChangeTests {
         try await app.store.sync(with: iCloudOfA)
 
         #expect(try await titles(in: iCloudOfA) == ["Edited"])
+        await app.store.close()
         let restarted = folder.appWithSync().commands
         #expect(try await titles(restarted) == ["Edited"])
         #expect(try await restarted.execute(ListLabels(), as: .user).isEmpty)
@@ -180,6 +184,7 @@ struct AccountChangeTests {
         let app = folder.appWithSync()
         _ = try await app.commands.execute(EditTask(task: "T-1", title: "Edited"), as: .user)
         try await app.store.signOut(of: "A")
+        await app.store.close()
         return folder.appWithSync()
     }
 
@@ -228,6 +233,7 @@ struct AccountChangeTests {
 
         try await app.store.signIn(to: "A")
         try await app.store.sync(with: iCloudOfA)
+        await app.store.close()
         let restarted = folder.appWithSync()
         _ = try await restarted.store.load()
         try await restarted.store.sync(with: iCloudOfA)
@@ -270,6 +276,7 @@ struct AccountChangeTests {
         try await app.store.signIn(to: "A")
         try await app.store.sync(with: iCloudOfA)
         try copy.write(to: folder.url.appending(path: name))
+        await app.store.close()
         let restarted = folder.appWithSync()
         _ = try await restarted.commands.execute(DeleteTask(task: "T-1"), as: .user)
         _ = try await restarted.commands.execute(EmptyTrash(), as: .user)

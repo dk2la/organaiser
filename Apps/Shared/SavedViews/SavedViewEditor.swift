@@ -19,11 +19,16 @@ struct SavedViewEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xLarge) {
             Text("Saved View")
-                .font(TextRole.title3.font.weight(.semibold))
+                .font(TextRole.headline.font)
+                .fontWeight(.semibold)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: Spacing.small) {
                 TextField("Name", text: $model.name)
+                    #if os(macOS)
+                    .textFieldStyle(PageTextFieldStyle())
+                    #else
                     .textFieldStyle(.roundedBorder)
+                    #endif
                     .focused($isNameFocused)
                     .onSubmit(save)
                 if let message = model.errorMessage {
@@ -40,14 +45,13 @@ struct SavedViewEditor: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
+                    .panelButton()
                     .keyboardShortcut(.cancelAction)
                 Button("Save", action: save)
+                    .panelButton(isMain: true)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!model.canSave)
             }
-            #if os(iOS)
-            .buttonStyle(.bordered)
-            #endif
         }
         .padding(Spacing.xxLarge)
         #if os(macOS)
@@ -66,8 +70,7 @@ struct SavedViewEditor: View {
         let isChosen = model.icon == icon
         let shape = RoundedRectangle(cornerRadius: Radius.control)
         return Button { model.icon = icon } label: {
-            Image(systemName: icon.systemImage)
-                .font(TextRole.body.font)
+            AppIcon(icon.systemImage)
                 .foregroundStyle((isChosen ? ColorRole.text : .trackerTextSecondary).color)
                 .frame(maxWidth: .infinity, minHeight: iconSize)
                 .background { if isChosen { shape.fill(ColorRole.trackerHighlight.color) } }

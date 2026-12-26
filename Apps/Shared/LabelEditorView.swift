@@ -17,28 +17,19 @@ struct LabelEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                newLabel
-                ForEach(model.groups) { group in
-                    Section {
-                        ForEach(group.labels) { LabelRow(label: $0, model: model) }
-                    } header: {
-                        SectionHeader(group.project?.name ?? "All Projects")
-                    }
+        FormPanel("Labels", action: { dismiss() }, content: {
+            newLabel
+            ForEach(model.groups) { group in
+                Section {
+                    ForEach(group.labels) { LabelRow(label: $0, model: model) }
+                } header: {
+                    SectionHeader(group.project?.name ?? "All Projects")
                 }
             }
-            .formStyle(.grouped)
-            .safeAreaInset(edge: .bottom, spacing: 0) { deleted }
-            .navigationTitle("Labels")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .savesTypedTexts(of: model)
-            .task { await model.follow() }
-        }
+        })
+        .safeAreaInset(edge: .bottom, spacing: 0) { deleted }
+        .savesTypedTexts(of: model)
+        .task { await model.follow() }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 480)
         #endif
@@ -48,7 +39,7 @@ struct LabelEditorView: View {
         Section {
             NewLabelRow(model: model)
             if !model.projects.isEmpty {
-                Picker("For", selection: $model.newProjectID) {
+                ChoiceRow("For", valueName: newProjectName, selection: $model.newProjectID) {
                     Text("All Projects").tag(Project.ID?.none)
                     ForEach(model.projects) { Text($0.name).tag(Optional($0.id)) }
                 }
@@ -59,6 +50,10 @@ struct LabelEditorView: View {
         } footer: {
             Text("A label of a Project is only for the Tasks of that Project.")
         }
+    }
+
+    private var newProjectName: String {
+        model.projects.first { $0.id == model.newProjectID }?.name ?? "All Projects"
     }
 
     @ViewBuilder private var deleted: some View {
@@ -79,7 +74,7 @@ struct NewLabelRow: View {
 
     var body: some View {
         HStack {
-            TextField("New label", text: $model.newName, prompt: Text("New label"))
+            TextField("New label", text: $model.newName, prompt: .prompt("New label"))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .focused($isNaming)
@@ -139,7 +134,7 @@ struct LabelRow: View {
                 .focused($isFocused)
                 .onSubmit(rename)
                 .onChange(of: isFocused) { if !isFocused, !scenePhase.isLeavingApp { rename() } }
-            Menu("Actions", systemImage: "ellipsis") {
+            Menu {
                 Menu("Move To") {
                     if label.projectID != nil { move(to: nil) }
                     ForEach(model.projects.filter { $0.id != label.projectID }) { move(to: $0) }
@@ -148,11 +143,10 @@ struct LabelRow: View {
                 Button("Delete", systemImage: "trash", role: .destructive) {
                     _Concurrency.Task { await model.delete(label) }
                 }
+            } label: {
+                AppIcon("ellipsis")
             }
-            .labelStyle(.iconOnly)
-            .menuIndicator(.hidden)
-            .buttonStyle(.borderless)
-            .fixedSize()
+            .rowMenu("Actions for \(label.name)")
         }
     }
 

@@ -69,35 +69,13 @@ struct NewTaskTexts: View {
     }
 
     private var description: some View {
-        // Laid out like the editor, which gets its height from it.
-        Text(model.description.isEmpty ? "Add description…" : model.description + " ")
-            .font(TextRole.body.font)
-            .lineSpacing(MarkdownStyle.lineSpacing)
-            .foregroundStyle(ColorRole.trackerTextSecondary.color)
-            .opacity(model.description.isEmpty ? 1 : 0)
-            .accessibilityHidden(true)
-            .frame(maxWidth: .infinity, minHeight: Self.descriptionMinHeight, alignment: .topLeading)
-            .background {
-                TextEditor(text: $model.description)
-                    .font(TextRole.body.font)
-                    .lineSpacing(MarkdownStyle.lineSpacing)
-                    .foregroundStyle(ColorRole.text.color)
-                    .scrollContentBackground(.hidden)
-                    .scrollDisabled(true)
-                    .padding(.horizontal, -Self.editorInset)
-                    #if !os(macOS)
-                    .padding(.vertical, -Self.editorTopInset)
-                    #endif
-                    .focused(focus, equals: .description)
-                    .accessibilityLabel("Description")
-            }
+        DescriptionEditor(text: $model.description, focus: focus, field: .description)
+            .frame(minHeight: Self.descriptionMinHeight, alignment: .top)
+            .contentShape(Rectangle())
+            .onTapGesture { focus.wrappedValue = .description }
     }
 
     private static let descriptionMinHeight: CGFloat = 60
-    /// The room the text view keeps beside its text.
-    private static let editorInset: CGFloat = 5
-    /// And above it, on the iPhone.
-    private static let editorTopInset: CGFloat = 8
 }
 
 /// A subtask to create with the Task. A list pasted into it becomes one subtask per line.
@@ -307,13 +285,15 @@ struct NewTaskFooter: View {
         Button("Discard", role: .destructive) { model.discard() }
             .keyboardShortcut(.delete, modifiers: .command)
             .help("Forget the text (⌘⌫)")
+            .panelButton()
         Button("Keep Writing") { model.keepWriting() }
             #if !os(macOS)
             .keyboardShortcut(.cancelAction)
             #endif
             .help("Go back to the Task (Esc)")
+            .panelButton()
         Button("Save Draft") { _Concurrency.Task { await model.saveDraft() } }
-            .buttonStyle(.borderedProminent)
+            .panelButton(isMain: true)
             .keyboardShortcut(.defaultAction)
             .help("Finish it later, on any of your devices (↩)")
     }
@@ -334,13 +314,17 @@ struct NewTaskFooter: View {
             }
             Spacer(minLength: 0)
             Toggle("Create more", isOn: $model.createsMore)
+                #if os(macOS)
+                .toggleStyle(PageToggleStyle(spacing: Spacing.medium))
+                #else
                 .toggleStyle(.switch)
                 .controlSize(.mini)
+                #endif
                 .font(TrackerMetrics.current.valueFont.font)
                 .foregroundStyle(ColorRole.trackerTextSecondary.color)
                 .fixedSize()
             Button("Create") { _Concurrency.Task { await model.create() } }
-                .buttonStyle(.borderedProminent)
+                .panelButton(isMain: true)
                 .keyboardShortcut(.createTask)
                 .disabled(!model.canCreate)
                 .help("Create the Task (\(AppAction.createTask.readableKeys[0]))")

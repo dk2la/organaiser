@@ -5,11 +5,11 @@ import Testing
 /// headers (uppercase semibold caption). iPhone: grouped `.grp .r` rows (label leading, value trailing in
 /// secondary) and `.gh` headers (uppercase footnote).
 struct FieldRowAndSectionHeaderTests {
-    @Test func macSectionHeadersAreUppercaseSemiboldSecondaryCaptions() {
+    @Test func macSectionHeadersAreQuietAndAsWritten() {
         let style = SectionHeaderStyle.for(.mac)
 
-        #expect(style.text("Checklist items") == "CHECKLIST ITEMS")
-        #expect(style.font == FontSpec(textStyle: .caption, weight: .semibold))
+        #expect(style.text("Checklist items") == "Checklist items")
+        #expect(style.font == FontSpec(textStyle: .callout, weight: .semibold))
         #expect(style.color == .textSecondary)
     }
 

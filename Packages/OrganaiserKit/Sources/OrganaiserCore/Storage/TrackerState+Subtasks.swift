@@ -39,8 +39,16 @@ extension TrackerState {
     /// `task` with the references to show only, for results: its labels, epic, milestone, estimate, sprint and
     /// parent.
     func withVisibleReferences(_ task: Task, sprints: SprintIndex) -> Task {
+        withVisibleReferences(task, sprints: sprints) { parent(of: $0)?.id }
+    }
+
+    /// The same for many Tasks, with a quicker way to find the parent of one.
+    func withVisibleReferences(_ task: Task, sprints: SprintIndex, parent: (Task) -> Task.ID?) -> Task {
         var task = sprints.withVisibleSprint(withVisibleEstimate(withVisibleEpic(withVisibleLabels(task))))
-        if task.parentID != nil { task.parentID = parent(of: task)?.id }
+        if task.parentID != nil {
+            let parent = parent(task)
+            if parent != task.parentID { task.parentID = parent }
+        }
         return task
     }
 

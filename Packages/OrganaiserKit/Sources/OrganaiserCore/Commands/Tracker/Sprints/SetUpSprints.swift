@@ -81,8 +81,6 @@ public struct SetUpSprints: Command {
         plan.addsCompleted = addsCompleted ?? plan.addsCompleted
         let isKnown = context.state.sprintPlans[plan.id] != nil
         if isKnown || isOn == true { context.state.sprintPlans[plan.id] = plan }
-        // Switching off ended a sprint.
-        context.sprintIndex = nil
         return context.sprints(of: project)
     }
 

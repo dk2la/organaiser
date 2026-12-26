@@ -129,24 +129,29 @@ public enum CaptureTools {
             + ". Add labels to a Task only when the text names them or clearly asks for them. Never invent labels."
     }
 
-    // MARK: - Tasks from a Note
+    // MARK: - Tasks and Events from a Note
 
-    /// Why a call other than `create_task` is refused when generating Tasks from a Note.
-    static let onlyTasksReason = "From a Note, only Tasks are generated."
+    /// The commands a Note is turned into.
+    static let noteCommands: [any Command.Type] = [CreateTask.self, CreateEvent.self]
 
-    /// The tools offered when generating Tasks from a Note: only `create_task`.
+    /// Why a call to another tool is refused when finding Tasks and Events in a Note.
+    static let onlyTasksAndEventsReason = "In a Note, only Tasks and Events are looked for."
+
+    /// The tools offered when finding Tasks and Events in a Note.
     public static func noteTools(projects: [Project], labels: [TaskLabel] = []) -> [LLMTool] {
-        [tool(CreateTask.self, projects: projects, labels: labels)]
+        noteCommands.map { tool($0, projects: projects, labels: labels) }
     }
 
-    /// What the LLM reads when generating Tasks from a Note: the Note's title and Markdown text.
+    /// What the LLM reads when finding Tasks and Events in a Note: the Note's title and Markdown text.
     public static func noteText(_ note: Note) -> String {
         note.body.isEmpty ? note.title : "\(note.title)\n\n\(note.body)"
     }
 
-    /// The system instructions for generating Tasks from a Note in `project` (nil: no Project).
+    /// The system instructions for finding Tasks and Events in a Note in `project` (nil: no Project).
+    /// - Parameter added: the titles of what the user added from the Note before.
     public static func noteInstructions(
-        project: Project?, projects: [Project], labels: [TaskLabel] = [], now: Date, timeZone: TimeZone
+        project: Project?, projects: [Project], labels: [TaskLabel] = [], added: [String] = [], now: Date,
+        timeZone: TimeZone
     ) -> String {
         let projectLine = if let project {
             "The Note belongs to Project \(project.key) (\(project.name)); its Tasks go there. "
@@ -158,15 +163,21 @@ public enum CaptureTools {
             "Existing Projects (key: name): " + projects.map { "\($0.key): \($0.name)" }.joined(separator: "; ")
                 + ". Use projectKey only for one of these, when the Note clearly refers to it; otherwise leave it out."
         }
+        let addedLine = added.isEmpty
+            ? "" : "\nAlready added from this Note, leave them out: "
+                + added.map { "“\($0)”" }.joined(separator: ", ") + "."
         return """
-            You turn the user's Note (Markdown, in Russian, English or both) into Tasks for their personal \
-            organizer: one create_task call for each concrete thing the Note says has to be done.
+            You find Tasks and Events in the user's Note (Markdown, in Russian, English or both) for their personal \
+            organizer: one create_task call for each concrete thing the Note says has to be done, and one create_event \
+            call for each appointment or meeting it gives a time of day for, never both for the same thing.
             \(calendarLines(now: now, timeZone: timeZone))
             Add deadline or plannedDate (YYYY-MM-DD) only when the Note says by when or on which day, and priority \
-            only when it says how urgent or important the Task is.
+            only when it says how urgent or important the Task is. Add an Event's end only when the Note says when it \
+            ends or how long it takes.
             \(projectLine) Never invent Projects.
             \(labelLine(labels, projects: projects))
-            Write each title short, in the language of the Note. If the Note contains nothing to do, call no tool.
+            Write each title short, in the language of the Note, without the date and the time. Leave out what the \
+            Note marks as done (- [x]). If the Note contains nothing to do and no Event, call no tool.\(addedLine)
             """
     }
 

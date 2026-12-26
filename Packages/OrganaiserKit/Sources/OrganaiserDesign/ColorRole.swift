@@ -1,10 +1,9 @@
-/// A semantic color: named by its role, not its value. One role per color token of the
-/// signed-off prototype (`prototype/organizer-mvp.prototype.html`, "Design tokens"); the raw value is the
-/// token's name there. The Tracker's roles (`tracker-…`) are not in the prototype: it is no longer the
-/// reference for the Tracker. Each role has a light and a dark value in `ColorPalette`; views use `role.color`.
+/// A semantic color: named by its role, not its value. Each has a light and a dark value in `ColorPalette`; views use
+/// `role.color`. Most began as the color tokens of the first prototype (`prototype/organizer-mvp.prototype.html`), and
+/// their raw values are still the names there. The redesign (#113) gave the main ones new values and added `accent`.
+/// The Tracker's roles (`tracker-…`) are in neither.
 ///
-/// Not roles: the accent (the system accent, `Color.accentColor` / `.tint`), calendar colors and
-/// Project colors (user data).
+/// Not roles: calendar colors and Project colors (user data).
 public enum ColorRole: String, CaseIterable, Sendable {
     // MARK: Surfaces
 
@@ -49,10 +48,6 @@ public enum ColorRole: String, CaseIterable, Sendable {
     /// Today's column in the week view.
     case todayColumn = "color-today-column"
     case todayColumnLine = "color-today-column-line"
-    /// Selected Note in the list.
-    case noteSelected = "color-note-selected"
-    /// Note editor background.
-    case notePaper = "color-note-paper"
     /// Dims the window behind a sheet.
     case overlay = "color-overlay"
     case toast = "color-toast"
@@ -79,6 +74,9 @@ public enum ColorRole: String, CaseIterable, Sendable {
     case textTranscript = "color-text-transcript"
     /// Monospace Task key.
     case taskKey = "color-task-key"
+    /// Buttons that do the main thing, ticked checkboxes, links and selection (redesign prototype `--acc`). The root
+    /// views set it as their tint, so `.tint` is this color too.
+    case accent = "redesign-accent"
     case onAccent = "color-on-accent"
     /// Destructive buttons, errors.
     case danger = "color-danger"
@@ -93,10 +91,10 @@ public enum ColorRole: String, CaseIterable, Sendable {
 
     // MARK: Organaiser identity
 
-    /// The red Capture button, the recording wave.
+    /// The button of the iPhone while it records, the recording wave.
     case capture = "color-capture"
     case onCapture = "color-on-capture"
-    /// Glow under the floating iPhone Capture button.
+    /// Glow under the red button of the first prototype.
     case captureShadow = "color-capture-shadow"
     /// Today's red circle.
     case today = "color-today"

@@ -93,7 +93,7 @@ extension TaskProperty {
         case .agent:
             TaskPropertyDefinition(name: "Agent", nameOfNone: "No Agent", takesAnyValue: true, values: .options(
                 own: { task, _ in task.agent.map { [$0] } ?? [] },
-                all: { context in context.state.agentNames.map { PropertyOption(id: $0, name: $0) } }))
+                all: { context in context.agentNames.map { PropertyOption(id: $0, name: $0) } }))
         case .relation: .relation
         case .link: .link
         case .parent: .parent

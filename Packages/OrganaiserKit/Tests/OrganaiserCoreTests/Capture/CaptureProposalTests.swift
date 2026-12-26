@@ -165,6 +165,7 @@ struct CaptureProposalTests {
     @Test func aFailedLLMCallKeepsTheCaptureAndCanBeRetried() async throws {
         let llm = FakeCaptureLLM(replies: [[.createTask(title: "Buy milk")]])
         await llm.failNextCall(with: .http(status: 429, message: nil))
+        await llm.clean(with: .success([.writeDown("Buy milk")]))
         let capture = CaptureTestbed(llm: llm)
 
         let error = await #expect(throws: CaptureError.self) {

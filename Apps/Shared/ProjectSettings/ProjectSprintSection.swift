@@ -46,20 +46,27 @@ struct ProjectSprintSection: View {
     private func rows(of settings: SprintSettings) -> some View {
         if let current = sprints.current { sprint("Current sprint", current) }
         if let next = sprints.next { sprint("Next sprint", next) }
-        Picker("Length", selection: setting(settings.weeks, \.weeks)) {
+        ChoiceRow("Length", valueName: Self.weeks(settings.weeks), selection: setting(settings.weeks, \.weeks)) {
             ForEach(SprintPlan.weeksAllowed, id: \.self) { Text(Self.weeks($0)).tag($0) }
         }
-        Picker("Starts on", selection: setting(settings.startDay, \.startDay)) {
+        ChoiceRow(
+            "Starts on", valueName: settings.startDay.rawValue.capitalized,
+            selection: setting(settings.startDay, \.startDay)
+        ) {
             ForEach(Weekday.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
         }
-        Picker("Cooldown between sprints", selection: setting(settings.cooldownWeeks, \.cooldownWeeks)) {
-            ForEach(SprintPlan.cooldownAllowed, id: \.self) { Text($0 == 0 ? "None" : Self.weeks($0)).tag($0) }
+        ChoiceRow(
+            "Cooldown between sprints", valueName: Self.weeks(settings.cooldownWeeks),
+            selection: setting(settings.cooldownWeeks, \.cooldownWeeks)
+        ) {
+            ForEach(SprintPlan.cooldownAllowed, id: \.self) { Text(Self.weeks($0)).tag($0) }
         }
-        Picker(selection: setting(settings.upcomingSprints, \.upcomingSprints)) {
+        ChoiceRow(
+            "Upcoming sprints", explanation: "How many you can plan ahead.",
+            valueName: String(settings.upcomingSprints),
+            selection: setting(settings.upcomingSprints, \.upcomingSprints)
+        ) {
             ForEach(SprintPlan.upcomingAllowed, id: \.self) { Text($0, format: .number).tag($0) }
-        } label: {
-            Text("Upcoming sprints")
-            Text("How many you can plan ahead.")
         }
         Toggle(isOn: setting(settings.addsStarted, \.addsStarted)) {
             Text("Add started Tasks")
@@ -87,7 +94,13 @@ struct ProjectSprintSection: View {
         }
     }
 
-    private static func weeks(_ count: Int) -> String { count == 1 ? "1 week" : "\(count) weeks" }
+    private static func weeks(_ count: Int) -> String {
+        switch count {
+        case 0: "None"
+        case 1: "1 week"
+        default: "\(count) weeks"
+        }
+    }
 
     /// Switching off asks first while a sprint is running, because that ends it.
     private var isOn: Binding<Bool> {

@@ -33,10 +33,7 @@ struct ManualOrder: Hashable, Comparable {
 ///
 /// Texts are stored, and those of Tasks that were never moved are compared with them: `initial` must never change.
 enum OrderText {
-    private static let alphabet = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".utf8)
-    private static let base = alphabet.count
-    private static let digitOfCharacter: [UInt8: Int] = Dictionary(
-        uniqueKeysWithValues: alphabet.enumerated().map { ($1, $0) })
+    private static let base = 62
 
     private static let momentLength = 8
     private static let numberLength = 3
@@ -48,10 +45,14 @@ enum OrderText {
 
     /// The place of a Task that was never moved: by creation time, then by the number of its first Task key,
     /// which it keeps as an alias when it gets another one.
+    ///
+    /// Views ask for it for every Task they show, so it is written straight into a text that is short enough to need no
+    /// memory of its own.
     static func initial(for task: Task) -> String {
         let number = min((task.aliases?.first ?? task.key).number, power(numberLength) - 1)
-        return text(moment(task.createdAt), length: momentLength) + text(max(number, 0), length: numberLength)
-            + idDigits(task.id)
+        return text(of: [
+            (moment(task.createdAt), momentLength), (max(number, 0), numberLength), (idNumber(task.id), idLength)
+        ])
     }
 
     /// Before every other Task, of which `first` is the first.
@@ -112,14 +113,28 @@ enum OrderText {
     // MARK: Digits
 
     /// Digits that sort like the id.
-    private static func idDigits(_ id: Task.ID) -> String {
+    private static func idDigits(_ id: Task.ID) -> String { text(idNumber(id), length: idLength) }
+
+    private static func idNumber(_ id: Task.ID) -> Int {
         let bytes = id.uuid
-        let start = [bytes.0, bytes.1, bytes.2, bytes.3].reduce(0) { $0 << 8 | Int($1) }
-        return text((start * power(idLength)) >> 32, length: idLength)
+        let start = Int(bytes.0) << 24 | Int(bytes.1) << 16 | Int(bytes.2) << 8 | Int(bytes.3)
+        return (start * power(idLength)) >> 32
     }
 
-    private static func digits(of text: String) -> [Int] {
-        text.utf8.map { digitOfCharacter[$0] ?? 0 }
+    private static func digits(of text: String) -> [Int] { text.utf8.map(digit) }
+
+    /// The digits are 0–9, A–Z and a–z, in the order of their characters.
+    private static func character(_ digit: Int) -> UInt8 {
+        UInt8(digit < 10 ? 48 + digit : digit < 36 ? 55 + digit : 61 + digit)
+    }
+
+    private static func digit(_ character: UInt8) -> Int {
+        switch character {
+        case 48...57: Int(character) - 48
+        case 65...90: Int(character) - 55
+        case 97...122: Int(character) - 61
+        default: 0
+        }
     }
 
     private static func digit(_ digits: [Int], _ index: Int) -> Int {
@@ -127,21 +142,32 @@ enum OrderText {
     }
 
     private static func text(_ digits: [Int]) -> String {
-        String(digits.map { Character(UnicodeScalar(alphabet[$0])) })
+        String(bytes: digits.map(character), encoding: .ascii) ?? ""
     }
 
-    private static func text(_ value: Int, length: Int) -> String {
-        var value = value
-        var digits = Array(repeating: 0, count: length)
-        for index in digits.indices.reversed() {
-            digits[index] = value % base
-            value /= base
+    private static func text(_ value: Int, length: Int) -> String { text(of: [(value, length)]) }
+
+    /// The numbers one after the other, each with so many digits.
+    private static func text(of numbers: [(value: Int, length: Int)]) -> String {
+        let length = numbers.reduce(0) { $0 + $1.length }
+        return String(unsafeUninitializedCapacity: length) { buffer in
+            var end = 0
+            for (value, length) in numbers {
+                var value = value
+                end += length
+                for index in 1...length {
+                    buffer[end - index] = character(value % base)
+                    value /= base
+                }
+            }
+            return length
         }
-        return text(digits)
     }
 
     private static func power(_ exponent: Int) -> Int {
-        (0..<exponent).reduce(1) { result, _ in result * base }
+        var result = 1
+        for _ in 0..<exponent { result *= base }
+        return result
     }
 }
 

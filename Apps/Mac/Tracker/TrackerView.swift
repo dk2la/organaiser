@@ -11,6 +11,9 @@ struct TrackerView: View {
     @Environment(AppNavigator.self) private var navigator
     @State private var isShowingStatuses = false
     @State private var isShowingLabels = false
+    /// The field shows from the key for it until it is left empty, so that the bar stays quiet and nothing takes the
+    /// other keys.
+    @State private var showsSearch = false
     @FocusState private var isSearchFocused: Bool
 
     init(actions: TaskActionsModel) {
@@ -25,18 +28,9 @@ struct TrackerView: View {
             .background(background.color)
             .followsShownTasks(actions)
             .peeks(with: actions)
-            .showsTrackerMessages(of: actions)
-            .navigationTitle(title)
-            .navigationSubtitle(subtitle)
-            .searchable(text: $search.text, prompt: "Search Tasks or keys")
-            .searchFocused($isSearchFocused)
-            .onSubmit(of: .search) {
-                isSearchFocused = false
-                actions.enterSearchResults()
-            }
+            .screenBar(title, subtitle: subtitle) { tools }
             .task(id: search.text) { await search.search() }
             .task { await search.followUpdates() }
-            .toolbar { toolbar }
             .sheet(isPresented: $isShowingStatuses) {
                 StatusEditorView(commands: tracker.commands, projectID: nil)
             }
@@ -45,6 +39,7 @@ struct TrackerView: View {
             }
             .onAreaRequest(navigator) { navigator in
                 if navigator.take(.searchTasks) {
+                    showsSearch = true
                     isSearchFocused = true
                 }
             }
@@ -96,43 +91,48 @@ struct TrackerView: View {
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem {
-            Picker("Layout", selection: Binding(
-                get: { tracker.place.layout }, set: { tracker.options.setLayout($0) }
-            )) {
-                Label("List", systemImage: "list.bullet").tag(ViewLayout.list)
-                    .accessibilityLabel("List")
-                Label("Board", systemImage: "rectangle.split.3x1").tag(ViewLayout.board)
-                    .accessibilityLabel("Board")
+    private var searchField: some View {
+        TextField("Search Tasks", text: $search.text, prompt: .prompt("Search Tasks or keys"))
+            .textFieldStyle(.plain)
+            .font(ControlFont.small)
+            .focused($isSearchFocused)
+            .onAppear { isSearchFocused = true }
+            .onChange(of: isSearchFocused) {
+                if !isSearchFocused { showsSearch = false }
             }
-            .pickerStyle(.segmented)
-            .help(AppAction.switchLayout.tooltip)
-        }
+            .onSubmit {
+                isSearchFocused = false
+                actions.enterSearchResults()
+            }
+            .padding(.horizontal, Spacing.medium)
+            .frame(width: 190, height: 26)
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(ColorRole.separator.color) }
+    }
+
+    @ViewBuilder private var tools: some View {
+        if showsSearch || !search.text.isEmpty { searchField }
+        IconButton(
+            AppAction.switchLayout.title,
+            systemImage: tracker.place.layout == .board ? "list.bullet" : "rectangle.split.3x1",
+            help: AppAction.switchLayout.tooltip
+        ) { actions.perform(.switchLayout) }
         TrackerViewTools(actions: actions)
-        ToolbarItem {
-            Button(AppAction.newTask.title, systemImage: "plus") { actions.startNewTask() }
-                .help(AppAction.newTask.tooltip)
-        }
-        ToolbarItem {
-            Menu("More", systemImage: "ellipsis") {
-                OpenViewMenuItems(actions: actions)
-                // Today, All Tasks and Saved views have no Statuses of their own.
-                if let project {
-                    Divider()
-                    Button("Epics") { navigator.open(.epics(project.id)) }
-                    Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
-                } else if case .epic(let id, _) = tracker.view {
-                    Divider()
-                    Button("Epic Page") { navigator.open(.epic(id)) }
-                } else if tracker.view == .withoutProject {
-                    Divider()
-                    Button("Edit Statuses…") { isShowingStatuses = true }
-                }
+        ActionsMenu("More") {
+            OpenViewMenuItems(actions: actions)
+            // Today, All Tasks and Saved views have no Statuses of their own.
+            if let project {
                 Divider()
-                Button("Edit Labels…") { isShowingLabels = true }
+                Button("Epics") { navigator.open(.epics(project.id)) }
+                Button("Project Settings…") { navigator.open(.projectSettings(project.id)) }
+            } else if case .epic(let id, _) = tracker.view {
+                Divider()
+                Button("Epic Page") { navigator.open(.epic(id)) }
+            } else if tracker.view == .withoutProject {
+                Divider()
+                Button("Edit Statuses…") { isShowingStatuses = true }
             }
-            .menuIndicator(.hidden)
+            Divider()
+            Button("Edit Labels…") { isShowingLabels = true }
         }
     }
 }

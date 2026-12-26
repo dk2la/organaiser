@@ -22,6 +22,38 @@ struct SyncFolder {
         CommandLayer(store: FileTrackerStore(file: localFile), clock: FixedWallClock(now: now))
     }
 
+    /// A Capture that waits in the file of the builds that did not sync. Call it before the app reads the file.
+    func addQueuedCapture() async throws -> Capture {
+        let capture = Capture(
+            id: UUID(), transcript: "", createdAt: Date(timeIntervalSince1970: 1_800_000_000), status: .queued)
+        try await FileTrackerStore(file: localFile).apply([.save(.capture(capture))])
+        return capture
+    }
+
+    /// Makes the local file one of a build that kept everything in JSON.
+    func makeLocalFileOld() throws {
+        let records = try #require(try FileTrackerStore.records(in: localFile))
+        try JSONEncoder().encode(records).write(to: localFile)
+        try removeDatabase(besides: localFile)
+    }
+
+    /// The same for the sync file. `change` makes its JSON what that build wrote.
+    func makeSyncFileOld(_ change: (inout [String: Any]) -> Void = { _ in }) throws {
+        let file = try JSONEncoder().encode(syncFileOnDisk.load().file)
+        var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+        change(&json)
+        try JSONSerialization.data(withJSONObject: json).write(to: syncFileOnDisk.url)
+        try removeDatabase(besides: syncFileOnDisk.url)
+    }
+
+    private func removeDatabase(besides json: URL) throws {
+        let name = TrackerDatabase.file(besides: json).lastPathComponent
+        for file in try FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false))
+        where file.hasPrefix(name) {
+            try FileManager.default.removeItem(at: url.appending(path: file))
+        }
+    }
+
     /// Starts the app with sync; call it again to restart.
     /// `queue`: what the engine saved in its own state as still to upload.
     func appWithSync(
@@ -47,6 +79,7 @@ actor EnginelessStore: TrackerStore {
     /// How many of iCloud's changes this device has.
     private var seen = 0
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
+    private var isClosed = false
 
     init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = [], canSetAside: Bool = true) {
         self.disk = disk
@@ -56,7 +89,12 @@ actor EnginelessStore: TrackerStore {
 
     func load() throws -> [TrackerRecord] { Array(try file().records.values) }
 
+    /// The user quits the app. Call it before another app starts in the same folder and goes on: the command layer
+    /// answers a sign-out on its own time, and only one that still runs can write that to the file.
+    func close() { isClosed = true }
+
     func apply(_ changes: [TrackerChange]) throws {
+        guard !isClosed else { return }
         var updated = try file()
         queue(updated.store(changes))
         try save(updated)
@@ -168,23 +206,34 @@ actor EnginelessStore: TrackerStore {
 
     /// The user signed out of iCloud: this device forgets the account's data.
     func signOut(of account: String = "A", isSwitch: Bool = false) throws {
+        let before = try file().records
         let left = disk.leave(CKRecord.ID(recordName: account), try file(), isSignOut: !isSwitch)
         #expect((left.problem == nil) == canSetAside)
         pending = [:]
         seen = 0
         try save(left.file)
-        subscriber?.yield(RemoteChanges(left.file.records.values.map { .save($0) }, isComplete: true))
+        report(left.file, insteadOf: before, isComplete: !isSwitch)
     }
 
     func signIn(to account: String) throws {
         var updated = try file()
+        let before = updated.records
         let problem = disk.enter(CKRecord.ID(recordName: account), &updated)
         if canSetAside { #expect(problem == nil) }
         try save(updated)
         disk.removeSetAside(in: updated)
         queue(updated.everythingToQueue)
         seen = 0
-        subscriber?.yield(RemoteChanges(updated.records.values.map { .save($0) }, isComplete: false))
+        report(updated, insteadOf: before, isComplete: false)
+    }
+
+    /// As the adapter does: the app also hears what is gone, or it would write the other account's records back.
+    private func report(
+        _ file: SyncFile, insteadOf before: TrackedValues<TrackerRecordID, TrackerRecord>, isComplete: Bool
+    ) {
+        let removed = before.keys.filter { file.records[$0] == nil }
+        subscriber?.yield(RemoteChanges(
+            removed.map { .delete($0) } + file.records.values.map { .save($0) }, isComplete: isComplete))
     }
 
     func file() throws -> SyncFile {
@@ -197,7 +246,8 @@ actor EnginelessStore: TrackerStore {
     }
 
     private func save(_ updated: SyncFile) throws {
-        try disk.save(updated)
+        var updated = updated
+        try disk.save(&updated)
         data = updated
     }
 }

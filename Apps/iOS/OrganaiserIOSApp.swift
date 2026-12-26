@@ -1,4 +1,5 @@
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 @main
@@ -14,9 +15,12 @@ struct OrganaiserIOSApp: App {
         let commands = AppDependencies.makeCommandLayer()
         self.commands = commands
         let actions = TaskActionsModel(
-            tracker: TrackerModel(commands: commands, unsavedViews: AppAdapters.current.unsavedViews),
+            tracker: TrackerModel(
+                commands: commands, navigator: AppNavigator(selectedArea: IOSTab.start.area),
+                unsavedViews: AppAdapters.current.unsavedViews),
             unfinishedTask: AppAdapters.current.unfinishedTask,
-            commentDrafts: AppAdapters.current.commentDrafts)
+            commentDrafts: AppAdapters.current.commentDrafts,
+            quickEntry: AppDependencies.makeQuickEntryTools())
         actions.copy = { Clipboard.copy($0) }
         _actions = State(initialValue: actions)
         let notifier = AppDependencies.makePlannedDateNotifier(commands: commands)
@@ -29,6 +33,7 @@ struct OrganaiserIOSApp: App {
     var body: some Scene {
         WindowGroup {
             IOSShell(commands: commands, notificationSettings: notificationSettings, actions: actions)
+                .tint(ColorRole.accent.color)
                 .opensTaskLinks(commands: commands)
                 // The widgets open organaiser://capture and organaiser://new-task.
                 .onOpenURL { url in

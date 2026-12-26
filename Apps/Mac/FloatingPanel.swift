@@ -20,23 +20,27 @@ class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     /// Shows the panel, where it is if it is open, and gives it the keyboard.
-    func show() {
+    func show(takesKeyboard: Bool = true) {
         if !isVisible { placeOnActiveScreen() }
-        makeKeyAndOrderFront(nil)
+        if takesKeyboard { makeKeyAndOrderFront(nil) } else { orderFrontRegardless() }
     }
 
     /// How far below the top of the screen it opens, like Spotlight.
     func topMargin(in visible: NSRect) -> CGFloat { visible.height * 0.2 }
 
     /// Centered near the top of the screen with the mouse pointer.
-    private func placeOnActiveScreen() {
-        let mouse = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else {
+    func placeOnActiveScreen() {
+        guard let screen = Self.activeScreen else {
             center()
             return
         }
         let visible = screen.visibleFrame
         setFrameOrigin(NSPoint(
             x: visible.midX - frame.width / 2, y: visible.maxY - topMargin(in: visible) - frame.height))
+    }
+
+    /// The screen with the mouse pointer.
+    static var activeScreen: NSScreen? {
+        NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
     }
 }

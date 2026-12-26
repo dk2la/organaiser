@@ -31,7 +31,7 @@ struct CalendarTimelineTests {
         let timeline = CalendarTimeline(hourHeight: CalendarTimeline.iPhoneHourHeight, calendar: moscow)
         let day = Self.date(moscow, 2026, 12, 17, 0)
         #expect(timeline.offset(of: Self.date(moscow, 2026, 12, 17, 11, 20), onDayStarting: day) == 544)
-        #expect(CalendarTimeline.macHourHeight == 36)
+        #expect(CalendarTimeline.macHourHeight == 48)
     }
 
     @Test func timesOutsideTheDayAreClampedToItsEdges() {

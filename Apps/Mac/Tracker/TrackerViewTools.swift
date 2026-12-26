@@ -2,22 +2,19 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The toolbar buttons that narrow down and arrange the open view.
-struct TrackerViewTools: ToolbarContent {
+/// The buttons of the bar that narrow down and arrange the open view.
+struct TrackerViewTools: View {
     let actions: TaskActionsModel
 
-    var body: some ToolbarContent {
-        ToolbarItem {
-            Button(AppAction.addFilter.title, systemImage: "line.3.horizontal.decrease") { actions.openFilterMenu() }
-                .help(AppAction.addFilter.tooltip)
-                .filterMenu(actions.filterMenu, at: .button) { actions.closeFilterMenu() }
-                .disabled(actions.tracker.search.isSearching)
-        }
-        ToolbarItem {
-            Button(AppAction.displayOptions.title, systemImage: "slider.horizontal.3") {
-                actions.toggleDisplayOptions()
-            }
-            .help(AppAction.displayOptions.tooltip)
+    var body: some View {
+        IconButton(
+            AppAction.addFilter.title, systemImage: "line.3.horizontal.decrease", help: AppAction.addFilter.tooltip
+        ) { actions.openFilterMenu() }
+            .filterMenu(actions.filterMenu, at: .button) { actions.closeFilterMenu() }
+            .disabled(actions.tracker.search.isSearching)
+        IconButton(
+            AppAction.displayOptions.title, systemImage: "slider.horizontal.3", help: AppAction.displayOptions.tooltip
+        ) { actions.toggleDisplayOptions() }
             .popover(isPresented: Binding {
                 actions.isShowingDisplayOptions
             } set: {
@@ -26,7 +23,6 @@ struct TrackerViewTools: ToolbarContent {
                 DisplayOptionsMenu(actions.tracker.options)
             }
             .disabled(actions.tracker.search.isSearching)
-        }
     }
 }
 

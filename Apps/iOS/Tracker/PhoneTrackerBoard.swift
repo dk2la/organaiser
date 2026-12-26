@@ -74,7 +74,7 @@ private struct PhoneTrackerColumn: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         .overlay {
             if group.parts.allSatisfy(\.tasks.isEmpty) {
                 Text("No Tasks")

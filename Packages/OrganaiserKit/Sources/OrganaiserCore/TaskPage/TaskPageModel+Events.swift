@@ -35,15 +35,4 @@ extension TaskPageModel {
     public func removeLink(_ link: EventLink) async {
         await run(RemoveEventLink(task: reference, eventID: link.eventID))
     }
-
-    /// Finds the Capture the Task was created from. That never changes, so once is enough.
-    func findCaptureSource() async {
-        do {
-            captureSource = try await commands.execute(ListCaptures(), as: .user).first { capture in
-                capture.createdItems.contains { $0.itemID == taskID }
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
 }

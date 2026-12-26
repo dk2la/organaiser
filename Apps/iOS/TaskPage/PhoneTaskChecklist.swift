@@ -58,9 +58,7 @@ private struct PhoneChecklistRow: View {
             Button {
                 _Concurrency.Task { await model.setDone(item.id, !item.isDone) }
             } label: {
-                Image(systemName: style.systemImage)
-                    .font(TextRole.title3.font)
-                    .foregroundStyle(style.tickUsesAccent ? AnyShapeStyle(.tint) : AnyShapeStyle(style.tickColor.color))
+                CheckBox(isDone: item.isDone)
                     .frame(minWidth: Self.tickWidth, minHeight: TrackerMetrics.current.minimumTarget)
                     .contentShape(Rectangle())
             }

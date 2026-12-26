@@ -46,7 +46,7 @@ public final class SprintReportModel {
 
     /// Loads everything, and again after changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        let updates = await commands.updates()
+        let updates = await commands.updates(ignoring: .besideTasks)
         await refresh()
         for await _ in updates {
             // Changes that come meanwhile are told once more at the end.

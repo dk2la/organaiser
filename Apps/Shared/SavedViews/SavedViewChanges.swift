@@ -32,11 +32,7 @@ struct SavedViewChanges: View {
                 }
             }
             .font(TextRole.callout.font)
-            #if os(macOS)
-            .controlSize(.small)
-            #else
-            .buttonStyle(.bordered)
-            #endif
+            .panelButton()
             .lineLimit(1)
             .fixedSize()
         }

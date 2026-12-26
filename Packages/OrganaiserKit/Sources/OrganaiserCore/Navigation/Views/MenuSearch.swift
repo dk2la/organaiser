@@ -62,9 +62,11 @@ struct MenuHighlight<ID: Hashable> {
 
     mutating func set(_ id: ID?) { chosen = id }
 
-    /// Moves by so many entries and stops at the ends.
-    mutating func move(by step: Int, in entries: [ID]) {
+    /// Moves by so many entries and stops at the ends, or with `wraps` goes on at the other end.
+    mutating func move(by step: Int, in entries: [ID], wraps: Bool = false) {
         guard let current = id(in: entries), let place = entries.firstIndex(of: current) else { return }
-        chosen = entries[min(max(place + step, 0), entries.count - 1)]
+        let next = place + step
+        let count = entries.count
+        chosen = entries[wraps ? ((next % count) + count) % count : min(max(next, 0), count - 1)]
     }
 }

@@ -56,13 +56,12 @@ struct OldBuildWorld {
 
     /// Makes the file on disk one of an old build: this version cannot write one any more.
     private func stripNewFields(imported: Bool) throws {
-        let url = folder.syncFileOnDisk.url
-        var file = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] ?? [:]
-        file["knownFields"] = nil
-        file["edits"] = nil
-        if !imported { file["hasImportedLocalFile"] = nil }
-        file["records"] = Self.withoutNewFields(file["records"] ?? [])
-        try JSONSerialization.data(withJSONObject: file).write(to: url)
+        try folder.makeSyncFileOld { file in
+            file["knownFields"] = nil
+            file["edits"] = nil
+            if !imported { file["hasImportedLocalFile"] = nil }
+            file["records"] = Self.withoutNewFields(file["records"] ?? [])
+        }
     }
 
     private static func withoutNewFields(_ value: Any) -> Any {

@@ -34,7 +34,8 @@ public final class DraftListModel {
 
     /// Loads again whenever the Tracker data changes, including changes synced from another device.
     public func followUpdates() async {
-        for await _ in await commands.updates() {
+        // A draft can be of a Task that comes from a Note.
+        for await _ in await commands.updates(ignoring: Set.besideTasks.subtracting([.taskDraft, .note])) {
             await refresh()
         }
     }

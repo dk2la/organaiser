@@ -22,6 +22,7 @@ struct PhoneSavedViewRows: View {
             }
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
         }
         .onMove(perform: isPinned ? { actions.movePinnedViews(from: $0, to: $1) } : nil)
     }
@@ -62,7 +63,7 @@ struct PhoneSavedViewActions: View {
     }
 }
 
-/// Errors, and what an action did or why it did nothing; the latter goes away by itself.
+/// Errors, until the user has read them. What an action did is told over the whole app (`showsToasts`).
 struct PhoneTrackerMessages: View {
     let actions: TaskActionsModel
 
@@ -71,9 +72,6 @@ struct PhoneTrackerMessages: View {
     var body: some View {
         if let message = tracker.errorMessage {
             banner(message, color: .danger) { tracker.errorMessage = nil }
-        } else if let notice = actions.notice {
-            banner(notice, color: .text) { actions.notice = nil }
-                .goesAway(notice, of: actions)
         }
     }
 

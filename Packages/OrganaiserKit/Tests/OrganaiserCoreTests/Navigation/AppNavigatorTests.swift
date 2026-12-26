@@ -24,7 +24,7 @@ struct AppNavigatorTests {
         let navigator = AppNavigator()
         navigator.perform(.newNote)
         #expect(navigator.selectedArea == .notes)
-        navigator.perform(.newEvent)
+        navigator.perform(.showEvent(.sample("Call", calendar: .home, start: day(0, hour: 10))))
         #expect(navigator.selectedArea == .calendar)
         navigator.perform(.searchTasks)
         #expect(navigator.selectedArea == .tracker)
@@ -33,15 +33,15 @@ struct AppNavigatorTests {
     @Test func anAreaCannotTakeAnotherAreasRequest() {
         let navigator = AppNavigator()
         navigator.perform(.newNote)
-        #expect(!navigator.take(.newEvent))
+        #expect(!navigator.take(.searchTasks))
         #expect(navigator.request == .newNote)
     }
 
     @Test func theLatestRequestWins() {
         let navigator = AppNavigator()
         navigator.perform(.newNote)
-        navigator.perform(.newEvent)
-        #expect(navigator.request == .newEvent)
+        navigator.perform(.searchTasks)
+        #expect(navigator.request == .searchTasks)
     }
 
     // MARK: Screens over an Area

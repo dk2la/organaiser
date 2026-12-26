@@ -14,35 +14,30 @@ struct StatusEditorView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Statuses of", selection: $model.projectID) {
-                        Text("Tasks without a Project").tag(Project.ID?.none)
-                        ForEach(model.projects) { project in
-                            Text("\(project.name) (\(project.key))").tag(Optional(project.id))
-                        }
+        FormPanel("Statuses", action: { dismiss() }, content: {
+            Section {
+                ChoiceRow("Statuses of", valueName: projectName, selection: $model.projectID) {
+                    Text("Tasks without a Project").tag(Project.ID?.none)
+                    ForEach(model.projects) { project in
+                        Text("\(project.name) (\(project.key))").tag(Optional(project.id))
                     }
-                } footer: {
-                    Text("Each Project has its own Statuses, and so do the Tasks without a Project.")
                 }
-                StatusSetSection(model: model)
+            } footer: {
+                Text("Each Project has its own Statuses, and so do the Tasks without a Project.")
             }
-            .formStyle(.grouped)
-            .navigationTitle("Statuses")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .savesTypedTexts(of: model)
-            .task(id: model.projectID) {
-                await model.saveTexts()  // Those of the Project shown until now.
-                await model.refresh()
-            }
+            StatusSetSection(model: model)
+        })
+        .savesTypedTexts(of: model)
+        .task(id: model.projectID) {
+            await model.saveTexts()  // Those of the Project shown until now.
+            await model.refresh()
         }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 420)
         #endif
+    }
+
+    private var projectName: String {
+        model.projects.first { $0.id == model.projectID }?.name ?? "Tasks without a Project"
     }
 }

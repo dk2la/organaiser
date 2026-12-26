@@ -186,7 +186,8 @@ extension TrackerState {
 
     /// The Statuses that were deleted, as they were then, the latest deletion last.
     var deletedStatuses: [Status] {
-        activityLog.flatMap(\.changes).compactMap { $0.after == nil ? $0.before?.status : nil }
+        activityLog.lazy.filter { $0.marks.contains { $0.kind == .status && $0.isRemoved } }
+            .flatMap(\.changes).compactMap { $0.after == nil ? $0.before?.status : nil }
     }
 
     /// The copy of a shared Status to add to the set of a Project; nil when the set has a Status like it, or the

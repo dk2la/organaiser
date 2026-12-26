@@ -168,7 +168,7 @@ struct CommandPaletteChangeTests {
         try await screen.tasks("One", "Two")
         await screen.press(.us(.downArrow))
         await screen.openPalette(typing: "trash")
-        #expect(screen.entries == ["Trash", "Move to Trash"])
+        #expect(screen.entries == ["Move to Trash", "Trash"])
         _ = try await screen.bed.commands.execute(DeleteTask(task: "T-1"), as: .user)
         await screen.tracker.refresh()
         actions.update()

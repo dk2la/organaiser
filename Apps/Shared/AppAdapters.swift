@@ -9,12 +9,18 @@ struct AppAdapters: Sendable {
     var calendarStore: any CalendarStore
     var ownChanges: any OwnChangeStore
     var secrets: any SecretStore
+    /// Turns what is said or written into Proposals.
+    var captureLLM: any CaptureLLM
     var capturePreferences: any CapturePreferencesStore
     var captureAudio: any CaptureAudioStore
+    /// Listens and writes down in place of the microphone and the STT provider; nil outside a demo.
+    var voice: (recorder: any AudioRecorder, transcriber: any SpeechTranscriber)?
     var notifications: any NotificationScheduler
     var notificationTime: any NotificationTimeStore
     /// The text left in the dialog for a new Task.
     var unfinishedTask: any UnfinishedTaskStore
+    /// The text left in quick entry.
+    var unfinishedText: any UnfinishedTextStore
     /// Comments that are written but not sent.
     var commentDrafts: any CommentDraftStore
     /// The changes to Saved views that are not saved.
@@ -53,11 +59,13 @@ struct AppAdapters: Sendable {
             calendarStore: EventKitCalendarStore(),
             ownChanges: UserDefaultsOwnChangeStore(),
             secrets: KeychainSecretStore(),
+            captureLLM: OpenRouterCaptureLLM(secrets: KeychainSecretStore()),
             capturePreferences: UserDefaultsCapturePreferencesStore(),
             captureAudio: FileCaptureAudioStore(directory: dataDirectory.appending(path: "CaptureAudio")),
             notifications: UserNotificationScheduler(),
             notificationTime: UserDefaultsNotificationTimeStore(enabledByDefault: showsMorningNotificationByDefault),
             unfinishedTask: UserDefaultsUnfinishedTaskStore(),
+            unfinishedText: UserDefaultsUnfinishedTextStore(),
             commentDrafts: UserDefaultsCommentDraftStore(),
             unsavedViews: UserDefaultsUnsavedViewStore(),
             gitHub: liveGitHub)

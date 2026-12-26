@@ -33,6 +33,9 @@ extension SyncFile {
         }
     }
 
+    /// What an Actor changed or deleted and iCloud has yet to get.
+    var changedByUser: Set<TrackerRecordID> { Set(unsent.lazy.filter(\.value).map(\.key)) }
+
     /// Deletions that iCloud has yet to hear of.
     var unsentDeletions: Set<TrackerRecordID> {
         Set(unsent.keys.filter { records[$0] == nil && !provisional.contains($0) })
@@ -79,7 +82,7 @@ extension SyncFile {
             if provisional.contains(id) { aside.provisional.insert(id) }
         }
         aside.deleted = unsentDeletions
-        aside.byUser = Set(unsent.filter(\.value).keys)
+        aside.byUser = changedByUser
         aside.knownFields = knownFields
         aside.edits = edits
         return aside
@@ -163,7 +166,7 @@ extension SyncFileOnDisk {
         } else if let owner = file.keptFor {
             (file, problem) = leave(owner, file, isSignOut: false)
         }
-        let later = Set(file.unsent.filter(\.value).keys)
+        let later = file.changedByUser
         for url in setAsideFiles(for: account) where !file.broughtBack.contains(url.lastPathComponent) {
             do {
                 file.bringBack(try JSONDecoder().decode(SetAside.self, from: Data(contentsOf: url)), except: later)

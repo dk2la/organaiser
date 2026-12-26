@@ -1,14 +1,15 @@
 import Foundation
 
-/// Sends a Note's title and text to the LLM, offering only `create_task`, and keeps the Task Proposals
-/// with the Note as their source (a Capture with `noteID`). Confirmed Tasks link back to the Note and,
+/// "Find Tasks and Events": sends a Note's title and text to the LLM, offering only `create_task` and
+/// `create_event`, and keeps the Proposals with the Note as their source (a Capture with `noteID`). The name is from
+/// when there were only Tasks; Agents know the command by it. Confirmed Tasks link back to the Note and,
 /// unless the LLM chose another existing Project, go into the Note's Project. A failed LLM call keeps
 /// the generation (status `failed`) for `retry_capture`.
 public struct GenerateTasksFromNote: PreparedCommand {
     public static let name = "generate_tasks_from_note"
     public static let summary = """
-        Generate Task Proposals from a Note: its title and text go to the LLM, which proposes Tasks that wait \
-        to be confirmed with confirm_proposal (they then link back to the Note and go into its Project). \
+        Find Tasks and Events in a Note: its title and text go to the LLM, whose Proposals wait to be confirmed \
+        with confirm_proposal (Tasks then link back to the Note and go into its Project). \
         Uses the user's OpenRouter key. A failed LLM call is kept with status failed; retry it with retry_capture.
         """
     public static let argumentDescriptions = ["note": "The id of the Note, as list_notes returns it."]

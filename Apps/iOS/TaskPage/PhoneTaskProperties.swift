@@ -2,24 +2,16 @@ import OrganaiserCore
 import OrganaiserDesign
 import SwiftUI
 
-/// The properties of the Task that are set, "Add" for the others, and the links to Events, the Note and the
-/// Capture, side by side below the title. A tap on a property opens its sheet.
+/// The properties of the Task that are set, "Add" for the others, and the links to Events and the Note, side by side
+/// below the title. A tap on a property opens its sheet.
 struct PhoneTaskProperties: View {
     let model: TaskPageModel
     let commands: CommandLayer
     @State private var editingEvent: EventForm?
-    @State private var openLink: LinkSheet?
+    @State private var openedNote: OpenedNote?
 
-    private enum LinkSheet: Identifiable {
-        case note(Note.ID)
-        case capture(Capture)
-
-        var id: UUID {
-            switch self {
-            case .note(let id): id
-            case .capture(let capture): capture.id
-            }
-        }
+    private struct OpenedNote: Identifiable {
+        let id: Note.ID
     }
 
     var body: some View {
@@ -39,19 +31,14 @@ struct PhoneTaskProperties: View {
         .eventEditor($editingEvent, commands: commands, calendars: model.calendars) {
             await model.refreshEvents()
         }
-        .sheet(item: $openLink) { link in
+        .sheet(item: $openedNote) { note in
             NavigationStack {
-                Group {
-                    switch link {
-                    case .note(let id): NoteView(commands: commands, noteID: id)
-                    case .capture(let capture): PhoneTaskCapture(capture: capture)
+                PhoneNote(commands: commands, noteID: note.id)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Close", systemImage: "xmark") { openedNote = nil }
+                        }
                     }
-                }
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Close", systemImage: "xmark") { openLink = nil }
-                    }
-                }
             }
         }
     }
@@ -63,15 +50,10 @@ struct PhoneTaskProperties: View {
     @ViewBuilder private var links: some View {
         ForEach(model.linkedEvents, id: \.link) { event($0) }
         if let note = model.details?.note {
-            chip { openLink = .note(note.id) } label: {
+            chip { openedNote = OpenedNote(id: note.id) } label: {
                 TrackerActionLabel(note.title, icon: .symbol("note.text"))
             }
             .accessibilityLabel("From Note: \(note.title)")
-        }
-        if let capture = model.captureSource {
-            chip { openLink = .capture(capture) } label: {
-                TrackerActionLabel("From Capture", icon: .symbol("waveform"))
-            }
         }
     }
 
@@ -102,21 +84,10 @@ struct PhoneTaskProperties: View {
     }
 }
 
-/// The words the Task was made from.
-private struct PhoneTaskCapture: View {
-    let capture: Capture
+private struct PhoneNote: View {
+    let commands: CommandLayer
+    let noteID: Note.ID
+    @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
-        List {
-            Text(capture.transcript)
-                .font(TextRole.body.font)
-                .foregroundStyle(ColorRole.text.color)
-                .textSelection(.enabled)
-            Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
-                .font(TextRole.footnote.font)
-                .foregroundStyle(ColorRole.trackerTextSecondary.color)
-        }
-        .navigationTitle("Capture")
-        .navigationBarTitleDisplayMode(.inline)
-    }
+    var body: some View { NoteView(commands: commands, noteID: noteID, close: { dismiss() }) }
 }

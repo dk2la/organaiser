@@ -29,7 +29,7 @@ struct ProjectGitHubSection: View {
                 ProjectIssueSwitches(row: row, model: model)
             }
             HStack {
-                TextField("Repository", text: $model.newRepository, prompt: Text("owner/name"))
+                TextField("Repository", text: $model.newRepository, prompt: .prompt("Repository: owner/name"))
                     .autocorrectionDisabled()
                     .onSubmit(connect)
                 Button("Connect", action: connect)
@@ -67,15 +67,14 @@ private struct GitHubRepositoryRow: View {
             }
             Spacer(minLength: Spacing.medium)
             if row.status != nil {
-                Button("Refresh", systemImage: "arrow.clockwise") { _Concurrency.Task { await model.read() } }
-                    .labelStyle(.iconOnly)
+                IconButton(
+                    "Refresh", systemImage: "arrow.clockwise", help: "Read all connected repositories now"
+                ) { _Concurrency.Task { await model.read() } }
                     .disabled(model.isReading)
-                    .help("Read all connected repositories now")
             }
             Button("Disconnect", role: .destructive) { _Concurrency.Task { await model.disconnect(row) } }
                 .help("The links made so far stay")
         }
-        .buttonStyle(.borderless)
     }
 
     @ViewBuilder private func state(_ status: GitHubRepositoryStatus) -> some View {
@@ -112,22 +111,20 @@ private struct GitHubTokenSection: View {
         Section {
             if let masked = model.maskedToken, !isReplacing {
                 LabeledContent("Token") {
-                    Text(masked).font(TextRole.code.font)
+                    HStack(spacing: Spacing.medium) {
+                        Text(masked).font(TextRole.code.font)
+                        Button("Replace") { isReplacing = true }
+                        Button("Remove", role: .destructive) { _Concurrency.Task { await model.removeToken() } }
+                    }
                 }
-                HStack {
-                    Button("Replace") { isReplacing = true }
-                    Button("Remove", role: .destructive) { _Concurrency.Task { await model.removeToken() } }
-                }
-                .buttonStyle(.borderless)
             } else {
-                SecureField("Token", text: $entered, prompt: Text("github_pat_…"))
-                    .onSubmit(save)
-                HStack {
+                HStack(spacing: Spacing.medium) {
+                    SecureField("Token", text: $entered, prompt: .prompt("github_pat_…"))
+                        .onSubmit(save)
                     Button("Save", action: save)
                         .disabled(entered.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isReplacing { Button("Cancel", action: close) }
                 }
-                .buttonStyle(.borderless)
             }
         } header: {
             Text("GitHub token")

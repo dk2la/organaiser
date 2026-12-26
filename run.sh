@@ -32,6 +32,7 @@ Checks (run before every pull request; CI runs them on ubuntu-latest):
 Build and test (CI runs them on macos-latest):
   generate     Generate Organaiser.xcodeproj from project.yml (XcodeGen)
   test         Run the shared package tests on macOS (swift test)
+  bench        Measure time, processor, memory and disk on a year of made-up data (Debug, macOS)
   test-ios     Run the shared package tests on an iOS Simulator
   build-mac    Build the macOS app (Debug, unsigned)
   build-ios    Build the iOS app for the iOS Simulator (Debug, unsigned)
@@ -133,6 +134,17 @@ cmd_test() {
     # Package.resolved is shared with xcodebuild, which also pins the app-only packages (e.g.
     # KeyboardShortcuts). Using the pinned versions keeps swift test from rewriting the file.
     swift test --package-path "$PACKAGE_DIR" --force-resolved-versions
+}
+
+# Prints one line per measurement. Each group runs in a process of its own, one after the other: they
+# would disturb each other's numbers.
+cmd_bench() {
+    swift build --build-tests --package-path "$PACKAGE_DIR" --force-resolved-versions --quiet
+    local group
+    for group in file syncFile memory screens followers; do
+        ORGANAISER_BENCH=1 swift test --skip-build --package-path "$PACKAGE_DIR" --force-resolved-versions \
+            --filter "OrganaiserBenchmarks.Benchmarks/$group\\(" 2>&1 | grep -E '^bench|error:|✘' || true
+    done
 }
 
 cmd_test_ios() {
@@ -246,6 +258,7 @@ for subcommand in "$@"; do
         prechecks) cmd_prechecks ;;
         generate) cmd_generate ;;
         test) cmd_test ;;
+        bench) cmd_bench ;;
         test-ios) cmd_test_ios ;;
         build-mac) cmd_build_mac ;;
         build-ios) cmd_build_ios ;;

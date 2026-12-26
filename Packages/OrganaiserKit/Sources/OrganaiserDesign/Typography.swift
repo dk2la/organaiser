@@ -2,24 +2,35 @@ import SwiftUI
 
 /// How a text role is set: a Dynamic Type text style on the system font, an optional weight and a design.
 /// Plain data, so the type scale can be tested without rendering.
+///
+/// The iPhone follows Dynamic Type. The Mac has none, and its text styles are smaller than the redesign prototype's
+/// type, so there each style has the size of the prototype (`MacType`).
 public struct FontSpec: Hashable, Sendable {
     public var textStyle: Font.TextStyle
     public var weight: Font.Weight?
     public var design: Font.Design
+    /// A size of its own on the Mac, in points; nil takes the one of the text style.
+    public var macSize: CGFloat?
 
-    public init(textStyle: Font.TextStyle, weight: Font.Weight? = nil, design: Font.Design = .default) {
+    public init(
+        textStyle: Font.TextStyle, weight: Font.Weight? = nil, design: Font.Design = .default, macSize: CGFloat? = nil
+    ) {
         self.textStyle = textStyle
         self.weight = weight
         self.design = design
+        self.macSize = macSize
     }
 
-    /// The font: the system font at the text style's size, so it follows Dynamic Type.
     public var font: Font {
+        #if os(macOS)
+        Font(MacType.font(size: macSize ?? MacType.size(of: textStyle), weight: weight, design: design))
+        #else
         .system(textStyle, design: design, weight: weight)
+        #endif
     }
 }
 
-/// The type scale: the system font with Dynamic Type text styles, plus monospace for
+/// The type scale: the system font with the text styles of `FontSpec`, plus monospace for
 /// Task keys and code. Views use `role.font`.
 public enum TextRole: CaseIterable, Sendable {
     case largeTitle, title, title2, title3, headline, body, callout, subheadline, footnote, caption, caption2

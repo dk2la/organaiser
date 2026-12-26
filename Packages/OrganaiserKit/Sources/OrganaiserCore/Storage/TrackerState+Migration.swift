@@ -12,8 +12,8 @@ extension TrackerState {
     ///   (derive the ids of new records from existing ids);
     /// - repeatable: on migrated data it changes nothing.
     ///
-    /// The steps for the Statuses of Projects change only this data and save nothing (see
-    /// `TrackerState+StatusSets`).
+    /// The steps for the Statuses of Projects and the Notes of Captures change only this data and save nothing (see
+    /// `TrackerState+StatusSets` and `TrackerState+CaptureNotes`).
     ///
     /// The completion and cancellation times of Tasks are corrected last, after the repairs of a merge
     /// (`correctClosingTimes`).
@@ -24,6 +24,7 @@ extension TrackerState {
         let changes = addMissingStatuses()
         completeStatusesOfProjects()
         moveTasksToStatusesOfTheirProject()
+        makeNotesOfCaptures()
         return changes + addMissingDuplicates()
     }
 

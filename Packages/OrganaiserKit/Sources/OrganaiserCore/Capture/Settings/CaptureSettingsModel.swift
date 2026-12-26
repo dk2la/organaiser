@@ -42,7 +42,7 @@ public final class CaptureSettingsModel {
         let chosen = availableModels.first { $0.id == llmModelID }
         guard chosen?.isFree ?? LLMModel.looksFree(id: llmModelID) else { return nil }
         return "This is a free model. Its provider may log or train on your prompts, "
-            + "which include your Capture transcripts and Project names."
+            + "which include what you dictate and the names of your Projects."
     }
 
     /// Stores a key; surrounding whitespace from pasting is dropped.

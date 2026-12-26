@@ -1,6 +1,6 @@
 /// The hotkeys that work in every app. The shortcuts inside Organaiser are in `AppAction`.
 public enum GlobalHotkey: String, CaseIterable, Identifiable, Sendable {
-    /// Opens the Capture window and records.
+    /// Opens the panel over other apps and listens; pressed again it saves what was said.
     case capture
     /// Opens the dialog for a new Task.
     case newTask
@@ -9,7 +9,7 @@ public enum GlobalHotkey: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .capture: "Capture"
+        case .capture: "Dictate"
         case .newTask: "New Task"
         }
     }

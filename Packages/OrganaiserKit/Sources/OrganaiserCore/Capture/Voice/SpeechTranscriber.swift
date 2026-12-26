@@ -27,9 +27,9 @@ public enum SpeechTranscriberError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .missingAPIKey:
-            "There is no ElevenLabs API key. Add yours in Settings > Capture."
+            "There is no ElevenLabs API key. Add yours in Settings."
         case .service(kind: "auth_error", _):
-            "ElevenLabs did not accept the API key. Check it in Settings > Capture."
+            "ElevenLabs did not accept the API key. Check it in Settings."
         case .service(kind: "quota_exceeded", _):
             "The ElevenLabs quota is used up. Check your ElevenLabs plan."
         case .service(kind: "rate_limited", _), .service(kind: "commit_throttled", _):

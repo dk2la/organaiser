@@ -8,7 +8,7 @@ extension CommandLayer {
 
     /// The Agents Organaiser knows.
     func agents() async throws(CommandError) -> [String] {
-        try await execute(ListTaskProperties(), as: .user)[.agent]?.options.map(\.name) ?? []
+        try await execute(ListAgentNames(), as: .user)
     }
 
     /// The epics of the Project, closed ones too; none without a Project.
@@ -29,5 +29,15 @@ extension CommandLayer {
         guard let project else { return [] }
         return try await execute(ListEpics(projectKey: project.key), as: .user)
             .flatMap { $0.milestones.map { MilestoneSummary($0.milestone) } }
+    }
+}
+
+/// The names of the Agents, by name. `ListTaskProperties` has them too, with the values of every other property.
+/// Not in `CommandCatalog`: it is only for the menus.
+private struct ListAgentNames: Query {
+    static let name = "list_agent_names"
+
+    func execute(in context: inout CommandContext) -> [String] {
+        context.derived?.agentNames(in: context.state) ?? context.state.agentNames
     }
 }

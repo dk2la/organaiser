@@ -15,7 +15,7 @@ public actor SprintRolloverSchedule {
     }
 
     public func run() async {
-        let updates = await commands.updates()  // Subscribe first so no change is missed.
+        let updates = await commands.updates(ignoring: .besideTasks)  // Subscribe first so no change is missed.
         async let waiting: Void = rollOverWhenSprintsEnd()
         for await _ in updates { await rollOver() }
         await waiting

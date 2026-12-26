@@ -22,7 +22,18 @@ struct NoteSnippetTests {
         #expect(NoteSnippet.text(of: "1. Call ORG-12 owner\n2. Re-plan Q1") == "Call ORG-12 owner Re-plan Q1")
     }
 
-    @Test(arguments: ["", "  \n\n ", "#\n---\n"])
+    @Test func aLinkIsItsName() {
+        let body = "See [the docs](https://example.com/a_b), then *write*"
+        #expect(NoteSnippet.text(of: body) == "See the docs, then write")
+    }
+
+    @Test func aLongTextIsReadOnlyAsFarAsItIsShown() {
+        let snippet = NoteSnippet.text(of: String(repeating: "- [x] **one** more\n", count: 5_000))
+        #expect(snippet.count > 190 && snippet.count <= 200)
+        #expect(snippet.hasPrefix("one more one more"))
+    }
+
+    @Test(arguments: ["", "  \n\n ", "# \n---\n"])
     func emptyOrMarkOnlyTextHasNoSnippet(body: String) {
         #expect(NoteSnippet.text(of: body).isEmpty)
     }

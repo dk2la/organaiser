@@ -18,7 +18,7 @@ struct EpicsView: View {
     var body: some View {
         Group {
             if model.isGone {
-                ContentUnavailableView("This Project no longer exists", systemImage: "folder.badge.questionmark")
+                EmptyMessage("This Project no longer exists.")
             } else if model.project == nil {
                 Color.clear  // Not nothing: the task that loads the epics needs a view.
             } else if model.epics.isEmpty, !isAdding {
@@ -29,17 +29,16 @@ struct EpicsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ColorRole.background.color)
-        .navigationTitle(model.project.map { "\($0.name): Epics" } ?? "Epics")
+        .screenBar(model.project.map { "\($0.name): Epics" } ?? "Epics") {
+            Button("New Epic", action: startAdding)
+                #if os(macOS)
+                .buttonStyle(AppButtonStyle(isQuiet: true))
+                #endif
+                .disabled(model.project == nil)
+        }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem {
-                Button("New Epic", systemImage: "plus", action: startAdding)
-                    .help("New Epic")
-                    .disabled(model.project == nil)
-            }
-        }
         .task { await model.follow() }
         .confirmationDialog(
             "Delete “\(deleting?.epic.name ?? "")”?", isPresented: isDeleting, presenting: deleting
@@ -55,12 +54,10 @@ struct EpicsView: View {
     }
 
     private var empty: some View {
-        ContentUnavailableView {
-            Label("No epics", systemImage: "square.stack.3d.up")
-        } description: {
-            Text("An epic gathers Tasks of the Project into a larger piece of work, with milestones as its stages.")
-        } actions: {
-            Button("New Epic", action: startAdding)
+        EmptyMessage(
+            "No epics. An epic gathers Tasks of the Project into a larger piece of work, with milestones as its stages."
+        ) {
+            Button("New Epic", action: startAdding).buttonStyle(AppButtonStyle())
         }
     }
 
@@ -69,6 +66,7 @@ struct EpicsView: View {
             if let message = model.errorMessage {
                 SettingsErrorMessage(message) { model.errorMessage = nil }
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             rows(model.openEpics)
             if isAdding { newEpic }
@@ -94,6 +92,7 @@ struct EpicsView: View {
                 .contextMenu { menu(epic) }
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
         }
         .onMove { offsets, target in _Concurrency.Task { await model.move(epics, from: offsets, to: target) } }
     }
@@ -129,6 +128,7 @@ struct EpicsView: View {
         .frame(minHeight: TrackerMetrics.current.rowMinHeight)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
         .onAppear { isNaming = true }
         .onChange(of: isNaming) {
             // Left without a name; a name that is there stays, so that nothing typed is lost.

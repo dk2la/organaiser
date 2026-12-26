@@ -89,7 +89,7 @@ struct CaptureLabelTests {
         let note = try await testbed.commands.execute(
             CreateNote(title: "Look", body: "Sketch it", projectKey: "ORG"), as: .user)
 
-        let batch = try await testbed.service.generateTasks(fromNote: note.id)
+        let batch = try await testbed.service.findTasksAndEvents(inNote: note.id)
         _ = try await testbed.service.confirm(batch.proposals[0].id, in: batch.id)
 
         #expect(try await testbed.commands.labels(of: "ORG-1") == ["Design"])

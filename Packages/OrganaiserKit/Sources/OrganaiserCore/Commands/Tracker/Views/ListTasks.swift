@@ -46,10 +46,13 @@ public struct ListTasks: Query {
         let properties = try groupings(in: view)
 
         let closedSince = view.closedSince(closed ?? .week)
-        var shown: [Task] = [], hidden: [Task] = []
-        for task in view.state.tasks.values where !task.isInTrash && filter.matches(task) {
+        let sorter = TaskSorter(ordering ?? .manual, in: view)
+        let tree = view.tree
+        var found: [TaskSorter.Ranked] = [], hidden: [Task] = []
+        for place in view.state.tasks.inManualOrder {
             // While data is still arriving, a Task whose Status is not here yet does not show.
-            guard let status = view.state.status(of: task) else { continue }
+            guard let task = view.state.tasks[place.id], !task.isInTrash, filter.matches(task),
+                  let status = view.state.status(of: task) else { continue }
             // A Task without a closing time (data from before it was recorded) counts as just closed.
             let shows = !status.category.isClosed
                 || closedSince.map { (task.closedAt ?? .distantFuture) >= $0 } ?? false
@@ -57,13 +60,11 @@ public struct ListTasks: Query {
                 hidden.append(task)
                 continue
             }
-            var visible = view.state.withVisibleEstimate(
-                view.state.withVisibleEpic(view.state.withVisibleLabels(task)))
-            visible = view.sprints.withVisibleSprint(visible)
-            visible.parentID = view.tree.parent(of: task.id)
-            shown.append(visible)
+            let visible = view.state.withVisibleReferences(task, sprints: view.sprints) { tree.parent(of: $0.id) }
+            found.append(TaskSorter.Ranked(rank: sorter.rank(of: task, in: status), task: visible))
         }
-        shown = TaskSorter(ordering ?? .manual, in: view).sorted(shown)
+        let shown = TaskSorter.sorted(found)
+        let relationRoles = view.relationRoles
         let epics = view.epics
         let estimateSettings = Dictionary(uniqueKeysWithValues: view.projects.compactMap { project in
             project.estimateSettings.map { (project.id.uuidString, $0) }
@@ -78,21 +79,23 @@ public struct ListTasks: Query {
             labels: view.labels, epics: epics.map(EpicSummary.init),
             milestones: epics.flatMap { view.state.milestones(of: $0.id) }.map(MilestoneSummary.init),
             sprints: view.sprints(for: shown),
-            blockedTaskIDs: Set(shown.lazy.map(\.id).filter { view.relationRoles.of($0).contains(.blocked) }),
+            blockedTaskIDs: Set(shown.lazy.map(\.id).filter { relationRoles.of($0).contains(.blocked) }),
             parents: Set(shown.compactMap(\.parentID)).compactMap { view.state.tasks[$0] }
                 .compactMap(view.state.summary(of:)),
-            progress: Self.progress(of: shown, in: view),
+            progress: Self.progress(of: shown, with: tree, in: view.state),
             estimateSettings: estimateSettings.isEmpty ? nil : estimateSettings,
             missingProjects: view.state.missingProjects(of: query.filter))
     }
 
     /// The progress of the Tasks that have subtasks, by Task id.
-    private static func progress(of tasks: [Task], in view: ViewContext) -> [String: TaskProgress] {
+    private static func progress(
+        of tasks: [Task], with tree: TaskTree, in state: TrackerState
+    ) -> [String: TaskProgress] {
         var result: [String: TaskProgress] = [:]
         for task in tasks {
-            let subtasks = view.tree.subtasks(of: task.id)
+            let subtasks = tree.subtasks(of: task.id)
             guard !subtasks.isEmpty else { continue }
-            result[task.id.uuidString] = view.state.progress(of: subtasks.compactMap { view.state.tasks[$0] })
+            result[task.id.uuidString] = state.progress(of: subtasks.compactMap { state.tasks[$0] })
         }
         return result
     }

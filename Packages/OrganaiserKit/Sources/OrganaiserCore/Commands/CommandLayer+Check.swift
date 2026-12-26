@@ -8,7 +8,7 @@ extension CommandLayer {
         let now = clock.now
         do throws(CommandError) {
             var context = CommandContext(
-                state: try await rolledOverState(at: now, saving: false), now: now, timeZone: clock.timeZone,
+                state: try await rolledOverState(at: now, saving: false).state, now: now, timeZone: clock.timeZone,
                 firstWeekday: clock.firstWeekday, locale: clock.locale, actor: actor,
                 calendar: InMemoryCalendarStore(), ownChanges: [])
             _ = try await command.execute(in: &context)

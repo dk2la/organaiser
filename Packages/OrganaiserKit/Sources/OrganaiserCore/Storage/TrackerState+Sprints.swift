@@ -4,6 +4,13 @@ import Foundation
 extension TrackerState {
     func sprintPlan(of projectID: Project.ID) -> SprintPlan? { sprintPlans[Sprint.planID(of: projectID)] }
 
+    /// The sprints at `now`.
+    /// - Parameter known: those of earlier data, to take when nothing about them changed.
+    func sprints(at now: Date, known: SprintIndex? = nil) -> SprintIndex {
+        if let known, known.isSame(for: self, at: now) { return known }
+        return SprintIndex(self, now: now)
+    }
+
     // MARK: Rollover
 
     /// Records the result of every sprint that is over at `now` and has Tasks, and returns the results that are new or
@@ -13,43 +20,91 @@ extension TrackerState {
     /// A result from another device can be incomplete: it did not have a Task yet, or did not know that one was
     /// finished in time. Only what is certain corrects it (`outcome`); what became of the Tasks later does not.
     mutating func rollOverSprints(at now: Date) -> [SprintResult] {
+        record(sprintEnds(of: tasks.values, in: sprints(at: now)), at: now)
+    }
+
+    /// The data with the results of all sprints that are over at `now`, and its sprints; nil when none is missing.
+    /// - Parameters:
+    ///   - earlier: earlier data that was rolled over. Then only what changed since is looked at.
+    ///   - sprints: the sprints of this data at `now`.
+    func rolledOver(
+        at now: Date, since earlier: RolledOver?, _ sprints: SprintIndex
+    ) -> (state: TrackerState, sprints: SprintIndex)? {
+        let ends = sprintEnds(of: earlier?.changedTasks(in: self, at: now) ?? Array(tasks.values), in: sprints)
+        guard !ends.isEmpty else { return nil }
+        var state = self
+        _ = state.record(ends, at: now)
+        return (state, SprintIndex(state, now: now))
+    }
+
+    /// The same for data that a command has just changed, which was `earlier` before; this data when none is missing.
+    func rolledOver(at now: Date, since earlier: RolledOver?) -> (state: TrackerState, sprints: SprintIndex) {
+        let sprints = sprints(at: now, known: earlier?.sprints)
+        return rolledOver(at: now, since: earlier, sprints) ?? (self, sprints)
+    }
+
+    /// The end of a sprint that is not recorded, or not all of it.
+    private struct SprintEnd {
+        let sprint: Sprint
+        let news: [(task: Task, outcome: SprintOutcome)]
+    }
+
+    private func sprintEnds(of tasks: some Sequence<Task>, in index: SprintIndex) -> [SprintEnd] {
         guard !sprintPlans.isEmpty else { return [] }
-        let index = SprintIndex(self, now: now)
-        let chosen = Dictionary(grouping: tasks.values.filter { task in
+        let chosen = Dictionary(grouping: tasks.filter { task in
             task.projectID != nil && task.sprintID.flatMap(index.entry)?.sprint.projectID == task.projectID
         }) { $0.sprintID }
         guard !chosen.isEmpty else { return [] }
-        var changed: [SprintResult] = []
+        var ends: [SprintEnd] = []
         for project in projects.values.filter({ !$0.isInTrash }).sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             var arriving: [Task] = []
             for entry in index.timelines[project.id]?.entries ?? [] where entry.sprint.phase == .past {
+                let record = index.record(of: entry.sprint.id)
                 let members = (chosen[entry.sprint.id] ?? []) + arriving
-                // In the Activity log sprints that end together are in their order.
-                let time = now.addingTimeInterval(Double(changed.count) / 1000)
-                let result = result(of: entry, with: members, at: time)
-                let goingOn = Set(result.tasks.filter { $0.outcome.known == .rolledOver }.map(\.id))
-                arriving = members.filter { goingOn.contains($0.id) }
-                guard result != sprintResults[result.id], !result.tasks.isEmpty else { continue }
-                sprintResults[result.id] = result
-                changed.append(result)
+                arriving = []
+                var news: [(Task, SprintOutcome)] = []
+                for task in members {
+                    let recorded = record?.counts == true ? record?.outcomes[task.id] : nil
+                    let new = newOutcome(of: task, at: entry, recorded: recorded)
+                    if let new { news.append((task, new)) }
+                    if (new ?? recorded ?? nil) == .rolledOver { arriving.append(task) }
+                }
+                guard !news.isEmpty || record?.isExact == false else { continue }
+                ends.append(SprintEnd(sprint: entry.sprint, news: news))
             }
         }
-        return changed
+        return ends
     }
 
-    private func result(of entry: SprintTimeline.Entry, with members: [Task], at now: Date) -> SprintResult {
-        let sprint = entry.sprint
-        // One that was recorded for an earlier end, before the sprints were switched on again by undo, does not count.
-        let old = sprintResults[sprint.id].flatMap { $0.endDay >= sprint.endDay ? $0 : nil }
+    /// What became of the Task at the end of a sprint it was in; nil when that is recorded already.
+    /// - Parameter recorded: nil without a record, and a nil in it for an outcome that only a later version knows.
+    private func newOutcome(
+        of task: Task, at entry: SprintTimeline.Entry, recorded: SprintOutcome??
+    ) -> SprintOutcome? {
+        guard !task.isInTrash, let category = status(of: task)?.category else { return nil }  // Or not synced yet.
+        guard let recorded else { return Self.outcome(of: task, in: category, at: entry, recorded: nil) }
+        guard let recorded else { return nil }
+        let outcome = Self.outcome(of: task, in: category, at: entry, recorded: recorded)
+        return outcome == recorded ? nil : outcome
+    }
+
+    private mutating func record(_ ends: [SprintEnd], at now: Date) -> [SprintResult] {
+        ends.enumerated().map { index, end in
+            // In the Activity log sprints that end together are in their order.
+            let result = result(of: end, at: now.addingTimeInterval(Double(index) / 1000))
+            sprintResults[result.id] = result
+            return result
+        }
+    }
+
+    private func result(of end: SprintEnd, at now: Date) -> SprintResult {
+        let sprint = end.sprint
+        let old = sprintResults[sprint.id].flatMap { SprintRecord($0, of: sprint).counts ? $0 : nil }
         var tasks = Dictionary((old?.tasks ?? []).map { ($0.id, $0) }) { first, _ in first }
-        for task in members where !task.isInTrash {
-            guard let category = status(of: task)?.category else { continue }  // Not synced yet.
-            let recorded = tasks[task.id]
-            let outcome = Self.outcome(of: task, in: category, at: entry, recorded: recorded?.outcome.known)
-            if let recorded, recorded.outcome.known == outcome || recorded.outcome.known == nil { continue }
+        for (task, outcome) in end.news {
             tasks[task.id] = SprintTask(
-                id: task.id, amount: recorded?.amount ?? amount(of: task), outcome: outcome,
-                wasStarted: category == .started)
+                id: task.id, amount: tasks[task.id]?.amount ?? amount(of: task), outcome: outcome,
+                wasStarted: status(of: task)?.category == .started)
         }
         let project = projects[sprint.projectID]
         return SprintResult(

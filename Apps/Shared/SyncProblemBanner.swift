@@ -15,13 +15,17 @@ private struct SyncProblemBanner: ViewModifier {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let message {
-                    Label(message, systemImage: "exclamationmark.icloud")
-                        .font(TextRole.callout.font)
-                        .foregroundStyle(ColorRole.pillDueSoonText.color)
-                        .padding(.horizontal, Spacing.large)
-                        .padding(.vertical, Spacing.medium)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(ColorRole.pillDueSoonBackground.color)
+                    HStack(spacing: Spacing.medium) {
+                        AppIcon("exclamationmark.icloud")
+                        Text(message)
+                    }
+                    .font(TextRole.callout.font)
+                    .foregroundStyle(ColorRole.textSecondary.color)
+                    .padding(.horizontal, Spacing.xLarge)
+                    .padding(.vertical, Spacing.medium)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(ColorRole.sidebar.color)
+                    .edgeLine(.bottom)
                 }
             }
             .task {

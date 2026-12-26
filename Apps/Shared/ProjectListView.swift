@@ -5,6 +5,7 @@ import SwiftUI
 /// All Projects, a form to create one, and a link to the settings of each.
 struct ProjectListView: View {
     @State private var model: ProjectListModel
+    @Environment(AppNavigator.self) private var navigator: AppNavigator?
 
     init(commands: CommandLayer) {
         _model = State(initialValue: ProjectListModel(commands: commands))
@@ -39,7 +40,8 @@ struct ProjectListView: View {
                 }
                 ForEach(model.projects) { project in
                     #if os(macOS)
-                    NavigationLink(value: AppRoute.projectSettings(project.id)) { row(for: project) }
+                    Button { navigator?.open(.projectSettings(project.id)) } label: { row(for: project) }
+                        .buttonStyle(.plain)
                     #else
                     NavigationLink {
                         PhoneProjectSettings(commands: model.commands, projectID: project.id)
@@ -52,7 +54,7 @@ struct ProjectListView: View {
                 SectionHeader("Projects", trailing: model.projects.isEmpty ? nil : "\(model.projects.count)")
             }
         }
-        .navigationTitle("Projects")
+        .screenBar("Projects")
         .task {
             await model.refresh()
             await model.followUpdates()

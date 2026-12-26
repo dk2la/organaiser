@@ -38,7 +38,7 @@ extension TaskActionsModel {
 
     private func openNewTask(_ start: NewTaskModel.Start) {
         guard newTask == nil, newTaskWindow?.newTask == nil else { return }
-        palette.close()
+        closeOverlay()
         closeMenu()
         closeViewMenus()
         page?.openMenu = nil

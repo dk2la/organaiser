@@ -1,13 +1,11 @@
 import Foundation
-import OrganaiserCore
+@testable import OrganaiserCore
 import Testing
 
-/// Starting a Capture from outside the Capture screen (iPhone App Intent, widget, Control Center,
-/// Siri, Action Button): the request waits until the Capture screen takes it and starts recording.
+/// Starting a Capture from outside its screen (iPhone App Intent, widget, Control Center, Siri, Action Button): the
+/// request waits until the screen takes it.
 @MainActor
 struct CaptureLauncherTests {
-    private let chunk = Data(repeating: 0, count: 3_200)
-
     @Test func theCaptureLinkIsOrganaiserColonCapture() {
         #expect(LaunchLink.capture.url.absoluteString == "organaiser://capture")
         #expect(LaunchLink.capture.matches(URL(string: "organaiser://capture")!))
@@ -25,56 +23,11 @@ struct CaptureLauncherTests {
         #expect(launcher.hasPendingStart)
     }
 
-    @Test func aStartRequestStartsRecordingOnce() async throws {
-        let recorder = FakeAudioRecorder()
+    @Test func aRequestIsTakenOnce() {
         let launcher = Launcher(for: .capture)
-        let model = CaptureModel(
-            service: CaptureTestbed(llm: FakeCaptureLLM(replies: [])).service,
-            recorder: recorder, transcriber: FakeSpeechTranscriber())
-
+        #expect(!launcher.takePendingStart())
         launcher.requestStart()
-        await model.startRecording(ifRequestedBy: launcher)
-
-        #expect(model.isRecording)
-        #expect(!launcher.hasPendingStart)
-
-        await model.startRecording(ifRequestedBy: launcher)
-        #expect(await recorder.startCount == 1)
-    }
-
-    @Test func withoutARequestNothingIsRecorded() async throws {
-        let recorder = FakeAudioRecorder()
-        let model = CaptureModel(
-            service: CaptureTestbed(llm: FakeCaptureLLM(replies: [])).service,
-            recorder: recorder, transcriber: FakeSpeechTranscriber())
-
-        await model.startRecording(ifRequestedBy: Launcher(for: .capture))
-
-        #expect(!model.isRecording)
-        #expect(await recorder.startCount == 0)
-    }
-
-    @Test func theProposalsOfAStartedCaptureWaitInTheAppToBeConfirmed() async throws {
-        let recorder = FakeAudioRecorder()
-        let llm = FakeCaptureLLM(replies: [[.createTask(title: "Buy milk")]])
-        let testbed = CaptureTestbed(llm: llm)
-        let launcher = Launcher(for: .capture)
-        let model = CaptureModel(
-            service: testbed.service, recorder: recorder,
-            transcriber: FakeSpeechTranscriber(perChunk: [.committed("Buy milk.")]))
-
-        launcher.requestStart()
-        await model.startRecording(ifRequestedBy: launcher)
-        await recorder.send(chunk)
-        try await eventually { model.liveTranscript.text == "Buy milk." }
-        await model.stopRecording()
-
-        // The Capture screen opened later (or after the app restarted) shows them, still pending.
-        let afterRestart = testbed.restarted()
-        let reopened = CaptureModel(service: afterRestart.service)
-        await reopened.load()
-        #expect(reopened.capture?.proposals.map(\.title) == ["Buy milk"])
-        #expect(reopened.capture?.proposals.map(\.state) == [.pending])
-        #expect(try await testbed.taskTitles().isEmpty)
+        #expect(launcher.takePendingStart())
+        #expect(!launcher.takePendingStart())
     }
 }

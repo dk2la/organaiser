@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Organaiser panel over other apps, prototype</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  The panel that opens over any other app on the Mac when the dictation hotkey is pressed, and the card in the corner for
+  a result that arrives late (#129). Colors, type, rows and buttons are those of organaiser-redesign.prototype.html.
+  Everything in it is made up: no microphone, no network, no AI.
+-->
+<style>
+:root{color-scheme:light dark;--height:100vh;--bg:light-dark(#fff,#1b1b1d);--side:light-dark(#f4f4f6,#141416);--ink:light-dark(#1d1d1f,#ededf0);--dim:light-dark(#5e5e63,#a5a5ad);--faint:light-dark(#8a8a90,#74747c);--line:light-dark(#e6e6ea,#2b2b2f);--hov:light-dark(rgba(0,0,0,.035),rgba(255,255,255,.04));--sel:light-dark(rgba(0,0,0,.065),rgba(255,255,255,.085));--pop:light-dark(#fff,#242427);--acc:light-dark(#5e6ad2,#8b95f0);--red:light-dark(#e5342a,#ff5a50);--shadow:0 16px 60px rgba(0,0,0,.3),0 2px 8px rgba(0,0,0,.14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:default}
+input,textarea{font:inherit;color:inherit;background:none;border:0;outline:0;width:100%}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+kbd{font:12px/18px -apple-system,Inter,sans-serif;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+
+/* The Mac around it: not a part of Organaiser. */
+.stage{height:var(--height);display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;background:var(--side)}
+.desk{position:relative;overflow:hidden;background:linear-gradient(160deg,light-dark(#c9d3e0,#26303c),light-dark(#b3bccf,#1d2230) 55%,light-dark(#c8bfd0,#2a2433))}
+.menubar{position:relative;z-index:1;display:flex;align-items:center;gap:16px;height:28px;padding:0 12px;font-size:13px;background:light-dark(rgba(255,255,255,.55),rgba(0,0,0,.35))}
+.menubar b{font-weight:600}.menubar span,.menubar b{white-space:nowrap}.menubar .sp{flex:1}
+.menubar button{display:grid;place-items:center;width:26px;height:22px;border-radius:5px}.menubar button:hover{background:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.14))}.menubar button.live{background:var(--red);color:#fff}
+.win{position:absolute;background:var(--bg);border:1px solid light-dark(rgba(0,0,0,.14),rgba(255,255,255,.12));border-radius:11px;box-shadow:0 12px 40px rgba(0,0,0,.28);overflow:hidden}
+.lights{display:flex;gap:8px}.lights>*{width:12px;height:12px;border-radius:6px;background:#ff5f57}.lights>:nth-child(2){background:#febc2e}.lights>:nth-child(3){background:#28c840}
+.mail{left:50%;top:54px;bottom:26px;width:min(880px,calc(100% - 48px));transform:translateX(-50%);display:grid;grid-template-rows:44px auto minmax(0,1fr)}
+.mail header{display:flex;align-items:center;gap:16px;padding:0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
+.mail dl{margin:0;padding:10px 24px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:60px 1fr;gap:3px 8px;font-size:13.5px}.mail dt{color:var(--dim)}.mail dd{margin:0}
+.mail textarea{resize:none;padding:18px 24px;font-size:15px;line-height:1.6}
+
+/* The panel. Nothing is dimmed: the other app stays readable. */
+.pop{position:absolute;z-index:6;left:50%;top:15%;width:620px;max-width:calc(100% - 24px);transform:translateX(-50%);background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;outline:0}
+.pop.in{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateX(-50%) translateY(-6px) scale(.985)}}
+.pop:not(:focus-within) kbd{opacity:.45}
+.said{min-height:92px;max-height:190px;overflow:auto;padding:16px 18px;font-size:16px;line-height:1.55}.said.wait{color:var(--dim)}.said .ph{color:var(--faint)}
+.foot{display:flex;align-items:center;gap:8px;min-height:47px;padding:9px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}.foot .sp{flex:1}.foot>span{padding-left:4px}
+.chip{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;white-space:nowrap;color:var(--dim)}.chip:hover{background:var(--sel);color:var(--ink)}
+.btn{flex:none;background:var(--acc);color:light-dark(#fff,#15151a);border-radius:6px;padding:0 10px;height:28px;font-weight:550;font-size:13px;white-space:nowrap}.btn.sub{background:none;color:var(--dim);border:1px solid var(--line)}
+.rec{color:var(--red)}.time{font-variant-numeric:tabular-nums}
+.wave{display:flex;gap:3px;align-items:center;height:18px}.wave i{width:3px;height:100%;border-radius:2px;background:var(--red);animation:w .8s infinite alternate ease-in-out}@keyframes w{from{transform:scaleY(.2)}}
+.spin{width:14px;height:14px;margin-left:4px;border:1.5px solid var(--line);border-top-color:var(--dim);border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.saved{display:flex;gap:12px;align-items:flex-start;width:100%;padding:15px 18px 13px}.saved:hover{background:var(--hov)}.saved>svg{margin-top:4px;color:var(--dim)}
+.saved div{flex:1}.saved strong{display:block;font-size:16px;font-weight:600;line-height:1.45}.saved p{margin:2px 0 0;font-size:13.5px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.saved small{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--dim);opacity:0;padding-top:3px;white-space:nowrap}.saved:hover small,.saved:focus-visible small{opacity:1}.saved small svg{width:13px;height:13px}
+.finds{border-top:1px solid var(--line);padding:9px 8px 8px}.finds h4{margin:0 10px 5px;font-size:13px;font-weight:400;color:var(--dim)}
+.row{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:7px;width:100%}.row:hover{background:var(--hov)}.row.on{background:var(--sel)}.row>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row>small{font-size:12.5px;color:var(--dim);white-space:nowrap}.row>svg{color:var(--dim)}.row.ok>span{color:var(--dim)}
+.tools{display:none}.row:hover .tools{display:flex}
+.icon{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:var(--dim);flex:none}.icon:hover{background:var(--sel);color:var(--ink)}.icon svg{width:14px;height:14px}
+.edit{border-radius:7px;background:var(--sel);padding:0 10px 8px}.edit>div:first-child{display:flex;align-items:center;gap:10px;min-height:44px}.edit svg{color:var(--dim)}.edit>div:last-child{display:flex;flex-wrap:wrap;gap:4px;padding-left:18px}.edit .chip{height:26px;font-size:13px}
+
+/* The card in the corner. */
+.card{position:absolute;z-index:5;top:40px;right:12px;width:348px;max-width:calc(100% - 24px);background:var(--pop);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.card.in{animation:slide .22s ease-out}@keyframes slide{from{opacity:0;transform:translateX(18px)}}
+.card>header{display:flex;align-items:center;gap:8px;padding:8px 8px 0 14px;font-size:12.5px;color:var(--dim)}.card>header span{flex:1}
+.card .saved{padding:5px 14px 8px;gap:10px}.card .saved strong{font-size:14px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card .saved>svg{margin-top:2px}.card .saved p{font-size:12.5px;-webkit-line-clamp:1;margin:0}
+.card .rows{padding:0 4px 6px}.card .row{min-height:32px}.card .row>small.do{display:none;color:var(--acc);font-weight:550}.card .row:not(.ok):hover>small{display:none}.card .row:not(.ok):hover>small.do{display:block}
+.card .more{padding:2px 10px 4px 36px;font-size:12.5px;color:var(--dim)}
+.card section+section{border-top:1px solid var(--line);padding-top:6px}
+.card footer{display:flex;justify-content:flex-end;gap:8px;padding:8px 10px;border-top:1px solid var(--line)}
+
+/* The window of Organaiser, as in the redesign. */
+.org{z-index:4;left:50%;top:44px;bottom:16px;width:min(1000px,calc(100% - 32px));transform:translateX(-50%);display:grid;grid-template-columns:190px 236px minmax(0,1fr)}
+.org aside{background:var(--side);border-right:1px solid var(--line);padding:14px 8px;display:flex;flex-direction:column;gap:1px}.org .lights{padding:0 8px 14px}
+.nav{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:6px;color:var(--dim)}.nav span{flex:1;color:var(--ink)}.nav.on{background:var(--sel)}.nav small{font-size:12px}
+.list{border-right:1px solid var(--line);overflow:auto;padding:6px}
+.n{display:block;width:100%;padding:8px 10px;border-radius:7px}.n:hover{background:var(--hov)}.n.on{background:var(--sel)}.n div{display:flex;gap:8px;align-items:baseline}.n strong{font-weight:550;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.n time,.n p{font-size:12.5px;color:var(--dim)}.n p{margin:1px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.page{overflow:auto;padding:30px 32px}.page h1{margin:0 0 10px;font-size:27px;line-height:1.25;font-weight:650;letter-spacing:-.015em}.page p{margin:0;font-size:15.5px;line-height:1.62}
+.found{margin-top:28px;border-top:1px solid var(--line);padding-top:12px}.found header{display:flex;gap:10px;align-items:center;color:var(--dim);font-size:13px;margin-bottom:4px}.found header span{flex:1}
+
+/* The controls of the prototype: not a part of Organaiser either. */
+.strip{border-top:1px solid var(--line);padding:6px 14px 11px;display:grid;gap:5px;font-size:13px}
+.strip p{margin:0;min-height:28px;display:flex;align-items:center;gap:10px;color:var(--ink)}.strip p kbd{margin:0 1px}
+.strip>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.strip label{color:var(--faint);margin-right:4px}.strip .sp{flex:1}
+.strip .chip{border:1px solid var(--line)}.strip .chip.on{background:var(--sel);color:var(--ink)}
+@media(max-width:820px){.org{grid-template-columns:200px minmax(0,1fr)}.org aside{display:none}.menubar .opt{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="stage">
+  <div class="desk" id="desk">
+    <div class="menubar" id="menubar"></div>
+    <div class="win mail"><header><div class="lights"><i></i><i></i><i></i></div>New message</header>
+      <dl><dt>To</dt><dd>Kitchen Studio</dd><dt>Subject</dt><dd>Re: Offer for the worktop</dd></dl>
+      <textarea id="mail" spellcheck="false" aria-label="Message">Hello,
+
+thank you for the offer. The size is right, 240 × 62 cm, and the window sill is at 91 cm. </textarea></div>
+    <div class="win org" id="org" hidden></div>
+    <div class="card" id="card" role="status" hidden></div>
+    <div class="pop" id="pop" role="dialog" aria-label="Dictation" tabindex="-1" hidden></div>
+  </div>
+  <div class="strip" id="strip"></div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const P={note:'M4 2.5h8v11H4zM6 5.5h4M6 8h4',cal:'M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v2.500M10.500 2v2.500',task:'M8 2.200a5.800 5.800 0 1 0 0 11.600a5.800 5.800 0 1 0 0-11.600M5.500 8l1.800 1.800L10.700 6.300',folder:'M2 4.500h4l1.500 1.500H14v7H2z',wave:'M2.500 6.500v3M5.250 4.500v7M8 2.500v11M10.750 5v6M13.500 7v2',net:'M1.800 6.300a9 9 0 0 1 12.400 0M4 8.800a5.800 5.800 0 0 1 8 0M6.200 11.200a2.600 2.600 0 0 1 3.600 0M8 13.400v.1',pencil:'M3 13l.6-2.600L11 3l2 2-7.400 7.400zM9.700 4.300l2 2',x:'M4 4l8 8M12 4l-8 8',open:'M6 3.500h6.500V10M12.500 3.500L4 12',check:'M3.500 8.500l3 3 6-7'};
+const ic=n=>`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const HOT='⌥⇧Space';
+
+// What is said, in parts: only a part that was said to its end is found in the Note.
+const task=(t,day,project)=>({k:'task',t,day,project}),event=(t,day,time)=>({k:'cal',t,day,time,cal:'Work'});
+const TAKES={
+many:{title:'Call with Anna tomorrow at 15:00',parts:[
+  ['Um, call with Anna tomorrow at 15:00,','Call with Anna tomorrow at 15:00',()=>event('Call with Anna','Tomorrow','15:00')],
+  ['buy, buy coffee,','buy coffee',()=>task('Buy coffee')],
+  ['you know, think about how Notes look on the iPhone','think about how Notes look on the iPhone',()=>task('Think about how Notes look on the iPhone')]]},
+max:{title:'Ask Max about the bike rack',parts:[
+  ['Ask Max if he still has the bike rack,','Ask Max if he still has the bike rack',()=>task('Ask Max about the bike rack')],
+  ['and, um, pick up the parcel on Monday','pick up the parcel on Monday',()=>task('Pick up the parcel','Mon')]]},
+thought:{title:'A result should feel like a quiet note',parts:[
+  ['A result should feel like, um, like a quiet note, not like an alarm','A result should feel like a quiet note, not like an alarm']]}};
+
+const S={scene:'many',mode:null,note:null,words:[],from:0,online:true,row:0,edit:null,added:[],card:[],waiting:[],org:null,turn:0,
+notes:[{id:1,title:'How notes should feel',text:'Open the page and write. No title field, no Save.',at:'16:04',f:[],ready:true},{id:2,title:'Kitchen measurements',text:'Worktop 240 × 62 cm, window sill at 91 cm.',at:'Dec 22',f:[],ready:true}]};
+let id=10,speech,clock,leave,cardLeave;
+const left=n=>n.f.filter(x=>!x.ok).length,detail=x=>x.ok?'Added':x.k==='cal'?`${x.day} ${x.time}`:['Task',x.project,x.day].filter(Boolean).join(' · ');
+
+// MARK: Recording
+
+function record(){
+  stopSpeech();clearTimeout(leave);const wasOpen=!!S.mode;S.edit=null;S.added=[];S.note=null;
+  if(S.scene==='denied'){show('denied',!wasOpen);return}
+  const take=S.scene==='offline'?['many','max'][S.turn++%2]:S.scene;S.take=TAKES[take]||TAKES.many;S.words=[];S.from=Date.now();
+  show('recording',!wasOpen);
+  const all=S.take.parts.flatMap(p=>p[0].split(' '));let i=0;
+  speech=setInterval(()=>{if(i>=all.length){clearInterval(speech);return}S.words.push(all[i++]);const el=$('said');if(el&&S.online){el.textContent=S.words.join(' ');el.scrollTop=1e4}},190);
+  clock=setInterval(()=>{const el=$('time');if(el)el.textContent=time()},250)}
+const time=()=>{const s=Math.floor((Date.now()-S.from)/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+const stopSpeech=()=>{clearInterval(speech);clearInterval(clock)};
+
+/// The hotkey, Return and Escape all save. Only Escape closes the panel as well.
+function finish(closes){
+  stopSpeech();const n=S.words.length;
+  if(!n){closes?hide():show('silent');return}
+  let count=0;const done=S.take.parts.filter(p=>(count+=p[0].split(' ').length)<=n),raw=S.words.join(' ').replace(/,$/,'');
+  const body=done.map(p=>p[1]).join(', ');
+  const note={id:++id,at:'Now',ready:false,raw,f:[],title:S.online?raw.split(',').slice(0,2).join(',').slice(0,44):'Dictation',text:S.online?raw:'The text of this dictation follows. Its audio is on this Mac.',
+    result:{title:done.length?S.take.title:raw,text:done.length?body+'.':raw,f:done.map(p=>p[2]?.()).filter(Boolean)}};
+  S.notes.unshift(note);S.note=note;
+  if(S.online)setTimeout(()=>arrive([note]),1900);else S.waiting.push(note);
+  if(closes){hide();return}
+  show(S.online?'saving':'offline');if(!S.online)leaveSoon(4200)}
+
+/// The cleaned text and what was found. In the panel when it still shows this Note, else as a card.
+function arrive(notes){
+  notes.forEach(n=>{Object.assign(n,n.result);n.ready=true});
+  const late=notes.filter(n=>!(S.note===n&&S.mode==='saving')&&S.org!==n.id);
+  if(S.mode==='saving'&&notes.includes(S.note)){S.row=0;if(S.note.f.length)show('found');else{show('kept');leaveSoon(4200)}}
+  if(late.length){S.card=[...late,...S.card];card(true)}
+  org();strip()}
+
+// MARK: The panel
+
+function show(mode,fresh){
+  const el=$('pop'),had=el.hidden?0:el.offsetHeight,focus=fresh||el.contains(document.activeElement)||document.activeElement===document.body;
+  S.mode=mode;el.hidden=false;el.innerHTML=VIEW[mode]();
+  if(fresh){el.classList.remove('in');void el.offsetWidth;el.classList.add('in')}
+  else if(had&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const to=el.offsetHeight;if(to!==had)el.animate([{height:had+'px'},{height:to+'px'}],{duration:170,easing:'ease-out'})}
+  const field=$('et');if(field){field.focus();if(!S.typed){field.select();S.typed=true}else field.setSelectionRange(field.value.length,field.value.length)}else if(focus)el.focus({preventScroll:true});
+  menubar();strip()}
+/// The keys go back to the app the user came from, with the cursor where it was.
+function hide(){stopSpeech();clearTimeout(leave);S.mode=null;S.edit=null;$('pop').hidden=true;$('pop').innerHTML='';if(!S.org)$('mail').focus({preventScroll:true});menubar();strip()}
+const leaveSoon=ms=>{clearTimeout(leave);S.leaveIn=ms;leave=setTimeout(hide,ms)};
+
+const foot=(a,b)=>`<div class="foot">${a}<span class="sp"></span>${b}</div>`;
+const closeChip='<button class="chip" data-a="escape">Close <kbd>esc</kbd></button>';
+const savedHead=n=>`<button class="saved" data-a="openNote" title="Open the note">${ic('note')}<div><strong>${esc(n.title)}</strong><p>${esc(n.text)}</p></div><small>Open note ${ic('open')}</small></button>`;
+const VIEW={
+recording:()=>`<div class="said" id="said" aria-live="off"><span class="ph">${S.online?'Say a thought, or a few things at once':'Go on, all of it is recorded'}</span></div>`+
+  foot(`<div class="wave">${[0,1,2,3,4].map(i=>`<i style="animation-delay:-${i*.23}s"></i>`).join('')}</div><span class="rec">${S.online?'Listening':'Listening. No network, the text follows'}</span><span class="time" id="time">${time()}</span>`,`${closeChip}<button class="btn" data-a="finish">Save note ${HOT}</button>`),
+saving:()=>`<div class="said wait">${esc(S.note.raw)}</div>`+foot('<div class="spin"></div><span>Cleaning up the text and looking for Tasks and Events…</span>',closeChip),
+found:()=>{const n=S.note,l=left(n);return savedHead(n)+`<div class="finds"><h4>${l?`${l} found in this note`:'All added'}</h4>${n.f.map((x,i)=>S.edit===i?editor(x):row(x,i)).join('')}</div>`+
+  foot(l?`<span style="display:flex;gap:6px;align-items:center">${ic('check')}Saved in Notes</span>`:`<button class="chip" data-a="undo">Undo <kbd>⌘Z</kbd></button>`,closeChip+(l?`<button class="btn" data-a="all">${l>1?'Add all ⌘↩':'Add ↩'}</button>`:''))},
+kept:()=>savedHead(S.note)+foot(`<span style="display:flex;gap:6px;align-items:center">${ic('check')}Saved in Notes</span>`,closeChip),
+offline:()=>savedHead({title:'Dictation',text:'There is no network. The text of the note follows, and what is found in it comes to the corner of the screen.'})+foot(`<span style="display:flex;gap:6px;align-items:center">${ic('check')}Saved in Notes</span>`,closeChip),
+silent:()=>`<div class="said"><span class="ph">Nothing was heard. Try again a little closer to the microphone.</span></div>`+foot('',`${closeChip}<button class="btn" data-a="record">Try again ${HOT}</button>`),
+denied:()=>`<div class="said"><span class="rec">Organaiser may not use the microphone.</span><br><span class="ph">Allow it once in System Settings, then press ${HOT} again.</span></div>`+foot('',`${closeChip}<button class="btn" data-a="allow">Open System Settings… ↩</button>`)};
+const row=(x,i)=>`<div class="row ${i===S.row&&!x.ok?'on':''} ${x.ok?'ok':''}" data-p="${i}">${ic(x.k)}<span>${esc(x.t)}</span>${x.ok?'':`<div class="tools"><button class="icon" data-edit="${i}" title="Edit (E)" aria-label="Edit">${ic('pencil')}</button><button class="icon" data-drop="${i}" title="Dismiss (⌫)" aria-label="Dismiss">${ic('x')}</button></div>`}<small>${esc(detail(x))}</small>${x.ok?'':'<kbd>↩</kbd>'}</div>`;
+const chip=(f,l)=>`<button class="chip" data-next="${f}">${esc(l)}</button>`;
+const editor=x=>`<div class="edit"><div>${ic(x.k)}<input id="et" value="${esc(x.t)}" aria-label="Title"><button class="btn sub" data-a="cancelEdit">Cancel</button><button class="btn" data-a="saveEdit">Save ↩</button></div><div>${x.k==='cal'?chip('day',x.day)+chip('time',x.time)+chip('cal',x.cal):chip('project',x.project||'No Project')+chip('day',x.day||'No date')}</div></div>`;
+const NEXT={day:x=>x.k==='cal'?['Today','Tomorrow','Mon']:[undefined,'Today','Tomorrow','Mon'],time:()=>['14:30','15:00','15:30','16:00'],cal:()=>['Work','Personal'],project:()=>[undefined,'ORG','HOME']};
+
+function add(rows){
+  const n=S.note,real=rows.filter(x=>!x.ok);if(!real.length)return;real.forEach(x=>x.ok=true);S.added.push(real);
+  const next=n.f.findIndex((x,i)=>!x.ok&&i>=S.row);S.row=next>=0?next:Math.max(0,n.f.findIndex(x=>!x.ok));show('found');if(!left(n))leaveSoon(2600)}
+function undo(){const last=S.added.pop();if(!last)return;clearTimeout(leave);last.forEach(x=>x.ok=false);S.row=S.note.f.indexOf(last[0]);show('found')}
+function drop(i){const n=S.note;n.f.splice(i,1);S.row=Math.max(0,Math.min(S.row,n.f.length-1));if(n.f[S.row]?.ok)S.row=Math.max(0,n.f.findIndex(x=>!x.ok));if(left(n))show('found');else{show(n.f.length?'found':'kept');leaveSoon(2600)}}
+const edit=i=>{if(!S.note.f[i]||S.note.f[i].ok)return;S.row=S.edit=i;S.before={...S.note.f[i]};S.typed=false;show('found')};
+const endEdit=keeps=>{const x=S.note.f[S.edit];if(keeps)x.t=$('et').value.trim()||S.before.t;else Object.assign(x,S.before);S.edit=null;show('found');$('pop').focus()};
+function move(by){const f=S.note.f;let i=S.row;do i+=by;while(f[i]?.ok);if(f[i]){S.row=i;show('found')}}
+const escape=()=>S.mode==='recording'?finish(true):hide();
+
+// MARK: The card
+
+function card(fresh){
+  const el=$('card'),c=S.card;clearTimeout(cardLeave);el.hidden=!c.length;if(!c.length){strip();return}
+  const l=c.reduce((s,n)=>s+left(n),0),any=c.some(n=>n.f.length);
+  el.innerHTML=`<header><span>${any&&!l?'All added':c.length>1?`${c.length} notes are ready`:'Your note is ready'}</span><button class="icon" data-a="cardClose" title="Close" aria-label="Close">${ic('x')}</button></header>`+
+  c.map((n,j)=>`<section><button class="saved" data-open="${n.id}" title="Open the note">${ic('note')}<div><strong>${esc(n.title)}</strong><p>${esc(n.text)}</p></div></button>${n.f.length?`<div class="rows">${n.f.slice(0,3).map((x,i)=>`<button class="row ${x.ok?'ok':''}" data-c="${j},${i}">${ic(x.k)}<span>${esc(x.t)}</span><small>${esc(detail(x))}</small><small class="do">Add</small></button>`).join('')}${n.f.length>3?`<div class="more">${n.f.length-3} more in the note</div>`:''}</div>`:''}</section>`).join('')+
+  (l>1?'<footer><button class="btn sub" data-a="cardAll">Add all</button></footer>':'');
+  if(fresh){el.classList.remove('in');void el.offsetWidth;el.classList.add('in')}
+  cardSoon(any&&!l?1800:14000);strip()}
+const cardClose=()=>{clearTimeout(cardLeave);S.card=[];card()};
+const cardSoon=ms=>{clearTimeout(cardLeave);S.cardIn=ms;cardLeave=setTimeout(cardClose,ms)};
+
+// MARK: Organaiser itself, to see what stays under a Note
+
+function openNote(i){if(S.mode)hide();S.card=S.card.filter(n=>n.id!==i);card();S.org=i;org();$('mail').blur();strip()}
+const closeOrg=()=>{S.org=null;org();$('mail').focus({preventScroll:true});strip()};
+function org(){
+  const el=$('org');el.hidden=!S.org;const n=S.notes.find(x=>x.id===S.org);if(!n){el.innerHTML='';return}
+  const nav=(i,l,on)=>`<div class="nav ${on?'on':''}">${ic(i)}<span>${l}</span></div>`,l=left(n);
+  el.innerHTML=`<aside><div class="lights"><button data-a="closeOrg" title="Close" aria-label="Close"></button><i></i><i></i></div>${nav('note','Notes',true)}${nav('cal','Calendar')}${nav('task','Tracker')}</aside>
+  <div class="list">${S.notes.map(x=>`<button class="n ${x.id===n.id?'on':''}" data-open="${x.id}"><div><strong>${esc(x.title)}</strong><time>${x.at}</time></div><p>${esc(x.text)}</p></button>`).join('')}</div>
+  <div class="page"><h1>${esc(n.title)}</h1><p>${esc(n.text)}</p>${n.f.length?`<div class="found"><header><span>${l?`${l} found in this note`:'All added'}</span>${l?'<button class="btn sub" data-a="orgAll">Add all ⌘↩</button>':''}</header>${n.f.map((x,i)=>`<button class="row ${x.ok?'ok':''}" data-o="${i}">${ic(x.k)}<span>${esc(x.t)}</span><small>${esc(detail(x))}</small>${x.ok?'':'<kbd>↩</kbd>'}</button>`).join('')}</div>`:''}</div>`}
+
+// MARK: Around it
+
+function menubar(){const live=S.mode==='recording';
+  $('menubar').innerHTML=`<b>Mail</b><span class="opt">File</span><span class="opt">Edit</span><span class="opt">View</span><span class="opt">Window</span><span class="sp"></span><button class="${live?'live':''}" data-a="hotkey" title="Organaiser: ${live?'save the dictation':'dictate'} (${HOT})" aria-label="Organaiser, ${live?'listening':'dictate'}">${ic('wave')}</button><span title="${S.online?'Online':'No network'}" style="display:flex;opacity:${S.online?1:.35}">${ic('net')}</span><span>Fri 25 Dec 16:24</span>`}
+const SCENES=[['many','A few things at once'],['thought','Just a thought'],['late','Closed too early'],['offline','No network'],['denied','No microphone']];
+function strip(){
+  const k=s=>`<kbd>${s}</kbd>`,n=S.notes.find(x=>x.ready&&left(x));
+  const hint=S.mode==='recording'?`Speak, then finish with ${k(HOT)} or ${k('↩')}. ${k('esc')} saves and closes at once.`:S.mode==='saving'?`${k('esc')} closes it now. The result then comes to the corner.`:S.edit!==null?`${k('↩')} saves the change, ${k('esc')} leaves the row as it was. Click a value to change it.`:
+  S.mode==='found'?(left(S.note)?`${k('↩')} adds one, ${k('⌘↩')} all. ${k('↑')}${k('↓')} move, ${k('E')} edits, ${k('⌫')} dismisses. ${k('esc')} closes and keeps the rest under the note.`:'All added. The panel closes by itself.'):S.mode==='kept'?'Nothing to add, so the panel closes by itself.':S.mode==='offline'?'The panel closes by itself. The audio is kept.':S.mode==='denied'?`${k('↩')} allows the microphone here, as System Settings would.`:S.mode==='silent'?'Nothing is saved.':
+  S.card.length?'The card takes no keys: go on typing the mail. It goes away by itself.':S.org?'What you did not add stays under its note.':S.waiting.length?`Dictate once more with ${k(HOT)}, or bring the network back.`:n?`You are back in the mail. ${left(n)} left under “${esc(n.title)}”.`:`You are writing a mail. Press ${k(HOT)} and speak.`;
+  $('strip').innerHTML=`<p><span>${hint}</span>${S.waiting.length&&!S.mode?'<button class="btn" data-a="online">Network is back</button>':''}${!S.mode&&!S.org&&!S.card.length&&!S.waiting.length&&n?`<button class="btn sub" data-open="${n.id}">Open the note</button>`:''}${S.org?'<button class="btn sub" data-a="closeOrg">Back to the mail</button>':''}</p>
+  <div><label>Try</label>${SCENES.map(([s,l])=>`<button class="chip ${S.scene===s?'on':''}" data-scene="${s}">${l}</button>`).join('')}<span class="sp"></span><button class="chip" data-a="theme">${document.documentElement.dataset.theme==='dark'?'Light':'Dark'}</button></div>`}
+function scene(s){
+  if(S.mode)hide();S.org=null;org();cardClose();S.scene=s;S.waiting=S.online?[]:S.waiting;
+  if(s==='offline'){S.online=false;S.turn=0}else if(!S.online)online(true);
+  record();if(s==='late')setTimeout(()=>{if(S.scene==='late'&&S.mode==='recording'){S.words=S.take.parts.flatMap(p=>p[0].split(' '));finish(true)}},2600)}
+function online(quiet){S.online=true;if(S.scene==='offline')S.scene='many';const w=S.waiting;S.waiting=[];menubar();strip();if(w.length)quiet?w.forEach(n=>{Object.assign(n,n.result);n.ready=true}):setTimeout(()=>arrive(w.reverse()),1100)}
+const hotkey=()=>S.mode==='recording'?finish():record();
+
+const A={hotkey,record,finish:()=>finish(),escape,undo,all:()=>add(S.note.f),saveEdit:()=>endEdit(true),cancelEdit:()=>endEdit(false),allow:()=>{S.scene='many';record()},openNote:()=>openNote(S.note.id),
+cardClose,cardAll:()=>{S.card.forEach(n=>n.f.forEach(x=>x.ok=true));card();org()},closeOrg,orgAll:()=>{S.notes.find(n=>n.id===S.org).f.forEach(x=>x.ok=true);org();strip()},online:()=>online(),
+theme:()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark';strip()}};
+// The card, the menu bar and the controls never take the keys from what has them.
+addEventListener('mousedown',e=>{if(e.target.closest('#card,#menubar,#strip'))e.preventDefault()});
+addEventListener('click',e=>{const g=s=>e.target.closest(s);let x;
+if(x=g('[data-a]'))return A[x.dataset.a]();if(x=g('[data-scene]'))return scene(x.dataset.scene);if(x=g('[data-open]'))return openNote(+x.dataset.open);
+if(x=g('[data-edit]'))return edit(+x.dataset.edit);if(x=g('[data-drop]'))return drop(+x.dataset.drop);
+if(x=g('[data-next]')){const f=S.note.f[S.edit],k=x.dataset.next,o=NEXT[k](f);f.t=$('et').value;f[k]=o[(o.indexOf(f[k])+1)%o.length];show('found');return}
+if(x=g('[data-p]')){const i=+x.dataset.p;S.row=i;return add([S.note.f[i]])}
+if(x=g('[data-c]')){const [j,i]=x.dataset.c.split(',');S.card[j].f[i].ok=true;card();org();return}
+if(x=g('[data-o]')){S.notes.find(n=>n.id===S.org).f[+x.dataset.o].ok=true;org();strip()}});
+// Nothing goes away under the pointer.
+$('pop').addEventListener('mouseenter',()=>clearTimeout(leave));$('pop').addEventListener('mouseleave',()=>{if(['kept','offline'].includes(S.mode)||(S.mode==='found'&&!left(S.note)))leaveSoon(S.leaveIn)});
+$('card').addEventListener('mouseenter',()=>clearTimeout(cardLeave));$('card').addEventListener('mouseleave',()=>{if(S.card.length)cardSoon(S.cardIn)});
+addEventListener('keydown',e=>{if(e.isComposing)return;const m=e.metaKey||e.ctrlKey,stop=()=>e.preventDefault();
+if(e.code==='Space'&&e.altKey&&e.shiftKey){stop();if(!e.repeat)hotkey();return}
+if(document.activeElement===$('mail'))return;
+if(!S.mode){if(e.key==='Escape'&&S.org){stop();closeOrg()}return}
+if(e.target.id!=='et'&&e.target.closest('button')&&(e.key===' '||e.key==='Enter'&&!m))return;
+if(S.edit!==null){if(e.key==='Enter'){stop();endEdit(true)}if(e.key==='Escape'){stop();endEdit(false)}return}
+if(e.key==='Escape'){stop();escape();return}
+if(e.key==='Enter'){stop();if(e.repeat)return;if(S.mode==='recording')finish();else if(S.mode==='found')add(m?S.note.f:[S.note.f[S.row]]);else if(S.mode==='denied')A.allow();else if(S.mode!=='saving')hide();return}
+if(S.mode!=='found')return;
+if(m&&e.code==='KeyZ'){stop();undo();return}if(m)return;
+if(e.key==='ArrowDown'||e.code==='KeyJ'){stop();move(1)}if(e.key==='ArrowUp'||e.code==='KeyK'){stop();move(-1)}
+if(e.code==='KeyE'){stop();edit(S.row)}if(e.key==='Backspace'&&left(S.note)){stop();drop(S.row)}});
+
+menubar();strip();const m=$('mail');m.focus();m.setSelectionRange(m.value.length,m.value.length);
+}
+</script></body></html>

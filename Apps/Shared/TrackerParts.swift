@@ -21,14 +21,6 @@ extension View {
                     .receive(on: DispatchQueue.main)
             ) { _ in _Concurrency.Task { await tracker.refresh() } }
     }
-
-    /// Takes back `notice`, which this view shows, after five seconds.
-    func goesAway(_ notice: String, of actions: TaskActionsModel) -> some View {
-        task(id: notice) {
-            try? await _Concurrency.Task.sleep(for: .seconds(5))
-            if !_Concurrency.Task.isCancelled { actions.notice = nil }
-        }
-    }
 }
 
 /// What a view without Tasks shows.
@@ -41,16 +33,14 @@ struct TrackerEmptyView: View {
         let content = TrackerEmptyContent(
             view: tracker.view, sprint: tracker.sprintPhase, hasFilter: tracker.options.hasFilter,
             hiddenClosedCount: hiddenClosedCount)
-        ContentUnavailableView {
-            Label(content.title, systemImage: content.systemImage)
-        } description: {
-            Text(content.message)
-        } actions: {
+        EmptyMessage("\(content.title). \(content.message)") {
             if tracker.options.hasFilter {
                 Button("Remove Filters") { tracker.options.clearFilter() }
+                    .buttonStyle(AppButtonStyle(isQuiet: true))
             }
             if content.offersNewTask {
                 Button(AppAction.newTask.title) { actions.startNewTask() }
+                    .buttonStyle(AppButtonStyle())
             }
         }
         .frame(maxHeight: .infinity)

@@ -25,16 +25,19 @@ struct ActivityLog: Sendable {
 
     /// Puts entries, also earlier ones, in their places. One that is here already is replaced.
     mutating func insert(_ new: [ActivityEntry]) {
-        for entry in new { remove(entry.id) }
+        let ids = Set(new.map(\.id))
+        if entries.contains(where: { ids.contains($0.id) }) { for entry in new { remove(entry.id) } }
         entries += new
         sort()
         for entry in new { note(entry) }
     }
 
     mutating func remove(_ id: ActivityEntry.ID) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        // From the end: mostly it is the one that a stretch of writing goes on with.
+        guard let index = entries.lastIndex(where: { $0.id == id }) else { return }
         let removed = entries.remove(at: index)
-        let tasks = Set(removed.changes.compactMap { $0.after?.task?.id }).filter { lastChanges[$0] == removed.time }
+        let tasks = Set(removed.marks.compactMap { $0.kind == .task && !$0.isRemoved ? $0.id : nil })
+            .filter { lastChanges[$0] == removed.time }
         guard !tasks.isEmpty else { return }
         for task in tasks { lastChanges[task] = nil }
         for entry in entries.reversed() { note(entry, only: tasks) }
@@ -45,11 +48,10 @@ struct ActivityLog: Sendable {
     }
 
     private mutating func note(_ entry: ActivityEntry, only tasks: Set<Task.ID>? = nil) {
-        for change in entry.changes {
-            guard let task = change.after?.task, tasks?.contains(task.id) ?? true else { continue }
-            if let known = lastChanges[task.id], known >= entry.time { continue }
-            if let before = change.before?.task, before.reorderedOnly(to: task) { continue }
-            lastChanges[task.id] = entry.time
+        for mark in entry.marks where mark.kind == .task && !mark.isRemoved && !mark.facts.contains(.reordered) {
+            guard let task = mark.id, tasks?.contains(task) ?? true else { continue }
+            if let known = lastChanges[task], known >= entry.time { continue }
+            lastChanges[task] = entry.time
         }
     }
 }

@@ -5,10 +5,14 @@ import OrganaiserCore
 /// What the adapter keeps on disk, and the rules for changing it: the records, the CloudKit system fields
 /// of each record on the server (by record name, so saves carry the server's change tag), the engine's
 /// state, the provisional records and the records CloudKit refused.
+///
+/// It is `Codable` for the JSON files of earlier versions; `SyncFileOnDisk` keeps it in a database.
 struct SyncFile: Codable {
-    var records: [TrackerRecordID: TrackerRecord] = [:]
-    var systemFields: [String: Data] = [:]
-    var engineState: CKSyncEngine.State.Serialization?
+    var records: TrackedValues<TrackerRecordID, TrackerRecord> = [:]
+    var systemFields: TrackedValues<String, Data> = [:]
+    var engineState: CKSyncEngine.State.Serialization? {
+        didSet { isEngineStateSaved = false }
+    }
     var provisional = ProvisionalRecords()
     /// Names of the records whose save or deletion CloudKit refused. The engine forgets them, so they are
     /// queued again on the next sync or launch.
@@ -17,10 +21,10 @@ struct SyncFile: Codable {
     var unreadable: Set<TrackerRecordID> = []
     /// Whether the file of the builds that did not sync was brought in. Saved together with its records,
     /// so that Tasks deleted later do not come back.
-    private(set) var hasImportedLocalFile = false
+    var hasImportedLocalFile = false
     /// The records changed or deleted here that iCloud has yet to get, and whether an Actor did it, not a repair. The
     /// engine forgets its queue when the user leaves the account.
-    var unsent: [TrackerRecordID: Bool] = [:]
+    var unsent: TrackedValues<TrackerRecordID, Bool> = [:]
     /// The account all this belongs to, when the user signed out of it and the unsent changes could not be set aside.
     /// Nothing is uploaded until the user signs in again.
     var keptFor: String?
@@ -35,13 +39,17 @@ struct SyncFile: Codable {
     /// Names of the records the engine brought since the app started. Not saved: a restart fetches everything anew.
     var delivered: Set<String> = []
 
+    /// What `SyncFileOnDisk` has to know to write only what changed (see `SyncFile+Disk`).
+    var saved: Saved?
+    var isEngineStateSaved = false
+
     /// A record that was changed on this device while records may lack fields.
-    struct Edit: Codable {
+    struct Edit: Codable, Equatable {
         /// The record before the change, with the server's values once they are known; nil for a new record.
         var base: TrackerRecord?
     }
 
-    private enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey {
         case records, systemFields, engineState, provisional, refused, unreadable, hasImportedLocalFile
         case unsent, keptFor, broughtBack, knownFields, edits
     }
@@ -51,15 +59,17 @@ struct SyncFile: Codable {
     /// Files written by an older version have only the first three.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        records = try container.decode([TrackerRecordID: TrackerRecord].self, forKey: .records)
-        systemFields = try container.decode([String: Data].self, forKey: .systemFields)
+        records = TrackedValues(
+            try container.decode([TrackerRecordID: TrackerRecord].self, forKey: .records), isSaved: false)
+        systemFields = TrackedValues(try container.decode([String: Data].self, forKey: .systemFields), isSaved: false)
         engineState = try container.decodeIfPresent(CKSyncEngine.State.Serialization.self, forKey: .engineState)
         provisional = try container.decodeIfPresent(ProvisionalRecords.self, forKey: .provisional)
             ?? ProvisionalRecords()
         refused = try container.decodeIfPresent(Set<String>.self, forKey: .refused) ?? []
         unreadable = try container.decodeIfPresent(Set<TrackerRecordID>.self, forKey: .unreadable) ?? []
         hasImportedLocalFile = try container.decodeIfPresent(Bool.self, forKey: .hasImportedLocalFile) ?? false
-        unsent = try container.decodeIfPresent([TrackerRecordID: Bool].self, forKey: .unsent) ?? [:]
+        unsent = TrackedValues(
+            try container.decodeIfPresent([TrackerRecordID: Bool].self, forKey: .unsent) ?? [:], isSaved: false)
         keptFor = try container.decodeIfPresent(String.self, forKey: .keptFor)
         broughtBack = try container.decodeIfPresent(Set<String>.self, forKey: .broughtBack) ?? []
         // This version stores records without the fields only a newer one knows.
@@ -180,11 +190,11 @@ struct SyncFile: Codable {
     mutating func finishFetch() -> (dropped: [TrackerRecordID], pending: [CKSyncEngine.PendingRecordZoneChange]) {
         guard !needsRefetch else { return ([], []) }
         // The deletion of a provisional record that the server does not have either is done.
-        unsent = unsent.filter { records[$0.key] != nil || !provisional.contains($0.key) }
+        unsent.removeAll { id, _ in records[id] == nil && provisional.contains(id) }
         let onServer = Set(records.keys.filter {
             systemFields[CloudKitRecordMapper.recordID(for: $0).recordName] != nil
         }).union(unreadable)
-        let settled = provisional.settle(records: records, onServer: onServer)
+        let settled = provisional.settle(records: records.all, onServer: onServer)
         for id in settled.dropped { records[id] = nil }
         return (settled.dropped, settled.toUpload.map { .saveRecord(CloudKitRecordMapper.recordID(for: $0)) })
     }

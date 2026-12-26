@@ -109,17 +109,16 @@ struct TaskPageMoreMenu<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
+        #if os(macOS)
+        ActionsMenu("Actions") { actions }.showsOnHover(isShown)
+        #else
         Menu("Actions", systemImage: "ellipsis") { actions }
             .labelStyle(.iconOnly)
             .menuIndicator(.hidden)
             .touchTarget()
             .fixedSize()
-            #if os(macOS)
-            .menuStyle(.borderlessButton)
-            .showsOnHover(isShown)
-            #else
             .foregroundStyle(ColorRole.trackerTextSecondary.color)
-            #endif
+        #endif
     }
 }
 
@@ -128,12 +127,9 @@ struct TaskPageInTrash: View {
     let model: TaskPageModel
 
     var body: some View {
-        ContentUnavailableView {
-            Label("This Task is in Trash", systemImage: "trash")
-        } description: {
-            if let message = model.errorMessage { Text(message) }
-        } actions: {
+        EmptyMessage(["This Task is in Trash.", model.errorMessage].compactMap(\.self).joined(separator: "\n")) {
             Button("Restore") { _Concurrency.Task { await model.restore() } }
+                .buttonStyle(AppButtonStyle())
         }
     }
 }

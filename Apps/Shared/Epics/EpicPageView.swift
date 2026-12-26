@@ -36,13 +36,20 @@ struct EpicPageView: View {
             switch model.state {
             case .loading: Color.clear
             case .shown: page
-            case .gone: ContentUnavailableView("This epic no longer exists", systemImage: "square.stack.3d.up.slash")
+            case .gone: EmptyMessage("This epic no longer exists.")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ColorRole.background.color)
-        .navigationTitle(barTitle)
-        .toolbar { toolbar }
+        .pageBackground()
+        .screenBar(barTitle) { tools }
+        #if os(iOS)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focus = nil }
+            }
+        }
+        #endif
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { old, _ in save(old) }
         .savesTypedTexts(of: model)
@@ -81,31 +88,22 @@ struct EpicPageView: View {
     private let titleFont = TextRole.title2.font.weight(.semibold)
     #endif
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        #if os(iOS)
-        ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
-            Button("Done") { focus = nil }
+    @ViewBuilder private var tools: some View {
+        IconButton(
+            "Show as View", systemImage: "list.bullet",
+            help: "Show the Tasks as a list or a board, with filters and the keyboard"
+        ) {
+            if let project = model.project { actions.showTasks(project.id) }
         }
-        #endif
-        ToolbarItem {
-            Button("Show as View", systemImage: "list.bullet") {
-                if let project = model.project { actions.showTasks(project.id) }
+        .disabled(model.state != .shown)
+        ActionsMenu("More") {
+            if let project = model.project {
+                Button("All Epics of \(project.name)") { actions.openEpics(project.id) }
+                Divider()
             }
-                .help("Show the Tasks as a list or a board, with filters and the keyboard")
-                .disabled(model.state != .shown)
+            Button("Delete Epic…", role: .destructive) { isDeleting = true }
         }
-        ToolbarItem {
-            Menu("More", systemImage: "ellipsis") {
-                if let project = model.project {
-                    Button("All Epics of \(project.name)") { actions.openEpics(project.id) }
-                    Divider()
-                }
-                Button("Delete Epic…", role: .destructive) { isDeleting = true }
-            }
-            .menuIndicator(.hidden)
-            .disabled(model.state != .shown)
-        }
+        .disabled(model.state != .shown)
     }
 
     private var page: some View {
@@ -121,8 +119,7 @@ struct EpicPageView: View {
                     if !showsSidebar {
                         EpicFields(model: model, isBesideText: false).padding(.top, Spacing.large)
                     }
-                    EpicDescription(text: $model.description.text, focus: $focus)
-                        .padding(.top, Spacing.large)
+                    description.padding(.top, Spacing.large)
                     EpicStages(model: model, focus: $focus, actions: actions)
                         .padding(.top, TaskPageMetrics.sectionSpacing)
                         #if os(iOS)
@@ -162,6 +159,10 @@ struct EpicPageView: View {
             }
     }
 
+    private var description: some View {
+        DescriptionEditor(text: $model.description.text, focus: $focus, field: .description)
+    }
+
     /// Saves the field the user has just left. The fields of milestones save themselves. A new milestone stays in its
     /// field when that lost the focus because the user left the app.
     private func save(_ field: EpicPageField?) {
@@ -184,40 +185,4 @@ enum EpicPageField: Hashable {
     case milestone(Milestone.ID)
     case milestoneDescription(Milestone.ID)
     case newMilestone
-}
-
-/// The description: rendered Markdown that turns into its source while the user is in it.
-private struct EpicDescription: View {
-    @Binding var text: String
-    let focus: FocusState<EpicPageField?>.Binding
-    @State private var isEditing = false
-
-    var body: some View {
-        Group {
-            if isEditing || text.isEmpty {
-                TextField("Add description…", text: $text, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(TextRole.body.font)
-                    .lineSpacing(MarkdownStyle.lineSpacing)
-                    .focused(focus, equals: .description)
-                    .startsNewLineOnReturn()
-                    .onKeyPress(.escape) {
-                        focus.wrappedValue = nil
-                        return .handled
-                    }
-            } else {
-                MarkdownView(markdown: text, letsClicksThrough: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: edit)
-                    .accessibilityAction(named: "Edit Description", edit)
-            }
-        }
-        .onChange(of: focus.wrappedValue) { isEditing = focus.wrappedValue == .description }
-    }
-
-    private func edit() {
-        isEditing = true
-        _Concurrency.Task { focus.wrappedValue = .description }  // Once the field is there.
-    }
 }

@@ -2,6 +2,7 @@
 import AppKit
 import Carbon.HIToolbox
 import OrganaiserCore
+import OrganaiserDesign
 import SwiftUI
 
 extension View {
@@ -68,10 +69,13 @@ private final class NewTaskKeysView: NSView {
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         switch Int(event.keyCode) {
         case kVK_Escape where modifiers.isEmpty:
+            if NoteTextEditor.needsEscape(in: window) { return false }
             model.escape()
             return true
         case kVK_Tab where modifiers.subtracting(.shift).isEmpty && !model.isAskingToSaveDraft:
-            moveFocus(modifiers.contains(.shift))
+            let isBack = modifiers.contains(.shift)
+            if NoteTextEditor.needsTab(in: window, back: isBack) { return false }
+            moveFocus(isBack)
             return true
         default:
             return model.press(PressedKey(event), isEditingText: text != nil)

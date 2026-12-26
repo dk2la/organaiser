@@ -54,36 +54,3 @@ private struct TaskLinkOpener: ViewModifier {
             .opensTask($openedTask, commands: commands)
     }
 }
-
-/// The Event editor's link back to the Task the Event was scheduled for.
-struct EventTaskSection: View {
-    let taskID: UUID
-    let commands: CommandLayer
-    /// Whether the editor holds changes, which opening the Task on the Mac would drop.
-    let hasChanges: Bool
-    #if os(macOS)
-    @Environment(AppNavigator.self) private var navigator
-    @Environment(\.dismiss) private var dismiss
-    #else
-    @State private var openedTask: OpenedTask?
-    #endif
-
-    var body: some View {
-        Section {
-            #if os(macOS)
-            Button("Open Task", systemImage: "checklist") {
-                // The page opens in the window under the editor.
-                navigator.open(task: taskID)
-                dismiss()
-            }
-            .disabled(hasChanges)
-            .help(hasChanges ? "Save or cancel your changes first" : "Open the Task this Event was scheduled for")
-            #else
-            Button("Open Task", systemImage: "checklist") { openedTask = OpenedTask(id: taskID) }
-                .opensTask($openedTask, commands: commands)
-            #endif
-        } header: {
-            SectionHeader("Task")
-        }
-    }
-}

@@ -17,6 +17,17 @@ struct DateReader {
             .filter { $0.year <= Self.lastYear && seen.insert($0).inserted }
     }
 
+    /// The days a text means that is written to its end and stands inside a longer one, best first. There a number
+    /// alone is no day, and neither is an amount of time without "in".
+    func writtenDays(in text: String) -> [Day] {
+        let words = DatePhrase.words(in: text)
+        guard let first = words.first else { return [] }
+        let amounts = DateWords.after.contains(first) ? amounts(in: words) : []
+        let meanings = nearDays + weekdays + periods + ends + amounts + (words.count > 1 ? monthDays(in: words) : [])
+        let days = meanings.filter { $0.phrase.match(words) == .complete }.map(\.day)
+        return numericDays(in: words) + days.filter { $0.year <= Self.lastYear }.sorted()
+    }
+
     /// A day is written with a year of four digits.
     private static let lastYear = 9999
 

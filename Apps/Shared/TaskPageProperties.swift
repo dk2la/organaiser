@@ -4,7 +4,7 @@ import OrganaiserDesign
 import SwiftUI
 
 /// The properties of the Task that are set, each a button that opens its menu, "Add" for the others, and the
-/// links to Events, the Note and the Capture. No captions: the tooltip and VoiceOver name each one.
+/// links to Events and the Note. No captions: the tooltip and VoiceOver name each one.
 struct TaskPageProperties: View {
     enum Placement {
         /// One below the other, beside the text.
@@ -18,7 +18,6 @@ struct TaskPageProperties: View {
     let placement: Placement
     let openNote: ((Note.ID) -> Void)?
     @State private var editingEvent: EventForm?
-    @State private var showsCapture = false
 
     var body: some View {
         layout {
@@ -89,9 +88,7 @@ struct TaskPageProperties: View {
 
     // MARK: Links
 
-    private var hasLinks: Bool {
-        model.details?.note != nil || model.captureSource != nil || hasEvents
-    }
+    private var hasLinks: Bool { model.details?.note != nil || hasEvents }
 
     private var hasEvents: Bool { !(model.details?.task.eventLinks ?? []).isEmpty }
 
@@ -111,16 +108,6 @@ struct TaskPageProperties: View {
             .allowsHitTesting(openNote != nil)
             .help("The Note this Task came from")
             .accessibilityLabel("From Note: \(note.title)")
-        }
-        if let capture = model.captureSource {
-            Button { showsCapture = true } label: {
-                TrackerActionLabel("From Capture", icon: .symbol("waveform"))
-            }
-            .buttonStyle(TrackerButtonStyle(isOpen: showsCapture))
-            .help("What you said when this Task was made")
-            .popover(isPresented: $showsCapture, arrowEdge: placement == .sidebar ? .trailing : .bottom) {
-                TaskPageCapture(capture: capture)
-            }
         }
     }
 }
@@ -155,26 +142,6 @@ private struct TaskPageEvent: View {
             .help("The Event “\(linked.link.title)” was deleted. Click to remove the link.")
             .accessibilityLabel("Remove the link to the deleted Event \(linked.link.title)")
         }
-    }
-}
-
-/// The words the Task was made from.
-private struct TaskPageCapture: View {
-    let capture: Capture
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text(capture.transcript)
-                .font(TextRole.body.font)
-                .foregroundStyle(ColorRole.textTranscript.color)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
-                .font(TextRole.callout.font)
-                .foregroundStyle(ColorRole.trackerTextSecondary.color)
-        }
-        .padding(Spacing.largePlus)
-        .frame(width: 300, alignment: .leading)
     }
 }
 #endif

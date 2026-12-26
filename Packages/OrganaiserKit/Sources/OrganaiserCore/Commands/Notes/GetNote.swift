@@ -18,10 +18,9 @@ public struct GetNote: Query {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> NoteDetails {
         let note = try context.state.requireNote(note)
-        let tasks = context.state.tasks.values
-            .filter { $0.noteID == note.id && !$0.isInTrash }
-            .sorted { ($0.createdAt, $0.key.number) < ($1.createdAt, $1.key.number) }
-        return NoteDetails(note: note, project: note.projectID.flatMap { context.state.projects[$0] }, tasks: tasks)
+        return NoteDetails(
+            note: note, project: note.projectID.flatMap { context.state.projects[$0] },
+            tasks: context.state.tasks(fromNote: note.id))
     }
 }
 

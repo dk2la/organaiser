@@ -60,7 +60,7 @@ struct HotkeysModelTests {
         let model = start()
         let capture = try #require(model.keys(for: .capture))
         let newTask = model.keys(for: .newTask)
-        #expect(model.whyNot(capture, for: .newTask) == "This is already the hotkey for Capture.")
+        #expect(model.whyNot(capture, for: .newTask) == "This is already the hotkey for Dictate.")
         #expect(model.whyNot(capture, for: .capture) == nil)
         #expect(model.whyNot(other, for: .newTask) == nil)
 
