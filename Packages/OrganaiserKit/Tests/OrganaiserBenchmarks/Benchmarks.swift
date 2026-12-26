@@ -101,6 +101,8 @@ struct Benchmarks {
             await notes.refresh()
             await notes.settle()
         }
+        let page = TaskPageModel(commands: commands, taskID: Workload.tasks[1].id)
+        await Meter.measure("screen: refresh the page of a Task") { await page.refresh() }
         let actions = TaskActionsModel(tracker: tracker)
         actions.palette.open()
         var number = 0

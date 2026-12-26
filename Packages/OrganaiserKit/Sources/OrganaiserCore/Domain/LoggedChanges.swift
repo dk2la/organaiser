@@ -8,11 +8,19 @@ struct LoggedChanges: Hashable, Sendable {
         case packed(PackedChanges)
     }
 
-    private var content: Content
+    private let content: Content
+    /// What was changed, without unpacking anything.
+    let marks: [ChangeMark]
 
-    init(_ changes: [RecordChange]) { content = .open(changes) }
+    init(_ changes: [RecordChange]) {
+        content = .open(changes)
+        marks = changes.compactMap(ChangeMark.init)
+    }
 
-    init(_ packed: PackedChanges) { content = .packed(packed) }
+    init(_ packed: PackedChanges) {
+        content = .packed(packed)
+        marks = packed.marks
+    }
 
     /// None when what is stored cannot be read (see `read`).
     var all: [RecordChange] { (try? read()) ?? [] }
@@ -22,14 +30,6 @@ struct LoggedChanges: Hashable, Sendable {
         switch content {
         case .open(let changes): changes
         case .packed(let packed): try packed.open()
-        }
-    }
-
-    /// What was changed, without unpacking anything.
-    var marks: [ChangeMark] {
-        switch content {
-        case .open(let changes): changes.compactMap(ChangeMark.init)
-        case .packed(let packed): packed.marks
         }
     }
 

@@ -25,14 +25,16 @@ struct ActivityLog: Sendable {
 
     /// Puts entries, also earlier ones, in their places. One that is here already is replaced.
     mutating func insert(_ new: [ActivityEntry]) {
-        for entry in new { remove(entry.id) }
+        let ids = Set(new.map(\.id))
+        if entries.contains(where: { ids.contains($0.id) }) { for entry in new { remove(entry.id) } }
         entries += new
         sort()
         for entry in new { note(entry) }
     }
 
     mutating func remove(_ id: ActivityEntry.ID) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        // From the end: mostly it is the one that a stretch of writing goes on with.
+        guard let index = entries.lastIndex(where: { $0.id == id }) else { return }
         let removed = entries.remove(at: index)
         let tasks = Set(removed.marks.compactMap { $0.kind == .task && !$0.isRemoved ? $0.id : nil })
             .filter { lastChanges[$0] == removed.time }

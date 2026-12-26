@@ -3,8 +3,10 @@ import Foundation
 extension TrackerState {
     /// Everything that happened to a Task, oldest first. Items of the same moment are ordered by id, so every
     /// device shows them alike.
-    func timeline(of task: Task.ID, in timeZone: TimeZone, locale: Locale, now: Date) -> TaskTimeline {
-        let changes = TimelineChanges(state: self, taskID: task, timeZone: timeZone, locale: locale, now: now)
+    func timeline(
+        of task: Task.ID, in timeZone: TimeZone, locale: Locale, sprints: SprintIndex
+    ) -> TaskTimeline {
+        let changes = TimelineChanges(state: self, taskID: task, timeZone: timeZone, locale: locale, sprints: sprints)
             .items()
         let items = (comments(on: task).map(TimelineItem.init) + changes).sorted {
             ($0.time, $0.id.uuidString) < ($1.time, $1.id.uuidString)
@@ -59,13 +61,12 @@ struct TimelineChanges {
     let taskID: Task.ID
     let timeZone: TimeZone
     let locale: Locale
-    let now: Date
+    let sprints: SprintIndex
 
     /// Latest first.
     func items() -> [TimelineItem] {
         var items: [TimelineItem] = []
         var names = RecordNames(state)
-        let sprints = SprintIndex(state, now: now)
         for entry in state.activityLog.reversed() where matters(entry) {
             var earlier = names
             for change in entry.changes.reversed() { earlier.rewind(change) }

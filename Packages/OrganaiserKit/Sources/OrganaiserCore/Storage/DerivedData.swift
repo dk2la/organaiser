@@ -10,6 +10,7 @@ final class DerivedData: Sendable {
         var tree: TaskTree?
         var relationRoles: RelationRoles?
         var linkStates: [Task.ID: Set<GitHubLink.State>]?
+        var agentNames: [String]?
         var sprints: SprintIndex?
         var usedSprints: Set<Sprint.ID>?
         var rolledOver: Rollover?
@@ -53,6 +54,8 @@ final class DerivedData: Sendable {
     func linkStates(in state: TrackerState) -> [Task.ID: Set<GitHubLink.State>] {
         value(\.linkStates) { state.linkStates }
     }
+
+    func agentNames(in state: TrackerState) -> [String] { value(\.agentNames) { state.agentNames } }
 
     /// The sprints at `now`: they stay the same until one starts or ends.
     func sprints(of state: TrackerState, at now: Date) -> SprintIndex {

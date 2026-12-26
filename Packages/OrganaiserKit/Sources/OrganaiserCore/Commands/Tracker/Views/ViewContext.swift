@@ -37,6 +37,7 @@ struct ViewContext {
     var tree: TaskTree { derived.tree(of: state) }
     var relationRoles: RelationRoles { derived.relationRoles(in: state) }
     var linkStates: [Task.ID: Set<GitHubLink.State>] { derived.linkStates(in: state) }
+    var agentNames: [String] { derived.agentNames(in: state) }
     /// The sprints that Tasks are in now.
     var usedSprints: Set<Sprint.ID> { derived.usedSprints(in: state, at: now) }
 
