@@ -9,14 +9,14 @@ extension Demo {
 
     /// Opens the window at the place and size the launch arguments ask for.
     @MainActor
-    func show(_ navigator: AppNavigator, _ tracker: TrackerModel) async {
+    func show(_ navigator: AppNavigator, _ tracker: TrackerModel, _ dictation: DictationWindows) async {
         if let appearance = value("appearance") {
             NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
         }
         resizeWindow()
         if let area { navigator.show(area) }
         await openTracker(tracker)
-        await takePicture()
+        await takePicture(dictation)
     }
 
     @MainActor
@@ -32,19 +32,27 @@ extension Demo {
     /// `text:hello` types, `do:newProject` runs an action that has no key, `file:/some/text.md` types what is in
     /// the file, `click:200-300` clicks into the text there, from the top left, and `wait` lets a moment pass.
     @MainActor
-    private func takePicture() async {
+    private func takePicture(_ dictation: DictationWindows) async {
         guard let file = value("shot") else { return }
         try? await _Concurrency.Task.sleep(for: .seconds(1.5))
         guard let window = mainWindow else { exit(1) }
         resizeWindow()  // The window may have got the size it had last time meanwhile.
         try? await _Concurrency.Task.sleep(for: .milliseconds(300))
         for key in (value("keys") ?? "").split(separator: ",").map(String.init) {
-            press(key, in: window)
+            if value("panel") == nil {
+                press(key, in: window)
+            } else if key == "hotkey" {
+                dictation.toggle()
+            } else if let window = dictation.demoWindow {
+                press(key, in: window, takenBy: dictation.demoTakes)
+            }
             let isLong = key.hasPrefix("text:") || key == "wait"
             try? await _Concurrency.Task.sleep(for: .milliseconds(isLong ? 600 : 300))
         }
         try? await _Concurrency.Task.sleep(for: .seconds(1))
-        if let view = window.contentView?.superview, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+        let pictured = value("panel") == nil ? window : dictation.demoWindow
+        if let view = pictured?.contentView?.superview,
+           let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: image)
             try? image.representation(using: .png, properties: [:])?.write(to: URL(filePath: file))
         }
@@ -52,9 +60,11 @@ extension Demo {
     }
 
     @MainActor
-    private func press(_ name: String, in window: NSWindow) {
+    private func press(
+        _ name: String, in window: NSWindow, takenBy takes: @MainActor (NSEvent) -> Bool = WindowKeysView.demoTakes
+    ) {
         if name.hasPrefix("text:") {
-            for character in name.dropFirst(5) { send(String(character), code: 0, [], to: window) }
+            for character in name.dropFirst(5) { send(String(character), code: 0, [], to: window, takenBy: takes) }
             return
         }
         if name.hasPrefix("do:") { return WindowKeysView.demoPerforms(String(name.dropFirst(3))) }
@@ -79,7 +89,7 @@ extension Demo {
         ]
         let typed = flags.contains(.shift) ? key.uppercased() : key
         let (text, code) = special[key] ?? (typed, codes[key.first ?? "a"] ?? 0)
-        send(text, code: code, flags, to: window)
+        send(text, code: code, flags, to: window, takenBy: takes)
     }
 
     /// Into the text with the cursor, all at once.
@@ -112,12 +122,15 @@ extension Demo {
 
     /// Through the app, so that `WindowKeys` sees it as a key the user pressed.
     @MainActor
-    private func send(_ text: String, code: UInt16, _ flags: NSEvent.ModifierFlags, to window: NSWindow) {
+    private func send(
+        _ text: String, code: UInt16, _ flags: NSEvent.ModifierFlags, to window: NSWindow,
+        takenBy takes: @MainActor (NSEvent) -> Bool
+    ) {
         guard let event = NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
             isARepeat: false, keyCode: code) else { return }
-        if WindowKeysView.demoTakes(event) { return }
+        if takes(event) { return }
         guard flags.contains(.command) else { return window.sendEvent(event) }
         if window.contentView?.performKeyEquivalent(with: event) != true { WindowKeysView.demoMenuTakes(event) }
     }

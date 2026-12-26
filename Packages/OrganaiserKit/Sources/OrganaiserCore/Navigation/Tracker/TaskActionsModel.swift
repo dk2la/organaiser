@@ -77,6 +77,9 @@ public final class TaskActionsModel {
     @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
     /// Writes and dictates Notes from every screen.
     @ObservationIgnored public private(set) lazy var quickEntry = QuickEntryModel(actions: self, tools: quickEntryTools)
+    /// Dictates Notes over other apps.
+    @ObservationIgnored public private(set) lazy var dictationPanel = DictationPanelModel(
+        actions: self, tools: quickEntryTools)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
     /// The screen of another Area that was shown last; it sets itself.

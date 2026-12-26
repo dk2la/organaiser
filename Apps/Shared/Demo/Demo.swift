@@ -15,8 +15,8 @@ import OrganaiserCore
 /// - `--demo-filter=<none|Project key>`: which Notes are listed.
 /// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
 /// - `--demo-ai=slow`: `DemoCaptureLLM` takes a minute for every answer.
-/// - `--demo-voice=<denied|offline>`: the app may not use the microphone, or there is no network for what is said.
-///   Without this `DemoVoice` hears the same words every time.
+/// - `--demo-voice=<denied|offline|silent>`: the app may not use the microphone, there is no network for what is said,
+///   or nothing is said. Without this `DemoVoice` hears the same words every time.
 /// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
 /// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
 ///   the Tracker; `views` is the list of all views on the iPhone.
@@ -35,6 +35,8 @@ import OrganaiserCore
 /// On the Mac also:
 /// - `--demo-window=<width>x<height>`.
 /// - `--demo-shot=<file.png>`: a picture of the window (see `Demo.takePicture`).
+/// - `--demo-panel=yes`: `--demo-keys` are for the panel over other apps, where `hotkey` is the global one, and the
+///   picture is of that panel, or of the card in the corner when only that is there.
 ///
 /// `open -n Organaiser.app --args --demo --demo-view=ORG --demo-layout=board`
 struct Demo {

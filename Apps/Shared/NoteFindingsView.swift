@@ -20,13 +20,10 @@ struct NoteFindingsView: View {
                 }
                 if let problem { NoteFindingProblem(problem: problem, tryAgain: handlers.find) }
                 if tellsNothing { line(found.rows.isEmpty ? "Nothing to turn into Tasks yet" : "Nothing new to add") }
-                ForEach(found.rows) { row in
-                    if row.id == found.editedID {
-                        NoteFindingEditor(found: found)
-                    } else {
-                        rowView(row)
-                    }
-                }
+                NoteFindingRows(
+                    found: found, projectKey: page.project?.key,
+                    highlightedID: handlers.isNotesScreen ? found.highlightedID : nil,
+                    choose: choose, dismiss: { row in _Concurrency.Task { await found.dismiss(row.id) } })
                 if !found.leftOut.isEmpty, found.countLeft > 0 || found.rows.isEmpty {
                     RejectedCallsView(calls: found.leftOut)
                         .font(TextRole.callout.font)
@@ -95,35 +92,8 @@ struct NoteFindingsView: View {
 
     // MARK: The rows
 
-    private func rowView(_ row: NoteFindingsModel.Row) -> some View {
-        let content = NoteFindingContent(row, noteProjectKey: page.project?.key, days: .current())
-        return NoteFindingRow(content, isHighlighted: handlers.isNotesScreen && row.id == found.highlightedID) {
-            if !row.isAdded {
-                IconButton("Edit", systemImage: "pencil") { found.startEditing(row.id) }
-                IconButton("Dismiss", systemImage: "xmark") { dismiss(row) }
-            }
-        }
-        .onTapGesture { choose(row) }
-        .contextMenu {
-            Button(row.isAdded ? "Open" : "Add") { choose(row) }
-            if !row.isAdded {
-                Button("Edit") { found.startEditing(row.id) }
-                Button("Dismiss") { dismiss(row) }
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(row.isAdded ? "Opens it" : "Adds it")
-        .accessibilityAction { choose(row) }
-        .id(row.id)
-    }
-
     private func choose(_ row: NoteFindingsModel.Row) {
         if row.isAdded { handlers.open(row) } else { _Concurrency.Task { await found.add(row.id) } }
-    }
-
-    private func dismiss(_ row: NoteFindingsModel.Row) {
-        _Concurrency.Task { await found.dismiss(row.id) }
     }
 
     /// As high as the button in it.
