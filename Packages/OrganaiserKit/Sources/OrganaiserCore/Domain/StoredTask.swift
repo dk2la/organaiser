@@ -2,7 +2,7 @@ import Foundation
 
 /// What a `Task` holds; see there what each field means. Its names are those in the stored JSON.
 struct StoredTask: Hashable, Codable, Sendable {
-    let id: UUID
+    var id: UUID
     var key: TaskKey
     var title: String
     var statusID: Status.ID

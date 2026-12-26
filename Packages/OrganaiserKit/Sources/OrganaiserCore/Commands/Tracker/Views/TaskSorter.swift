@@ -48,11 +48,9 @@ struct TaskSorter {
 
     /// `tasks` by rank. They are given in the user's own order.
     static func sorted(_ tasks: [Ranked]) -> [Task] {
-        // Most views are in the user's own order, or nearly.
-        guard zip(tasks, tasks.dropFirst()).contains(where: { $0.rank > $1.rank }) else { return tasks.map(\.task) }
-        return tasks.enumerated()
-            .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
-            .map(\.element.task)
+        // Many have the same rank, such as all open ones in the user's own order.
+        let byRank = Dictionary(grouping: tasks, by: \.rank)
+        return byRank.keys.sorted().flatMap { byRank[$0, default: []].map(\.task) }
     }
 
     private static func rank(_ day: Day?) -> Double {
