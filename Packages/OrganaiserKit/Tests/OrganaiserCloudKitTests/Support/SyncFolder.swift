@@ -79,6 +79,7 @@ actor EnginelessStore: TrackerStore {
     /// How many of iCloud's changes this device has.
     private var seen = 0
     private var subscriber: AsyncStream<RemoteChanges>.Continuation?
+    private var isClosed = false
 
     init(disk: SyncFileOnDisk, queue: [TrackerRecordID] = [], canSetAside: Bool = true) {
         self.disk = disk
@@ -88,7 +89,12 @@ actor EnginelessStore: TrackerStore {
 
     func load() throws -> [TrackerRecord] { Array(try file().records.values) }
 
+    /// The user quits the app. Call it before another app starts in the same folder and goes on: the command layer
+    /// answers a sign-out on its own time, and only one that still runs can write that to the file.
+    func close() { isClosed = true }
+
     func apply(_ changes: [TrackerChange]) throws {
+        guard !isClosed else { return }
         var updated = try file()
         queue(updated.store(changes))
         try save(updated)
@@ -200,23 +206,34 @@ actor EnginelessStore: TrackerStore {
 
     /// The user signed out of iCloud: this device forgets the account's data.
     func signOut(of account: String = "A", isSwitch: Bool = false) throws {
+        let before = try file().records
         let left = disk.leave(CKRecord.ID(recordName: account), try file(), isSignOut: !isSwitch)
         #expect((left.problem == nil) == canSetAside)
         pending = [:]
         seen = 0
         try save(left.file)
-        subscriber?.yield(RemoteChanges(left.file.records.values.map { .save($0) }, isComplete: true))
+        report(left.file, insteadOf: before, isComplete: !isSwitch)
     }
 
     func signIn(to account: String) throws {
         var updated = try file()
+        let before = updated.records
         let problem = disk.enter(CKRecord.ID(recordName: account), &updated)
         if canSetAside { #expect(problem == nil) }
         try save(updated)
         disk.removeSetAside(in: updated)
         queue(updated.everythingToQueue)
         seen = 0
-        subscriber?.yield(RemoteChanges(updated.records.values.map { .save($0) }, isComplete: false))
+        report(updated, insteadOf: before, isComplete: false)
+    }
+
+    /// As the adapter does: the app also hears what is gone, or it would write the other account's records back.
+    private func report(
+        _ file: SyncFile, insteadOf before: TrackedValues<TrackerRecordID, TrackerRecord>, isComplete: Bool
+    ) {
+        let removed = before.keys.filter { file.records[$0] == nil }
+        subscriber?.yield(RemoteChanges(
+            removed.map { .delete($0) } + file.records.values.map { .save($0) }, isComplete: isComplete))
     }
 
     func file() throws -> SyncFile {
