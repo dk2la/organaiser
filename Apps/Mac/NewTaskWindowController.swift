@@ -15,7 +15,7 @@ final class NewTaskWindowController {
     }
 
     func open() {
-        model.open(isMainWindowInFront: Self.isMainWindowInFront)
+        model.open(isMainWindowInFront: MainWindow.isInFront)
         guard model.newTask != nil else { return }  // It is open in the main window.
         let panel = panel ?? makePanel()
         self.panel = panel
@@ -40,22 +40,6 @@ final class NewTaskWindowController {
             guard let self, let panel, panel.isVisible, NSApp.keyWindow?.base !== panel else { return }
             model.newTask?.leave()
         }
-    }
-
-    /// Whether the user is working in the main window, also in a menu over it; not in a sheet, which covers it.
-    private static var isMainWindowInFront: Bool {
-        guard NSApp.isActive, let window = NSApp.keyWindow?.base else { return false }
-        return !window.isSheet && window.attachedSheet == nil
-            && window.identifier?.rawValue.hasPrefix(MacScene.main) == true
-    }
-}
-
-private extension NSWindow {
-    /// The window a menu or popover belongs to, or the window itself.
-    var base: NSWindow {
-        var window = self
-        while !window.isSheet, let parent = window.parent { window = parent }
-        return window
     }
 }
 

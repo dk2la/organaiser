@@ -35,7 +35,7 @@ struct QuickEntryProblem: View {
 
     /// Where the user turns microphone access back on.
     #if os(macOS)
-    private static let microphoneSettingsURL = URL(
+    static let microphoneSettingsURL = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     private static let settingsTitle = "Open System Settings…"
     private static let buttonHeight: CGFloat = 26

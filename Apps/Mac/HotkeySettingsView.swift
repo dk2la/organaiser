@@ -38,7 +38,7 @@ struct HotkeySettingsView: View {
 private extension GlobalHotkey {
     var explanation: String {
         switch self {
-        case .capture: "Opens Quick entry from any app and listens. Press it again to save what you said as a Note."
+        case .capture: "Opens a panel over any app and listens. Press it again to save what you said as a Note."
         case .newTask: "Opens the dialog for a new Task over any app. Closing it takes you back to where you were."
         }
     }
