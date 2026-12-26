@@ -30,26 +30,3 @@ struct StoredTask: Hashable, Codable, Sendable {
     var parentID: Task.ID?
     var deletedWithTask: Task.ID?
 }
-
-extension Task {
-    /// The fields of a Task and all copies of it.
-    final class Box: Sendable {
-        let fields: StoredTask
-
-        init(_ fields: StoredTask) { self.fields = fields }
-    }
-
-    public init(from decoder: any Decoder) throws {
-        self.init(try StoredTask(from: decoder))
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        try box.fields.encode(to: encoder)
-    }
-
-    public static func == (lhs: Task, rhs: Task) -> Bool {
-        lhs.box === rhs.box || lhs.box.fields == rhs.box.fields
-    }
-
-    public func hash(into hasher: inout Hasher) { hasher.combine(box.fields) }
-}

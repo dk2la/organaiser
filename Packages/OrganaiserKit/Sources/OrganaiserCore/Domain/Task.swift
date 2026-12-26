@@ -11,7 +11,7 @@ import Foundation
 /// It has many fields and there are thousands of Tasks, so a Task is a reference to fields that never change: a copy
 /// costs next to nothing, and a change makes new ones.
 public struct Task: Identifiable, Hashable, Codable, Sendable {
-    private(set) var box: Box
+    private var box: Box
     /// To change some of them.
     private var fields: StoredTask {
         get { box.fields }
@@ -215,4 +215,28 @@ public struct Task: Identifiable, Hashable, Codable, Sendable {
         if !(aliases ?? []).contains(key) { aliases = (aliases ?? []) + [key] }
         key = newKey
     }
+}
+
+extension Task {
+    public init(from decoder: any Decoder) throws {
+        self.init(try StoredTask(from: decoder))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        try box.fields.encode(to: encoder)
+    }
+
+    public static func == (lhs: Task, rhs: Task) -> Bool {
+        lhs.box === rhs.box || lhs.box.fields == rhs.box.fields
+    }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(box.fields) }
+}
+
+/// The fields of a Task and all copies of it. Nothing ever sets them, which the compiler cannot check here: reading one
+/// field of a constant first copies all of them in a debug build.
+private final class Box: @unchecked Sendable {
+    @exclusivity(unchecked) var fields: StoredTask
+
+    init(_ fields: StoredTask) { self.fields = fields }
 }
