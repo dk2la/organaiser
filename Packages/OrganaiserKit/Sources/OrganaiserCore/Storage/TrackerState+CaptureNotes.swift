@@ -49,7 +49,7 @@ extension TrackerState {
 
     /// Every Note that was deleted for good at some time. One that came back by an undo is in the data.
     private var notesDeletedForGood: Set<Note.ID> {
-        Set(activityLog.lazy.flatMap(\.changes).compactMap { $0.after == nil ? $0.before?.note?.id : nil })
+        Set(activityLog.lazy.flatMap(\.marks).compactMap { $0.kind == .note && $0.isRemoved ? $0.id : nil })
     }
 
     /// A Note that the user wrote in while its audio waited still says so after an earlier version transcribed the

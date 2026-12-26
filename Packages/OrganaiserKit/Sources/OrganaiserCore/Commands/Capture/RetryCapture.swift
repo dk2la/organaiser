@@ -144,8 +144,11 @@ public struct RetryCapture: PreparedCommand {
         guard capture.noteID == capture.id, !capture.isLeft(at: context.now) else { return nil }
         let records = [context.state.notes[capture.id].map(TrackerRecord.note), .capture(capture)].compactMap(\.self)
         return context.state.activityLog.last { entry in
-            entry.actor == context.actor && entry.changes.count == records.count && records.allSatisfy { record in
-                entry.changes.contains { $0.before == nil && $0.after?.isSame(as: record) == true }
+            guard entry.actor == context.actor, entry.marks.count == records.count,
+                  entry.touches(.capture, capture.id) else { return false }
+            let changes = entry.changes
+            return records.allSatisfy { record in
+                changes.contains { $0.before == nil && $0.after?.isSame(as: record) == true }
             }
         }
     }

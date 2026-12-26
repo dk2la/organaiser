@@ -113,10 +113,10 @@ public struct UndoChange: Command {
     ) -> String? {
         let removed = Set(earlier.projects.keys).subtracting(state.projects.keys)
         guard !removed.isEmpty else { return nil }
-        let known = Set(entry.changes.compactMap { ($0.after ?? $0.before)?.id })
+        let known = Set(entry.marks.compactMap { $0.kind == .status ? $0.id : nil })
         let statuses = earlier.statuses.values.filter { status in
             status.projectID.map(removed.contains) ?? false && !status.isDefault
-                && !known.contains(TrackerRecord.status(status).id)
+                && !known.contains(status.id)
         }
         if let name = statuses.map(\.name).min() {
             return "the Project has Statuses added since, such as “\(name)”."

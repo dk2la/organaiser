@@ -34,7 +34,8 @@ extension TrackerState {
                 || (task.canceledAt != nil) != (category == .canceled)
         }
         guard !wrong.isEmpty else { return }
-        let changes = time == nil ? StatusChangeTimes(activityLog) : StatusChangeTimes([])
+        let changes = StatusChangeTimes(
+            of: Set(wrong.map(\.id)), in: Set(wrong.map(\.statusID)), from: time == nil ? activityLog : [])
         for var task in wrong {
             guard let status = statuses[task.statusID] else { continue }
             let stored = StoredClosingTimes(doneAt: task.doneAt, canceledAt: task.canceledAt)
@@ -46,13 +47,20 @@ extension TrackerState {
     }
 }
 
-/// When each Task last got another Status, and each Status another category.
+/// When each of the Tasks last got another Status, and each of the Statuses another category.
 private struct StatusChangeTimes {
     var moved: [Task.ID: Date] = [:]
     var recategorized: [Status.ID: Date] = [:]
 
-    init(_ log: [ActivityEntry]) {
-        for entry in log {  // Oldest first.
+    init(of tasks: Set<Task.ID>, in statuses: Set<Status.ID>, from log: [ActivityEntry]) {
+        let matters = { (mark: ChangeMark) in
+            switch mark.kind {
+            case .task: mark.id.map(tasks.contains) ?? false
+            case .status: mark.id.map(statuses.contains) ?? false
+            default: false
+            }
+        }
+        for entry in log where entry.marks.contains(where: matters) {  // Oldest first.
             for change in entry.changes {
                 if let task = change.after?.task, task.statusID != change.before?.task?.statusID {
                     moved[task.id] = entry.time

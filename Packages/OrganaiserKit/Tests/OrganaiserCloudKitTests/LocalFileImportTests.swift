@@ -44,6 +44,7 @@ struct LocalFileImportTests {
         defer { folder.remove() }
         _ = try await folder.appWithoutSync().execute(CreateTask(title: "Old Task"), as: .user)
         _ = try await titles(in: folder.appWithSync().commands)
+        try folder.makeLocalFileOld()
         try FileManager.default.removeItem(at: folder.localFile)
 
         #expect(try await titles(in: folder.appWithSync().commands) == ["Old Task"])
@@ -64,6 +65,17 @@ struct LocalFileImportTests {
     @Test func theLocalFileStaysAsItWas() async throws {
         defer { folder.remove() }
         _ = try await folder.appWithoutSync().execute(CreateTask(title: "Old Task"), as: .user)
+        let before = try #require(try FileTrackerStore.records(in: folder.localFile))
+
+        _ = try await folder.appWithSync().commands.execute(EditTask(task: "T-1", title: "Changed"), as: .user)
+
+        #expect(try FileTrackerStore.records(in: folder.localFile).map(Set.init) == Set(before))
+    }
+
+    @Test func theFileOfABuildThatWroteJSONStaysAsItWas() async throws {
+        defer { folder.remove() }
+        _ = try await folder.appWithoutSync().execute(CreateTask(title: "Old Task"), as: .user)
+        try folder.makeLocalFileOld()
         let before = try Data(contentsOf: folder.localFile)
 
         _ = try await folder.appWithSync().commands.execute(EditTask(task: "T-1", title: "Changed"), as: .user)
@@ -74,6 +86,7 @@ struct LocalFileImportTests {
     @Test func anUnreadableLocalFileIsReportedLeftAloneAndTriedAgainAtTheNextLaunch() async throws {
         defer { folder.remove() }
         _ = try await folder.appWithoutSync().execute(CreateTask(title: "Old Task"), as: .user)
+        try folder.makeLocalFileOld()
         let readable = try Data(contentsOf: folder.localFile)
         let damaged = Data("not json".utf8)
         try damaged.write(to: folder.localFile)

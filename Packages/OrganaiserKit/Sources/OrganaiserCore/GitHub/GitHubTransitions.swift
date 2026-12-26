@@ -154,6 +154,7 @@ struct GitHubTransitions {
         for entry in state.activityLog.reversed() {
             guard entry.time > date else { return false }
             if case .automatic = entry.actor { continue }
+            guard entry.touches(.task, task.id) else { continue }
             // Deleting a Status moves its Tasks, but says nothing about them.
             guard !entry.changes.contains(where: { $0.before?.status != nil && $0.after == nil }) else { continue }
             let isMoved = entry.changes.contains { change in

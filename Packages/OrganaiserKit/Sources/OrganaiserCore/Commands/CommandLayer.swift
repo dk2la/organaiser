@@ -88,7 +88,7 @@ public actor CommandLayer {
             eventChanges: context.eventChanges,
             relatedTasks: context.state.relatedTasks(of: changes)
         )
-        let isLogged = context.continuedEntry == nil || !entry.changes.isEmpty
+        let isLogged = context.continuedEntry == nil || !entry.marks.isEmpty
         let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:
         // apply this command's changes on top of them instead of replacing them. If the data was

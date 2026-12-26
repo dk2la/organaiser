@@ -65,7 +65,7 @@ extension TrackerState {
 
     /// When `task`, which is in Duplicate, was completed before it was marked as one. The Activity log knows.
     func completionBeforeDuplicate(of task: Task) -> Date? {
-        for change in activityLog.reversed().lazy.flatMap(\.changes) {
+        for change in activityLog.reversed().lazy.filter({ $0.touches(.task, task.id) }).flatMap(\.changes) {
             guard let after = change.after?.task, after.id == task.id, let before = change.before?.task,
                   isInDuplicate(after), !isInDuplicate(before) else { continue }
             return before.doneAt

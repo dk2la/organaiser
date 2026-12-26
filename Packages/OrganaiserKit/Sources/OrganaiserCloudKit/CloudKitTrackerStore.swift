@@ -291,8 +291,8 @@ public actor CloudKitTrackerStore: TrackerStore {
         return loaded.file
     }
 
-    func save(_ updated: SyncFile) throws {
-        try disk.save(updated)
+    func save(_ updated: consuming SyncFile) throws {
+        try disk.save(&updated)
         data = updated
     }
 

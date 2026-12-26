@@ -30,6 +30,30 @@ struct SyncFolder {
         return capture
     }
 
+    /// Makes the local file one of a build that kept everything in JSON.
+    func makeLocalFileOld() throws {
+        let records = try #require(try FileTrackerStore.records(in: localFile))
+        try JSONEncoder().encode(records).write(to: localFile)
+        try removeDatabase(besides: localFile)
+    }
+
+    /// The same for the sync file. `change` makes its JSON what that build wrote.
+    func makeSyncFileOld(_ change: (inout [String: Any]) -> Void = { _ in }) throws {
+        let file = try JSONEncoder().encode(syncFileOnDisk.load().file)
+        var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+        change(&json)
+        try JSONSerialization.data(withJSONObject: json).write(to: syncFileOnDisk.url)
+        try removeDatabase(besides: syncFileOnDisk.url)
+    }
+
+    private func removeDatabase(besides json: URL) throws {
+        let name = TrackerDatabase.file(besides: json).lastPathComponent
+        for file in try FileManager.default.contentsOfDirectory(atPath: url.path(percentEncoded: false))
+        where file.hasPrefix(name) {
+            try FileManager.default.removeItem(at: url.appending(path: file))
+        }
+    }
+
     /// Starts the app with sync; call it again to restart.
     /// `queue`: what the engine saved in its own state as still to upload.
     func appWithSync(
@@ -205,7 +229,8 @@ actor EnginelessStore: TrackerStore {
     }
 
     private func save(_ updated: SyncFile) throws {
-        try disk.save(updated)
+        var updated = updated
+        try disk.save(&updated)
         data = updated
     }
 }

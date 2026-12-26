@@ -168,7 +168,8 @@ private actor BenchSyncStore: TrackerStore {
     }
 
     private func save(_ updated: SyncFile) throws {
-        try disk.save(updated)
+        var updated = updated
+        try disk.save(&updated)
         data = updated
     }
 
