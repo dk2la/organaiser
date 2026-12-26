@@ -28,12 +28,6 @@ public final class TaskActionsModel {
         case start
     }
 
-    private struct GroupsOfView {
-        let groups: [TaskGroup]
-        let lanes: [TaskGroup]
-        let shown: [TaskGroupRows]
-    }
-
     /// One request to scroll to the highlighted Task.
     public struct Reveal: Hashable, Sendable {
         /// The section or column the highlighted Task is in.
@@ -133,16 +127,10 @@ public final class TaskActionsModel {
         }
         let (groups, lanes) = (tracker.groups, tracker.lanes ?? [])
         // Every key asks for them. Comparing is quick: mostly they are the very same.
-        if let known = groupsOfView, known.groups == groups, known.lanes == lanes { return known.shown }
-        let shown = groups.flatMap { group in
-            group.parts.map { part in
-                TaskGroupRows(
-                    id: part.id, column: group.id, lane: lanes.firstIndex { $0.id == part.subgroup?.id } ?? 0,
-                    tasks: part.tasks.map(\.id))
-            }
-        }
-        groupsOfView = GroupsOfView(groups: groups, lanes: lanes, shown: shown)
-        return shown
+        if let known = groupsOfView, known.groups == groups, known.lanes == lanes { return known.rows }
+        let new = GroupsOfView(groups, lanes)
+        groupsOfView = new
+        return new.rows
     }
 
     /// The one group of the search results.
