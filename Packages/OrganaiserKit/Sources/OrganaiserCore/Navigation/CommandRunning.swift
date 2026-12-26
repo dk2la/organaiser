@@ -36,10 +36,12 @@ extension CommandRunning {
 
 extension CommandLayer {
     /// Runs `refresh` now and whenever the Tracker data changes, also by sync, until the calling task is canceled.
+    /// `ignored` are the kinds of records that make no difference to it (see `updates(ignoring:)`).
     func follow(
+        ignoring ignored: Set<TrackerRecordID.Kind> = [],
         isolation: isolated (any _Concurrency.Actor)? = #isolation, _ refresh: () async -> Void
     ) async {
-        let updates = await updates()
+        let updates = await updates(ignoring: ignored)
         await refresh()  // Whatever changed before the subscription.
         for await _ in updates { await refresh() }
     }

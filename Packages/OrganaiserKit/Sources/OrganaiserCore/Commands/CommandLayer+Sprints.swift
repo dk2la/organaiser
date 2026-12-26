@@ -49,7 +49,7 @@ extension CommandLayer {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
-        notifyUpdate()
+        notifyUpdate(of: [.sprintResult, .activityEntry])
         return (rolled, nil)
     }
 

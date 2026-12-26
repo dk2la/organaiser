@@ -18,26 +18,27 @@ public struct QuickSearch: Query {
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> QuickSearchResult {
         let state = context.state
-        let texts = TypedText.readings(of: text.trimmed)
-        guard texts.contains(where: { !$0.isEmpty }) else { return QuickSearchResult() }
+        let readings = TypedText.readings(of: text.trimmed)
+        guard readings.contains(where: { !$0.isEmpty }) else { return QuickSearchResult() }
         // The same lookup as for commands: the Task that holds the key now, then one that had it earlier.
-        let withKey = texts.lazy.filter { $0.contains("-") }.compactMap { try? state.task(referencedBy: $0) }.first
-        let patterns = texts.map(QuickSearchPattern.init)
+        let withKey = readings.lazy.filter { $0.contains("-") }.compactMap { try? state.task(referencedBy: $0) }.first
+        let patterns = readings.map(QuickSearchPattern.init)
+        let texts = context.searchTexts
         var found: [Match] = []
         for task in state.tasks.values where !task.isInTrash && task.id != withKey?.id {
-            if let rank = patterns.compactMap({ $0.rank(of: task) }).min() {
+            if let rank = patterns.compactMap({ $0.rank(of: task, with: texts) }).min() {
                 found.append(Match(task: task, rank: rank, isClosed: task.closedAt != nil))
             }
         }
         let recency = LastChangedFirst(state)
-        found.sort { lhs, rhs in
+        let first = found.first(limit) { lhs, rhs in
             if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
             if lhs.isClosed != rhs.isClosed { return rhs.isClosed }
             return recency.isBefore(lhs.task, rhs.task)
         }
         return QuickSearchResult(
             withKey: withKey.flatMap { Self.result($0, in: state) },
-            others: found.prefix(limit).compactMap { Self.result($0.task, in: state) })
+            others: first.compactMap { Self.result($0.task, in: state) })
     }
 
     private static func result(_ task: Task, in state: TrackerState) -> TaskSearchResult? {
@@ -74,54 +75,40 @@ private enum QuickSearchRank: Int, Comparable {
 
 private struct QuickSearchPattern {
     let text: String
-    let words: [String]
+    let start: FoldedText
+    let words: [FoldedText]
     /// "ORG-1" also finds ORG-12: the Project key and the first digits.
     let keyStart: (prefix: String, digits: String)?
     let number: Int?
 
-    private static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-
     init(_ text: String) {
         self.text = text
-        words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        start = FoldedText(text)
+        words = text.split(whereSeparator: \.isWhitespace).map { FoldedText(String($0)) }
         let parts = text.uppercased().split(separator: "-", omittingEmptySubsequences: false).map(String.init)
         keyStart = parts.count == 2 && parts[1].allSatisfy(\.isNumber) ? (parts[0], parts[1]) : nil
         number = Int(text)
     }
 
-    func rank(of task: Task) -> QuickSearchRank? {
+    func rank(of task: Task, with texts: SearchTexts) -> QuickSearchRank? {
         if let number, task.key.number == number { return .key }
         if let keyStart, task.allKeys.contains(where: {
             $0.prefix == keyStart.prefix && String($0.number).hasPrefix(keyStart.digits)
         }) { return .key }
-        if task.title.range(of: text, options: Self.options.union(.anchored)) != nil { return .titleStart }
+        let texts = texts.texts(of: task)
+        if texts.title.starts(with: start) { return .titleStart }
         var rank = QuickSearchRank.titleWords
         for word in words {
-            switch place(of: word, in: task.title) {
+            switch texts.title.place(of: word) {
             case .wordStart: break
             case .inside: rank = max(rank, .title)
             case nil:
                 // Only what the title lacks is looked for further: that is what takes time.
-                guard task.description?.range(of: word, options: Self.options) != nil
-                    || (word.contains("-") && task.hasKey(in: [word])) else { return nil }
+                guard texts.body?.contains(word) ?? false || (word.text.contains("-") && task.hasKey(in: [word.text]))
+                else { return nil }
                 rank = .description
             }
         }
         return rank
-    }
-
-    private enum Place { case wordStart, inside }
-
-    private func place(of word: String, in title: String) -> Place? {
-        var rest = title.startIndex..<title.endIndex
-        var isInside = false
-        while let found = title.range(of: word, options: Self.options, range: rest) {
-            if found.lowerBound == title.startIndex { return .wordStart }
-            let before = title[title.index(before: found.lowerBound)]
-            if !before.isLetter, !before.isNumber { return .wordStart }
-            isInside = true
-            rest = title.index(after: found.lowerBound)..<title.endIndex
-        }
-        return isInside ? .inside : nil
     }
 }

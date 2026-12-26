@@ -18,7 +18,10 @@ struct FindEvents: Query {
         let (now, day) = (context.now, 24.0 * 3600)
         let events = try await ListEvents(
             start: now.addingTimeInterval(-Self.daysBack * day), end: now.addingTimeInterval(Self.daysAhead * day)
-        ).execute(in: &context).filter { event in readings.contains { event.title.contains(every: $0) } }
+        ).execute(in: &context).filter { event in
+            let title = FoldedText(event.title)
+            return readings.contains { $0.allSatisfy(title.contains) }
+        }
         var seen: Set<String> = []
         let upcoming = events.filter { $0.end > now }
         let past = events.filter { $0.end <= now }.reversed()

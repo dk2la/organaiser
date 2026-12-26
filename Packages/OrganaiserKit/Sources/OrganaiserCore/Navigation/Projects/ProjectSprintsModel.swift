@@ -39,7 +39,7 @@ public final class ProjectSprintsModel {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        await project.commands.follow { await refresh() }
+        await project.commands.follow(ignoring: .besideTasks) { await refresh() }
     }
 
     /// Changes one or more settings, or switches sprints on or off.

@@ -16,6 +16,10 @@ final class DerivedData: Sendable {
     }
 
     private let values = Mutex(Values())
+    let searchTexts: SearchTexts
+
+    /// `searchTexts` can be those of earlier data: they notice when a text changed.
+    init(searchTexts: SearchTexts = SearchTexts()) { self.searchTexts = searchTexts }
 
     func tree(of state: TrackerState) -> TaskTree { value(\.tree) { TaskTree(state) } }
 

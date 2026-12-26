@@ -46,7 +46,7 @@ public final class EpicListModel: CommandRunning {
 
     /// Refreshes whenever the Tracker data changes, also by sync, until the calling task is cancelled.
     public func follow() async {
-        await commands.follow { await refresh() }
+        await commands.follow(ignoring: .besideTasks) { await refresh() }
     }
 
     // MARK: Changing

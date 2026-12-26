@@ -79,6 +79,8 @@ public struct CommandContext: Sendable {
         return index
     }
 
+    var searchTexts: SearchTexts { derived?.searchTexts ?? SearchTexts() }
+
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }
 }

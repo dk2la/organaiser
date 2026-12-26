@@ -27,7 +27,7 @@ final class ProjectListModel {
 
     /// Re-queries whenever the Tracker data changes, including changes synced from another device.
     func followUpdates() async {
-        for await _ in await commands.updates() {
+        for await _ in await commands.updates(ignoring: Set(TrackerRecordID.Kind.allCases).subtracting([.project])) {
             await refresh()
         }
     }

@@ -18,7 +18,7 @@ public actor CommandLayer {
     var ownChanges: [ActivityEntry.ID]
     /// The loaded Tracker data; `nil` until first use or after a failed save.
     var state: TrackerState? {
-        didSet { derived = DerivedData() }
+        didSet { derived = DerivedData(searchTexts: derived.searchTexts) }
     }
     /// What queries worked out from `state`.
     private(set) var derived = DerivedData()
@@ -32,7 +32,7 @@ public actor CommandLayer {
     /// Remote changes that arrived while the data was loading; merged once it is loaded.
     var remoteDuringLoad: [RemoteChanges] = []
     /// Subscribers of `updates()`.
-    var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
+    var updateSubscribers: [UUID: UpdateSubscriber] = [:]
 
     /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
     /// the apps pass the EventKit adapter. `capture` is what the Capture commands use to transcribe and
@@ -113,7 +113,10 @@ public actor CommandLayer {
             throw .storageFailed(error.localizedDescription)
         }
         remember(ownChanges: context.ownChanges + (isLogged && entry.isOwnTrackerChange ? [entry.id] : []))
-        notifyUpdate()
+        notifyUpdate(of: entry.changedKinds
+            .union(context.continuedEntry?.changedKinds ?? [])
+            .union(changes.compactMap { ($0.after ?? $0.before)?.id.kind })
+            .union(unsavedStatuses.isEmpty ? [] : [.status]))
         return output
     }
 
@@ -133,7 +136,7 @@ public actor CommandLayer {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
-        notifyUpdate()
+        notifyUpdate(of: [.connectedAgent])
     }
 
     /// Runs the command. When it fails, only what it did to `ownChanges` counts (see `UndoLastChange`).
