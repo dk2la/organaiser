@@ -28,7 +28,7 @@ struct Benchmarks {
         var kept: CommandLayer?
         try await Meter.measure("launch: load all data", runs: 2) {
             kept = nil
-            let commands = commands(FileTrackerStore(file: file))
+            let commands = self.commands(FileTrackerStore(file: file))
             _ = try await commands.execute(ListProjects(), as: .user)
             kept = commands
         }
@@ -66,7 +66,7 @@ struct Benchmarks {
     // MARK: Commands and screens
 
     @Test func memory() async throws {
-        let commands = commands()
+        let commands = self.commands()
         _ = try await commands.execute(ListProjects(), as: .user)
         try await change(commands, "in memory")
         try await Meter.measure("query: a view of all Tasks") {
@@ -92,7 +92,7 @@ struct Benchmarks {
 
     @MainActor
     @Test func screens() async throws {
-        let commands = commands()
+        let commands = self.commands()
         let tracker = TrackerModel(commands: commands)
         tracker.open(.allTasks)
         await Meter.measure("screen: refresh the Tracker") { await tracker.refresh() }
@@ -120,7 +120,7 @@ struct Benchmarks {
     /// Everything that follows the data of the running app: how much one save of a Note sets off.
     @MainActor
     @Test func followers() async throws {
-        let commands = commands()
+        let commands = self.commands()
         let tracker = TrackerModel(commands: commands)
         tracker.open(.allTasks)
         let notes = NoteListModel(commands: commands, keepsNoteOpen: true)
