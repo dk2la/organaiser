@@ -6,12 +6,7 @@ struct IsLastOwnChangeInNotes: Query {
     func execute(in context: inout CommandContext) async throws(CommandError) -> Bool {
         guard let last = context.ownChanges.last,
               let entry = context.state.activityLog.last(where: { $0.id == last }) else { return false }
-        return entry.changes.contains { change in
-            switch change.after ?? change.before {
-            case .note, .capture: true
-            default: false
-            }
-        }
+        return entry.touches(.note) || entry.touches(.capture)
     }
 }
 

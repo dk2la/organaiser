@@ -19,9 +19,13 @@ extension TrackerState {
 
     /// `task` with the ids of the labels to show only, for results.
     func withVisibleLabels(_ task: Task) -> Task {
-        guard task.labelIDs != nil else { return task }
+        guard let ids = task.labelIDs else { return task }
+        let visible = ids.map { visibleLabel($0, in: task.projectID)?.id }
+        // Nearly always they are the ones the Task has.
+        let isInOrder = zip(ids, ids.dropFirst()).allSatisfy { $0.uuidString < $1.uuidString }
+        if isInOrder, visible == ids { return task }
         var task = task
-        task.setLabels(Set(labels(of: task).map(\.id)))
+        task.setLabels(Set(visible.compactMap(\.self)))
         return task
     }
 

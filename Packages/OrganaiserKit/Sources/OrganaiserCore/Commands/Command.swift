@@ -36,7 +36,9 @@ public protocol Query: Command {}
 /// What a command sees while it runs.
 public struct CommandContext: Sendable {
     /// The Tracker data; a command changes it in place.
-    public internal(set) var state: TrackerState
+    public internal(set) var state: TrackerState {
+        didSet { derived = nil }
+    }
     /// The current time, from the injected clock; constant during one command.
     public let now: Date
     /// The user's time zone, for resolving days.
@@ -50,8 +52,10 @@ public struct CommandContext: Sendable {
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
     /// Call `requireCalendarAccess()` before using it.
     public let calendar: any CalendarStore
-    /// The sprints, once a command asked for them (see `sprints()`).
+    /// The sprints as they were when last asked for (see `sprints()`).
     var sprintIndex: SprintIndex?
+    /// What earlier queries worked out from the same data; nil once that was changed.
+    var derived: DerivedData?
     /// The Tasks for which the command was asked for a sprint, or for none: no rule changes that.
     var settledSprints: Set<Task.ID> = []
     /// The user's changes on this device that can still be undone, oldest first; only `UndoLastChange` uses it.
@@ -67,13 +71,14 @@ public struct CommandContext: Sendable {
     /// nil for a new one. It then tells what both did, and is gone when nothing is left of that.
     var continuedEntry: ActivityEntry?
 
-    /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
+    /// The sprints of all Projects now, worked out again only after a change of a plan.
     mutating func sprints() -> SprintIndex {
-        if let sprintIndex { return sprintIndex }
-        let index = SprintIndex(state, now: now)
+        let index = state.sprints(at: now, known: sprintIndex)
         sprintIndex = index
         return index
     }
+
+    var searchTexts: SearchTexts { derived?.searchTexts ?? SearchTexts() }
 
     /// A fresh identifier for a new record.
     public func newID() -> UUID { UUID() }

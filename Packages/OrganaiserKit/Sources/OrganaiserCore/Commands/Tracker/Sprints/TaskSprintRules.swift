@@ -74,8 +74,12 @@ extension CommandContext {
     mutating func joinSprints(since earlier: TrackerState) {
         guard !state.sprintPlans.isEmpty else { return }
         let index = sprints()
-        for var task in state.tasks.values where !task.isInTrash && !settledSprints.contains(task.id) {
-            guard let timeline = task.projectID.flatMap({ index.timelines[$0] }),
+        // Another category follows from a change of the Task or of a Status.
+        let changed = state.statuses == earlier.statuses
+            ? state.tasks.ids(changedSince: earlier.tasks) : Set(state.tasks.keys)
+        for id in changed where !settledSprints.contains(id) {
+            guard var task = state.tasks[id], !task.isInTrash,
+                  let timeline = task.projectID.flatMap({ index.timelines[$0] }),
                   let plan = task.projectID.flatMap(state.sprintPlan(of:)),
                   let category = state.status(of: task)?.category else { continue }
             let old = earlier.tasks[task.id].flatMap(earlier.status(of:))?.category

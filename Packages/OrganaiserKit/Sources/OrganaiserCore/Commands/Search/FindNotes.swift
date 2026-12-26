@@ -11,28 +11,26 @@ struct FindNotes: Query {
     func execute(in context: inout CommandContext) throws(CommandError) -> [Note] {
         let readings = TypedText.words(of: text)
         guard !readings.isEmpty else { return [] }
-        let notes = context.state.notes.values.filter { note in
-            !note.isInTrash && readings.contains { note.contains(every: $0) }
-        }
-        let sorted = notes.map { note in
-            (note: note, isInTitle: readings.contains { note.title.contains(every: $0) })
-        }.sorted {
+        let texts = context.searchTexts
+        return context.state.notes.values.compactMap { note -> (note: Note, isInTitle: Bool)? in
+            guard !note.isInTrash else { return nil }
+            let texts = texts.texts(of: note)
+            guard readings.contains(where: texts.contains(every:)) else { return nil }
+            return (note, readings.contains { $0.allSatisfy(texts.title.contains) })
+        }.first(limit) {
             $0.isInTitle != $1.isInTitle ? $0.isInTitle : Note.mostRecentlyChangedFirst($0.note, $1.note)
-        }
-        return sorted.prefix(limit).map(\.note)
+        }.map(\.note)
     }
 }
 
 extension TypedText {
     /// The words of each reading of `text`, without empty ones.
-    static func words(of text: String) -> [[String]] {
-        readings(of: text).map { $0.split(whereSeparator: \.isWhitespace).map(String.init) }.filter { !$0.isEmpty }
+    static func words(of text: String) -> [[FoldedText]] {
+        readings(of: text).map(\.foldedWords).filter { !$0.isEmpty }
     }
 }
 
 extension String {
-    /// Whether it contains each of `words`, ignoring case and accents.
-    func contains(every words: [String]) -> Bool {
-        words.allSatisfy { range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-    }
+    /// Its words, to search for.
+    var foldedWords: [FoldedText] { split(whereSeparator: \.isWhitespace).map { FoldedText(String($0)) } }
 }

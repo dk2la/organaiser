@@ -42,7 +42,7 @@ public struct GetTask: Query {
             relations: context.state.relations(of: task.id), isBlocked: context.state.isBlocked(task),
             links: context.state.links(of: task.id), issue: context.state.issue(of: task.id),
             timeline: context.state.timeline(
-                of: task.id, in: context.timeZone, locale: context.locale, now: context.now).recent())
+                of: task.id, in: context.timeZone, locale: context.locale, sprints: sprints).recent())
     }
 }
 

@@ -12,7 +12,14 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
     public var arguments: String
     /// Every record the command changed, with its value before and after.
     /// Undo writes the `before` values back.
-    public var changes: [RecordChange]
+    ///
+    /// They may have to be unpacked, so read them once, and only of the entries that matter: `marks` and `touches`
+    /// tell which those are.
+    public var changes: [RecordChange] {
+        get { logged.all }
+        set { logged = LoggedChanges(newValue) }
+    }
+    var logged: LoggedChanges
     /// Every Event the command created, changed or deleted in the external calendar, in order.
     /// Undo writes the `before` values back through the calendar boundary.
     public var eventChanges: [EventChange]
@@ -30,12 +37,27 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
         eventChanges: [EventChange] = [],
         relatedTasks: [RelatedTask]? = nil
     ) {
+        self.init(
+            id: id, time: time, actor: actor, commandName: commandName, arguments: arguments,
+            logged: LoggedChanges(changes), eventChanges: eventChanges, relatedTasks: relatedTasks)
+    }
+
+    init(
+        id: UUID,
+        time: Date,
+        actor: Actor,
+        commandName: String,
+        arguments: String,
+        logged: LoggedChanges,
+        eventChanges: [EventChange],
+        relatedTasks: [RelatedTask]?
+    ) {
         self.id = id
         self.time = time
         self.actor = actor
         self.commandName = commandName
         self.arguments = arguments
-        self.changes = changes
+        self.logged = logged
         self.eventChanges = eventChanges
         self.relatedTasks = relatedTasks
     }
@@ -51,10 +73,33 @@ public struct ActivityEntry: Identifiable, Hashable, Codable, Sendable {
         actor = try container.decode(Actor.self, forKey: .actor)
         commandName = try container.decode(String.self, forKey: .commandName)
         arguments = try container.decode(String.self, forKey: .arguments)
-        changes = try container.decode([RecordChange].self, forKey: .changes)
+        logged = LoggedChanges(try container.decode([RecordChange].self, forKey: .changes))
         // Entries saved before Events were logged have no event changes.
         eventChanges = try container.decodeIfPresent([EventChange].self, forKey: .eventChanges) ?? []
         relatedTasks = try container.decodeIfPresent([RelatedTask].self, forKey: .relatedTasks)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(time, forKey: .time)
+        try container.encode(actor, forKey: .actor)
+        try container.encode(commandName, forKey: .commandName)
+        try container.encode(arguments, forKey: .arguments)
+        // Not `changes`: an entry that cannot be read must not reach another device without them.
+        try container.encode(logged.read(), forKey: .changes)
+        try container.encode(eventChanges, forKey: .eventChanges)
+        try container.encodeIfPresent(relatedTasks, forKey: .relatedTasks)
+    }
+
+    // MARK: What it is about
+
+    /// What was changed, without the records. It never unpacks them.
+    var marks: [ChangeMark] { logged.marks }
+
+    /// Whether a record of this kind was changed, or the one with the id.
+    func touches(_ kind: TrackerRecordID.Kind, _ id: UUID? = nil) -> Bool {
+        marks.contains { $0.kind == kind && (id == nil || $0.id == id) }
     }
 }
 

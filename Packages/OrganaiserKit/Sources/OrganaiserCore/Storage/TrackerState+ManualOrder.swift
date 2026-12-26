@@ -21,7 +21,7 @@ extension TrackerState {
     /// Adds a Task that was just created, at the end, and returns it with its place.
     mutating func add(_ task: Task) -> Task {
         var task = task
-        let last = lastInOrder.place ?? tasks.values.lazy.map(ManualOrder.init(of:)).max()
+        let last = lastInOrder.place ?? tasks.inManualOrder.last
         if let last, ManualOrder(of: task).text <= last.text {
             task.manualOrder = OrderText.after(last.text, now: task.createdAt, for: task.id)
         }
@@ -33,18 +33,18 @@ extension TrackerState {
     /// Puts the Tasks with these ids at `position`, in the order they have now. Only they change, and not at all
     /// when they are there already.
     mutating func place(_ ids: Set<Task.ID>, at position: OrderPosition, now: Date) {
-        let others = tasks.values.filter { !ids.contains($0.id) }.map { ManualOrder(of: $0).text }
+        let others = tasks.inManualOrder.lazy.filter { !ids.contains($0.id) }
         var low: String?
         var high: String?
         switch position {
-        case .top: high = others.min()
-        case .bottom: low = others.max()
+        case .top: high = others.first?.text
+        case .bottom: low = others.last?.text
         case .after(let task):
             let anchor = ManualOrder(of: task).text
-            (low, high) = (anchor, others.filter { $0 > anchor }.min())
+            (low, high) = (anchor, others.first { $0.text > anchor }?.text)
         case .before(let task):
             let anchor = ManualOrder(of: task).text
-            (low, high) = (others.filter { $0 < anchor }.max(), anchor)
+            (low, high) = (others.last { $0.text < anchor }?.text, anchor)
         }
 
         let moved = ids.compactMap { tasks[$0] }.map(ManualOrder.init(of:)).sorted()
@@ -70,11 +70,11 @@ extension TrackerState {
     mutating func placeAtTopOfGroup(_ ids: Set<Task.ID>, now: Date) {
         for (category, group) in Dictionary(grouping: ids, by: { tasks[$0].flatMap(status(of:))?.category }) {
             guard let category, !category.isClosed else { continue }
-            let others = tasks.values.filter { task in
-                !ids.contains(task.id) && !task.isInTrash && status(of: task)?.category == category
+            let top = tasks.inManualOrder.first { place in
+                guard !ids.contains(place.id), let task = tasks[place.id], !task.isInTrash else { return false }
+                return status(of: task)?.category == category
             }
-            guard let first = others.min(by: { ManualOrder(of: $0) < ManualOrder(of: $1) }) else { continue }
-            let top = ManualOrder(of: first)
+            guard let top, let first = tasks[top.id] else { continue }
             let areAbove = group.allSatisfy { tasks[$0].map { ManualOrder(of: $0) < top } ?? true }
             if !areAbove { place(Set(group), at: .before(first), now: now) }
         }

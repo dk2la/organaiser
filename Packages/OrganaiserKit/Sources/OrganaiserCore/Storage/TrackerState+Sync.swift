@@ -28,6 +28,7 @@ extension TrackerState {
             migrated += takeUnsavedStatuses()
         }
         correctClosingTimes()
+        tasks.settle()
         for record in repaired { writeBack[record.id] = record }
         let saves = writeBack.values.sorted { ($0.id.kind.rawValue, $0.id.name) < ($1.id.kind.rawValue, $1.id.name) }
         return migrated + saves.map { .save($0) }

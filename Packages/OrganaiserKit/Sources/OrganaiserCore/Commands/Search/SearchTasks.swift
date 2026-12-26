@@ -22,19 +22,26 @@ public struct SearchTasks: Query {
     }
 
     public func execute(in context: inout CommandContext) throws(CommandError) -> [TaskSearchResult] {
-        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = text.foldedWords
         guard !words.isEmpty else {
             throw .validation(field: "text", message: "Enter some text or a Task key to search for.")
         }
         let state = context.state
         let recency = LastChangedFirst(state)
+        let texts = context.searchTexts
+        // Every Task key has a dash.
+        let keys = words.map(\.text).filter { $0.contains("-") }
         return state.tasks.values
-            .filter { !$0.isInTrash && $0.matches(every: words) }
-            .sorted { lhs, rhs in
-                let lhsKey = lhs.hasKey(in: words), rhsKey = rhs.hasKey(in: words)
-                return lhsKey != rhsKey ? lhsKey : recency.isBefore(lhs, rhs)
+            .compactMap { task -> (task: Task, hasKey: Bool)? in
+                guard !task.isInTrash else { return nil }
+                let hasKey = keys.contains { task.hasKey(in: [$0]) }
+                let texts = texts.texts(of: task)
+                guard words.allSatisfy({ texts.contains(every: [$0]) || hasKey && task.hasKey(in: [$0.text]) })
+                else { return nil }
+                return (task, hasKey)
             }
-            .compactMap { task in
+            .sorted { $0.hasKey != $1.hasKey ? $0.hasKey : recency.isBefore($0.task, $1.task) }
+            .compactMap { task, _ in
                 guard let status = state.status(of: task) else { return nil }
                 let project = task.projectID.flatMap { state.projects[$0] }
                 return TaskSearchResult(task: task, status: status, project: project)

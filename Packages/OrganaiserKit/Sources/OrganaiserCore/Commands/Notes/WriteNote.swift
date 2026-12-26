@@ -75,7 +75,8 @@ public struct WriteNote: Command {
     }
 
     private static func change(of note: Note.ID, in entry: ActivityEntry) -> RecordChange? {
-        entry.changes.first { ($0.after ?? $0.before)?.note?.id == note }
+        guard entry.touches(.note, note) else { return nil }
+        return entry.changes.first { ($0.after ?? $0.before)?.note?.id == note }
     }
 }
 

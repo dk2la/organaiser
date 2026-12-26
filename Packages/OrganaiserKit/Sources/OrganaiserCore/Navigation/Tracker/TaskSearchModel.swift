@@ -37,7 +37,7 @@ public final class TaskSearchModel {
 
     /// Searches again whenever the Tracker data changes, including changes synced from another device.
     public func followUpdates() async {
-        for await _ in await commands.updates() {
+        for await _ in await commands.updates(ignoring: .besideTasks) {
             await search()
         }
     }

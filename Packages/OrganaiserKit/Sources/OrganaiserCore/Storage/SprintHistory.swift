@@ -98,7 +98,8 @@ private struct SprintReplay {
                 task, of: entry, in: index, amount: isInPoints ? task.estimate ?? (countsUnestimated ? 1 : 0) : 1)
         }
 
-        for logged in state.activityLog where logged.time > entry.startsAt {
+        for logged in state.activityLog
+        where logged.time > entry.startsAt && (logged.touches(.task) || logged.touches(.status)) {
             for change in logged.changes {
                 switch change.before {
                 case .task(let task):
@@ -217,7 +218,8 @@ private extension TrackerState {
     /// The Project as it was at `time`.
     func project(_ id: Project.ID, at time: Date) -> Project? {
         var next: (time: Date, project: Project)?
-        for entry in activityLog where entry.time > time && next.map({ entry.time < $0.time }) ?? true {
+        for entry in activityLog
+        where entry.time > time && next.map({ entry.time < $0.time }) ?? true && entry.touches(.project, id) {
             for case .project(let project)? in entry.changes.lazy.map(\.before) where project.id == id {
                 next = (entry.time, project)
             }

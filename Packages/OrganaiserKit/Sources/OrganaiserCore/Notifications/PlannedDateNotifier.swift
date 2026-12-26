@@ -49,7 +49,7 @@ public actor PlannedDateNotifier {
 
     /// Reschedules now, then again after every change of the Tracker data, until cancelled.
     public func run() async {
-        let updates = await commands.updates()  // Subscribe first so no change is missed.
+        let updates = await commands.updates(ignoring: .besideTasks)  // Subscribe first so no change is missed.
         await reschedule()
         for await _ in updates {
             await reschedule()

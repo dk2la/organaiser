@@ -14,8 +14,8 @@ public final class NoteCountModel {
 
     /// Counts again whenever the Tracker data changes.
     public func follow() async {
-        await commands.follow { [weak self, commands] in
-            if let notes = try? await commands.execute(ListNotes(), as: .user) { self?.count = notes.count }
+        await commands.follow(ignoring: .besideNotes) { [weak self, commands] in
+            if let count = try? await commands.execute(CountNotes(), as: .user) { self?.count = count }
         }
     }
 }

@@ -1,6 +1,7 @@
 /// One stored Tracker record. This is the unit the storage boundary saves and syncs
 /// (one CloudKit record each). Add a case when a new kind of Tracker data is stored.
-public enum TrackerRecord: Hashable, Codable, Sendable {
+/// Indirect, because records are kept and compared by the thousand and most are large: moving one moves a reference.
+public indirect enum TrackerRecord: Hashable, Codable, Sendable {
     case status(Status)
     case task(Task)
     case project(Project)

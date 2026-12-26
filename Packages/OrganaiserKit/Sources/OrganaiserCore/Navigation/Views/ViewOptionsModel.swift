@@ -96,7 +96,7 @@ public final class ViewOptionsModel {
 
     /// Keeps `properties` up to date while a screen shows names from it, until the calling task is cancelled.
     public func followUpdates() async {
-        await commands.follow { await load() }
+        await commands.follow(ignoring: .besideTasks) { await load() }
     }
 
     // MARK: Reading the filter

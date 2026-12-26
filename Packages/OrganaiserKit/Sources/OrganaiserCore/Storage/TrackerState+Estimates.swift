@@ -37,7 +37,9 @@ extension TrackerState {
     /// The sum for a group of Tasks, of any Projects: points add up across scales. nil when none of them is of a
     /// Project with estimates; then their number says it all.
     func points(of tasks: some Collection<Task>) -> Int? {
-        guard tasks.contains(where: { estimateSettings(for: $0) != nil }) else { return nil }
+        // Quick where no Project uses estimates.
+        guard projects.values.contains(where: { $0.estimateSettings != nil }),
+              tasks.contains(where: { estimateSettings(for: $0) != nil }) else { return nil }
         return tasks.reduce(0) { $0 + amount(of: $1) }
     }
 }
@@ -48,20 +50,20 @@ protocol HoldsTasks {
 }
 
 extension TrackerState {
-    /// `output` without the estimates of Tasks whose Projects do not use them, and with the sprints they are in at
-    /// `now`, also when that follows from the command (see `CommandContext.joinSprints`).
-    func withVisibleValues<Output>(_ output: Output, at now: Date) -> Output {
+    /// `output` without the estimates of Tasks whose Projects do not use them, and with the sprints they are in, also
+    /// when that follows from the command (see `CommandContext.joinSprints`).
+    func withVisibleValues<Output>(_ output: Output, sprints: @autoclosure () -> SprintIndex) -> Output {
         guard var result = output as? any HoldsTasks else { return output }
-        var state = self
-        _ = state.rollOverSprints(at: now)
-        let sprints = SprintIndex(state, now: now)
+        let sprints = sprints()
         result.changeTasks { task in
             var task = withVisibleEstimate(task)
-            task.sprintID = sprints.sprint(of: tasks[task.id] ?? task)?.id
+            let sprint = sprints.sprint(of: tasks[task.id] ?? task)?.id
+            if sprint != task.sprintID { task.sprintID = sprint }
             return task
         }
         return result as? Output ?? output
     }
+
 }
 
 extension Task: HoldsTasks {

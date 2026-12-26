@@ -159,7 +159,7 @@ public final class NoteListModel {
 
     /// Shows the Notes and re-queries whenever the Tracker data changes, including changes synced from another device.
     public func follow() async {
-        await commands.follow { await refresh() }
+        await commands.follow(ignoring: .besideNotes) { await refresh() }
     }
 
     private var query: ListNotes {

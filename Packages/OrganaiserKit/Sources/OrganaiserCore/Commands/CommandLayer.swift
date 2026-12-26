@@ -4,7 +4,7 @@ import Foundation
 /// and returns the command's output or a `CommandError`.
 public actor CommandLayer {
     let store: any TrackerStore
-    private let calendar: any CalendarStore
+    let calendar: any CalendarStore
     /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
     public nonisolated let capturePipeline: CapturePipeline?
     /// Reads GitHub for `RefreshGitHub`; nil on a device that does not.
@@ -17,7 +17,11 @@ public actor CommandLayer {
     /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
     var ownChanges: [ActivityEntry.ID]
     /// The loaded Tracker data; `nil` until first use or after a failed save.
-    var state: TrackerState?
+    var state: TrackerState? {
+        didSet { derived = DerivedData(after: derived) }
+    }
+    /// What queries worked out from `state`.
+    private(set) var derived = DerivedData()
     /// True while a command runs; commands run one at a time (see `execute`).
     private var isRunning = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -28,7 +32,7 @@ public actor CommandLayer {
     /// Remote changes that arrived while the data was loading; merged once it is loaded.
     var remoteDuringLoad: [RemoteChanges] = []
     /// Subscribers of `updates()`.
-    var updateSubscribers: [UUID: AsyncStream<Void>.Continuation] = [:]
+    var updateSubscribers: [UUID: UpdateSubscriber] = [:]
 
     /// `calendar` defaults to an empty in-memory calendar so Tracker-only tests need not pass one;
     /// the apps pass the EventKit adapter. `capture` is what the Capture commands use to transcribe and
@@ -63,17 +67,22 @@ public actor CommandLayer {
         await startRunning()
         defer { finishRunning() }
         let now = clock.now
-        let current = try await rolledOverState(at: now, saving: !(command is any Query))
+        let isQuery = command is any Query
+        let (current, derived) = try await rolledOverState(at: now, saving: !isQuery)
         var context = CommandContext(
             state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday,
             locale: clock.locale, actor: actor, calendar: calendar, ownChanges: ownChanges)
+        (context.derived, context.sprintIndex) = (derived, derived.sprints(of: current, at: now))
         var output = try await output(of: command, in: &context)
         // Undoing brings back what was, whatever follows from it otherwise.
-        if !(command is any Query), ![UndoChange.name, UndoLastChange.name].contains(C.name) {
+        if !isQuery, ![UndoChange.name, UndoLastChange.name].contains(C.name) {
             context.joinSprints(since: current)
         }
-        output = context.state.withVisibleValues(output, at: now)
-        if command is any Query { return output }
+        // Another sprint can follow from what the command did.
+        output = context.state.withVisibleValues(output, sprints: isQuery
+            ? derived.sprints(of: current, at: now)
+            : context.state.rolledOver(at: now, since: derived.lastRolledOver).sprints)
+        if isQuery { return output }
 
         let changes = context.state.changes(since: current)
         guard !changes.isEmpty || !context.eventChanges.isEmpty else { return output }
@@ -88,24 +97,15 @@ public actor CommandLayer {
             eventChanges: context.eventChanges,
             relatedTasks: context.state.relatedTasks(of: changes)
         )
-        let isLogged = context.continuedEntry == nil || !entry.changes.isEmpty
+        let isLogged = context.continuedEntry == nil || !entry.marks.isEmpty
         let unsavedStatuses = current.unsavedStatuses(before: changes)
         // Sync may have merged remote changes while the command awaited the calendar:
         // apply this command's changes on top of them instead of replacing them. If the data was
         // dropped meanwhile (saving a sync repair failed), it stays dropped: the next command
         // reloads it from the store, which holds both the remote changes and this command's.
-        if var updated = state {
-            for change in changes {
-                // A change always has a before or an after value.
-                guard let id = (change.after ?? change.before)?.id else { continue }
-                updated.setRecord(change.after, for: id)
-            }
-            updated.unsavedStatuses.subtract(unsavedStatuses.map(\.id))
-            if context.continuedEntry != nil { updated.log.remove(entry.id) }
-            if isLogged { updated.log.append(entry) }
-            // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
-            state = updated
-        }
+        // Commit before awaiting the store so a command that starts meanwhile sees this one's result.
+        state?.take(
+            changes, saving: unsavedStatuses, entry: isLogged ? entry : nil, insteadOf: context.continuedEntry?.id)
         do {
             try await store.apply(
                 unsavedStatuses.map { .saveProvisional(.status($0)) }
@@ -116,7 +116,10 @@ public actor CommandLayer {
             throw .storageFailed(error.localizedDescription)
         }
         remember(ownChanges: context.ownChanges + (isLogged && entry.isOwnTrackerChange ? [entry.id] : []))
-        notifyUpdate()
+        notifyUpdate(of: entry.changedKinds
+            .union(context.continuedEntry?.changedKinds ?? [])
+            .union(changes.compactMap { ($0.after ?? $0.before)?.id.kind })
+            .union(unsavedStatuses.isEmpty ? [] : [.status]))
         return output
     }
 
@@ -136,7 +139,7 @@ public actor CommandLayer {
             state = nil  // Reload from the store on the next command.
             throw .storageFailed(error.localizedDescription)
         }
-        notifyUpdate()
+        notifyUpdate(of: [.connectedAgent])
     }
 
     /// Runs the command. When it fails, only what it did to `ownChanges` counts (see `UndoLastChange`).

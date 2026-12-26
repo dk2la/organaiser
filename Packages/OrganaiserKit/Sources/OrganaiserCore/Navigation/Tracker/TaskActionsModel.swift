@@ -98,6 +98,8 @@ public final class TaskActionsModel {
     @ObservationIgnored private let quickEntryTools: QuickEntryTools
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
     @ObservationIgnored private var lastRevealed = 0
+    /// What `shownGroups` was made from last.
+    @ObservationIgnored private var groupsOfView: GroupsOfView?
     @ObservationIgnored private var shownView: TrackerViewID?
 
     /// `unfinishedTask` keeps the text left in the dialog for a new Task on this device, and `commentDrafts` unsent
@@ -120,16 +122,15 @@ public final class TaskActionsModel {
 
     /// The Tasks on the screen: the groups of the view, or what the search found.
     public var shownGroups: [TaskGroupRows] {
-        search.isSearching
-            ? [TaskGroupRows(id: Self.searchGroup, tasks: search.results.map(\.id))]
-            : tracker.groups.flatMap { group in
-                let lanes = tracker.lanes ?? []
-                return group.parts.map { part in
-                    TaskGroupRows(
-                        id: part.id, column: group.id, lane: lanes.firstIndex { $0.id == part.subgroup?.id } ?? 0,
-                        tasks: part.tasks.map(\.id))
-                }
-            }
+        guard !search.isSearching else {
+            return [TaskGroupRows(id: Self.searchGroup, tasks: search.results.map(\.id))]
+        }
+        let (groups, lanes) = (tracker.groups, tracker.lanes ?? [])
+        // Every key asks for them. Comparing is quick: mostly they are the very same.
+        if let known = groupsOfView, known.groups == groups, known.lanes == lanes { return known.rows }
+        let new = GroupsOfView(groups, lanes)
+        groupsOfView = new
+        return new.rows
     }
 
     /// The one group of the search results.
@@ -176,14 +177,12 @@ public final class TaskActionsModel {
         let column = shown?.column ?? highlight.group
         // The first Task of a column can be in a swimlane far below the start of the board.
         let isAtStart = selection.layout == .list || shown?.lane == 0
-        let rows = selection.groups
-            .filter { selection.layout == .list || $0.column == column }
-            .flatMap { group in group.tasks.map { Row(group: group.id, task: $0) } }
-        guard let index = rows.firstIndex(of: highlight) else { return }
+        let rows = selection.rows(aroundHighlight: -2, 1)
+        guard rows.count == 4 else { return }
         let target: RevealTarget = switch direction {
-        case .up: index < 2 ? (isAtStart ? .start : .row(highlight)) : .row(rows[index - 2])
-        case .down: .row(rows[min(index + 1, rows.count - 1)])
-        case .left, .right: index < 1 && isAtStart ? .start : .row(highlight)
+        case .up: rows[0].map(RevealTarget.row) ?? (isAtStart ? .start : .row(highlight))
+        case .down: .row(rows[3] ?? highlight)
+        case .left, .right: rows[1] == nil && isAtStart ? .start : .row(highlight)
         }
         reveal = Reveal(group: column, target: target, number: (reveal?.number ?? 0) + 1)
     }
