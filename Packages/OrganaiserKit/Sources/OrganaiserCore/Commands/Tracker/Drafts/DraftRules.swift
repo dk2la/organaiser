@@ -29,7 +29,7 @@ extension CommandContext {
     /// nothing.
     /// A reference to nothing is kept as it is written; it must not cost the user the text.
     func draftContent(_ task: NewTask) -> TaskDraftContent {
-        TaskDraftContent(task: withIDs(task, inheriting: nil, SprintIndex(state, now: now)))
+        TaskDraftContent(task: withIDs(task, inheriting: nil, state.sprints(at: now, known: sprintIndex)))
     }
 
     /// `inherited` is the Project of the Task this one is a subtask of.

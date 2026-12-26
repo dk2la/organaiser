@@ -107,31 +107,66 @@ struct SprintTimeline {
     }
 }
 
+/// The result of a sprint, to look up Tasks in.
+struct SprintRecord {
+    /// nil for an outcome that only a later version knows.
+    let outcomes: [Task.ID: SprintOutcome?]
+    /// Whether it is about the sprint as it is. One that was recorded for an earlier end, before the sprints were
+    /// switched on again by undo, does not count.
+    let counts: Bool
+    /// Whether the rollover would write the same, unless something became of another Task.
+    let isExact: Bool
+
+    init(_ result: SprintResult, of sprint: Sprint?) {
+        outcomes = Dictionary(result.tasks.map { ($0.id, $0.outcome.known) }) { first, _ in first }
+        counts = sprint.map { result.endDay >= $0.endDay } ?? false
+        let isInOrder = zip(result.tasks, result.tasks.dropFirst()).allSatisfy { $0.id < $1.id }
+        isExact = !counts || result.tasks.isEmpty
+            || isInOrder && result.startDay == sprint?.startDay && result.endDay == sprint?.endDay
+    }
+}
+
 /// The sprints of all Projects at one moment, and which of them each Task is in.
 struct SprintIndex {
     private(set) var timelines: [Project.ID: SprintTimeline]
     private var places: [Sprint.ID: (project: Project.ID, index: Int)] = [:]
-    private let outcomes: [Sprint.ID: [Task.ID: SprintOutcome]]
+    private var records: [Sprint.ID: SprintRecord] = [:]
     /// While it stays the same: from when the last sprint started or ended until the next one does.
     let validity: Range<Date>
+    /// What it was worked out from.
+    private let plans: [SprintPlan.ID: SprintPlan]
+    private let results: [Sprint.ID: SprintResult]
 
     init(_ state: TrackerState, now: Date) {
+        (plans, results) = (state.sprintPlans, state.sprintResults)
         timelines = Dictionary(uniqueKeysWithValues: state.sprintPlans.values.map {
             ($0.projectID, SprintTimeline($0, now: now))
         })
         for (project, timeline) in timelines {
             for (index, entry) in timeline.entries.enumerated() { places[entry.sprint.id] = (project, index) }
         }
-        outcomes = state.sprintResults.mapValues { result in
-            Dictionary(result.tasks.map { ($0.id, $0.outcome.known ?? .rolledOver) }) { first, _ in first }
-        }
         let turns = timelines.values.flatMap { $0.entries.flatMap { [$0.startsAt, $0.endsAt] } }
         validity = (turns.filter { $0 <= now }.max() ?? .distantPast)
             ..< (turns.filter { $0 > now }.min() ?? .distantFuture)
+        for (id, result) in results { records[id] = SprintRecord(result, of: entry(id)?.sprint) }
+    }
+
+    /// Whether the sprints of `state` at `now` are these. Quick when nothing was written to its plans and results.
+    func isSame(for state: TrackerState, at now: Date) -> Bool {
+        validity.contains(now) && plans == state.sprintPlans && results == state.sprintResults
     }
 
     func entry(_ id: Sprint.ID) -> SprintTimeline.Entry? {
         places[id].flatMap { timelines[$0.project]?.entries[$0.index] }
+    }
+
+    /// What is recorded of the end of the sprint.
+    func record(of id: Sprint.ID) -> SprintRecord? { records[id] }
+
+    /// What became of the Task at the end of the sprint; nil when nothing is recorded.
+    private func outcome(of task: Task, in sprint: Sprint) -> SprintOutcome? {
+        guard let known = records[sprint.id]?.outcomes[task.id] else { return nil }
+        return known ?? .rolledOver
     }
 
     /// The sprint to show for `task`: the one it was put in, or where the rollovers took it from there. nil when it is
@@ -146,7 +181,7 @@ struct SprintIndex {
         guard let id = task.sprintID, let place = places[id], place.project == task.projectID,
               let entries = timelines[place.project]?.entries else { return nil }
         for entry in entries[place.index...] {
-            guard entry.sprint.phase == .past, let outcome = outcomes[entry.sprint.id]?[task.id] else { return entry }
+            guard entry.sprint.phase == .past, let outcome = outcome(of: task, in: entry.sprint) else { return entry }
             switch outcome {
             case .completed, .canceled: return entry
             case .left: return nil
@@ -184,7 +219,7 @@ struct SprintIndex {
         guard let id = task.sprintID else { return nil }
         guard let place = places[id], let entries = timelines[place.project]?.entries else { return "another sprint" }
         for entry in entries[place.index...] {
-            guard entry.endsAt <= time, let outcome = outcomes[entry.sprint.id]?[task.id] else {
+            guard entry.endsAt <= time, let outcome = outcome(of: task, in: entry.sprint) else {
                 return entry.sprint.name
             }
             switch outcome {
@@ -203,7 +238,7 @@ struct SprintIndex {
         guard let id = task.sprintID, let place = places[id], place.project == task.projectID,
               let entries = timelines[place.project]?.entries else { return nil }
         for entry in entries[place.index...] {
-            guard entry.endsAt <= time, let outcome = outcomes[entry.sprint.id]?[task.id] else {
+            guard entry.endsAt <= time, let outcome = outcome(of: task, in: entry.sprint) else {
                 return entry.sprint.id
             }
             let wasClosed = outcome == .completed || outcome == .canceled

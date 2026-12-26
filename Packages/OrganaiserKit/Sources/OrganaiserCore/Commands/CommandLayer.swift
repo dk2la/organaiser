@@ -18,7 +18,7 @@ public actor CommandLayer {
     var ownChanges: [ActivityEntry.ID]
     /// The loaded Tracker data; `nil` until first use or after a failed save.
     var state: TrackerState? {
-        didSet { derived = DerivedData(searchTexts: derived.searchTexts) }
+        didSet { derived = DerivedData(after: derived) }
     }
     /// What queries worked out from `state`.
     private(set) var derived = DerivedData()
@@ -72,13 +72,16 @@ public actor CommandLayer {
         var context = CommandContext(
             state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday,
             locale: clock.locale, actor: actor, calendar: calendar, ownChanges: ownChanges)
-        if isQuery { context.derived = derived }
+        (context.derived, context.sprintIndex) = (derived, derived.sprints(of: current, at: now))
         var output = try await output(of: command, in: &context)
         // Undoing brings back what was, whatever follows from it otherwise.
         if !isQuery, ![UndoChange.name, UndoLastChange.name].contains(C.name) {
             context.joinSprints(since: current)
         }
-        output = context.state.withVisibleValues(output, at: now, sprints: isQuery ? context.sprints() : nil)
+        // Another sprint can follow from what the command did.
+        output = context.state.withVisibleValues(output, sprints: isQuery
+            ? derived.sprints(of: current, at: now)
+            : context.state.rolledOver(at: now, since: derived.lastRolledOver).sprints)
         if isQuery { return output }
 
         let changes = context.state.changes(since: current)

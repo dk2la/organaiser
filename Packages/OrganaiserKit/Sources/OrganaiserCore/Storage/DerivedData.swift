@@ -12,14 +12,37 @@ final class DerivedData: Sendable {
         var linkStates: [Task.ID: Set<GitHubLink.State>]?
         var sprints: SprintIndex?
         var usedSprints: Set<Sprint.ID>?
-        var hasAllResults: Bool?
+        var rolledOver: Rollover?
+        /// The last one that is known: until `rolledOver` is worked out that of earlier data.
+        var lastRolledOver: RolledOver?
     }
 
-    private let values = Mutex(Values())
+    /// The data after the rollover.
+    private enum Rollover {
+        /// The same as before.
+        case same
+        case changed(TrackerState, DerivedData)
+    }
+
+    private let values: Mutex<Values>
     let searchTexts: SearchTexts
 
-    /// `searchTexts` can be those of earlier data: they notice when a text changed.
-    init(searchTexts: SearchTexts = SearchTexts()) { self.searchTexts = searchTexts }
+    init() {
+        values = Mutex(Values())
+        searchTexts = SearchTexts()
+    }
+
+    /// For data made from that of `earlier`: what still holds for it is taken over.
+    init(after earlier: DerivedData) {
+        // They notice when a text changed.
+        searchTexts = earlier.searchTexts
+        values = Mutex(Values(lastRolledOver: earlier.values.withLock(\.lastRolledOver)))
+    }
+
+    private init(rolledOver: RolledOver, searchTexts: SearchTexts) {
+        self.searchTexts = searchTexts
+        values = Mutex(Values(sprints: rolledOver.sprints, rolledOver: .same, lastRolledOver: rolledOver))
+    }
 
     func tree(of state: TrackerState) -> TaskTree { value(\.tree) { TaskTree(state) } }
 
@@ -35,9 +58,9 @@ final class DerivedData: Sendable {
     func sprints(of state: TrackerState, at now: Date) -> SprintIndex {
         values.withLock { values in
             if let known = values.sprints, known.validity.contains(now) { return known }
-            let index = SprintIndex(state, now: now)
-            (values.sprints, values.usedSprints, values.hasAllResults) = (index, nil, nil)
-            return index
+            let sprints = state.sprints(at: now, known: values.lastRolledOver?.sprints)
+            (values.sprints, values.usedSprints, values.rolledOver) = (sprints, nil, nil)
+            return sprints
         }
     }
 
@@ -47,14 +70,28 @@ final class DerivedData: Sendable {
         return value(\.usedSprints) { sprints.used(by: state.tasks.values.lazy.filter { !$0.isInTrash }) }
     }
 
-    /// Whether the result of every sprint that is over at `now` is recorded.
-    func hasAllResults(of state: TrackerState, at now: Date) -> Bool {
-        let sprints = sprints(of: state, at: now)
-        return value(\.hasAllResults) {
-            var state = state
-            return state.rollOverSprints(at: now, sprints: sprints).isEmpty
+    /// The data with the results of all sprints that are over at `now`, and what is worked out from that: `state` and
+    /// this when none is missing.
+    func rolledOver(_ state: TrackerState, at now: Date) -> (state: TrackerState, derived: DerivedData) {
+        let sprints = sprints(of: state, at: now)  // Also forgets what was before a sprint ended.
+        return values.withLock { values in
+            switch values.rolledOver {
+            case .same: return (state, self)
+            case .changed(let state, let derived): return (state, derived)
+            case nil: break
+            }
+            guard let after = state.rolledOver(at: now, since: values.lastRolledOver, sprints) else {
+                (values.rolledOver, values.lastRolledOver) = (.same, RolledOver(state, sprints))
+                return (state, self)
+            }
+            let derived = DerivedData(rolledOver: RolledOver(after.state, after.sprints), searchTexts: searchTexts)
+            values.rolledOver = .changed(after.state, derived)
+            return (after.state, derived)
         }
     }
+
+    /// The last data that was rolled over: this data itself, or data it was made from.
+    var lastRolledOver: RolledOver? { values.withLock(\.lastRolledOver) }
 
     private func value<Value: Sendable>(_ kept: WritableKeyPath<Values, Value?>, _ workOut: () -> Value) -> Value {
         values.withLock { values in

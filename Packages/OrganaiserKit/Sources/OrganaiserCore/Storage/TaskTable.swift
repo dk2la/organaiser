@@ -8,10 +8,20 @@ public struct TaskTable: Sequence, Sendable {
     /// Which Tasks were written since `settle`. With the same `base` two tables are equal but for these.
     private var written: Set<Task.ID>
     private var base = Base()
+    /// What it was before the last `settle`.
+    private var earlier: Version?
     /// The Manual order at `settle`.
     private var settledOrder: [ManualOrder] = []
 
-    private final class Base: Sendable {}
+    fileprivate final class Base: Sendable {}
+
+    /// What a table contained at one moment, to ask later what changed since. It does not hold the Tasks.
+    struct Version: Sendable {
+        fileprivate let base: Base
+        fileprivate let written: Set<Task.ID>
+    }
+
+    var version: Version { Version(base: base, written: written) }
 
     init(_ tasks: [Task.ID: Task] = [:]) {
         stored = tasks
@@ -22,6 +32,7 @@ public struct TaskTable: Sequence, Sendable {
     mutating func settle() {
         guard !written.isEmpty else { return }
         settledOrder = inManualOrder
+        earlier = version
         written = []
         base = Base()
     }
@@ -57,6 +68,14 @@ public struct TaskTable: Sequence, Sendable {
     /// The Tasks that may be different from those in `earlier`: all of them when neither was made from the other.
     func ids(changedSince earlier: TaskTable) -> Set<Task.ID> {
         base === earlier.base ? written.union(earlier.written) : Set(stored.keys).union(earlier.stored.keys)
+    }
+
+    /// The Tasks that may be different from those in `version`; nil when nobody remembers, after more than one
+    /// `settle`.
+    func ids(changedSince version: Version) -> Set<Task.ID>? {
+        if base === version.base { return written.union(version.written) }
+        guard let earlier, earlier.base === version.base else { return nil }
+        return written.union(earlier.written).union(version.written)
     }
 
     // MARK: Writing

@@ -50,12 +50,11 @@ protocol HoldsTasks {
 }
 
 extension TrackerState {
-    /// `output` without the estimates of Tasks whose Projects do not use them, and with the sprints they are in at
-    /// `now`, also when that follows from the command (see `CommandContext.joinSprints`).
-    /// - Parameter known: the sprints at `now`, when they are known already.
-    func withVisibleValues<Output>(_ output: Output, at now: Date, sprints known: SprintIndex?) -> Output {
+    /// `output` without the estimates of Tasks whose Projects do not use them, and with the sprints they are in, also
+    /// when that follows from the command (see `CommandContext.joinSprints`).
+    func withVisibleValues<Output>(_ output: Output, sprints: @autoclosure () -> SprintIndex) -> Output {
         guard var result = output as? any HoldsTasks else { return output }
-        let sprints = known ?? sprintsAfterRollover(at: now)
+        let sprints = sprints()
         result.changeTasks { task in
             var task = withVisibleEstimate(task)
             let sprint = sprints.sprint(of: tasks[task.id] ?? task)?.id
@@ -65,11 +64,6 @@ extension TrackerState {
         return result as? Output ?? output
     }
 
-    private func sprintsAfterRollover(at now: Date) -> SprintIndex {
-        var state = self
-        _ = state.rollOverSprints(at: now)
-        return SprintIndex(state, now: now)
-    }
 }
 
 extension Task: HoldsTasks {

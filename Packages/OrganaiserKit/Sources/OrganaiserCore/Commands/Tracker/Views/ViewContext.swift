@@ -22,7 +22,7 @@ struct ViewContext {
     init(_ context: CommandContext, includingTrash: Bool = false) {
         state = context.state
         derived = context.derived ?? DerivedData()
-        sprints = context.sprintIndex ?? derived.sprints(of: context.state, at: context.now)
+        sprints = context.state.sprints(at: context.now, known: context.sprintIndex)
         isForNames = includingTrash
         now = context.now
         timeZone = context.timeZone

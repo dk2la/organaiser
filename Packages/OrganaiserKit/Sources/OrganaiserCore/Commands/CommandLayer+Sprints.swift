@@ -12,25 +12,25 @@ extension CommandLayer {
         defer { finishRunning() }
         let now = clock.now
         let (state, derived) = try await rolledOverState(at: now, saving: true)
-        return (derived?.sprints(of: state, at: now) ?? SprintIndex(state, now: now)).nextEnd(after: now)
+        return derived.sprints(of: state, at: now).nextEnd(after: now)
     }
 
     /// The data with the results of all sprints that are over at `now`. They are stored only when `saving`, and only
     /// while this device has everything the server has: what is missing or provisional could give another result.
-    /// With it comes what is worked out from it already, unless there were such results.
+    /// With it comes what is worked out from it already.
     func rolledOverState(
         at now: Date, saving: Bool
-    ) async throws(CommandError) -> (state: TrackerState, derived: DerivedData?) {
-        var rolled = try await loadedState()
+    ) async throws(CommandError) -> (state: TrackerState, derived: DerivedData) {
+        let loaded = try await loadedState()
         let derived = derived  // Of this very data: nothing else has run since.
-        guard !derived.hasAllResults(of: rolled, at: now) else { return (rolled, derived) }
-        guard !rolled.rollOverSprints(at: now).isEmpty, saving, await mayRecordSprints() else { return (rolled, nil) }
+        let known = derived.rolledOver(loaded, at: now)
+        guard known.derived !== derived, saving, await mayRecordSprints() else { return known }
 
         // Sync may have brought something meanwhile, even the results themselves.
         let latest = try await loadedState()
-        rolled = latest
+        var rolled = latest
         let results = rolled.rollOverSprints(at: now)
-        guard !results.isEmpty else { return (rolled, nil) }
+        guard !results.isEmpty else { return (rolled, self.derived) }
         var changes: [TrackerChange] = []
         var entries: [ActivityEntry] = []
         for result in results {
@@ -50,7 +50,7 @@ extension CommandLayer {
             throw .storageFailed(error.localizedDescription)
         }
         notifyUpdate(of: [.sprintResult, .activityEntry])
-        return (rolled, nil)
+        return (rolled, DerivedData(after: self.derived))
     }
 
     private func mayRecordSprints() async -> Bool {

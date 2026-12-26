@@ -52,7 +52,7 @@ public struct CommandContext: Sendable {
     /// The user's external calendars (EventKit in the apps, `InMemoryCalendarStore` in tests).
     /// Call `requireCalendarAccess()` before using it.
     public let calendar: any CalendarStore
-    /// The sprints, once a command asked for them (see `sprints()`).
+    /// The sprints as they were when last asked for (see `sprints()`).
     var sprintIndex: SprintIndex?
     /// What earlier queries worked out from the same data; nil once that was changed.
     var derived: DerivedData?
@@ -71,10 +71,9 @@ public struct CommandContext: Sendable {
     /// nil for a new one. It then tells what both did, and is gone when nothing is left of that.
     var continuedEntry: ActivityEntry?
 
-    /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
+    /// The sprints of all Projects now, worked out again only after a change of a plan.
     mutating func sprints() -> SprintIndex {
-        if let sprintIndex { return sprintIndex }
-        let index = derived?.sprints(of: state, at: now) ?? SprintIndex(state, now: now)
+        let index = state.sprints(at: now, known: sprintIndex)
         sprintIndex = index
         return index
     }
