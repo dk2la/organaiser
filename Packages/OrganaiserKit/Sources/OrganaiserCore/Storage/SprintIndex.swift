@@ -112,6 +112,8 @@ struct SprintIndex {
     private(set) var timelines: [Project.ID: SprintTimeline]
     private var places: [Sprint.ID: (project: Project.ID, index: Int)] = [:]
     private let outcomes: [Sprint.ID: [Task.ID: SprintOutcome]]
+    /// While it stays the same: from when the last sprint started or ended until the next one does.
+    let validity: Range<Date>
 
     init(_ state: TrackerState, now: Date) {
         timelines = Dictionary(uniqueKeysWithValues: state.sprintPlans.values.map {
@@ -123,6 +125,9 @@ struct SprintIndex {
         outcomes = state.sprintResults.mapValues { result in
             Dictionary(result.tasks.map { ($0.id, $0.outcome.known ?? .rolledOver) }) { first, _ in first }
         }
+        let turns = timelines.values.flatMap { $0.entries.flatMap { [$0.startsAt, $0.endsAt] } }
+        validity = (turns.filter { $0 <= now }.max() ?? .distantPast)
+            ..< (turns.filter { $0 > now }.min() ?? .distantFuture)
     }
 
     func entry(_ id: Sprint.ID) -> SprintTimeline.Entry? {
@@ -211,8 +216,10 @@ struct SprintIndex {
     /// `task` with the sprint to show, for results.
     func withVisibleSprint(_ task: Task) -> Task {
         guard task.sprintID != nil else { return task }
+        let visible = sprint(of: task)?.id
+        guard visible != task.sprintID else { return task }
         var task = task
-        task.sprintID = sprint(of: task)?.id
+        task.sprintID = visible
         return task
     }
 }

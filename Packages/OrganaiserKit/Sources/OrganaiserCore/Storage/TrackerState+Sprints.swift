@@ -12,9 +12,10 @@ extension TrackerState {
     ///
     /// A result from another device can be incomplete: it did not have a Task yet, or did not know that one was
     /// finished in time. Only what is certain corrects it (`outcome`); what became of the Tasks later does not.
-    mutating func rollOverSprints(at now: Date) -> [SprintResult] {
+    /// - Parameter known: the sprints at `now`, when they are known already.
+    mutating func rollOverSprints(at now: Date, sprints known: SprintIndex? = nil) -> [SprintResult] {
         guard !sprintPlans.isEmpty else { return [] }
-        let index = SprintIndex(self, now: now)
+        let index = known ?? SprintIndex(self, now: now)
         let chosen = Dictionary(grouping: tasks.values.filter { task in
             task.projectID != nil && task.sprintID.flatMap(index.entry)?.sprint.projectID == task.projectID
         }) { $0.sprintID }

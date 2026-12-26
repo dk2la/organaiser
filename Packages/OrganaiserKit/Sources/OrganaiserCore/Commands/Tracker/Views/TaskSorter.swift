@@ -2,15 +2,21 @@ import Foundation
 
 /// Puts the Tasks of a view in order.
 struct TaskSorter {
-    /// Lower comes first; equal Tasks are in the user's own order.
-    private let rank: (Task) -> Double
+    /// A Task to put in order.
+    struct Ranked {
+        /// Lower comes first.
+        var rank: Double
+        var task: Task
+    }
+
+    /// Of a Task and its Status. Equal Tasks are in the user's own order.
+    private let rank: (Task, Status) -> Double
 
     init(_ ordering: TaskOrdering, in context: ViewContext) {
-        let state = context.state
         switch ordering {
         case .manual:
-            rank = { task in
-                guard state.status(of: task)?.category.isClosed ?? false else { return -.infinity }
+            rank = { task, status in
+                guard status.category.isClosed else { return -.infinity }
                 // A Task without a closing time (data from before it was recorded) counts as just closed.
                 return -(task.closedAt ?? .distantFuture).timeIntervalSinceReferenceDate
             }
@@ -18,13 +24,13 @@ struct TaskSorter {
             let ranks = Dictionary(uniqueKeysWithValues: Priority.allCases.reversed().enumerated().map {
                 ($1, Double($0))
             })
-            rank = { $0.priority.flatMap { ranks[$0] } ?? .infinity }
-        case .deadline: rank = { Self.rank($0.deadline) }
-        case .plannedDate: rank = { Self.rank($0.plannedDate) }
-        case .created: rank = { -$0.createdAt.timeIntervalSinceReferenceDate }
+            rank = { task, _ in task.priority.flatMap { ranks[$0] } ?? .infinity }
+        case .deadline: rank = { task, _ in Self.rank(task.deadline) }
+        case .plannedDate: rank = { task, _ in Self.rank(task.plannedDate) }
+        case .created: rank = { task, _ in -task.createdAt.timeIntervalSinceReferenceDate }
         case .updated:
-            let changes = state.log.lastChanges
-            rank = { -(changes[$0.id] ?? $0.createdAt).timeIntervalSinceReferenceDate }
+            let changes = context.state.log.lastChanges
+            rank = { task, _ in -(changes[task.id] ?? task.createdAt).timeIntervalSinceReferenceDate }
         case .status:
             // By category, then by the place within the Task's own set.
             var ranks: [Status.ID: Double] = [:]
@@ -34,29 +40,22 @@ struct TaskSorter {
                     ranks[status.id] = Double(category * 10_000 + place)
                 }
             }
-            rank = { state.status(of: $0).flatMap { ranks[$0.id] } ?? .infinity }
+            rank = { _, status in ranks[status.id] ?? .infinity }
         }
     }
 
-    func sorted(_ tasks: [Task]) -> [Task] {
-        tasks.enumerated()
-            .map { Key(rank: rank($1), order: ManualOrder(of: $1), index: $0) }
-            .sorted(by: Key.isBefore)
-            .map { tasks[$0.index] }
+    func rank(of task: Task, in status: Status) -> Double { rank(task, status) }
+
+    /// `tasks` by rank. They are given in the user's own order.
+    static func sorted(_ tasks: [Ranked]) -> [Task] {
+        // Most views are in the user's own order, or nearly.
+        guard zip(tasks, tasks.dropFirst()).contains(where: { $0.rank > $1.rank }) else { return tasks.map(\.task) }
+        return tasks.enumerated()
+            .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
+            .map(\.element.task)
     }
 
     private static func rank(_ day: Day?) -> Double {
         day.map { Double(($0.year * 100 + $0.month) * 100 + $0.day) } ?? .infinity
-    }
-
-    /// Sorted instead of the Tasks themselves, which are large to move around.
-    private struct Key {
-        var rank: Double
-        var order: ManualOrder
-        var index: Int
-
-        static func isBefore(_ lhs: Key, _ rhs: Key) -> Bool {
-            (lhs.rank, lhs.order) < (rhs.rank, rhs.order)
-        }
     }
 }

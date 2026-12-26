@@ -17,7 +17,11 @@ public actor CommandLayer {
     /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
     var ownChanges: [ActivityEntry.ID]
     /// The loaded Tracker data; `nil` until first use or after a failed save.
-    var state: TrackerState?
+    var state: TrackerState? {
+        didSet { derived = DerivedData() }
+    }
+    /// What queries worked out from `state`.
+    private(set) var derived = DerivedData()
     /// True while a command runs; commands run one at a time (see `execute`).
     private var isRunning = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -63,17 +67,19 @@ public actor CommandLayer {
         await startRunning()
         defer { finishRunning() }
         let now = clock.now
-        let current = try await rolledOverState(at: now, saving: !(command is any Query))
+        let isQuery = command is any Query
+        let (current, derived) = try await rolledOverState(at: now, saving: !isQuery)
         var context = CommandContext(
             state: current, now: now, timeZone: clock.timeZone, firstWeekday: clock.firstWeekday,
             locale: clock.locale, actor: actor, calendar: calendar, ownChanges: ownChanges)
+        if isQuery { context.derived = derived }
         var output = try await output(of: command, in: &context)
         // Undoing brings back what was, whatever follows from it otherwise.
-        if !(command is any Query), ![UndoChange.name, UndoLastChange.name].contains(C.name) {
+        if !isQuery, ![UndoChange.name, UndoLastChange.name].contains(C.name) {
             context.joinSprints(since: current)
         }
-        output = context.state.withVisibleValues(output, at: now)
-        if command is any Query { return output }
+        output = context.state.withVisibleValues(output, at: now, sprints: isQuery ? context.sprints() : nil)
+        if isQuery { return output }
 
         let changes = context.state.changes(since: current)
         guard !changes.isEmpty || !context.eventChanges.isEmpty else { return output }

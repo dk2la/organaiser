@@ -7,12 +7,8 @@ struct ViewContext {
     let timeZone: TimeZone
     let firstWeekday: Int
     let today: Day
-    let relationRoles: RelationRoles
-    let linkStates: [Task.ID: Set<GitHubLink.State>]
-    let tree: TaskTree
     let sprints: SprintIndex
-    /// The sprints that Tasks are in now.
-    let usedSprints: Set<Sprint.ID>
+    private let derived: DerivedData
     /// Whether it is there to name what a stored view refers to.
     let isForNames: Bool
     /// The sets of Statuses that Tasks of the view can be from: Projects, and nil for Tasks without one.
@@ -25,11 +21,8 @@ struct ViewContext {
     /// `includingTrash` also takes the Projects in Trash, to name what a stored view refers to.
     init(_ context: CommandContext, includingTrash: Bool = false) {
         state = context.state
-        relationRoles = RelationRoles(context.state)
-        linkStates = context.state.linkStates
-        tree = TaskTree(context.state)
-        sprints = context.sprintIndex ?? SprintIndex(context.state, now: context.now)
-        usedSprints = sprints.used(by: context.state.tasks.values.lazy.filter { !$0.isInTrash })
+        derived = context.derived ?? DerivedData()
+        sprints = context.sprintIndex ?? derived.sprints(of: context.state, at: context.now)
         isForNames = includingTrash
         now = context.now
         timeZone = context.timeZone
@@ -40,6 +33,12 @@ struct ViewContext {
         sets = [nil] + projects.map(\.id)
         statuses = sets.flatMap(context.state.shownStatuses(of:))
     }
+
+    var tree: TaskTree { derived.tree(of: state) }
+    var relationRoles: RelationRoles { derived.relationRoles(in: state) }
+    var linkStates: [Task.ID: Set<GitHubLink.State>] { derived.linkStates(in: state) }
+    /// The sprints that Tasks are in now.
+    var usedSprints: Set<Sprint.ID> { derived.usedSprints(in: state, at: now) }
 
     /// The labels that Tasks of `sets` can have, by name.
     var labels: [TaskLabel] { state.labels(ofProjects: Set(projects.map(\.id))) }

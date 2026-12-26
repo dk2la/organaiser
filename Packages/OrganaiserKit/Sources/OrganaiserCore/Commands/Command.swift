@@ -36,7 +36,9 @@ public protocol Query: Command {}
 /// What a command sees while it runs.
 public struct CommandContext: Sendable {
     /// The Tracker data; a command changes it in place.
-    public internal(set) var state: TrackerState
+    public internal(set) var state: TrackerState {
+        didSet { derived = nil }
+    }
     /// The current time, from the injected clock; constant during one command.
     public let now: Date
     /// The user's time zone, for resolving days.
@@ -52,6 +54,8 @@ public struct CommandContext: Sendable {
     public let calendar: any CalendarStore
     /// The sprints, once a command asked for them (see `sprints()`).
     var sprintIndex: SprintIndex?
+    /// What earlier queries worked out from the same data; nil once that was changed.
+    var derived: DerivedData?
     /// The Tasks for which the command was asked for a sprint, or for none: no rule changes that.
     var settledSprints: Set<Task.ID> = []
     /// The user's changes on this device that can still be undone, oldest first; only `UndoLastChange` uses it.
@@ -70,7 +74,7 @@ public struct CommandContext: Sendable {
     /// The sprints of all Projects now, worked out once per command. Set `sprintIndex` to nil after changing a plan.
     mutating func sprints() -> SprintIndex {
         if let sprintIndex { return sprintIndex }
-        let index = SprintIndex(state, now: now)
+        let index = derived?.sprints(of: state, at: now) ?? SprintIndex(state, now: now)
         sprintIndex = index
         return index
     }

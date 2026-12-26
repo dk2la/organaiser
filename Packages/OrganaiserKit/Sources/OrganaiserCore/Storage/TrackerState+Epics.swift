@@ -33,9 +33,10 @@ extension TrackerState {
 
     /// `task` with the epic and the milestone to show only, for results.
     func withVisibleEpic(_ task: Task) -> Task {
+        let ids = (task.milestoneID == nil ? nil : milestone(of: task)?.id, task.epicID == nil ? nil : epic(of: task)?.id)
+        guard ids != (task.milestoneID, task.epicID) else { return task }
         var task = task
-        if task.milestoneID != nil { task.milestoneID = milestone(of: task)?.id }
-        if task.epicID != nil { task.epicID = epic(of: task)?.id }
+        (task.milestoneID, task.epicID) = ids
         return task
     }
 
