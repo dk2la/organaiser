@@ -56,12 +56,6 @@ public final class QuickEntryModel {
         if dictating { startDictation() }
     }
 
-    /// The hotkey that works in every app, and the menu bar icon: opens the panel for a Note and listens. While it
-    /// listens they save what was said, so a dictation is one press to start and one to finish.
-    public func toggleDictation() {
-        if isListening { save() } else { open(dictating: true, for: .note) }
-    }
-
     /// Escape or a click beside the panel. The text stays for the next time; what was dictated is saved as a Note.
     public func close() {
         guard isOpen else { return }
@@ -113,6 +107,7 @@ public final class QuickEntryModel {
     /// Speak: records after what is written until the user ends it.
     public func startDictation() {
         guard isOpen, !isListening, canDictate else { return }
+        actions.dictationPanel.giveUpMicrophone()
         problem = nil
         let dictation = Dictation(recorder: tools.recorder, transcriber: tools.transcriber)
         dictation.onFailure = { [weak self, weak dictation] error in
@@ -125,6 +120,7 @@ public final class QuickEntryModel {
         let isHeld = isHeld
         enqueue { [self] in
             defer { if starting === dictation { starting = nil } }
+            await actions.dictationPanel.settle()
             guard isOpen, self.dictation === dictation else { return }
             let error = await dictation.start()
             if isOpen, self.dictation === dictation {
@@ -333,7 +329,7 @@ public final class QuickEntryModel {
     func settle() async { await work?.value }
 
     static let nothingHeardMessage = "Nothing was heard. Try again a little closer to the microphone."
-    private static let microphoneDeniedMessage = "Organaiser may not use the microphone."
+    static let microphoneDeniedMessage = "Organaiser may not use the microphone."
 }
 
 /// What was said until the app quits is saved. The rest of the text is kept on this device anyway.
@@ -351,4 +347,12 @@ extension QuickEntryModel: SavesTypedTexts {
 
     public func saveChangedTexts() async {}
     public func saveTexts() async { close() }
+}
+
+extension QuickEntryModel {
+    /// Keeps what was dictated over another app and could not be saved: it is here the next time.
+    func keep(_ text: QuickEntryText) {
+        written.putBack(text)
+        keepUnfinished()
+    }
 }

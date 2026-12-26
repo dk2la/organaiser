@@ -86,6 +86,9 @@ public final class NotePageModel: SavesTypedTexts {
     }
 
     public var isEmpty: Bool { NoteText.parts(of: text) == nil }
+    /// The title and the text under it, as the Note is listed.
+    public var title: String { NoteText.parts(of: text)?.title ?? "" }
+    public var body: String { NoteText.parts(of: text)?.body ?? "" }
     var hasChanges: Bool { text != savedText }
     /// Whether someone else changed the Note while the user was writing.
     public var changedElsewhere: Bool { other != nil }

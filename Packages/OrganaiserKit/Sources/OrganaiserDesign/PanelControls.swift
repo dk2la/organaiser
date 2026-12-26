@@ -10,9 +10,25 @@ public enum PanelFont {
     public static let group = FontSpec(textStyle: .subheadline, weight: .medium).font
     /// `.two .big`
     public static let name = FontSpec(textStyle: .title2, weight: .semibold).font
+    /// `.saved strong` and `.saved p` of the panel over other apps
+    /// (`prototype/organaiser-panel.prototype.html`), and `.card .saved strong` in the corner.
+    public static let note = FontSpec(textStyle: .title3, weight: .semibold, macSize: 16).font
+    public static let summary = FontSpec(textStyle: .callout, macSize: 13.5).font
+    public static let cardTitle = FontSpec(textStyle: .body, weight: .medium).font
+}
+
+public extension EnvironmentValues {
+    /// Whether the keys that are shown would reach this window: a panel over other apps stays open without them.
+    @Entry var hasKeyboard = true
 }
 
 public extension Text {
+    /// Lines as high as in a browser, which puts half of what it adds above the text and half below.
+    /// - Parameter extra: how much higher they are than the font makes them.
+    func lineHeight(adding extra: CGFloat) -> some View {
+        lineSpacing(extra).padding(.vertical, extra / 2)
+    }
+
     /// What an empty field of a panel says, in the color browsers give it.
     static func panelPrompt(_ text: String) -> Text {
         Text(text).foregroundStyle(PanelColor.prompt)

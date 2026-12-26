@@ -17,6 +17,8 @@ struct OrganaiserMacApp: App {
     @State private var notificationSettings: NotificationSettingsModel
     /// The dialog for a new Task over other apps, opened by the global hotkey and the menu bar icon.
     @State private var newTaskWindow: NewTaskWindowController
+    /// The panel for dictating over other apps, opened the same way.
+    @State private var dictationWindows: DictationWindows
     @State private var hotkeys: HotkeysModel
     @State private var mainWindow: MainWindow
 
@@ -46,9 +48,12 @@ struct OrganaiserMacApp: App {
         let newTaskWindow = NewTaskWindowController(model: NewTaskWindowModel(actions: actions))
         _newTaskWindow = State(initialValue: newTaskWindow)
         let hotkeys = HotkeysModel(system: AppAdapters.makeHotkeys())
+        let dictationWindows = DictationWindows(
+            actions: actions, navigator: navigator, hotkeys: hotkeys, mainWindow: mainWindow)
+        _dictationWindows = State(initialValue: dictationWindows)
         hotkeys.start { hotkey in
             switch hotkey {
-            case .capture: actions.quickEntry.toggleDictation(in: mainWindow)
+            case .capture: dictationWindows.toggle()
             case .newTask: newTaskWindow.open()
             }
         }
@@ -62,7 +67,7 @@ struct OrganaiserMacApp: App {
         WindowGroup(id: MacScene.main) {
             MacShell(commands: commands, navigator: navigator, actions: actions)
                 #if DEBUG
-                .task { await Demo.current?.show(navigator, actions.tracker) }
+                .task { await Demo.current?.show(navigator, actions.tracker, dictationWindows) }
                 #endif
                 .opensTaskLinks(commands: commands)
                 .environment(navigator)
@@ -87,47 +92,39 @@ struct OrganaiserMacApp: App {
         }
         MenuBarExtra {
             MenuBarIconMenu(
-                quickEntry: actions.quickEntry, newTaskWindow: newTaskWindow, hotkeys: hotkeys, navigator: navigator,
-                mainWindow: mainWindow)
+                actions: actions, newTaskWindow: newTaskWindow, dictationWindows: dictationWindows, hotkeys: hotkeys,
+                navigator: navigator, mainWindow: mainWindow)
         } label: {
-            MenuBarIcon(quickEntry: actions.quickEntry, mainWindow: mainWindow)
+            MenuBarIcon(actions: actions, mainWindow: mainWindow)
         }
     }
 }
 
-private extension QuickEntryModel {
-    /// The global hotkey and the menu bar icon: Quick entry listens over the main window, and saves what was said the
-    /// next time, wherever the user is then.
-    func toggleDictation(in mainWindow: MainWindow) {
-        if !isListening { mainWindow.show() }
-        toggleDictation()
-    }
-}
-
 private struct MenuBarIcon: View {
-    let quickEntry: QuickEntryModel
+    let actions: TaskActionsModel
     let mainWindow: MainWindow
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(systemName: quickEntry.isListening ? "waveform.circle.fill" : "waveform")
-            .accessibilityLabel(quickEntry.isListening ? "Organaiser, listening" : "Organaiser")
+        Image(systemName: actions.isDictating ? "waveform.circle.fill" : "waveform")
+            .accessibilityLabel(actions.isDictating ? "Organaiser, listening" : "Organaiser")
             .onAppear { mainWindow.openAgain = { openWindow(id: MacScene.main) } }
     }
 }
 
 /// The menu bar icon's menu: dictate a Note or write a Task from any app, or bring Organaiser forward.
 private struct MenuBarIconMenu: View {
-    let quickEntry: QuickEntryModel
+    let actions: TaskActionsModel
     let newTaskWindow: NewTaskWindowController
+    let dictationWindows: DictationWindows
     let hotkeys: HotkeysModel
     let navigator: AppNavigator
     let mainWindow: MainWindow
 
     var body: some View {
-        Button(quickEntry.isListening ? "Save Dictation" : GlobalHotkey.capture.title) {
-            quickEntry.toggleDictation(in: mainWindow)
-        }
+        Button(
+            actions.isDictating ? "Save Dictation" : GlobalHotkey.capture.title, action: dictationWindows.toggle
+        )
         .keyboardShortcut(hotkeys.keys(for: .capture)?.shortcut.toSwiftUI)
         Button("New Task…") { newTaskWindow.open() }
             .keyboardShortcut(hotkeys.keys(for: .newTask)?.shortcut.toSwiftUI)

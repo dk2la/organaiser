@@ -9,7 +9,7 @@ A personal organizer for macOS and iOS: plan your time, track what needs doing a
 - **Calendar** — your Events from iCloud and Google calendars, in week and month views.
 - **Tracker** — Projects and Tasks on a board, with editable Statuses per Project in five fixed categories (Backlog, Unstarted, Started, Completed, Canceled), Task keys like `ORG-12`, subtasks, Deadlines and Planned dates.
 - **Notes** — Markdown notes that can turn into Tasks.
-- **Dictation** — say several things at once: AI cleans them up into a Note, and the Tasks and Events found in it are added when you say so. Russian and English.
+- **Dictation** — say several things at once: AI cleans them up into a Note, and the Tasks and Events found in it are added when you say so. On the Mac ⌥⇧Space does it over any app. Russian and English.
 - **Agent access** — everything you can do by hand, an AI agent such as Claude can do through an MCP server built into the Mac app.
 
 ## Connect an Agent (Claude) over MCP
