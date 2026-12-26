@@ -49,6 +49,15 @@ package final class TrackerDatabase: @unchecked Sendable {
         }
     }
 
+    /// Returns when everything that was written is on the disk itself: then a power failure cannot take it either.
+    package func flush() throws {
+        try lock.withLock {
+            guard try connection().number("PRAGMA wal_checkpoint(TRUNCATE)") == 0 else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        }
+    }
+
     /// Gives back the space of what was deleted and leaves nothing of it in the file.
     package func compact() {
         lock.withLock {
@@ -65,7 +74,9 @@ package final class TrackerDatabase: @unchecked Sendable {
         let connection = try SQLiteConnection(file: file)
         guard try connection.number("PRAGMA user_version") <= Self.version else { throw NewerVersion() }
         _ = try connection.number("PRAGMA journal_mode = WAL")
-        try connection.run("PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON")
+        try connection.run("""
+            PRAGMA synchronous = NORMAL; PRAGMA checkpoint_fullfsync = ON; PRAGMA secure_delete = ON
+            """)
         opened = connection
         return connection
     }

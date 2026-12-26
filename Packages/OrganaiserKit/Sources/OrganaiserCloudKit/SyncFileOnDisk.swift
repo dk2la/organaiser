@@ -118,12 +118,16 @@ struct SyncFileOnDisk {
         }
     }
 
-    /// The file of an earlier version, which is in the database when this returns.
+    /// The file of an earlier version, which is in the database when this returns. It is removed only once the database
+    /// is on the disk and says the same: it can have changes that iCloud has yet to get.
     private func importJSON() throws -> SyncFile? {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return nil }
         var file = try JSONDecoder().decode(SyncFile.self, from: Data(contentsOf: url))
         try save(&file)
-        try? FileManager.default.removeItem(at: url)
+        if (try? database.flush()) != nil, let stored = try storedFile(), stored.records == file.records,
+           stored.systemFields == file.systemFields, stored.unsent == file.unsent, stored.details == file.details {
+            try? FileManager.default.removeItem(at: url)
+        }
         return file
     }
 

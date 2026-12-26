@@ -132,6 +132,9 @@ struct SyncFileOnDiskTests {
         #expect(read.records == old.records)
         #expect(read.unsent == old.unsent)
         #expect(!FileManager.default.fileExists(atPath: folder.syncFileOnDisk.url.path(percentEncoded: false)))
+        // It is in the database itself, not in its log, which a power failure could still take.
+        #expect(size(of: databaseFile) > 0)
+        #expect(size(of: URL(filePath: databaseFile.path(percentEncoded: false) + "-wal")) == 0)
         #expect(try folder.syncFileOnDisk.load().file.records == old.records)
     }
 
