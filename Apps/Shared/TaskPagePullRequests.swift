@@ -84,19 +84,7 @@ private struct PullRequestRow: View {
     private var isCommit: Bool { link.kind.known == .commit }
     private var shortHash: String? { isCommit ? String(link.itemID.prefix(7)) : nil }
 
-    private var moreMenu: some View {
-        Menu("Actions", systemImage: "ellipsis") { actions }
-            .labelStyle(.iconOnly)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            #if os(macOS)
-            .menuStyle(.borderlessButton)
-            .showsOnHover(isHovered)
-            #else
-            .frame(minWidth: metrics.minimumTarget, minHeight: metrics.minimumTarget)
-            .foregroundStyle(ColorRole.trackerTextSecondary.color)
-            #endif
-    }
+    private var moreMenu: some View { TaskPageMoreMenu(isShown: isHovered) { actions } }
 
     @ViewBuilder private var actions: some View {
         Button("Open on GitHub", systemImage: "arrow.up.forward.square", action: open)

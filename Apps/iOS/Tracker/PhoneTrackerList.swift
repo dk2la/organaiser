@@ -28,7 +28,7 @@ struct PhoneTrackerList: View {
         .listStyle(.plain)
         .listSectionSpacing(0)
         .environment(\.defaultMinListRowHeight, 0)
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         .animation(.default, value: items.result.groups.flatMap(\.parts).map { $0.tasks.map(\.id) })
     }
 

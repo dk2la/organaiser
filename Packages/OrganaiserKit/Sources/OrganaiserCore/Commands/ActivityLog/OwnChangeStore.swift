@@ -58,15 +58,23 @@ extension CommandLayer {
 extension ActivityEntry {
     /// Whether `UndoLastChange` undoes this change: made by the user, to a Task, a Project, a Status, a label, an
     /// epic, a milestone, sprint settings, a Comment, a Relation, a GitHub link, a connected repository, a Status
-    /// rule or a Saved view, or a draft that was removed. The app's own work on Captures also runs as the user, but
-    /// changes none of these.
+    /// rule or a Saved view, or a draft that was removed; also a Note that was moved, but not what was written in it,
+    /// and an Event added from a Proposal. The app's own work on Captures also runs as the user, but changes none of
+    /// these.
     var isOwnTrackerChange: Bool {
-        actor == .user && commandName != UndoLastChange.name && changes.contains { change in
+        guard actor == .user, commandName != UndoLastChange.name else { return false }
+        if commandName == ConfirmProposal.name, !eventChanges.isEmpty { return true }
+        return changes.contains { change in
             switch (change.after ?? change.before)?.id.kind {
             case .task, .project, .status, .label, .epic, .milestone, .sprintPlan, .comment, .relation,
                  .savedView, .gitHubLink, .repository, .statusRule: true
             // Saving a draft is not undone: it would take away the text the user wanted to keep.
             case .taskDraft: change.after == nil
+            case .note:
+                // To another Project, to Trash or back. The text is undone in the text itself.
+                if let before = change.before?.note, let after = change.after?.note {
+                    before.title == after.title && before.body == after.body
+                } else { false }
             default: false
             }
         }

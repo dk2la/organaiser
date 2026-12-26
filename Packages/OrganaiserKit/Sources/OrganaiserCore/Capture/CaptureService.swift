@@ -37,18 +37,18 @@ public enum CaptureError: Error, Hashable, Sendable, LocalizedError {
             "\(type.nameWithArticle.prefix(1).uppercased() + type.nameWithArticle.dropFirst()) Proposal "
                 + "cannot become \(other.nameWithArticle)."
         case .command(let error): error.localizedDescription
-        case .storageFailed(let reason): "Could not save the Capture: \(reason)"
-        case .transcriptionFailed(let reason): "Could not transcribe the Capture: \(reason)"
-        case .alreadyTranscribing: "The Capture is being transcribed."
-        case .offline: "There is no network. The Capture is queued and will be transcribed when the network returns."
+        case .storageFailed(let reason): "Could not save the change: \(reason)"
+        case .transcriptionFailed(let reason): "Could not transcribe the audio: \(reason)"
+        case .alreadyTranscribing: "The audio is being transcribed."
+        case .offline: "There is no network. The audio is kept and transcribed when the network returns."
         case .audioOnAnotherDevice:
-            "The Capture’s audio is on the device that recorded it. It is transcribed there when that device is online."
+            "The audio is on the device that recorded it. It is transcribed there when that device is online."
         case .notSetUp: "Capture is not set up in this app."
         }
     }
 }
 
-/// The Capture screens' way into the Capture commands: every step runs as a command
+/// The app's way into the Capture commands: every step runs as a command
 /// as the user, so it is logged, undoable, synced and open to the Agent. The service adds what belongs to
 /// this device: queued audio (saved before its Capture, deleted once transcribed) and the user-facing
 /// errors of a failed step.
@@ -64,18 +64,6 @@ public actor CaptureService {
             guard let pipeline = commands.capturePipeline else { throw .notSetUp }
             return pipeline
         }
-    }
-
-    /// Yields whenever the Tracker data changes, Captures included (by a command here, an Agent, queue
-    /// processing or sync).
-    public func changes() async -> AsyncStream<Void> {
-        await commands.updates()
-    }
-
-    /// Keeps the transcript as a new Capture and makes its Proposals. If the LLM call fails,
-    /// the Capture is still kept (status `failed`) and the error is thrown; `retry` tries again.
-    public func capture(transcript: String) async throws(CaptureError) -> Capture {
-        try Self.checked(try await run(CaptureTranscript(transcript: transcript)))
     }
 
     /// Runs the failed or waiting step of a Capture again: transcribes its audio when it has no
@@ -97,29 +85,15 @@ public actor CaptureService {
         try await run(DiscardProposal(capture: captureID, proposal: proposalID))
     }
 
-    /// Sends the Note's title and text to the LLM, offering only `create_task`, and keeps the Task
-    /// Proposals with the Note as their source. Like `capture`, a failed LLM call keeps the record
+    /// Sends the Note's title and text to the LLM, offering only `create_task` and `create_event`, and keeps
+    /// the Proposals with the Note as their source. A failed LLM call keeps the record
     /// (status `failed`) for `retry`.
-    public func generateTasks(fromNote noteID: Note.ID) async throws(CaptureError) -> Capture {
+    public func findTasksAndEvents(inNote noteID: Note.ID) async throws(CaptureError) -> Capture {
         try Self.checked(try await run(GenerateTasksFromNote(note: noteID)))
     }
 
-    /// The Capture an item was created from, e.g. to show where a Task came from; nil when the
-    /// item was not created from a Capture.
-    public func capture(thatCreated itemID: UUID) async throws(CaptureError) -> Capture? {
-        try await captures().first { capture in
-            capture.createdItems.contains { $0.itemID == itemID }
-        }
-    }
-
-    /// All Captures of the user's words, from every device, newest first (Task generations from Notes
-    /// are left out).
-    public func captures() async throws(CaptureError) -> [Capture] {
-        try await run(ListCaptures())
-    }
-
-    /// The Task generations from this Note, newest first.
-    public func taskProposals(forNote noteID: Note.ID) async throws(CaptureError) -> [Capture] {
+    /// What was found in this Note, and the Capture it was made of, newest first.
+    public func proposals(inNote noteID: Note.ID) async throws(CaptureError) -> [Capture] {
         try await run(ListCaptures(note: noteID))
     }
 

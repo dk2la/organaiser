@@ -15,12 +15,17 @@ public struct ProposalRequest: Hashable, Sendable {
     public var transcript: String
     /// The create commands offered as tools.
     public var tools: [LLMTool]
+    /// The longest answer.
+    public var maxTokens: Int
 
-    public init(modelID: String, instructions: String, transcript: String, tools: [LLMTool]) {
+    public init(
+        modelID: String, instructions: String, transcript: String, tools: [LLMTool], maxTokens: Int = 2000
+    ) {
         self.modelID = modelID
         self.instructions = instructions
         self.transcript = transcript
         self.tools = tools
+        self.maxTokens = maxTokens
     }
 }
 
@@ -60,9 +65,9 @@ public enum CaptureLLMError: Error, Hashable, Sendable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .missingAPIKey:
-            "There is no OpenRouter API key. Add yours in Settings > Capture."
+            "There is no OpenRouter API key. Add yours in Settings."
         case .http(401, _):
-            "OpenRouter did not accept the API key. Check it in Settings > Capture."
+            "OpenRouter did not accept the API key. Check it in Settings."
         case .http(402, _):
             "Your OpenRouter account has no credits left."
         case .http(429, _):
@@ -77,13 +82,27 @@ public enum CaptureLLMError: Error, Hashable, Sendable, LocalizedError {
 
 /// A `CaptureLLM` that answers with scripted tool calls, one reply per call, and remembers
 /// the requests it got. Without replies left it returns no tool calls.
+///
+/// Cleaning up a dictation goes on beside the search for Tasks and has replies of its own.
 public actor FakeCaptureLLM: CaptureLLM {
     private var replies: [Result<[LLMToolCall], CaptureLLMError>]
-    /// The requests received so far.
+    private var cleanings: [Result<[LLMToolCall], CaptureLLMError>] = []
+    private var meanwhile: (@Sendable () async -> Void)?
+    /// The requests for Proposals received so far.
     public private(set) var requests: [ProposalRequest] = []
+    /// The requests to clean up a dictation received so far.
+    public private(set) var cleaningRequests: [ProposalRequest] = []
 
     public init(replies: [[LLMToolCall]] = []) {
         self.replies = replies.map { .success($0) }
+    }
+
+    /// Answers the next request to clean up a dictation, after `meanwhile` is done.
+    public func clean(
+        with reply: Result<[LLMToolCall], CaptureLLMError>, meanwhile: (@Sendable () async -> Void)? = nil
+    ) {
+        cleanings.append(reply)
+        self.meanwhile = meanwhile
     }
 
     /// Makes the next call fail with `error` (before any scripted replies).
@@ -97,6 +116,13 @@ public actor FakeCaptureLLM: CaptureLLM {
     }
 
     public func propose(_ request: ProposalRequest) async throws -> [LLMToolCall] {
+        if request.tools == [CaptureTools.cleaningTool] {
+            cleaningRequests.append(request)
+            let work = meanwhile
+            meanwhile = nil
+            await work?()
+            return cleanings.isEmpty ? [] : try cleanings.removeFirst().get()
+        }
         requests.append(request)
         guard !replies.isEmpty else { return [] }
         return try replies.removeFirst().get()

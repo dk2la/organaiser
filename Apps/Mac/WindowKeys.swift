@@ -44,6 +44,9 @@ final class WindowKeysView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard window != nil, monitor == nil else { return }
+        #if DEBUG
+        Self.shown = self
+        #endif
         // The app's own events only, on the main thread; it needs no permission.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.takes(event) == true } ? nil : event
@@ -59,9 +62,32 @@ final class WindowKeysView: NSView {
         actions.press(PressedKey(event), isRepeat: event.isARepeat, target: target(of: event), at: event.timestamp)
     }
 
+    #if DEBUG
+    private static weak var shown: WindowKeysView?
+
+    /// Presses a key for a picture of the demo, whose window stays in the background.
+    static func demoTakes(_ event: NSEvent) -> Bool {
+        shown?.isDemoKey = true
+        return shown?.takes(event) ?? false
+    }
+
+    /// Runs the action with this name, such as `newProject`.
+    static func demoPerforms(_ name: String) {
+        AppAction.allCases.first { "\($0)" == name }.map { _ = shown?.actions.perform($0) }
+    }
+
+    /// Does what the menu bar does with a key; that of an app in the background does nothing.
+    static func demoMenuTakes(_ event: NSEvent) {
+        let keys = PressedKey(event).combinations
+        let action = AppAction.allCases.first { $0.hasMenuItem && $0.menuKeys.map(keys.contains) == true }
+        if let action { shown?.actions.perform(action) }
+    }
+    #endif
+    private var isDemoKey = false
+
     private func target(of event: NSEvent) -> TaskActionsModel.KeyTarget {
-        // The Capture window, Settings, a sheet and an open menu are windows of their own.
-        guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil else {
+        // The dialog for a new Task over other apps, a sheet and an open menu are windows of their own.
+        guard let window, event.window === window, window.isKeyWindow || isDemoKey, window.attachedSheet == nil else {
             return .elsewhere
         }
         // A text field is edited in a shared text view. Text that can only be selected does not count.

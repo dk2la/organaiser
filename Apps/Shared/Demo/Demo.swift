@@ -8,15 +8,33 @@ import OrganaiserCore
 /// Launch arguments, on the Mac and the iPhone:
 /// - `--demo`: the made-up data of `DemoData`. Needed for all the others.
 /// - `--demo-empty`: no data at all.
+/// - `--demo-data=prototype`: the sample data of the redesign prototype (`DemoPrototype`) instead.
 /// - `--demo-more=<number>`: as many more Tasks in the Project ORG, to try long lists.
-/// - `--demo-area=<calendar|tracker|notes|capture|activityLog|trash>`: the Area to start in.
+/// - `--demo-area=<calendar|tracker|notes|activityLog|trash>`: the Area to start in.
 /// - `--demo-note=<title|new>`: the Note to open in Notes, or a new one.
+/// - `--demo-filter=<none|Project key>`: which Notes are listed.
+/// - `--demo-nokey`: there is no API key for the LLM. Without this `DemoCaptureLLM` answers.
+/// - `--demo-ai=slow`: `DemoCaptureLLM` takes a minute for every answer.
+/// - `--demo-voice=<denied|offline>`: the app may not use the microphone, or there is no network for what is said.
+///   Without this `DemoVoice` hears the same words every time.
+/// - `--demo-calendar=<week|month|none>`: how the Calendar shows Events, or without access to the calendars.
+/// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
+///   the Tracker; `views` is the list of all views on the iPhone.
+/// - `--demo-page=<epics.Project key>`, or `epic.<Project key>` for its first epic. On the Mac also a page of the
+///   settings and `settings.<Project key>`.
+/// - `--demo-task=<Task key>`: the Task to open.
+/// - `--demo-appearance=<light|dark>`.
+/// - `--demo-keys=<keys>`: what to press, on the Mac with `--demo-shot` only (see `Demo.press` of each platform).
+///
+/// On the iPhone also:
+/// - `--demo-newtask=yes`: opens the sheet for a new Task.
+/// - `--demo-entry=<tap|hold|held|speak|outside>`: uses the button at the bottom: taps it, holds it, lets go of it
+///   after some seconds, dictates without holding it as VoiceOver does, or asks for a dictation as Siri does. With
+///   `--demo-text=<text>` that is written in quick entry first.
 ///
 /// On the Mac also:
-/// - `--demo-view=<today|all|none|Project key|name of a Saved view>` and `--demo-layout=<list|board>`: the view of
-///   the Tracker.
-/// - `--demo-task=<Task key>`: the Task to open.
-/// - `--demo-window=<width>x<height>` and `--demo-appearance=<light|dark>`.
+/// - `--demo-window=<width>x<height>`.
+/// - `--demo-shot=<file.png>`: a picture of the window (see `Demo.takePicture`).
 ///
 /// `open -n Organaiser.app --args --demo --demo-view=ORG --demo-layout=board`
 struct Demo {
@@ -41,6 +59,9 @@ struct Demo {
 
     @MainActor
     func openNote(in notes: NoteListModel) {
+        if let key = value("filter") {
+            notes.filter = notes.projects.first { $0.key == key }.map { .project(id: $0.id) } ?? .withoutProject
+        }
         guard let title = value("note") else { return }
         if title == "new" { notes.startNote() } else {
             notes.shownNotes.first { $0.title == title }.map { notes.open($0.id) }
@@ -58,20 +79,32 @@ struct Demo {
     }
 
     var adapters: AppAdapters {
-        let calendar = InMemoryCalendarStore(calendars: DemoData.calendars, defaultCalendarID: "personal")
+        let isPrototype = value("data") == "prototype"
+        let calendar = InMemoryCalendarStore(
+            calendars: DemoData.calendars, defaultCalendarID: "work", events: DemoData.events())
         let isEmpty = arguments.contains("--demo-empty")
         let more = value("more").flatMap(Int.init) ?? 0
         return AppAdapters(
             trackerStore: isEmpty
-                ? InMemoryTrackerStore() : DemoTrackerStore(calendar: calendar, moreTasks: more),
-            calendarStore: calendar,
+                ? InMemoryTrackerStore() : DemoTrackerStore {
+                    isPrototype
+                        ? try await DemoPrototype.records(calendar: calendar)
+                        : try await DemoData.records(calendar: calendar, moreTasks: more)
+                },
+            calendarStore: value("calendar") == "none"
+                ? InMemoryCalendarStore(authorization: .notDetermined) : calendar,
             ownChanges: InMemoryOwnChangeStore(),
             secrets: InMemorySecretStore(),
+            captureLLM: arguments.contains("--demo-nokey")
+                ? OpenRouterCaptureLLM(secrets: InMemorySecretStore())
+                : DemoCaptureLLM(delay: value("ai") == "slow" ? .seconds(60) : .zero),
             capturePreferences: InMemoryCapturePreferencesStore(),
             captureAudio: InMemoryCaptureAudioStore(),
+            voice: DemoVoice.adapters(value("voice")),
             notifications: InMemoryNotificationScheduler(),
             notificationTime: InMemoryNotificationTimeStore(isEnabled: false),
             unfinishedTask: InMemoryUnfinishedTaskStore(),
+            unfinishedText: InMemoryUnfinishedTextStore(),
             commentDrafts: InMemoryCommentDraftStore(),
             unsavedViews: InMemoryUnsavedViewStore(),
             gitHub: gitHub)
@@ -82,10 +115,8 @@ struct Demo {
 private actor DemoTrackerStore: TrackerStore {
     private let filled: _Concurrency.Task<InMemoryTrackerStore, any Error>
 
-    init(calendar: InMemoryCalendarStore, moreTasks: Int) {
-        filled = _Concurrency.Task {
-            InMemoryTrackerStore(records: try await DemoData.records(calendar: calendar, moreTasks: moreTasks))
-        }
+    init(records: @escaping @Sendable () async throws -> [TrackerRecord]) {
+        filled = _Concurrency.Task { InMemoryTrackerStore(records: try await records()) }
     }
 
     func load() async throws -> [TrackerRecord] { try await filled.value.load() }

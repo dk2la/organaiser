@@ -19,7 +19,7 @@ public enum TrackerRecord: Hashable, Codable, Sendable {
     case statusRule(StatusRule)
     case taskKeyCounter(TaskKeyCounter)
     case activityEntry(ActivityEntry)
-    /// A Capture or a Task generation from a Note, with its Proposals (synced like the rest; its queued
+    /// A Capture or what was found in a Note, with its Proposals (synced like the rest; its queued
     /// audio stays on the recording device).
     case capture(Capture)
     case connectedAgent(ConnectedAgent)

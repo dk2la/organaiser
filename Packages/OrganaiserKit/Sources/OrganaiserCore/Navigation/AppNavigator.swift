@@ -3,23 +3,27 @@ import Observation
 /// Something a menu command asks an Area to do once it is shown.
 public enum AreaRequest: Hashable, Sendable {
     case newNote
-    case newEvent
     /// Put the cursor into the Tracker's search field.
     case searchTasks
+    case showNote(Note.ID)
+    /// Show the Note and look for Tasks and Events in it.
+    case findInNote(Note.ID)
+    /// Go to the day of the Event and open it.
+    case showEvent(Event)
 
     /// The Area that handles the request.
     public var area: Area {
         switch self {
         case .searchTasks: .tracker
-        case .newNote: .notes
-        case .newEvent: .calendar
+        case .newNote, .showNote, .findInNote: .notes
+        case .showEvent: .calendar
         }
     }
 }
 
 /// A screen opened over an Area's own one.
 public enum AppRoute: Hashable, Sendable {
-    /// Every Project, to create and edit them.
+    /// Every Project, to create and edit them. Only the iPhone has this page.
     case projects
     case projectSettings(Project.ID)
     /// The epics of a Project.
@@ -29,6 +33,7 @@ public enum AppRoute: Hashable, Sendable {
     case note(Note.ID)
     /// The Tasks written down but not created.
     case drafts
+    case settings(SettingsPage)
 }
 
 /// Which Area a Mac window shows, the screens opened over it, and the request a menu command left for it. Menu
@@ -39,10 +44,19 @@ public enum AppRoute: Hashable, Sendable {
 public final class AppNavigator {
     public var selectedArea: Area?
     public private(set) var request: AreaRequest?
+    /// Which Notes are shown; the sidebar and the Notes screen share it.
+    public var noteFilter = NoteFilter.allNotes
+    /// The Project the Notes are filtered by.
+    public var noteProject: Project.ID? {
+        get { noteFilter.projectID }
+        set { noteFilter = newValue.map { .project(id: $0) } ?? .allNotes }
+    }
+    /// The Note that was open last, to find it open again after a look elsewhere.
+    @ObservationIgnored public var lastNote: Note.ID?
     /// The screens over each Area, the one on top last.
     private var paths: [Area: [AppRoute]] = [:]
 
-    public init(selectedArea: Area? = .calendar) {
+    public init(selectedArea: Area? = .notes) {
         self.selectedArea = selectedArea
     }
 
@@ -68,6 +82,27 @@ public final class AppNavigator {
         guard self.request == request else { return false }
         self.request = nil
         return true
+    }
+
+    /// The Note to show, once.
+    public func takeShownNote() -> Note.ID? {
+        guard case .showNote(let id)? = request else { return nil }
+        request = nil
+        return id
+    }
+
+    /// The Note to show and to look for Tasks and Events in, once.
+    public func takeNoteToFindIn() -> Note.ID? {
+        guard case .findInNote(let id)? = request else { return nil }
+        request = nil
+        return id
+    }
+
+    /// The Event to show, once.
+    public func takeShownEvent() -> Event? {
+        guard case .showEvent(let event)? = request else { return nil }
+        request = nil
+        return event
     }
 
     // MARK: Screens over an Area

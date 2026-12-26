@@ -29,9 +29,9 @@ extension CaptureTools {
             timeZone: timeZone, newID: newID)
     }
 
-    /// Reads the calls of a Note's Task generation: only `create_task` is accepted. Every Task links back
+    /// Reads the calls for a Note: only `create_task` and `create_event` are accepted. Every Task links back
     /// to `note` and, when the LLM gave no Project, gets the Note's Project (`noteProjectKey`).
-    public static func readNoteTasks(
+    public static func readNoteFindings(
         _ calls: [LLMToolCall],
         note: Note.ID,
         noteProjectKey: String?,
@@ -43,7 +43,7 @@ extension CaptureTools {
         var reading = read(
             calls, existing: Existing(projects: projects, labels: labels, usualProjectKey: noteProjectKey),
             allowsNewProject: false, timeZone: timeZone,
-            offered: (names: [CreateTask.name], reason: onlyTasksReason), newID: newID)
+            offered: (names: Set(noteCommands.map { $0.name }), reason: onlyTasksAndEventsReason), newID: newID)
         for index in reading.proposals.indices {
             guard case .createTask(var command) = reading.proposals[index].command else { continue }
             command.note = note

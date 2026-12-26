@@ -5,9 +5,29 @@ import OrganaiserCore
 /// The made-up data of `Demo`, created with commands on the days before today, so its dates never get old.
 enum DemoData {
     static let calendars = [
-        CalendarInfo(
-            id: "personal", title: "Personal", color: CalendarColor(red: 0.2, green: 0.5, blue: 0.95), isWritable: true)
+        CalendarInfo(id: "personal", title: "Personal", color: color(0x2b, 0x9a, 0x5a), isWritable: true),
+        CalendarInfo(id: "work", title: "Work", color: color(0x5e, 0x6a, 0xd2), isWritable: true)
     ]
+
+    /// The week of the redesign prototype, in the week of `now`: on its Tuesday, Thursday and Friday.
+    static func events(now: Date = Date()) -> [Event] {
+        let week = CalendarWeek(containing: now, timeZone: .current, firstWeekday: 2)
+        func event(_ title: String, in calendar: String, day: Int, from start: Double, to end: Double) -> Event {
+            let midnight = week.days[day].start
+            return Event(
+                ref: EventRef(eventID: "demo-\(day)"), calendarID: calendar, title: title,
+                start: midnight.addingTimeInterval(start * 3_600), end: midnight.addingTimeInterval(end * 3_600))
+        }
+        return [
+            event("Design review", in: "work", day: 1, from: 10, to: 11),
+            event("Lunch with Max", in: "personal", day: 3, from: 13, to: 14.5),
+            event("Run", in: "personal", day: 4, from: 17, to: 18)
+        ]
+    }
+
+    private static func color(_ red: Double, _ green: Double, _ blue: Double) -> CalendarColor {
+        CalendarColor(red: red / 255, green: green / 255, blue: blue / 255)
+    }
 
     /// The made-up repository the Project ORG is connected to; `records` fills it.
     static let gitHub = FakeGitHubClient()
@@ -27,7 +47,10 @@ enum DemoData {
         clock.advance(by: now.timeIntervalSince(clock.now) - 3_600)
         try await maker.makeDetails()
         try await maker.makeSavedViews()
+        try await maker.makeEpic()
         try await maker.makePullRequests(in: gitHub)
+        // Stored directly: no command makes a Capture as they were before dictated Notes.
+        try await store.apply([.save(.capture(try await maker.oldCapture(at: now.addingTimeInterval(-3 * 86_400))))])
         return try await store.load()
     }
 }
@@ -126,6 +149,41 @@ private struct DemoMaker {
             """, projectKey: "ORG"))
         try await run(CreateNote(
             title: "Meeting notes", body: "Ship the Tracker first, then the Calendar.", projectKey: "ORG"))
+        try await fillTrash()
+    }
+
+    private func fillTrash() async throws {
+        clock.advance(by: 60)
+        let note = try await commands.execute(CreateNote(title: "Old packing list", body: "Tent, stove"), as: .user)
+        try await run(DeleteNote(note: note.id))
+        for (title, project) in [("Buy a second monitor", nil), ("Try the old icon again", "ORG")] {
+            clock.advance(by: 60)
+            let task = try await commands.execute(CreateTask(title: title, projectKey: project), as: .user)
+            try await run(DeleteTask(task: task.id.uuidString))
+        }
+    }
+
+    /// A Capture from before dictated Notes: it names no Note, one Proposal is added and the others are undecided.
+    func oldCapture(at date: Date) async throws -> Capture {
+        let paint = CreateTask(title: "Compare two shades of white for the hall", projectKey: "HOME")
+        let task = try await commands.execute(paint, as: .user)
+        var added = Proposal(id: UUID(), command: .createTask(paint), state: .confirmed)
+        added.createdItem = .task(id: task.id, key: task.key)
+        let visit = today.adding(days: 2).start(in: .current).addingTimeInterval(11 * 3_600)
+        let undecided: [ProposedCommand] = [
+            .createTask(CreateTask(
+                title: "Measure the hall", projectKey: "HOME", plannedDate: today.adding(days: 1))),
+            .createEvent(CreateEvent(
+                calendarID: nil, title: "Painter comes to look", start: visit, end: visit.addingTimeInterval(3_600))),
+            .createNote(CreateNote(title: "Questions for the painter", body: "How long does it dry?")),
+            .createProject(CreateProject(name: "Hall", key: "HALL"))
+        ]
+        return Capture(
+            id: UUID(),
+            transcript: "The hall is next. I have to measure it tomorrow and compare two shades of white, and the "
+                + "painter comes to look at it at eleven. I should write down what to ask them",
+            createdAt: date, status: .processed,
+            proposals: [added] + undecided.map { Proposal(id: UUID(), command: $0, state: .pending) })
     }
 
     func makeSavedViews() async throws {
@@ -207,6 +265,18 @@ private struct DemoMaker {
         NewTask(title: title, fields: TaskFields(
             projectKey: projectKey, status: status, priority: priority,
             deadline: deadline.map(today.adding(days:)), plannedDate: planned.map(today.adding(days:))))
+    }
+
+    func makeEpic() async throws {
+        try await run(CreateEpic(
+            name: "One design for the whole app", projectKey: "ORG",
+            description: "Notes, the Calendar and the settings look and work like the Tracker.", priority: .high,
+            state: .inProgress, targetDay: today.adding(days: 30),
+            milestones: [NewMilestone(name: "Mac", day: today.adding(days: 12)), NewMilestone(name: "iPhone")]))
+        let stages = [("ORG-2", "Mac"), ("ORG-8", "Mac"), ("ORG-11", "Mac"), ("ORG-13", "Mac"), ("ORG-22", "iPhone")]
+        try await run(UpdateTasks(stages.map { task, milestone in
+            TaskUpdate(task: task, fields: TaskFields(epic: "One design for the whole app", milestone: milestone))
+        }))
     }
 
     private func add(_ tasks: [NewTask]) async throws {

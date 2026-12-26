@@ -20,18 +20,19 @@ struct CaptureSyncTests {
         let captures = try await mac.service.captures()
         #expect(captures.map(\.transcript) == ["Buy milk"])
         #expect(captures.first?.proposals.map(\.state) == [.confirmed])
-        #expect(try await mac.service.capture(thatCreated: taskID)?.id == made.id)
+        let task = try await mac.commands.execute(GetTask(task: taskID.uuidString), as: .user)
+        #expect(task.note?.id == made.id)
     }
 
     @Test func taskProposalsFromANoteReachTheOtherDevice() async throws {
         let mac = CaptureTestbed(llm: FakeCaptureLLM(replies: [[.createTask(title: "Buy seeds")]]))
         let iPhone = CaptureTestbed(llm: FakeCaptureLLM())
         let note = try await mac.commands.execute(CreateNote(title: "Garden", body: "Seeds"), as: .user)
-        _ = try await mac.service.generateTasks(fromNote: note.id)
+        _ = try await mac.service.findTasksAndEvents(inNote: note.id)
 
         await deliver(from: mac, to: iPhone)
 
-        let batches = try await iPhone.service.taskProposals(forNote: note.id)
+        let batches = try await iPhone.service.proposals(inNote: note.id)
         #expect(batches.first?.proposals.map(\.title) == ["Buy seeds"])
         #expect(try await iPhone.service.captures().isEmpty)
     }
@@ -40,7 +41,7 @@ struct CaptureSyncTests {
         let iPhone = CaptureTestbed(
             llm: FakeCaptureLLM(replies: [[.createTask(title: "Buy milk")]]), transcriber: .offline)
         let mac = CaptureTestbed(llm: FakeCaptureLLM(), transcriber: .hearing("Something else"))
-        let queued = try await iPhone.service.queue(audio: audio)
+        let queued = try await iPhone.queue(audio: audio)
         await deliver(from: iPhone, to: mac)
 
         // The Mac sees the queued Capture but has no audio to transcribe: it leaves it to the iPhone.
@@ -51,12 +52,16 @@ struct CaptureSyncTests {
         #expect(try await mac.service.captures().map(\.status) == [.queued])
 
         iPhone.transcriber.use(.hearing("Buy milk"))
+        await iPhone.llm.clean(with: .success([.writeDown("Buy milk")]))
         _ = await iPhone.service.processQueue()
         await deliver(from: iPhone, to: mac)
 
         let processed = try #require(try await mac.service.captures().first)
         #expect(processed.transcript == "Buy milk")
         #expect(processed.status == .processed)
+        for device in [iPhone, mac] {
+            #expect(try await device.commands.execute(ListNotes(), as: .user).map(\.title) == ["Buy milk"])
+        }
     }
 }
 

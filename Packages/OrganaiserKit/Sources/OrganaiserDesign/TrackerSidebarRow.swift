@@ -35,7 +35,7 @@ public struct TrackerSidebarContent: Hashable, Sendable {
     }
 
     public static func project(_ project: Project, count: Int? = nil) -> TrackerSidebarContent {
-        TrackerSidebarContent(title: project.name, systemImage: "folder", count: count)
+        TrackerSidebarContent(title: project.name, systemImage: "folder", count: count, detail: project.key)
     }
 
     public static func savedView(_ view: SavedView) -> TrackerSidebarContent {
@@ -123,8 +123,6 @@ public struct TrackerSidebarRow: View {
     private let state: TrackerItemState
     private let metrics = TrackerMetrics.current
 
-    @ScaledMetric(relativeTo: .body) private var iconWidth = TrackerMetrics.current.iconSize + 4
-
     public init(_ content: TrackerSidebarContent, state: TrackerItemState = []) {
         self.content = content
         self.state = state
@@ -137,25 +135,24 @@ public struct TrackerSidebarRow: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.control)
-        HStack(spacing: Spacing.medium) {
-            Image(systemName: content.systemImage)
-                .foregroundStyle((isSelected ? ColorRole.text : .trackerTextSecondary).color)
-                .frame(width: iconWidth)
+        // `.nav` of the redesign prototype.
+        let shape = RoundedRectangle(cornerRadius: 6)
+        HStack(spacing: 9) {
+            AppIcon(content.systemImage)
+                .foregroundStyle(ColorRole.trackerTextSecondary.color)
             ViewThatFits(in: .horizontal) {
                 ForEach(content.labels(on: .current), id: \.self) { text($0) }
             }
             if let count = content.count {
                 Text(count, format: .number)
-                    .font(metrics.keyFont.font)
-                    .monospacedDigit()
+                    .font(TextRole.footnote.font)
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
                     .fixedSize()
             }
         }
         .font(metrics.titleFont.font)
         .padding(.horizontal, Spacing.medium)
-        .frame(minHeight: max(metrics.minimumTarget, 28))
+        .frame(minHeight: max(metrics.minimumTarget, 30))
         .background {
             if let fill { shape.fill(fill.color) }
         }
@@ -173,13 +170,11 @@ public struct TrackerSidebarRow: View {
     private func text(_ label: TrackerSidebarContent.Label) -> some View {
         HStack(spacing: 0) {
             Text(label.title)
-                .fontWeight(isSelected ? .medium : .regular)
                 .foregroundStyle(ColorRole.text.color)
             Spacer(minLength: Spacing.medium)
             if let detail = label.detail {
                 Text(detail)
-                    .font(metrics.keyFont.font)
-                    .monospacedDigit()
+                    .font(TextRole.footnote.font)
                     .foregroundStyle(ColorRole.trackerTextSecondary.color)
             }
         }

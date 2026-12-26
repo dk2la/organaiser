@@ -47,21 +47,34 @@ public final class TaskActionsModel {
     var isPeeking = false
     /// What the open list or board shows about the drop that would happen now; nil while nothing is dragged over it.
     public internal(set) var dropMark: DropMark?
-    /// Why an action did nothing, or what it did; it goes away by itself.
-    public var notice: String?
+    /// The message at the bottom of the window: why an action did nothing, or what it did.
+    public let toasts = ToastModel()
+    /// What `⌘Z` takes back in the Calendar.
+    public let eventHistory = EventHistory()
+    /// The text of that message.
+    public var notice: String? {
+        get { toasts.toast?.text }
+        set { if let newValue { toasts.show(newValue) } else { toasts.close() } }
+    }
     /// The dialog for a new Task over the whole window; nil while it is closed. While it is
     /// open every key is for it.
     public var newTask: NewTaskModel?
     /// Changes when the keyboard moved the highlight. The mouse never scrolls the list under itself.
     public private(set) var reveal: Reveal?
-    /// Whether the sheet with all shortcuts shows.
-    public var isShowingShortcuts = false
+    /// Whether the list of all shortcuts shows.
+    public internal(set) var isShowingShortcuts = false
+    /// The dialog for a new Project; nil while it is closed.
+    public internal(set) var newProject: NewProjectModel?
     /// The dialog for the name and the icon of a Saved view; nil while it is closed.
     public var savedViewEditor: SavedViewEditorModel?
     /// Finds and runs these actions, and opens Tasks and views.
     @ObservationIgnored public private(set) lazy var palette = CommandPaletteModel(actions: self)
+    /// Writes and dictates Notes from every screen.
+    @ObservationIgnored public private(set) lazy var quickEntry = QuickEntryModel(actions: self, tools: quickEntryTools)
     /// The page of the open Task or of the one shown by a peek; the page sets it.
     @ObservationIgnored public weak var page: TaskPageModel?
+    /// The screen of another Area that was shown last; it sets itself.
+    @ObservationIgnored public weak var screen: (any ScreenActions)?
     /// The dialog for a new Task over other apps. While it is open there is none here.
     @ObservationIgnored weak var newTaskWindow: NewTaskWindowModel?
 
@@ -79,6 +92,7 @@ public final class TaskActionsModel {
     @ObservationIgnored var isInLowerHalf = false
     @ObservationIgnored var matcher = ShortcutMatcher()
     @ObservationIgnored let unfinishedTask: any UnfinishedTaskStore
+    @ObservationIgnored private let quickEntryTools: QuickEntryTools
     @ObservationIgnored private var lastChange: _Concurrency.Task<Void, Never>?
     @ObservationIgnored private var lastRevealed = 0
     @ObservationIgnored private var shownView: TrackerViewID?
@@ -87,8 +101,10 @@ public final class TaskActionsModel {
     /// Comments; the defaults forget them when the app quits.
     public init(
         tracker: TrackerModel, unfinishedTask: any UnfinishedTaskStore = InMemoryUnfinishedTaskStore(),
-        commentDrafts: any CommentDraftStore = InMemoryCommentDraftStore()
+        commentDrafts: any CommentDraftStore = InMemoryCommentDraftStore(),
+        quickEntry: QuickEntryTools = QuickEntryTools()
     ) {
+        quickEntryTools = quickEntry
         self.commentDrafts = commentDrafts
         self.tracker = tracker
         self.unfinishedTask = unfinishedTask
@@ -185,8 +201,13 @@ public final class TaskActionsModel {
     @discardableResult
     public func perform(_ action: AppAction, on row: Row? = nil) -> Bool {
         update()
-        // Another menu than the palette's own was used, e.g. with ⌘N.
-        if action != .commandPalette, action != .clearSelection { palette.close() }
+        // Another menu than that of the panel was used, e.g. with ⌘N.
+        if ![.commandPalette, .clearSelection, .undo, .quickEntry, .dictate].contains(action) { closeOverlay() }
+        // Escape is for the panel over the screen.
+        if row == nil, overlay == nil, let screen = shownScreen, screen.perform(action) { return true }
+        if row == nil, isInOtherArea, action.isForTrackerItems { return false }
+        // The Calendar has its own; what it leaves alone is not for the Tracker behind it.
+        if keyPlace == .calendar, overlay == nil, action == .undo || action == .clearSelection { return false }
         if let property = EditableProperty.allCases.first(where: { $0.action == action }) {
             return openMenu(for: property, on: row)
         }
@@ -236,7 +257,7 @@ public final class TaskActionsModel {
             tracker.open(.today)
             navigator.show(.tracker)
         case .switchLayout, .addFilter, .displayOptions: return performOnOverview(action)
-        case .undo: undo()
+        case .undo: if !undoToast() { undo() }
         default: return false
         }
         return true
@@ -275,13 +296,15 @@ public final class TaskActionsModel {
     private func leave() -> Bool {
         if palette.isOpen {
             palette.goBack()
+        } else if overlay != nil {
+            closeOverlay()
         } else if menu != nil || isOpeningMenu {
             closeMenu()
         } else if filterMenu != nil || isShowingDisplayOptions {
             closeViewMenus()
         } else if let page = activePage, page.openMenu != nil {
             page.openMenu = nil
-        } else if navigator.openTask != nil {
+        } else if !navigator.path.isEmpty {
             navigator.goBack()
         } else if isPeeking {
             isPeeking = false
@@ -311,10 +334,15 @@ extension TaskActionsModel {
     /// Waits until every change is done and shown.
     public func settle() async { await lastChange?.value }
 
-    /// Runs a command and shows its result.
-    func run(_ command: some Command) async {
-        await tracker.run(command)
+    /// Runs a command and shows its result. From then on `⌘Z` is about this change: a message that offers to undo an
+    /// earlier one goes away.
+    /// - Returns: false when it changed nothing.
+    @discardableResult
+    func run(_ command: some Command) async -> Bool {
+        if toasts.toast?.canUndo == true { toasts.close() }
+        let succeeded = await tracker.run(command)
         await showChanges()
+        return succeeded
     }
 
     private func showChanges() async {
@@ -325,21 +353,30 @@ extension TaskActionsModel {
     private func moveToTrash(on row: Row?) {
         if let page = activePage {
             enqueue { [self] in
-                if await page.moveToTrash() { navigator.close(task: page.taskID) }
+                let isMoved = await page.moveToTrash()
+                if isMoved { navigator.close(task: page.taskID) }
                 await tracker.refresh()
                 await showChanges()
+                if isMoved { await showMovedToTrash(count: 1) }
             }
             return
         }
         guard navigator.openTask == nil else { return }
         let tasks = target(on: row)
         guard !tasks.isEmpty else { return }
-        enqueue { [self] in await run(DeleteTasks(tasks.map(\.uuidString))) }
+        enqueue { [self] in
+            if await run(DeleteTasks(tasks.map(\.uuidString))) { await showMovedToTrash(count: tasks.count) }
+        }
     }
 
+    /// ⌘Z. In another Area it never touches the Tasks, which the user does not see there.
     private func undo() {
+        let isInOtherArea = isInOtherArea
         enqueue { [self] in
             do {
+                if isInOtherArea, try await !tracker.commands.execute(IsLastOwnChangeInNotes(), as: .user) {
+                    return toasts.show("There is no change of a Note to undo.")
+                }
                 let undone = try await tracker.commands.execute(UndoLastChange(), as: .user)
                 notice = "Undone: \(undone.summary)"
             } catch {

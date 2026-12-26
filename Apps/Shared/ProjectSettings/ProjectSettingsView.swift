@@ -24,7 +24,7 @@ struct ProjectSettingsView: View {
 
     var body: some View {
         content
-            .navigationTitle(model.project.map { "\($0.name) Settings" } ?? "Project Settings")
+            .screenBar(model.project.map { "\($0.name) Settings" } ?? "Project Settings")
             .savesTypedTexts(of: model)
             .savesTypedTexts(of: statuses)
             .savesTypedTexts(of: labels)
@@ -41,14 +41,9 @@ struct ProjectSettingsView: View {
                 }
                 sections(of: project)
             }
-            .formStyle(.grouped)
-            #if os(macOS)
-            // Lines stay short in a wide window; the page still scrolls from anywhere.
-            .contentMargins(.horizontal, margin, for: .scrollContent)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            #endif
+            .pageForm()
         } else if model.isGone {
-            ContentUnavailableView("This Project no longer exists", systemImage: "folder.badge.questionmark")
+            EmptyMessage("This Project no longer exists.")
         } else {
             Color.clear  // Not nothing: the task that loads the Project needs a view.
         }
@@ -67,13 +62,6 @@ struct ProjectSettingsView: View {
         #endif
         ProjectTrashSection(project: project, model: model, close: close)
     }
-
-    #if os(macOS)
-    @State private var width: CGFloat = 0
-    private static let contentWidth: CGFloat = 640
-
-    private var margin: CGFloat { max(0, (width - Self.contentWidth) / 2) }
-    #endif
 }
 
 /// The name and the Project key.
@@ -85,17 +73,27 @@ private struct ProjectGeneralSection: View {
 
     var body: some View {
         Section {
-            TextField("Name", text: $model.name)
-                .focused($isNaming)
-                .onSubmit(saveName)
-                .onChange(of: isNaming) { if !isNaming, !scenePhase.isLeavingApp { saveName() } }
+            LabeledContent("Name") {
+                TextField("Name", text: $model.name)
+                    .labelsHidden()
+                    #if os(macOS)
+                    .frame(width: 260)
+                    #else
+                    .multilineTextAlignment(.trailing)
+                    #endif
+                    .focused($isNaming)
+                    .onSubmit(saveName)
+                    .onChange(of: isNaming) { if !isNaming, !scenePhase.isLeavingApp { saveName() } }
+            }
             LabeledContent {
                 HStack {
                     TextField("Project key", text: $model.key.text)
                         .labelsHidden()
                         .monospaced()
                         .autocorrectionDisabled()
-                        #if os(iOS)
+                        #if os(macOS)
+                        .frame(width: 110)
+                        #else
                         .multilineTextAlignment(.trailing)
                         .textInputAutocapitalization(.characters)
                         #endif

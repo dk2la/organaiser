@@ -246,7 +246,7 @@ struct CaptureProposalEditTests {
     @Test func anEditedTaskFromANoteStillLinksBackToTheNote() async throws {
         let capture = testbed([[.createTask(title: "By seeds")]])
         let note = try await capture.commands.execute(CreateNote(title: "Garden", body: "Buy seeds"), as: .user)
-        let batch = try await capture.service.generateTasks(fromNote: note.id)
+        let batch = try await capture.service.findTasksAndEvents(inNote: note.id)
         let proposal = batch.proposals[0]
 
         // The editor does not show the link, so an edit may come without it.
@@ -260,20 +260,22 @@ struct CaptureProposalEditTests {
         #expect(confirmed.proposal(proposal.id)?.state == .editedAndConfirmed)
     }
 
-    @Test func aTaskFromANoteCannotChangeType() async throws {
+    @Test func aTaskFromANoteCanOnlyBecomeAnEventAndBack() async throws {
         let capture = testbed([[.createTask(title: "Buy seeds")]])
         let note = try await capture.commands.execute(CreateNote(title: "Garden", body: "Buy seeds"), as: .user)
-        let batch = try await capture.service.generateTasks(fromNote: note.id)
+        let batch = try await capture.service.findTasksAndEvents(inNote: note.id)
 
+        let id = batch.proposals[0].id
         let error = await #expect(throws: CaptureError.self) {
-            try await capture.service.changeType(of: batch.proposals[0].id, in: batch.id, to: .event)
+            try await capture.service.edit(id, in: batch.id, to: .createNote(CreateNote(title: "Buy seeds")))
         }
-        #expect(error == .cannotChangeType(from: .task, into: .event))
-        #expect(error?.localizedDescription == "A Task Proposal cannot become an Event.")
-        await #expect(throws: CaptureError.self) {
-            try await capture.service.edit(
-                batch.proposals[0].id, in: batch.id, to: .createNote(CreateNote(title: "Buy seeds")))
-        }
-        #expect(try await capture.service.taskProposals(forNote: note.id).first?.proposals[0].isEdited == false)
+        #expect(error == .cannotChangeType(from: .task, into: .note))
+        #expect(try await capture.service.proposals(inNote: note.id).first?.proposals[0].isEdited == false)
+
+        let event = try await capture.service.changeType(of: id, in: batch.id, to: .event)
+        #expect(event.proposals[0].command.type == .event)
+        _ = try await capture.service.changeType(of: id, in: batch.id, to: .task)
+        _ = try await capture.service.confirm(id, in: batch.id)
+        #expect(try await capture.commands.execute(GetTask(task: "T-1"), as: .user).task.noteID == note.id)
     }
 }

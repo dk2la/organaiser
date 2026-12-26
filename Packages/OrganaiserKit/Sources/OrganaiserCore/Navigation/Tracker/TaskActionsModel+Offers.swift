@@ -37,19 +37,36 @@ extension TaskActionsModel {
         case .commandPalette:
             closeViewMenus()
             palette.toggle()
-        case .showShortcuts: isShowingShortcuts = true
-        case .showArea(let area): navigator.show(area)
+        case .showShortcuts: showShortcuts()
+        case .showSettings: navigator.open(settings: navigator.settingsPage ?? .hotkeys)
+        case .showArea(let area): show(area)
         case .newNote: navigator.perform(.newNote)
-        case .newEvent: navigator.perform(.newEvent)
+        case .newEvent:
+            navigator.showStart(of: .calendar)
+            quickEntry.open()
+        case .newProject: startNewProject()
+        case .quickEntry: quickEntry.open()
+        case .dictate: quickEntry.open(dictating: true)
         default: return false
         }
         return true
     }
 
+    /// Goes to the Area as the user left it, and from there to its own screen. All Notes show again then.
+    private func show(_ area: Area) {
+        if navigator.selectedArea == area { navigator.showStart(of: area) } else { navigator.show(area) }
+        if area == .notes { navigator.noteProject = nil }
+    }
+
     /// Whether an action that is not for Tasks can be performed now.
     func offers(_ action: AppAction) -> Bool {
         switch action {
-        case .showArea, .goToToday, .newTask, .newNote, .newEvent, .search, .undo, .showShortcuts: true
+        case .showArea, .goToToday, .newTask, .newNote, .newEvent, .newProject, .quickEntry, .search, .undo,
+             .showShortcuts, .showSettings: true
+        case .dictate: quickEntry.canDictate
+        // `ScreenActions` has them.
+        case .showToday, .showPrevious, .showNext, .showWeek, .showMonth, .changeEventDate, .deleteEvent, .findTasks,
+             .showTranscript, .cleanUpText, .undoEntry, .restore, .deletePermanently, .emptyTrash: false
         case .switchLayout, .addFilter, .displayOptions: isShowingView && !search.isSearching
         case .saveView, .saveViewChanges, .resetView, .pinView, .editView, .duplicateView, .moveViewUp, .moveViewDown,
              .deleteView: isShowingView && openViewActions.contains { $0.contains(action) }
@@ -63,8 +80,7 @@ extension TaskActionsModel {
         case .commandPalette, .highlightPrevious, .highlightNext, .highlightPreviousColumn, .highlightNextColumn,
              .toggleSelection, .extendSelection, .extendSelectionUp, .extendSelectionDown, .clearSelection: false
         // Buttons of a screen or a dialog, which `perform` does not reach.
-        case .showToday, .showPrevious, .showNext, .makeProposals, .toggleRecording,
-             .createTask: false
+        case .createTask: false
         }
     }
 

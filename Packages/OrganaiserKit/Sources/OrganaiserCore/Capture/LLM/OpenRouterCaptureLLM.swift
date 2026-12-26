@@ -29,7 +29,8 @@ public struct OpenRouterCaptureLLM: CaptureLLM {
     public static func urlRequest(for request: ProposalRequest, apiKey: String) throws -> URLRequest {
         var urlRequest = URLRequest(url: endpoint)
         urlRequest.httpMethod = "POST"
-        urlRequest.timeoutInterval = 60
+        // Nothing arrives before the whole answer is written, and a long one takes its time.
+        urlRequest.timeoutInterval = max(60, Double(request.maxTokens) / 30)
         urlRequest.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.setValue("Organaiser", forHTTPHeaderField: "X-Title")
@@ -52,7 +53,7 @@ public struct OpenRouterCaptureLLM: CaptureLLM {
             // "auto", not "required": a transcript with nothing to do should give no Proposals.
             "tool_choice": "auto",
             "parallel_tool_calls": true,
-            "max_tokens": 2000,
+            "max_tokens": request.maxTokens,
             // Skip providers that store or train on prompts: transcripts are personal data.
             "provider": ["data_collection": "deny"]
         ]

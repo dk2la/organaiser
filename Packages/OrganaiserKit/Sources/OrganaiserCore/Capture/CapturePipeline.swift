@@ -35,6 +35,13 @@ public actor CapturePipeline {
         case failed(reason: String)
     }
 
+    /// What the LLM made of the words of a dictation.
+    enum CleaningOutcome: Hashable, Sendable {
+        case made(DictationText.Cleaned)
+        /// The LLM call failed; the reason is user-facing English.
+        case failed(reason: String)
+    }
+
     /// What became of queued audio.
     public enum TranscriptOutcome: Hashable, Sendable {
         case heard(String)
@@ -45,8 +52,8 @@ public actor CapturePipeline {
     }
 
     /// Asks the LLM for the Capture's Proposals. A Capture of the user's words is offered the create
-    /// commands; a Task generation from a Note only `create_task`, with the Note's current Project.
-    /// Throws when the Note of a Task generation is gone or in Trash.
+    /// commands; what is found in a Note is Tasks and Events only, with the Note's current Project.
+    /// Throws when that Note is gone or in Trash.
     func proposals(
         for capture: Capture, in state: TrackerState, now: Date, timeZone: TimeZone
     ) async throws(CommandError) -> ProposalOutcome {
@@ -59,11 +66,12 @@ public actor CapturePipeline {
             let request = ProposalRequest(
                 modelID: modelID,
                 instructions: CaptureTools.noteInstructions(
-                    project: noteProject, projects: projects, labels: labels, now: now, timeZone: timeZone),
+                    project: noteProject, projects: projects, labels: labels,
+                    added: state.titlesAdded(fromNote: noteID), now: now, timeZone: timeZone),
                 transcript: capture.transcript,
                 tools: CaptureTools.noteTools(projects: projects, labels: labels))
             return await propose(request) { calls in
-                CaptureTools.readNoteTasks(
+                CaptureTools.readNoteFindings(
                     calls, note: noteID, noteProjectKey: noteProject?.key, projects: projects, labels: labels,
                     timeZone: timeZone)
             }
@@ -78,6 +86,19 @@ public actor CapturePipeline {
         return await propose(request) { calls in
             CaptureTools.read(
                 calls, projects: projects, labels: labels, allowsNewProject: allowsNewProject, timeZone: timeZone)
+        }
+    }
+
+    /// Asks the LLM for the words of a dictation as they read well.
+    func cleaned(_ words: String) async -> CleaningOutcome {
+        let request = CaptureTools.cleaningRequest(for: words, modelID: preferences.load().llmModelID)
+        do {
+            guard let cleaned = CaptureTools.readCleaned(try await llm.propose(request)) else {
+                throw CaptureLLMError.invalidResponse
+            }
+            return .made(cleaned)
+        } catch {
+            return .failed(reason: error.localizedDescription)
         }
     }
 
@@ -118,7 +139,7 @@ public actor CapturePipeline {
         } catch {
             return .failed(reason: error.localizedDescription)
         }
-        guard !heard.isEmpty else { return .failed(reason: "Nothing was heard in the Capture’s audio.") }
+        guard !heard.isEmpty else { return .failed(reason: "Nothing was heard in the audio.") }
         return .heard(heard.text)
     }
 
@@ -138,5 +159,15 @@ public actor CapturePipeline {
             }
             continuation.finish()
         }
+    }
+}
+
+private extension TrackerState {
+    /// The titles of the Tasks and Events the user added from a Note, for the LLM not to propose them again.
+    func titlesAdded(fromNote id: Note.ID) -> [String] {
+        let events = captures(fromNote: id).reversed().flatMap(\.createdItems).compactMap { item in
+            if case .event(_, let title) = item { title } else { nil }
+        }
+        return tasks(fromNote: id).map(\.title) + events
     }
 }

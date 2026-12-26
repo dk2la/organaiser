@@ -29,7 +29,7 @@ public struct PressedKey: Hashable, Sendable {
     }
 
     /// The combinations the key can stand for, the likeliest first.
-    var combinations: [KeyCombination] {
+    public var combinations: [KeyCombination] {
         if let key = Self.namedKeys[keyCode] { return [KeyCombination(key, modifiers)] }
         var combinations: [KeyCombination] = []
         if !isLatinLayout, let key = Self.usKeys[keyCode] {

@@ -203,7 +203,7 @@ private struct SendButton: View {
     var body: some View {
         // Several fields can be open; the keys mean the one with the focus.
         Button(title, action: action)
-            .buttonStyle(.borderedProminent)
+            .panelButton(isMain: true)
             .keyboardShortcut(isFocused ? KeyboardShortcut(.return, modifiers: .command) : nil)
             .help("\(title) (⌘↩)")
     }

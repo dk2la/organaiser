@@ -12,6 +12,7 @@ public actor CommandLayer {
     let clock: any WallClock
     /// How the user writes dates.
     public nonisolated var locale: Locale { clock.locale }
+    public nonisolated var timeZone: TimeZone { clock.timeZone }
     let ownChangeStore: any OwnChangeStore
     /// The user's changes on this device that `UndoLastChange` can still undo, oldest first.
     var ownChanges: [ActivityEntry.ID]

@@ -25,7 +25,7 @@ struct HotkeySettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .pageForm()
         // Another app may have started since.
         .onAppear { hotkeys.checkAgain() }
     }
@@ -38,7 +38,7 @@ struct HotkeySettingsView: View {
 private extension GlobalHotkey {
     var explanation: String {
         switch self {
-        case .capture: "Opens the Capture window from any app and starts recording; press it again to stop."
+        case .capture: "Opens Quick entry from any app and listens. Press it again to save what you said as a Note."
         case .newTask: "Opens the dialog for a new Task over any app. Closing it takes you back to where you were."
         }
     }

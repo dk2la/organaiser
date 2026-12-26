@@ -36,7 +36,7 @@ public struct TrackerState: Sendable, Equatable {
     /// Where Tasks go when something happens to their pull requests (see `TrackerState+StatusRules`).
     public internal(set) var statusRules: [StatusRule.ID: StatusRule] = [:]
     public internal(set) var taskKeyCounters: [String: TaskKeyCounter] = [:]
-    /// Captures and Task generations from Notes, with their Proposals.
+    /// Captures and what was found in Notes, with their Proposals.
     public internal(set) var captures: [Capture.ID: Capture] = [:]
     public internal(set) var taskDrafts: [TaskDraft.ID: TaskDraft] = [:]
     public internal(set) var savedViews: [SavedView.ID: SavedView] = [:]
@@ -51,6 +51,8 @@ public struct TrackerState: Sendable, Equatable {
     var unsavedStatuses: Set<Status.ID> = []
     /// The stored times of Tasks that are shown with others (see `TrackerState+ClosingTimes`).
     var storedClosingTimes: [Task.ID: StoredClosingTimes] = [:]
+    /// Which Notes are worked out from Captures (see `TrackerState+CaptureNotes`).
+    var captureNotes = CaptureNotes()
 
     init(records: [TrackerRecord]) {
         var entries: [ActivityEntry] = []
@@ -116,7 +118,9 @@ public struct TrackerState: Sendable, Equatable {
             Self.set(&tasks, name: id.name, to: record?.task)
             if let task = UUID(uuidString: id.name) { storedClosingTimes[task] = nil }
         case .project: Self.set(&projects, name: id.name, to: record?.project)
-        case .note: Self.set(&notes, name: id.name, to: record?.note)
+        case .note:
+            Self.set(&notes, name: id.name, to: record?.note)
+            if let note = UUID(uuidString: id.name) { noteChanged(note) }
         case .label: Self.set(&labels, name: id.name, to: record?.label)
         case .epic: Self.set(&epics, name: id.name, to: record?.epic)
         case .milestone: Self.set(&milestones, name: id.name, to: record?.milestone)

@@ -145,8 +145,8 @@ struct ShortcutMatcherTests {
 /// A key of a US keyboard: its Mac virtual key code and what it types.
 struct USKey: ExpressibleByExtendedGraphemeClusterLiteral {
     private static let codes: [Character: UInt16] = [
-        "a": 0, "s": 1, "d": 2, "g": 5, "z": 6, "x": 7, "c": 8, "b": 11, "r": 15,
-        "o": 31, "p": 35, "j": 38, "n": 45, "m": 46, "/": 44
+        "a": 0, "s": 1, "d": 2, "g": 5, "z": 6, "x": 7, "c": 8, "b": 11, "q": 12, "r": 15, "t": 17,
+        "o": 31, "u": 32, "p": 35, "j": 38, "k": 40, "n": 45, "m": 46, "/": 44
     ]
 
     static let `return` = USKey(code: 36, character: "\r")

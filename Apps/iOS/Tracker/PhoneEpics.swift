@@ -11,7 +11,7 @@ struct PhoneEpics: View {
         EpicsView(commands: actions.tracker.commands, projectID: projectID) {
             actions.tracker.navigator.open(.epic($0))
         }
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
     }
 }
 
@@ -35,7 +35,7 @@ struct PhoneEpicPage: View {
                 openEpics: { tracker.navigator.open(.epics($0)) },
                 close: { tracker.navigator.goBack() })
         )
-        .contentMargins(.bottom, CaptureButtonStyle.floatingContentClearance, for: .scrollContent)
+        .contentMargins(.bottom, EntryButtonPlace.floatingContentClearance, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
     }
 }
