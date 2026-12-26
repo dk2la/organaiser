@@ -12,7 +12,9 @@ struct Benchmarks {
         .appending(path: "organaiser-bench-\(ProcessInfo.processInfo.processIdentifier)")
 
     private func commands(_ store: any TrackerStore = InMemoryTrackerStore(records: Workload.records)) -> CommandLayer {
-        CommandLayer(store: store, clock: FixedWallClock(now: Workload.now))
+        CommandLayer(
+            store: store, calendar: InMemoryCalendarStore(events: Workload.events),
+            clock: FixedWallClock(now: Workload.now))
     }
 
     // MARK: Launch and saving
@@ -70,6 +72,13 @@ struct Benchmarks {
         try await Meter.measure("query: a view of all Tasks") {
             _ = try await commands.execute(ListTasks(ViewQuery(grouping: .project, closed: .all)), as: .user)
         }
+        try await Meter.measure("query: a filtered board of a Project") {
+            _ = try await commands.execute(
+                ListTasks(ViewQuery(
+                    filter: TaskFilter(conditions: [
+                        TaskCondition(.project, .isOneOf, [Workload.projects[1].id.uuidString])
+                    ]), grouping: .status, subgrouping: .epic, ordering: .priority)), as: .user)
+        }
         try await Meter.measure("query: the list of Notes") {
             _ = try await commands.execute(ListNotes(), as: .user)
         }
@@ -99,6 +108,10 @@ struct Benchmarks {
             number += 1
             actions.palette.text = number.isMultiple(of: 2) ? "invo" : "invoi"
             await actions.palette.settle()
+        }
+        await Meter.measure("palette: what it shows") {
+            _ = actions.palette.sections
+            _ = actions.palette.highlightedID
         }
     }
 

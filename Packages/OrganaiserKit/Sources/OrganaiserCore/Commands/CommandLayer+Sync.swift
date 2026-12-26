@@ -18,6 +18,9 @@ extension CommandLayer {
         return stream
     }
 
+    /// A stream that yields whenever the calendars may have changed, also by another app.
+    public func calendarChanges() -> AsyncStream<Void> { calendar.changes() }
+
     /// Tells those that depend on one of these kinds of records, or everyone when it is nil.
     func notifyUpdate(of changed: Set<TrackerRecordID.Kind>? = nil) {
         for subscriber in updateSubscribers.values where changed?.isSubset(of: subscriber.ignored) != true {

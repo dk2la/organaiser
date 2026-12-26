@@ -100,6 +100,8 @@ public final class CommandPaletteModel {
     private var highlight = MenuHighlight<Entry.ID>()
     @ObservationIgnored unowned let actions: TaskActionsModel
     @ObservationIgnored private var searching: _Concurrency.Task<Void, Never>?
+    /// The Events to look among, read at the first letter and again after a change.
+    @ObservationIgnored private var events: _Concurrency.Task<EventSearch?, Never>?
     /// Counts the openings: a value menu that was asked for in an earlier one comes too late.
     @ObservationIgnored private var opening = 0
 
@@ -139,6 +141,7 @@ public final class CommandPaletteModel {
     public func close() {
         searching?.cancel()
         searching = nil
+        events = nil
         pickList = nil
         openedStep = nil
         isOpen = false
@@ -203,19 +206,33 @@ public final class CommandPaletteModel {
             searching = nil
             return
         }
+        let events = events ?? _Concurrency.Task { [commands = tracker.commands] in
+            try? await commands.execute(ReadEventSearch(), as: .user)
+        }
+        self.events = events
         searching = _Concurrency.Task { [weak self, commands = tracker.commands] in
             guard !_Concurrency.Task.isCancelled else { return }  // Typed on before this one started.
             let tasks = try? await commands.execute(QuickSearch(text: text, limit: Self.mostTasks), as: .user)
             let notes = try? await commands.execute(FindNotes(text: text, limit: Self.mostOthers), as: .user)
-            let events = try? await commands.execute(FindEvents(text: text, limit: Self.mostOthers), as: .user)
+            let found = await events.value?.find(text, limit: Self.mostOthers)
             guard let self, !_Concurrency.Task.isCancelled else { return }
-            found = Found(text: text, tasks: tasks ?? QuickSearchResult(), notes: notes ?? [], events: events ?? [])
+            self.found = Found(
+                text: text, tasks: tasks ?? QuickSearchResult(), notes: notes ?? [], events: found ?? [])
         }
     }
 
-    /// Searches again whenever the Tracker data changes, until the calling task is cancelled.
+    /// Searches again whenever the Tracker data or the calendars change, until the calling task is cancelled.
     public func followUpdates() async {
-        for await _ in await tracker.commands.updates() { search() }
+        async let calendars: Void = searchAgain(after: tracker.commands.calendarChanges())
+        await searchAgain(after: tracker.commands.updates())
+        await calendars
+    }
+
+    private func searchAgain(after changes: AsyncStream<Void>) async {
+        for await _ in changes {
+            events = nil
+            search()
+        }
     }
 
     /// Waits until everything for the typed text is found.

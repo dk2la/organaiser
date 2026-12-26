@@ -4,7 +4,7 @@ import Foundation
 /// and returns the command's output or a `CommandError`.
 public actor CommandLayer {
     let store: any TrackerStore
-    private let calendar: any CalendarStore
+    let calendar: any CalendarStore
     /// The Capture pipeline the Capture commands use for their slow work; nil when the app has none.
     public nonisolated let capturePipeline: CapturePipeline?
     /// Reads GitHub for `RefreshGitHub`; nil on a device that does not.
