@@ -85,6 +85,7 @@ public struct AppButtonStyle: ButtonStyle {
 /// `kbd`: the keys of an action.
 public struct KeyCap: View {
     private let keys: String
+    @Environment(\.hasKeyboard) private var hasKeyboard
 
     public init(_ keys: String) { self.keys = keys }
 
@@ -97,6 +98,7 @@ public struct KeyCap: View {
             .padding(.horizontal, 6)
             .frame(height: 20)
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(ColorRole.separator.color) }
+            .opacity(hasKeyboard ? 1 : 0.45)
     }
 }
 
