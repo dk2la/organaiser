@@ -59,7 +59,7 @@ struct TrackerItem: View {
 
     private var state: TrackerItemState {
         var state: TrackerItemState = isHovered ? .hovered : []
-        if actions.selection.highlight == row { state.insert(.highlighted) }
+        if actions.selection.isHighlighted(row) { state.insert(.highlighted) }
         if actions.selection.isSelected(row.task) { state.insert(.selected) }
         return state
     }

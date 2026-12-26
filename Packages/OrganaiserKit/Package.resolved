@@ -1,6 +1,15 @@
 {
-  "originHash" : "6dbdf23fa21a3475db01ab80258c4fbc10291b7ad19dcd40bc6736c932631ac0",
+  "originHash" : "2a3a341e7bc56d1952c59662ee5d40129ac1d143083947146c075da4fec3f7b1",
   "pins" : [
+    {
+      "identity" : "keyboardshortcuts",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sindresorhus/KeyboardShortcuts",
+      "state" : {
+        "revision" : "772133d9dbe800fdac0473226822994c5c162c58",
+        "version" : "3.1.0"
+      }
+    },
     {
       "identity" : "swift-asn1",
       "kind" : "remoteSourceControl",

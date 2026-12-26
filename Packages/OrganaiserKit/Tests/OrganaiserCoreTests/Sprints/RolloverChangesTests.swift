@@ -82,7 +82,7 @@ struct RolloverChangesTests {
 
         /// As if another device, which knew more or less, had recorded it.
         private mutating func changeResult() {
-            guard let id = state.sprintResults.keys.randomElement(), var result = state.sprintResults[id] else { return }
+            guard var result = state.sprintResults.values.randomElement() else { return }
             switch Int.random(in: 0..<7) {
             case 0: result.tasks.shuffle()
             case 1: result.tasks.removeAll()
@@ -95,10 +95,10 @@ struct RolloverChangesTests {
                     result.tasks[index].outcome = Choice(rawValue: outcomes.randomElement() ?? "")
                 }
             default:
-                state.sprintResults[id] = nil
+                state.sprintResults[result.id] = nil
                 return
             }
-            state.sprintResults[id] = result
+            state.sprintResults[result.id] = result
         }
 
         private mutating func switchSprints() {
